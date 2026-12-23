@@ -33,6 +33,23 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | Map | MapLibre with OpenStreetMap tiles | Open source, and the map address stays configurable |
 | AI | One `StoryModel` interface, first implementation Claude | Decided by Denis. Gemini, ChatGPT and an own AI (address, key, model) follow behind the same interface. |
 
+## The score of a spot
+
+Each part goes from 0 to 1. The score is their weighted average, times 100.
+
+| Part | Weight | 0 | 1 | Scale |
+|---|---|---|---|---|
+| Visits in 30 days | 5 | 10 or fewer | 10,000 or more | logarithmic |
+| Fits my profile | 3 | | | unknown until step 10 |
+| Close to me | 2 | 1,000 m or more | 0 m | linear |
+| Detailed article | 1 | 1,000 bytes or less | 30,000 bytes or more | logarithmic |
+
+An unknown part is left out, so it neither helps nor hurts. If nothing is left, the score is 50. Spots are announced from 50.
+
+The limits come from real answers of 23 December 2026. Sights in San Sebastian had 40 to 530 visits, Monet's house in Giverny 1,364, the village of Hallstatt 4,484 and the city of San Sebastian 25,513. The limits are the same everywhere: a village then has fewer spots than a big city, and in a big city the best spot wins.
+
+If several articles have exactly the same coordinates, only the most visited one counts. The others are mostly events or regions that carry the point of their town.
+
 ## Limits of the outside services
 
 **Wikipedia.** Requests that identify the app properly get 200 per minute, unidentified ones only 10 [4]. The `User-Agent` must name the app, its version and a contact. On error 429, wait as long as `Retry-After` says, or at least 5 seconds. Nearby search covers a radius of 10 to 10,000 m and returns up to 500 results [5].

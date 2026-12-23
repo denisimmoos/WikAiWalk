@@ -1,9 +1,14 @@
 package app.wikaiwalk.core.settings
 
+import app.wikaiwalk.core.ranking.Weights
+
 /** What the user can change. Until step 8 stores them, the defaults apply. */
 data class Settings(
     val wikiAddress: String = DEFAULT_WIKI_ADDRESS,
     val language: String = "en",
+    val weights: Weights = Weights(),
+    /** A spot is announced from this score on, 0 to 100. */
+    val minimumScore: Int = 50,
 ) {
     companion object {
         /** `{language}` is replaced by the language code. */

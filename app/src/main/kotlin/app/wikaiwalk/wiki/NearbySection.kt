@@ -6,12 +6,11 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.wikaiwalk.R
-import app.wikaiwalk.core.location.Position
+import app.wikaiwalk.core.ranking.Spot
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.NearbyState
 import app.wikaiwalk.core.wiki.WikiProblem
@@ -20,7 +19,7 @@ import app.wikaiwalk.ui.Message
 import kotlin.math.roundToInt
 
 @Composable
-fun NearbySection(state: NearbyState, position: Position, onOpenArticle: (Article) -> Unit) {
+fun NearbySection(state: NearbyState, spots: List<Spot>, onOpenArticle: (Article) -> Unit) {
     Column {
         Text(stringResource(R.string.nearby_title), style = MaterialTheme.typography.titleMedium)
         state.problem?.let {
@@ -36,15 +35,11 @@ fun NearbySection(state: NearbyState, position: Position, onOpenArticle: (Articl
             )
         }
         if (state.searching) Text(stringResource(R.string.nearby_searching))
-        val articles = state.articles
         when {
-            articles == null -> Unit
-            articles.isEmpty() -> Text(stringResource(R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
+            state.articles == null -> Unit
+            spots.isEmpty() -> Text(stringResource(R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
             else -> {
-                val sorted = remember(articles, position) {
-                    articles.map { it to it.distanceFrom(position.latitude, position.longitude) }.sortedBy { it.second }
-                }
-                for ((article, meters) in sorted) ArticleItem(article, meters, onOpenArticle)
+                for (spot in spots) SpotItem(spot, onOpenArticle)
                 Text(stringResource(R.string.nearby_source), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -52,14 +47,32 @@ fun NearbySection(state: NearbyState, position: Position, onOpenArticle: (Articl
 }
 
 @Composable
-private fun ArticleItem(article: Article, meters: Double, onOpenArticle: (Article) -> Unit) {
-    val distance = stringResource(R.string.nearby_distance, meters.roundToInt())
+private fun SpotItem(spot: Spot, onOpenArticle: (Article) -> Unit) {
+    val article = spot.article
+    val distance = stringResource(R.string.nearby_distance, spot.distanceMeters.roundToInt())
     val visits = article.visits?.let { pluralStringResource(R.plurals.nearby_visits, it.toInt(), it) }
         ?: stringResource(R.string.nearby_visits_unknown)
     ListItem(
-        supportingContent = { Text(stringResource(R.string.nearby_details, distance, visits)) },
+        overlineContent = { Text(pluralStringResource(R.plurals.nearby_score, spot.score.total, spot.score.total)) },
+        supportingContent = {
+            Column {
+                Text(stringResource(R.string.nearby_details, distance, visits))
+                Text(
+                    stringResource(
+                        R.string.nearby_score_parts,
+                        percent(spot.score.visits),
+                        percent(spot.score.closeness),
+                        percent(spot.score.detail),
+                    ),
+                )
+            }
+        },
         modifier = Modifier.clickable(onClickLabel = stringResource(R.string.nearby_open)) { onOpenArticle(article) },
     ) {
         Text(article.title)
     }
 }
+
+@Composable
+private fun percent(part: Double?): String =
+    part?.let { stringResource(R.string.percent, (it * 100).roundToInt()) } ?: stringResource(R.string.unknown)
