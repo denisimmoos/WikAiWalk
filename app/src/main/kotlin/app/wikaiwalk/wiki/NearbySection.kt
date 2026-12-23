@@ -8,21 +8,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.wikaiwalk.R
-import app.wikaiwalk.core.ranking.Spot
+import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.NearbyState
 import app.wikaiwalk.core.wiki.WikiProblem
 import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.ui.Message
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
-fun NearbySection(state: NearbyState, spots: List<Spot>, onOpenArticle: (Article) -> Unit, onListen: (Article) -> Unit) {
+fun NearbySection(state: NearbyState, places: List<Place>, onOpenArticle: (Article) -> Unit, onListen: (Article) -> Unit) {
     Column {
         Text(stringResource(R.string.nearby_title), style = MaterialTheme.typography.titleMedium)
         state.problem?.let {
@@ -40,9 +41,9 @@ fun NearbySection(state: NearbyState, spots: List<Spot>, onOpenArticle: (Article
         if (state.searching) Text(stringResource(R.string.nearby_searching))
         when {
             state.articles == null -> Unit
-            spots.isEmpty() -> Text(stringResource(R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
+            places.isEmpty() -> Text(stringResource(R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
             else -> {
-                for (spot in spots) SpotItem(spot, onOpenArticle, onListen)
+                for (place in places) PlaceItem(place, onOpenArticle, onListen)
                 Text(stringResource(R.string.nearby_source), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -50,38 +51,29 @@ fun NearbySection(state: NearbyState, spots: List<Spot>, onOpenArticle: (Article
 }
 
 @Composable
-private fun SpotItem(spot: Spot, onOpenArticle: (Article) -> Unit, onListen: (Article) -> Unit) {
-    val article = spot.article
-    val distance = stringResource(R.string.nearby_distance, spot.distanceMeters.roundToInt())
-    val visits = article.visits?.let { pluralStringResource(R.plurals.nearby_visits, it.toInt(), it) }
-        ?: stringResource(R.string.nearby_visits_unknown)
+private fun PlaceItem(place: Place, onOpenArticle: (Article) -> Unit, onListen: (Article) -> Unit) {
+    val article = place.article
+    val distance = stringResource(R.string.nearby_distance, place.distanceMeters.roundToInt())
+    val locale = LocalConfiguration.current.locales[0]
     ListItem(
-        overlineContent = { Text(pluralStringResource(R.plurals.nearby_score, spot.score.total, spot.score.total)) },
         supportingContent = {
-            Column {
-                Text(stringResource(R.string.nearby_details, distance, visits))
-                Text(
-                    stringResource(
-                        R.string.nearby_score_parts,
-                        percent(spot.score.visits),
-                        percent(spot.score.closeness),
-                        percent(spot.score.detail),
-                    ),
-                )
-            }
+            Text(
+                if (article.language == locale.language) {
+                    distance
+                } else {
+                    val language = Locale.forLanguageTag(article.language).displayLanguage
+                    stringResource(R.string.nearby_in_language, distance, language)
+                },
+            )
         },
-        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.nearby_open)) { onOpenArticle(article) },
+        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.listen)) { onListen(article) },
         trailingContent = {
-            val description = stringResource(R.string.listen_to, article.title)
-            TextButton(onClick = { onListen(article) }, Modifier.semantics { contentDescription = description }) {
-                Text(stringResource(R.string.listen))
+            val description = stringResource(R.string.read_about, article.title)
+            TextButton(onClick = { onOpenArticle(article) }, Modifier.semantics { contentDescription = description }) {
+                Text(stringResource(R.string.read))
             }
         },
     ) {
         Text(article.title)
     }
 }
-
-@Composable
-private fun percent(part: Double?): String =
-    part?.let { stringResource(R.string.percent, (it * 100).roundToInt()) } ?: stringResource(R.string.unknown)

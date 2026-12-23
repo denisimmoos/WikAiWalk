@@ -24,8 +24,9 @@ class WikipediaClientTest {
         assertTrue(answer.complete)
         assertEquals(21, answer.articles.size)
         val kursaal = answer.articles.single { it.title == "Kursaal Congress Centre and Auditorium" }
-        assertEquals(311, kursaal.visits)
-        assertEquals(7069, kursaal.lengthBytes)
+        assertEquals("Q", kursaal.wikidataId?.take(1))
+        assertFalse(kursaal.isBroad)
+        assertTrue(answer.articles.single { it.title == "San Sebastián" }.isBroad)
         assertEquals("landmark", kursaal.placeType)
         assertEquals("https://en.wikipedia.org/wiki/Kursaal_Congress_Centre_and_Auditorium", kursaal.url)
         assertEquals(647.0, kursaal.distanceFrom(43.3209, -1.9845), 5.0)
@@ -54,17 +55,18 @@ class WikipediaClientTest {
     }
 
     @Test
-    fun `visits that come in a second portion are added, and missing ones stay unknown`() = runTest {
-        fun page(id: Int, visits: String) =
-            """{"pageid":$id,"title":"T$id","length":10,"lastrevid":5,"fullurl":"https://x/$id",
-               "coordinates":[{"lat":1.0,"lon":2.0}]$visits}"""
-        val first = """{"continue":{"pvipcontinue":"T2","continue":"||info"},"query":{"pages":[
-            ${page(1, ""","pageviews":{"2026-12-01":3,"2026-12-02":null}""")},${page(2, "")},${page(3, "")}]}}"""
-        val second = """{"query":{"pages":[{"pageid":2,"title":"T2","pageviews":{"2026-12-01":7}}]}}"""
+    fun `details that come in a second portion are added`() = runTest {
+        fun page(id: Int, details: String) =
+            """{"pageid":$id,"title":"T$id","lastrevid":5,"fullurl":"https://x/$id",
+               "coordinates":[{"lat":1.0,"lon":2.0}]$details}"""
+        val first = """{"continue":{"picontinue":"2","continue":"||info"},"query":{"pages":[
+            ${page(1, ""","pageprops":{"wikibase_item":"Q1"}""")},${page(2, "")},${page(3, "")}]}}"""
+        val second = """{"query":{"pages":[{"pageid":2,"title":"T2","description":"Village in France","pageprops":{"wikibase_item":"Q2"}}]}}"""
         val http = FakeHttpClient(HttpAnswer(200, first), HttpAnswer(200, second))
-        val answer = http.nearby()
-        assertEquals(listOf(3L, 7L, null), answer.articles.map { it.visits })
-        assertTrue("pvipcontinue=T2" in http.requests[1])
+        val articles = http.nearby().articles
+        assertEquals(listOf("Q1", "Q2", null), articles.map { it.wikidataId })
+        assertEquals(listOf(false, true, false), articles.map { it.isBroad })
+        assertTrue("picontinue=2" in http.requests[1])
     }
 
     @Test

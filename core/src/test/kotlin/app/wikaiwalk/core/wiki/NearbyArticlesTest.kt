@@ -21,10 +21,11 @@ import kotlin.test.assertNull
 class NearbyArticlesTest {
     private val http = FakeHttpClient()
     private val store = MemoryTextStore()
+    private val country = FakeCountrySource()
     private var settings = Settings()
 
     private fun TestScope.nearby() =
-        NearbyArticles(WikipediaClient(http), store, Clock { currentTime }, WallClock { 1_000_000 + currentTime }) { settings }
+        NearbyArticles(WikipediaClient(http), store, Clock { currentTime }, WallClock { 1_000_000 + currentTime }, country) { settings }
 
     /** Standing [north] metres north of the centre of San Sebastian. */
     private suspend fun NearbyArticles.at(north: Double): NearbyState =
@@ -106,5 +107,80 @@ class NearbyArticlesTest {
         store.texts["nearby.json"] = "[{\"address\":"
         http.add(city())
         assertEquals(21, nearby().at(0.0).articles?.size)
+    }
+
+    /** Made-up places. "Q1 Bridge" is the place Q1 with the title Bridge. */
+    private fun places(vararg names: String) = HttpAnswer(
+        200,
+        names.withIndex().joinToString(",", """{"query":{"pages":[""", "]}}") { (index, name) ->
+            val (id, title) = name.split(" ", limit = 2)
+            """{"pageid":${index + 1},"title":"$title","lastrevid":1,"fullurl":"https://x/$index",
+               "coordinates":[{"lat":43.32,"lon":-1.98}],"pageprops":{"wikibase_item":"$id"}}"""
+        },
+    )
+
+    private fun NearbyState.titles() = articles?.map { "${it.language} ${it.title}" }
+    private fun asked() = http.requests.map { it.substringAfter("//").substringBefore('.') }
+
+    @Test
+    fun `the language of the country is searched too, and a place in both appears once`() = runTest {
+        country.code = "DE"
+        http.add(places("Q1 Bridge", "Q2 Town"))
+        http.add(places("Q1 Brücke", "Q3 Brunnen"))
+        val nearby = nearby()
+        assertEquals(listOf("en Bridge", "en Town", "de Brunnen"), nearby.at(0.0).titles())
+        nearby.at(100.0)
+        assertEquals(listOf("en", "de"), asked())
+    }
+
+    @Test
+    fun `with several languages in a country the one that knows most is kept for the region`() = runTest {
+        country.code = "CH"
+        http.add(places("Q1 Bridge"))
+        http.add(places("Q2 Turm"))
+        http.add(places("Q1 Pont", "Q3 Tour", "Q4 Fontaine"))
+        http.add(places())
+        val nearby = nearby()
+        assertEquals(listOf("en Bridge", "fr Tour", "fr Fontaine"), nearby.at(0.0).titles())
+        repeat(2) { http.add(places("Q5 X")) }
+        nearby.at(400.0)
+        assertEquals(listOf("en", "de", "fr", "it", "en", "fr"), asked())
+        // Another region is compared again.
+        repeat(4) { http.add(places("Q5 X")) }
+        nearby.at(30_000.0)
+        assertEquals(listOf("en", "de", "fr", "it"), asked().takeLast(4))
+    }
+
+    @Test
+    fun `the own language is not asked twice in its own country`() = runTest {
+        country.code = "DE"
+        settings = Settings(language = "de")
+        http.add(places("Q1 Brücke"))
+        nearby().at(0.0)
+        assertEquals(listOf("de"), asked())
+    }
+
+    @Test
+    fun `when only the second language fails, the places of the first are shown and the rest comes later`() = runTest {
+        country.code = "DE"
+        http.add(places("Q1 Bridge"))
+        repeat(3) { http.add(null) }
+        val nearby = nearby()
+        val half = nearby.at(0.0)
+        assertEquals(listOf("en Bridge"), half.titles())
+        assertEquals(WikiProblem.NoConnection, half.problem)
+        advanceTimeBy(10_001)
+        http.add(places("Q1 Bridge"))
+        http.add(places("Q3 Brunnen"))
+        val whole = nearby.at(0.0)
+        assertEquals(listOf("en Bridge", "de Brunnen"), whole.titles())
+        assertNull(whole.problem)
+    }
+
+    @Test
+    fun `every country code is known by its two letters`() {
+        assertEquals(listOf("de", "fr", "it"), languagesOf("ch"))
+        assertEquals(emptyList(), languagesOf(null))
+        assertEquals(emptyList(), languagesOf("US"))
     }
 }

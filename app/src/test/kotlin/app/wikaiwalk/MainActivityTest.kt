@@ -6,20 +6,18 @@ import android.content.Context
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import app.wikaiwalk.core.tour.TourMemory
-import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.wiki.FakeHttpClient
-import app.wikaiwalk.tour.TourService
 import app.wikaiwalk.voice.SilentVoice
+import app.wikaiwalk.voice.StoryService
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -66,7 +64,7 @@ class MainActivityTest {
     private fun waitFor(text: String) {
         screen.waitUntil(15_000) {
             shadowOf(app.mainLooper).idle()
-            screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+            screen.onAllNodes(hasText(text, substring = text.startsWith("in "))).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -91,22 +89,34 @@ class MainActivityTest {
     }
 
     @Test
-    fun `places around the position are listed, the best first`() {
+    fun `places around the position are listed, the nearest first and the town last`() {
         app.http.add(FakeHttpClient.saved("san-sebastian-en"))
         switchLocation(on = true)
         open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         waitFor("Looking for your position…")
         simulatePosition()
         waitFor("Beach of La Concha")
-        val places = listOf("San Sebastián", "San Sebastián Cathedral", "María Cristina Bridge")
+        val places = listOf("San Sebastián Cathedral", "María Cristina Bridge", "Beach of La Concha", "San Sebastián")
             .map { screen.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
         assertEquals(places.sorted(), places)
-        waitFor("77 m, 325 visits in 30 days")
-        waitFor("Visits 50%, closeness 92%, detail 79%")
+        waitFor("77 m")
+        screen.onAllNodes(hasText("Start tour")).assertCountEquals(0)
     }
 
     @Test
-    fun `a tap on Listen reads the article aloud`() {
+    fun `places in the language of the country name it`() {
+        app.country.code = "AT"
+        app.http.add(FakeHttpClient.saved("ocean-en"))
+        app.http.add(FakeHttpClient.saved("hallstatt-de"))
+        switchLocation(on = true)
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitFor("Looking for your position…")
+        simulatePosition()
+        waitFor("in German")
+    }
+
+    @Test
+    fun `a tap on a place reads its article aloud`() {
         app.voice.millisPerPart = SilentVoice.LONG
         app.http.add(FakeHttpClient.saved("giverny-en"))
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
@@ -115,42 +125,12 @@ class MainActivityTest {
         waitFor("Looking for your position…")
         simulatePosition()
         waitFor("Giverny")
-        screen.onNodeWithContentDescription("Listen to Giverny").performScrollTo().performClick()
+        screen.onNodeWithText("Giverny").performScrollTo().performClick()
         waitFor("Now playing: Giverny")
-        assertEquals(TourService::class.java.name, shadowOf(app).nextStartedService.component?.className)
+        assertEquals(StoryService::class.java.name, shadowOf(app).nextStartedService.component?.className)
         screen.onNodeWithText("Pause").performScrollTo().performClick()
         waitFor("Paused: Giverny")
-        app.tour.stop()
-    }
-
-    @Test
-    fun `an interrupted tour is offered again`() {
-        TourMemory(app.store, app.wallClock).save(setOf("en:1"))
-        switchLocation(on = true)
-        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
-        waitFor("Your tour was cut off")
-        screen.onNodeWithText("Go on with the tour").performScrollTo().performClick()
-        waitFor("Your tour")
-        assertEquals(setOf("en:1"), app.tour.state.value.heard)
-        app.tour.stop()
-    }
-
-    @Test
-    fun `a tour announces a spot by itself`() {
-        app.voice.millisPerPart = SilentVoice.LONG
-        app.http.add(FakeHttpClient.saved("san-sebastian-en"))
-        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
-        switchLocation(on = true)
-        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
-        waitFor("Start tour")
-        screen.onNodeWithText("Start tour").performScrollTo().performClick()
-        waitFor("Waiting for an exact position…")
-        simulatePosition()
-        waitFor("Now playing: San Sebastián Cathedral")
-        waitFor("Telling a story.")
-        screen.onNodeWithText("Stop tour").performScrollTo().performClick()
-        waitFor("Start tour")
-        assertEquals(StoryState.Idle, app.storyTeller.state.value)
+        app.storyTeller.stop()
     }
 
     @Test

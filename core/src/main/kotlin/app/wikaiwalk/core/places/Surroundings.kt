@@ -1,4 +1,4 @@
-package app.wikaiwalk.core.tour
+package app.wikaiwalk.core.places
 
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.location.LocationSource
@@ -21,9 +21,8 @@ import kotlin.coroutines.EmptyCoroutineContext
 data class Surrounding(val location: LocationStatus, val nearby: NearbyState)
 
 /**
- * Position and articles, shared by the screen and the tour. GPS runs as long as one of them
- * needs it, plus 5 seconds so that turning the phone restarts nothing. Answers are read and
- * saved in [background].
+ * Position and articles. GPS runs as long as the screen needs it, plus 5 seconds so that turning
+ * the phone restarts nothing. Answers are read and saved in [background].
  */
 class Surroundings(
     source: LocationSource,

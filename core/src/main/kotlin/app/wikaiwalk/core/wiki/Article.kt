@@ -10,14 +10,15 @@ data class Article(
     val title: String,
     val latitude: Double,
     val longitude: Double,
-    /** Visits in the last 30 days. Null means unknown, which is not the same as none. */
-    val visits: Long?,
-    val lengthBytes: Int,
     val url: String,
     val revision: Long,
     val imageUrl: String? = null,
     /** What Wikipedia says the coordinates belong to, for example `landmark`, `city` or `event`. */
     val placeType: String? = null,
+    /** The place in Wikidata. It is the same in every language. */
+    val wikidataId: String? = null,
+    /** A town, a region or a battle, and nothing one can stand in front of. */
+    val isBroad: Boolean = false,
 ) {
     /** The same number can mean another article in another language. */
     val key: String get() = "$language:$id"

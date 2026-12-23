@@ -5,23 +5,21 @@ import android.os.SystemClock
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.location.LocationSource
+import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.storage.TextStore
-import app.wikaiwalk.core.tour.Surroundings
-import app.wikaiwalk.core.tour.Tour
-import app.wikaiwalk.core.tour.TourMemory
-import app.wikaiwalk.core.tour.WalkLog
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.wiki.ArticleTexts
+import app.wikaiwalk.core.wiki.CountrySource
 import app.wikaiwalk.core.wiki.HttpClient
 import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.location.AndroidLocationSource
-import app.wikaiwalk.log.WalkLogFile
 import app.wikaiwalk.storage.FileTextStore
 import app.wikaiwalk.voice.AndroidVoice
 import app.wikaiwalk.voice.PlayerNarrator
+import app.wikaiwalk.wiki.AndroidCountrySource
 import app.wikaiwalk.wiki.AndroidHttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +36,8 @@ open class WikAiWalkApplication : Application() {
     open val http: HttpClient by lazy { AndroidHttpClient(USER_AGENT) }
     open val store: TextStore by lazy { FileTextStore(filesDir) }
 
+    open val country: CountrySource by lazy { AndroidCountrySource(this) }
+
     open val voice: Voice by lazy { AndroidVoice(this) }
 
     /** Kept in memory until step 8. The language is that of the phone, until profiles bring their own. */
@@ -53,7 +53,7 @@ open class WikAiWalkApplication : Application() {
     private val wikipedia by lazy { WikipediaClient(http) }
 
     private val nearbyArticles by lazy {
-        NearbyArticles(wikipedia, store, clock, wallClock) { settings.value }
+        NearbyArticles(wikipedia, store, clock, wallClock, country) { settings.value }
     }
 
     val narrator: PlayerNarrator by lazy { PlayerNarrator(this, voice, File(cacheDir, "voice"), scope) }
@@ -63,20 +63,6 @@ open class WikAiWalkApplication : Application() {
     }
 
     val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, scope, background) }
-
-    val walkLogFile: WalkLogFile by lazy { WalkLogFile(this) }
-
-    val tour: Tour by lazy { 
-        Tour(
-            surroundings,
-            storyTeller,
-            TourMemory(store, wallClock),
-            WalkLog(walkLogFile, clock, wallClock),
-            clock,
-            { settings.value },
-            scope,
-        )
-    }
 
     companion object {
         /** Wikipedia wants every app to name itself and a contact. */

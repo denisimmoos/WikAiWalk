@@ -19,7 +19,7 @@ enum class WikiProblem { NoConnection, TooManyRequests, BadAnswer }
 class WikiException(val problem: WikiProblem, val waitMillis: Long = 0, cause: Throwable? = null) :
     Exception(problem.name, cause)
 
-/** [complete] is false when Wikipedia stopped answering halfway. Some visits are unknown then. */
+/** [complete] is false when Wikipedia stopped answering halfway. Some details are missing then. */
 data class NearbyAnswer(val articles: List<Article>, val complete: Boolean)
 
 /** Asks Wikipedia, one request at a time, and waits as long as Wikipedia asks for. */
@@ -37,16 +37,16 @@ class WikipediaClient(private val http: HttpClient) {
             "ggscoord" to String.format(Locale.ROOT, "%.4f|%.4f", latitude, longitude),
             "ggsradius" to SEARCH_RADIUS_METERS.toString(),
             "ggslimit" to "50",
-            "prop" to "coordinates|pageviews|pageimages|info",
+            "prop" to "coordinates|description|pageimages|pageprops|info",
             "colimit" to "50",
             "coprop" to "type",
-            "pvipdays" to "30",
             "piprop" to "thumbnail",
             "pilimit" to "50",
             "pithumbsize" to "640",
+            "ppprop" to "wikibase_item",
             "inprop" to "url",
         )
-        // Wikipedia hands out visit counts in portions. Every further answer repeats the pages with more details.
+        // Wikipedia can hand out details in portions. Every further answer repeats the pages with more details.
         val pages = LinkedHashMap<Long, Page>()
         var next = emptyMap<String, String>()
         repeat(MAX_PORTIONS) {
@@ -140,46 +140,48 @@ class WikipediaClient(private val http: HttpClient) {
     private data class Page(
         val pageid: Long = 0,
         val title: String = "",
-        val length: Int = 0,
         val lastrevid: Long = 0,
         val fullurl: String? = null,
         val coordinates: List<Coordinates> = emptyList(),
-        val pageviews: Map<String, Long?> = emptyMap(),
         val thumbnail: Thumbnail? = null,
+        val description: String? = null,
+        val pageprops: Properties? = null,
         val extract: String? = null,
     ) {
         operator fun plus(more: Page) = Page(
             pageid,
             title,
-            maxOf(length, more.length),
             maxOf(lastrevid, more.lastrevid),
             fullurl ?: more.fullurl,
             coordinates.ifEmpty { more.coordinates },
-            pageviews.ifEmpty { more.pageviews },
             thumbnail ?: more.thumbnail,
+            description ?: more.description,
+            pageprops ?: more.pageprops,
         )
 
         fun toArticle(language: String): Article? {
             val place = coordinates.firstOrNull() ?: return null
-            val counted = pageviews.values.filterNotNull()
             return Article(
                 id = pageid,
                 language = language,
                 title = title,
                 latitude = place.lat,
                 longitude = place.lon,
-                visits = if (counted.isEmpty()) null else counted.sum(),
-                lengthBytes = length,
                 url = fullurl ?: return null,
                 revision = lastrevid,
                 imageUrl = thumbnail?.source,
                 placeType = place.type,
+                wikidataId = pageprops?.wikidataId,
+                isBroad = isBroadPlace(language, place.type, description),
             )
         }
     }
 
     @Serializable
     private data class Coordinates(val lat: Double, val lon: Double, val type: String? = null)
+
+    @Serializable
+    private data class Properties(@SerialName("wikibase_item") val wikidataId: String? = null)
 
     @Serializable
     private data class Thumbnail(val source: String)

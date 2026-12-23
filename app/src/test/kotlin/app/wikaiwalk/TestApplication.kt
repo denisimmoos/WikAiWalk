@@ -2,6 +2,7 @@ package app.wikaiwalk
 
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.wiki.FakeCountrySource
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.voice.SilentVoice
 
@@ -10,5 +11,6 @@ class TestApplication : WikAiWalkApplication() {
     override val http = FakeHttpClient()
     override val voice = SilentVoice()
     override val store = MemoryTextStore()
+    override val country = FakeCountrySource()
     override fun startSettings() = Settings()
 }
