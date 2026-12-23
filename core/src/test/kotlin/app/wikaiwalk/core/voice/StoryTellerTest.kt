@@ -2,17 +2,31 @@
 
 package app.wikaiwalk.core.voice
 
+import app.wikaiwalk.core.ai.AiPiece
+import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.AiStories
+import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.ai.FakeStoryModel
+import app.wikaiwalk.core.ai.KeyCipher
+import app.wikaiwalk.core.ai.KeyKeeper
+import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.settings.Settings
+import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.WikipediaClient
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -26,8 +40,20 @@ class StoryTellerTest {
     private val kursaal = Article(1, "en", "Kursaal", 0.0, 0.0, "https://x/1", 1)
     private val other = Article(2, "en", "Other", 0.0, 0.0, "https://x/2", 1)
 
-    private fun TestScope.teller() =
-        StoryTeller(ArticleTexts(WikipediaClient(http), MemoryTextStore()) { Settings() }, narrator, backgroundScope)
+    private val model = FakeStoryModel()
+    private val store = MemoryTextStore()
+    private val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
+    private val settings = SettingsKeeper(store) { "en" }
+
+    private fun TestScope.teller() = StoryTeller(
+        ArticleTexts(WikipediaClient(http), store) { Settings() },
+        AiStories(model, keys, store, settings),
+        narrator,
+        { currentTime },
+        backgroundScope,
+    )
+
+    private fun addKey() = keys.save(AiService.Claude, null, ApiKey.of("not-a-real-key-1234")!!)
 
     @Test
     fun `tells the whole article`() = runTest {
@@ -37,7 +63,7 @@ class StoryTellerTest {
         assertEquals(StoryState.Preparing(kursaal), teller.state.value)
         runCurrent()
         assertEquals(StoryState.Speaking(kursaal), teller.state.value)
-        assertTrue(narrator.played.single().parts.sumOf(String::length) > 3000)
+        assertTrue(narrator.played.single().parts.toList().sumOf(String::length) > 3000)
         narrator.finish()
         runCurrent()
         assertEquals(StoryState.Finished(kursaal), teller.state.value)
@@ -95,5 +121,106 @@ class StoryTellerTest {
         teller.tell(other)
         advanceTimeBy(10_000)
         assertEquals(listOf(other), narrator.played.map { it.article })
+    }
+
+    @Test
+    fun `the AI's story is spoken in the profile's language while it is still being written`() = runTest {
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        addKey()
+        settings.change { choose(3) }
+        model.answer {
+            delay(2000)
+            emit(AiPiece.Text("Schaut mal! Zwei gro"))
+            delay(1000)
+            emit(AiPiece.Text("ße Würfel.\n\nUnd das Meer."))
+            emit(AiPiece.Done(Usage(5000, 700)))
+        }
+        val teller = teller()
+        teller.tell(kursaal)
+        advanceTimeBy(2001)
+        assertEquals(StoryState.Speaking(kursaal), teller.state.value)
+        assertEquals("de", narrator.played.single().language)
+        advanceTimeBy(1000)
+        assertEquals(listOf("Schaut mal!", "Zwei große Würfel.", "Und das Meer."), narrator.played.single().parts.toList())
+        assertEquals(AiState(isRetold = true, firstWordsMillis = 2000, usage = Usage(5000, 700)), teller.ai.value)
+    }
+
+    @Test
+    fun `every problem before the first word leads to the plain article, and is told once`() = runTest {
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        val teller = teller()
+        teller.tell(kursaal)
+        runCurrent()
+        assertEquals(AiProblem.NoKey, teller.ai.value.problem)
+        teller.tell(kursaal)
+        runCurrent()
+        assertEquals(AiState(firstWordsMillis = 0), teller.ai.value)
+        addKey()
+        for (problem in AiProblem.entries - setOf(AiProblem.NoKey, AiProblem.KeyLost)) {
+            val tries = if (problem in setOf(AiProblem.NoConnection, AiProblem.ServiceDown)) 2 else 1
+            repeat(tries) { model.fail(problem) }
+            teller.tell(kursaal)
+            runCurrent()
+            assertEquals(problem, teller.ai.value.problem)
+            assertEquals(StoryState.Speaking(kursaal), teller.state.value)
+            assertTrue(narrator.played.last().parts.toList().first().startsWith("The Kursaal"))
+        }
+    }
+
+    @Test
+    fun `a story that breaks off ends with a whole sentence and a message`() = runTest {
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        addKey()
+        model.fail(AiProblem.NoConnection, "First sentence. Second sentence. Third with", "out an")
+        val teller = teller()
+        teller.tell(kursaal)
+        runCurrent()
+        assertEquals(listOf("First sentence. Second sentence."), narrator.played.single().parts.toList())
+        narrator.finish()
+        runCurrent()
+        assertEquals(StoryState.Finished(kursaal), teller.state.value)
+        assertEquals(AiProblem.NoConnection, teller.ai.value.problem)
+    }
+
+    @Test
+    fun `without a voice the whole story appears on the screen`() = runTest {
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        addKey()
+        settings.change { choose(3) }
+        model.answer {
+            emit(AiPiece.Text("Eins ist hier. Zwei"))
+            delay(1000)
+            emit(AiPiece.Text(" kommt noch."))
+            emit(AiPiece.Done(Usage(1, 1)))
+        }
+        val teller = teller()
+        teller.tell(kursaal)
+        runCurrent()
+        narrator.fail(VoiceResult.NoVoice)
+        advanceTimeBy(2000)
+        val failed = assertIs<StoryState.Failed>(teller.state.value)
+        assertEquals("de", failed.language)
+        assertEquals(listOf("Eins ist hier.", "Zwei kommt noch."), failed.text)
+    }
+
+    @Test
+    fun `stop ends the request`() = runTest {
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        addKey()
+        var hasEnded = false
+        model.answer {
+            try {
+                delay(10_000)
+            } finally {
+                hasEnded = true
+            }
+        }
+        val teller = teller()
+        teller.tell(kursaal)
+        runCurrent()
+        teller.stop()
+        runCurrent()
+        assertTrue(hasEnded)
+        assertEquals(StoryState.Idle, teller.state.value)
     }
 }

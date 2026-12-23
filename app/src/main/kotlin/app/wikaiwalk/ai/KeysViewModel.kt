@@ -8,10 +8,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.wikaiwalk.WikAiWalkApplication
+import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyKeeper
-import app.wikaiwalk.core.ai.KeyResult
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.ai.KeyTest
 import kotlinx.coroutines.Job
@@ -29,7 +29,8 @@ sealed interface KeyNotice {
 
     data object NotSaved : KeyNotice
 
-    data class Tested(val result: KeyResult) : KeyNotice
+    /** No problem means that the key works. */
+    data class Tested(val problem: AiProblem?) : KeyNotice
 }
 
 data class KeysState(

@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.ai.KeySetting
 import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.core.AppVersion
+import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.settings.Page
@@ -100,14 +101,21 @@ class MainActivity : ComponentActivity() {
             )
             val story by model.story.collectAsStateWithLifecycle()
             val speed by model.speed.collectAsStateWithLifecycle()
+            val ai by model.ai.collectAsStateWithLifecycle()
+            val savedKeys by keys.state.collectAsStateWithLifecycle()
             StorySection(
                 state = story,
+                ai = ai,
                 speed = speed,
                 onPause = model.teller::pause,
                 onResume = model.teller::resume,
                 onRepeat = model.teller::repeat,
                 onStop = model.teller::stop,
                 onSpeed = model::onSpeed,
+                onOpenKey = {
+                    // The key that was used is the profile's own one, if it has one.
+                    if (savedKeys.status(user.chosen.id) == KeyStatus.None) options.page = Page.Settings else options.edit(user.chosen)
+                },
                 onInstallVoice = { open(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) },
             )
             if (state.location is LocationStatus.Found) {

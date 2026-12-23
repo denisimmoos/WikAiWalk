@@ -14,6 +14,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Before
@@ -40,7 +43,7 @@ class PlayerNarratorTest {
     private val narrator by lazy { PlayerNarrator(app, voice, folder.root, scope) }
 
     private fun story(parts: Int, id: Long = 1) =
-        Story(Article(id, "en", "Kursaal", 0.0, 0.0, "https://x", 1), List(parts) { "Part $it." })
+        Story(Article(id, "en", "Kursaal", 0.0, 0.0, "https://x", 1), "en", List(parts) { "Part $it." }.asFlow())
 
     private val news = mutableListOf<NarratorState>()
 
@@ -79,6 +82,26 @@ class PlayerNarratorTest {
         waitFor<NarratorState.Finished>()
         assertEquals(6, voice.spoken.size)
         assertEquals(5, narrator.player.currentMediaItemIndex)
+    }
+
+    @Test
+    fun `waits for parts that are still being written`() {
+        val slow = flow {
+            repeat(3) {
+                emit("Part $it.")
+                delay(3000)
+            }
+        }
+        narrator.play(Story(Article(1, "de", "Kursaal", 0.0, 0.0, "https://x", 1), "en", slow))
+        waitFor<NarratorState.Speaking>()
+        waitFor<NarratorState.Finished>()
+        assertEquals(3, voice.spoken.size)
+    }
+
+    @Test
+    fun `a story without words fails`() {
+        narrator.play(story(0))
+        waitFor<NarratorState.Failed>()
     }
 
     @Test
@@ -136,7 +159,7 @@ class PlayerNarratorTest {
         voice.result = { if (it == 0) VoiceResult.NoVoice else VoiceResult.Done }
         narrator.play(story(3))
         waitFor<NarratorState.Failed>()
-        assertEquals(NarratorState.Failed(story(3), VoiceResult.NoVoice), narrator.state.value)
+        assertEquals(VoiceResult.NoVoice, assertIs<NarratorState.Failed>(narrator.state.value).reason)
         narrator.play(story(1, id = 2))
         waitFor<NarratorState.Finished>()
     }

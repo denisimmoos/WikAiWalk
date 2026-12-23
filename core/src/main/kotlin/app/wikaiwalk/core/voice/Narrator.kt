@@ -1,10 +1,14 @@
 package app.wikaiwalk.core.voice
 
 import app.wikaiwalk.core.wiki.Article
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
-/** What is read aloud. [parts] are spoken one after the other. */
-data class Story(val article: Article, val parts: List<String>)
+/**
+ * What is read aloud, in [language]. The [parts] are spoken one after the other. They may still
+ * be coming while the first ones are spoken, and can be collected only once.
+ */
+class Story(val article: Article, val language: String, val parts: Flow<String>)
 
 sealed interface NarratorState {
     data object Idle : NarratorState

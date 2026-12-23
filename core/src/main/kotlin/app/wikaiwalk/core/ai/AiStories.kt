@@ -1,0 +1,131 @@
+package app.wikaiwalk.core.ai
+
+import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.wiki.Article
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.timeout
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.seconds
+
+sealed interface StoryPiece {
+    /** Always first. [isSaved] means that nothing has to be paid. */
+    data class Start(val language: String, val isSaved: Boolean) : StoryPiece
+
+    data class Text(val text: String) : StoryPiece
+
+    /** The story is complete. */
+    data class End(val usage: Usage) : StoryPiece
+}
+
+/** Lets the AI retell articles for the chosen profile, and keeps the stories so that none is paid for twice. */
+class AiStories(
+    private val model: StoryModel,
+    private val keys: KeyKeeper,
+    private val store: TextStore,
+    private val settings: SettingsKeeper,
+) {
+    /**
+     * Ends with an [AiException] when the AI can't help, also in the middle. [paragraphs] is only
+     * called when the story isn't saved yet. Its own exceptions pass through.
+     */
+    fun tell(article: Article, paragraphs: suspend () -> List<String>): Flow<StoryPiece> = flow {
+        val profile = settings.user.value.chosen
+        val language = settings.effective.value.language
+        val question = Question(
+            article.key, article.revision, profile.words.trim(), language, StoryPrompt.VERSION, model.name,
+        )
+        load().firstOrNull { it.question == question }?.let {
+            emit(StoryPiece.Start(language, isSaved = true))
+            emit(StoryPiece.Text(it.text))
+            emit(StoryPiece.End(Usage(it.tokensIn, it.tokensOut)))
+            return@flow
+        }
+
+        val key = key(profile.id)
+        val prompt = StoryPrompt.of(article, paragraphs(), profile, language)
+        val text = StringBuilder()
+        emit(StoryPiece.Start(language, isSaved = false))
+        write(prompt, key).collect { piece ->
+            when (piece) {
+                is AiPiece.Text -> {
+                    text.append(piece.text)
+                    emit(StoryPiece.Text(piece.text))
+                }
+                is AiPiece.Done -> {
+                    if (text.isBlank()) throw AiException(AiProblem.NoAnswer)
+                    save(Saved(question, text.toString(), piece.usage.tokensIn, piece.usage.tokensOut))
+                    emit(StoryPiece.End(piece.usage))
+                }
+            }
+        }
+    }
+
+    private fun key(profile: Long): ApiKey {
+        val owner = listOf(profile, null).firstOrNull { keys.has(model.service, it) }
+        if (owner == null && !keys.has(model.service, null)) throw AiException(AiProblem.NoKey)
+        return keys.key(model.service, owner) ?: throw AiException(AiProblem.KeyLost)
+    }
+
+    /** One more try after a hiccup, but only as long as nothing has been told. */
+    private fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece> = flow {
+        var hasStarted = false
+        suspend fun attempt() = answer(prompt, key).collect {
+            hasStarted = true
+            emit(it)
+        }
+        val failure = try {
+            return@flow attempt()
+        } catch (e: AiException) {
+            e
+        }
+        if (hasStarted || failure.problem !in WORTH_ANOTHER_TRY) throw failure
+        attempt()
+    }
+
+    /** A failure travels as a value through [timeout], which would otherwise lose the words right before it. */
+    @OptIn(FlowPreview::class)
+    private fun answer(prompt: Prompt, key: ApiKey): Flow<AiPiece> = model.write(prompt, key)
+        .map { Result.success(it) }
+        .catch { emit(Result.failure(it)) }
+        .timeout(LONGEST_WAIT)
+        .catch { throw if (it is TimeoutCancellationException) AiException(AiProblem.TooSlow, it) else it }
+        .map { it.getOrThrow() }
+
+    private fun save(story: Saved) {
+        store.write(FILE, Json.encodeToString((listOf(story) + load()).take(MAX_SAVED)))
+    }
+
+    private fun load(): List<Saved> = try {
+        store.read(FILE)?.let { Json.decodeFromString<List<Saved>>(it) }.orEmpty()
+    } catch (_: IllegalArgumentException) {
+        emptyList() // A broken file only costs new stories.
+    }
+
+    /** Everything that changes the story. */
+    @Serializable
+    private data class Question(
+        val article: String,
+        val revision: Long,
+        val words: String,
+        val language: String,
+        val promptVersion: Int,
+        val model: String,
+    )
+
+    @Serializable
+    private data class Saved(val question: Question, val text: String, val tokensIn: Int, val tokensOut: Int)
+
+    companion object {
+        const val FILE = "stories.json"
+        const val MAX_SAVED = 100
+        val LONGEST_WAIT = 20.seconds
+        private val WORTH_ANOTHER_TRY = setOf(AiProblem.NoConnection, AiProblem.ServiceDown)
+    }
+}

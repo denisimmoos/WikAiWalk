@@ -4,7 +4,7 @@
 
 An Android app for walks. It finds Wikipedia articles about the places around you, an AI retells them the way your profile asks for, and a voice reads the ones you tap.
 
-**Status:** first steps. The app lists the Wikipedia places around you, the nearest first, and reads one aloud when you tap it, without AI and without a map yet. We build the functions first and make them stable. The design comes last.
+**Status:** first steps. The app lists the Wikipedia places around you, the nearest first, and reads one aloud when you tap it, retold by Claude for your profile if you add a key, and without a map yet. We build the functions first and make them stable. The design comes last.
 
 | Where | What |
 |---|---|

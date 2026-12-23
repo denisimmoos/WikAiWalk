@@ -14,6 +14,7 @@ import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.places.nearestFirst
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.Narrator
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
@@ -65,6 +66,7 @@ class MainViewModel(
         .stateIn(viewModelScope, whileShown, MainUiState())
 
     val story: StateFlow<StoryState> = teller.state
+    val ai: StateFlow<AiState> = teller.ai
     val speed: StateFlow<Float> = settings.effective.map { it.speakingSpeed }
         .stateIn(viewModelScope, whileShown, settings.effective.value.speakingSpeed)
 

@@ -46,8 +46,17 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 ## How a story stays alive
 
 - `StoryService` starts with the tap and runs until the story ends. Android 17 silences background sound without such a service, and gives no error.
-- While a story is prepared, a wake lock of at most 60 s keeps the phone awake. The player has its own while it plays.
+- While a story is prepared, a wake lock of at most 60 s keeps the phone awake, also while the AI writes the rest. The player has its own while it plays.
 - The app never speaks unasked. GPS runs only while the app is on the screen.
+
+## How the AI tells a story
+
+- `AiStories` asks after the tap. The prompt holds the general rules, the profile's words, the language and the article, marked as material. Only the first 40,000 characters of a very long article are sent, to limit the cost.
+- The voice starts with the first complete sentence, while Claude still writes the rest.
+- Finished stories are saved with the article's revision, the profile's words, the language, the prompt version and the model. The same story is never paid for twice.
+- The model is `claude-opus-5-6` with low effort, because a retelling needs little thought and the user is waiting. Anthropic keeps the requests to this model for 30 days.
+- Claude is called over plain HTTP. The official Java library is 58 MB, more than three times the whole app.
+- Estimated cost, not measured yet: at $4 per million tokens in and $20 out, an article of 5,000 tokens and an answer of 1,000 tokens cost about 4 US cents. The app shows the real numbers below a story while we test.
 
 ## Limits of the outside services
 
@@ -64,7 +73,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 | Failure | What the user gets |
 |---|---|
 | The phone lost the key for decrypting | The settings ask for the AI key again. The rest goes on. |
-| No AI key, wrong key, limit reached | One warning, then the plain article, or silence if chosen |
+| No AI key, wrong key, limit reached | One warning, then the plain article. Silence as a choice comes with step 11. |
+| The AI breaks off after the first words | The whole sentences are spoken, and a message says that the story ends early. It is not saved. |
 | AI too slow (over 20 s) or no internet | The plain article if it is saved, otherwise a message |
 | Wikipedia not reachable | The list shows saved places, and the app tries again with growing pauses |
 | Error 429 | Wait as asked. No request in between. |
