@@ -65,6 +65,25 @@ class WikipediaClient(private val http: HttpClient) {
         return NearbyAnswer(pages.values.mapNotNull { it.toArticle(language) }, complete = false)
     }
 
+    /** The whole article as plain text, with headings like `== History ==`. */
+    @Throws(WikiException::class)
+    suspend fun text(settings: Settings, language: String, articleId: Long): String {
+        val answer = request(
+            settings,
+            language,
+            mapOf(
+                "action" to "query",
+                "format" to "json",
+                "formatversion" to "2",
+                "pageids" to articleId.toString(),
+                "prop" to "extracts",
+                "explaintext" to "1",
+            ),
+        )
+        return answer.query?.pages?.firstOrNull()?.extract?.takeIf { it.isNotBlank() }
+            ?: throw WikiException(WikiProblem.BadAnswer)
+    }
+
     private suspend fun request(settings: Settings, language: String, parameters: Map<String, String>): Answer {
         val address = settings.wikiAddress.replace("{language}", language)
         val url = address + (if ('?' in address) "&" else "?") +
@@ -127,6 +146,7 @@ class WikipediaClient(private val http: HttpClient) {
         val coordinates: List<Coordinates> = emptyList(),
         val pageviews: Map<String, Long?> = emptyMap(),
         val thumbnail: Thumbnail? = null,
+        val extract: String? = null,
     ) {
         operator fun plus(more: Page) = Page(
             pageid,

@@ -9,6 +9,7 @@ data class Settings(
     val weights: Weights = Weights(),
     /** A spot is announced from this score on, 0 to 100. */
     val minimumScore: Int = 50,
+    val speakingSpeed: Float = 1f,
 ) {
     companion object {
         /** `{language}` is replaced by the language code. */

@@ -26,6 +26,7 @@ If several qualify, the highest score wins. Drop a prepared story when the user 
 - Record questions only while the app is open. The microphone is not available to a service started in the background.
 - Show a notification with the spot, pause, next and stop during the whole tour.
 - Save the state after every change. After a restart, offer to go on; never start speaking unasked.
+- Android 17 silences sound in the background without any error, unless a foreground service runs that was started while the app was visible ([source](https://developer.android.com/about/versions/17/changes/bg-audio)). So never stop and restart the service during a tour. To look for silenced sound: `adb logcat | grep AudioHardening`.
 - Ask for audio focus before speaking. Pause on calls and when headphones are removed.
 - Release GPS, player and voice when the tour stops. No wake locks beyond what the player needs.
 

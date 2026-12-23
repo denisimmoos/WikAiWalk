@@ -1,0 +1,161 @@
+package app.wikaiwalk.voice
+
+import android.content.Context
+import android.util.Log
+import androidx.core.net.toUri
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import app.wikaiwalk.core.voice.Narrator
+import app.wikaiwalk.core.voice.NarratorState
+import app.wikaiwalk.core.voice.Story
+import app.wikaiwalk.core.voice.Voice
+import app.wikaiwalk.core.voice.VoiceResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * Speaks each part into a file and plays the files one after the other. The player then takes
+ * care of calls, other apps and headphones. Use it on the main thread only.
+ */
+class PlayerNarrator(
+    context: Context,
+    private val voice: Voice,
+    private val folder: File,
+    private val scope: CoroutineScope,
+) : Narrator {
+    val player: ExoPlayer = ExoPlayer.Builder(context)
+        .setAudioAttributes(
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
+            /* handleAudioFocus= */ true,
+        )
+        .setHandleAudioBecomingNoisy(true)
+        .setWakeMode(C.WAKE_MODE_LOCAL)
+        .build()
+
+    private val mutableState = MutableStateFlow<NarratorState>(NarratorState.Idle)
+    override val state: StateFlow<NarratorState> = mutableState
+
+    private val playingPart = MutableStateFlow(0)
+    private var story: Story? = null
+    private var work: Job? = null
+    private var allPartsReady = false
+    private var storyCounter = 0
+
+    init {
+        player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) = update()
+
+            override fun onPlayerError(error: PlaybackException) {
+                Log.w(TAG, "The player failed", error)
+                fail(VoiceResult.Failed)
+            }
+        })
+    }
+
+    override fun play(story: Story) {
+        end()
+        this.story = story
+        allPartsReady = false
+        playingPart.value = 0
+        mutableState.value = NarratorState.Preparing(story)
+        player.playWhenReady = true
+        val storyFolder = File(folder, "story-${storyCounter++}")
+        work = scope.launch {
+            withContext(Dispatchers.IO) {
+                folder.deleteRecursively()
+                storyFolder.mkdirs()
+            }
+            speakAll(story, storyFolder)
+        }
+    }
+
+    private suspend fun speakAll(story: Story, storyFolder: File) {
+        for ((index, part) in story.parts.withIndex()) {
+            // Two parts ahead are enough, and the user may stop at any time.
+            playingPart.first { index <= it + 2 }
+            val file = File(storyFolder, "$index.wav")
+            val result = voice.speakToFile(part, story.article.language, file)
+            if (result != VoiceResult.Done) {
+                Log.w(TAG, "Part $index of ${story.parts.size} can't be spoken: $result")
+                if (index == 0) return fail(result)
+                break // What is there is still played to its end.
+            }
+            append(story, index, file)
+        }
+        allPartsReady = true
+        if (story.parts.isEmpty()) fail(VoiceResult.Failed) else update()
+    }
+
+    private fun append(story: Story, index: Int, file: File) {
+        val metadata = MediaMetadata.Builder().setTitle(story.article.title).setArtist("WikAiWalk").build()
+        player.addMediaItem(
+            MediaItem.Builder().setMediaId("$index").setUri(file.toUri()).setMediaMetadata(metadata).build(),
+        )
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+        // The voice was slower than the player, which has stopped after the last part.
+        if (player.playbackState == Player.STATE_ENDED) player.seekTo(index, 0)
+    }
+
+    override fun pause() = player.pause()
+
+    override fun resume() = player.play()
+
+    override fun repeat() {
+        if (story == null || player.mediaItemCount == 0) return
+        player.seekTo(0, 0)
+        player.play()
+    }
+
+    override fun stop() {
+        end()
+        mutableState.value = NarratorState.Idle
+    }
+
+    override fun setSpeed(speed: Float) = player.setPlaybackSpeed(speed)
+
+    private fun fail(reason: VoiceResult) {
+        val failed = story ?: return
+        end()
+        mutableState.value = NarratorState.Failed(failed, reason)
+    }
+
+    /** Silences everything. The story goes first, so that the player's last events change nothing. */
+    private fun end() {
+        story = null
+        work?.cancel()
+        work = null
+        player.stop()
+        player.clearMediaItems()
+    }
+
+    private fun update() {
+        val story = story ?: return
+        playingPart.value = player.currentMediaItemIndex
+        val isInterrupted = player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
+        mutableState.value = when {
+            player.playbackState == Player.STATE_ENDED && allPartsReady -> {
+                NarratorState.Finished(story)
+            }
+            !player.playWhenReady || isInterrupted -> NarratorState.Paused(story)
+            player.isPlaying -> NarratorState.Speaking(story)
+            mutableState.value is NarratorState.Speaking -> return // A short gap between two parts.
+            else -> NarratorState.Preparing(story)
+        }
+    }
+
+    private companion object {
+        const val TAG = "PlayerNarrator"
+    }
+}

@@ -8,6 +8,7 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,6 +25,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.location.LocationSection
+import app.wikaiwalk.tour.TourService
+import app.wikaiwalk.voice.StorySection
 import app.wikaiwalk.wiki.NearbySection
 
 class MainActivity : ComponentActivity() {
@@ -53,8 +56,28 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenLocationSettings = { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                     )
+                    val story by model.story.collectAsStateWithLifecycle()
+                    val speed by model.speed.collectAsStateWithLifecycle()
+                    StorySection(
+                        state = story,
+                        speed = speed,
+                        onPause = model::onPause,
+                        onResume = model::onResume,
+                        onRepeat = model::onRepeat,
+                        onStop = model::onStop,
+                        onSpeed = model::onSpeed,
+                        onInstallVoice = { open(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) },
+                    )
                     if (state.location is LocationStatus.Found) {
-                        NearbySection(state.nearby, state.spots) { open(Intent(Intent.ACTION_VIEW, it.url.toUri())) }
+                        NearbySection(
+                            state.nearby,
+                            state.spots,
+                            onOpenArticle = { open(Intent(Intent.ACTION_VIEW, it.url.toUri())) },
+                            onListen = {
+                                model.onListen(it)
+                                TourService.start(this@MainActivity)
+                            },
+                        )
                     }
                 }
             }
