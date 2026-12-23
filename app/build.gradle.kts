@@ -17,8 +17,8 @@ android {
         applicationId = "app.wikaiwalk"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.7.1"
     }
 
     buildFeatures {
@@ -29,6 +29,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
+    }
+
+    packaging {
+        // Compresses the code in the APK, because a file of 40 MB was too large to open from the chat.
+        dex.useLegacyPackaging = true
     }
 
     testOptions {
