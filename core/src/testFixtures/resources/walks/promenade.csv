@@ -1,0 +1,11 @@
+# Made up, not recorded: along the Concha promenade in San Sebastian.
+# second,latitude,longitude,accuracy
+4,43.31720,-1.98210,24
+6,43.31712,-1.98235,9
+8,43.31703,-1.98262,7
+# The location is switched off for 10 seconds.
+10,off
+20,on
+23,43.31660,-1.98390,12
+# Then nothing, as in a tunnel, until second 100.
+100,43.31590,-1.98610,15
