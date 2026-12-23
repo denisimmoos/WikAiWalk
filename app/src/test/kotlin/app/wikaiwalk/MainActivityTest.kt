@@ -85,17 +85,18 @@ class MainActivityTest {
     }
 
     @Test
-    fun `places around the position are listed, the closest first`() {
+    fun `places around the position are listed, the best first`() {
         app.http.add(FakeHttpClient.saved("san-sebastian-en"))
         switchLocation(on = true)
         open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         waitFor("Looking for your position…")
         simulatePosition()
-        waitFor("Pact of San Sebastián")
-        val places = listOf("San Sebastián Cathedral", "Beach of La Concha")
+        waitFor("Beach of La Concha")
+        val places = listOf("San Sebastián", "San Sebastián Cathedral", "María Cristina Bridge")
             .map { screen.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
         assertEquals(places.sorted(), places)
         waitFor("77 m, 325 visits in 30 days")
+        waitFor("Visits 50%, closeness 92%, detail 79%")
     }
 
     @Test

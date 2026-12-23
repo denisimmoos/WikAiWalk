@@ -13,6 +13,9 @@ import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.location.locationPermission
 import app.wikaiwalk.core.location.locationStatus
+import app.wikaiwalk.core.ranking.Spot
+import app.wikaiwalk.core.ranking.rank
+import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.NearbyState
 import kotlinx.coroutines.Dispatchers
@@ -36,9 +39,10 @@ data class MainUiState(
     /** Null as long as the permission is missing. */
     val location: LocationStatus? = null,
     val nearby: NearbyState = NearbyState(),
+    val spots: List<Spot> = emptyList(),
 )
 
-class MainViewModel(source: LocationSource, clock: Clock, nearbyArticles: NearbyArticles) : ViewModel() {
+class MainViewModel(source: LocationSource, clock: Clock, nearbyArticles: NearbyArticles, settings: () -> Settings) : ViewModel() {
     private val permission = MutableStateFlow(LocationPermission.NotAsked)
     private var hasAsked = false
 
@@ -55,7 +59,15 @@ class MainViewModel(source: LocationSource, clock: Clock, nearbyArticles: Nearby
     val state: StateFlow<MainUiState> = permission
         .flatMapLatest { permission ->
             if (permission == LocationPermission.Precise) {
-                combine(location, nearby) { location, nearby -> MainUiState(permission, location, nearby) }
+                combine(location, nearby) { location, nearby ->
+                    val here = (location as? LocationStatus.Found)?.position
+                    val spots = if (here == null) {
+                        emptyList()
+                    } else {
+                        rank(nearby.articles.orEmpty(), here.latitude, here.longitude, settings().weights)
+                    }
+                    MainUiState(permission, location, nearby, spots)
+                }
             } else {
                 flowOf(MainUiState(permission))
             }
@@ -75,7 +87,7 @@ class MainViewModel(source: LocationSource, clock: Clock, nearbyArticles: Nearby
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MainViewModel(app.locationSource, app.clock, app.nearbyArticles)
+                MainViewModel(app.locationSource, app.clock, app.nearbyArticles, app::settings)
             }
         }
     }

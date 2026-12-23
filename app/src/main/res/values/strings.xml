@@ -37,6 +37,13 @@
     </plurals>
     <string name="nearby_visits_unknown">visits unknown</string>
     <string name="nearby_details">%1$s, %2$s</string>
+    <plurals name="nearby_score">
+        <item quantity="one">%1$d point</item>
+        <item quantity="other">%1$d points</item>
+    </plurals>
+    <string name="nearby_score_parts">Visits %1$s, closeness %2$s, detail %3$s</string>
+    <string name="percent">%1$d%%</string>
+    <string name="unknown">unknown</string>
     <string name="nearby_open">Open the article</string>
     <string name="nearby_source">From Wikipedia. Tap a place to open its article.</string>
     <string name="nearby_problem_title">No news from Wikipedia</string>

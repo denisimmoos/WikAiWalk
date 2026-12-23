@@ -53,8 +53,8 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenLocationSettings = { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                     )
-                    (state.location as? LocationStatus.Found)?.let { found ->
-                        NearbySection(state.nearby, found.position) { open(Intent(Intent.ACTION_VIEW, it.url.toUri())) }
+                    if (state.location is LocationStatus.Found) {
+                        NearbySection(state.nearby, state.spots) { open(Intent(Intent.ACTION_VIEW, it.url.toUri())) }
                     }
                 }
             }
