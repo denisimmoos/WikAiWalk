@@ -19,16 +19,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.core.AppVersion
+import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.location.LocationSection
-import app.wikaiwalk.location.LocationViewModel
+import app.wikaiwalk.wiki.NearbySection
 
 class MainActivity : ComponentActivity() {
-    private val location: LocationViewModel by viewModels { LocationViewModel.Factory }
+    private val model: MainViewModel by viewModels { MainViewModel.Factory }
 
     private val locationQuestion = registerForActivityResult(RequestMultiplePermissions()) {
-        location.onPermissionAnswered()
+        model.onPermissionAnswered()
         checkLocationPermission()
     }
 
@@ -38,10 +40,11 @@ class MainActivity : ComponentActivity() {
         val version = AppVersion(name = BuildConfig.VERSION_NAME, code = BuildConfig.VERSION_CODE)
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                val locationState by location.state.collectAsStateWithLifecycle()
+                val state by model.state.collectAsStateWithLifecycle()
                 StartScreen(version) {
                     LocationSection(
-                        state = locationState,
+                        permission = state.permission,
+                        status = state.location,
                         onAskPermission = {
                             locationQuestion.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
                         },
@@ -50,6 +53,9 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenLocationSettings = { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                     )
+                    (state.location as? LocationStatus.Found)?.let { found ->
+                        NearbySection(state.nearby, found.position) { open(Intent(Intent.ACTION_VIEW, it.url.toUri())) }
+                    }
                 }
             }
         }
@@ -61,17 +67,17 @@ class MainActivity : ComponentActivity() {
         checkLocationPermission()
     }
 
-    private fun checkLocationPermission() = location.onPermissionChecked(
+    private fun checkLocationPermission() = model.onPermissionChecked(
         preciseGranted = checkSelfPermission(ACCESS_FINE_LOCATION) == PERMISSION_GRANTED,
         approximateGranted = checkSelfPermission(ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED,
         mayExplain = shouldShowRequestPermissionRationale(ACCESS_FINE_LOCATION),
     )
 
-    private fun open(settings: Intent) {
+    private fun open(page: Intent) {
         try {
-            startActivity(settings)
+            startActivity(page)
         } catch (e: ActivityNotFoundException) {
-            Log.w("MainActivity", "This phone has no such settings page", e)
+            Log.w("MainActivity", "This phone has no app for this", e)
         }
     }
 }

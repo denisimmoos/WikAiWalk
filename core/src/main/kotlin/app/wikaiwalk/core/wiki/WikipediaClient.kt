@@ -1,0 +1,176 @@
+package app.wikaiwalk.core.wiki
+
+import app.wikaiwalk.core.settings.Settings
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.Locale
+
+enum class WikiProblem { NoConnection, TooManyRequests, BadAnswer }
+
+class WikiException(val problem: WikiProblem, val waitMillis: Long = 0, cause: Throwable? = null) :
+    Exception(problem.name, cause)
+
+/** [complete] is false when Wikipedia stopped answering halfway. Some visits are unknown then. */
+data class NearbyAnswer(val articles: List<Article>, val complete: Boolean)
+
+/** Asks Wikipedia, one request at a time, and waits as long as Wikipedia asks for. */
+class WikipediaClient(private val http: HttpClient) {
+    private val oneAtATime = Mutex()
+
+    @Throws(WikiException::class)
+    suspend fun nearby(settings: Settings, language: String, latitude: Double, longitude: Double): NearbyAnswer {
+        val parameters = mapOf(
+            "action" to "query",
+            "format" to "json",
+            "formatversion" to "2",
+            "generator" to "geosearch",
+            // Four decimals are about 10 m. Wikipedia needs no more than that.
+            "ggscoord" to String.format(Locale.ROOT, "%.4f|%.4f", latitude, longitude),
+            "ggsradius" to SEARCH_RADIUS_METERS.toString(),
+            "ggslimit" to "50",
+            "prop" to "coordinates|pageviews|pageimages|info",
+            "colimit" to "50",
+            "coprop" to "type",
+            "pvipdays" to "30",
+            "piprop" to "thumbnail",
+            "pilimit" to "50",
+            "pithumbsize" to "640",
+            "inprop" to "url",
+        )
+        // Wikipedia hands out visit counts in portions. Every further answer repeats the pages with more details.
+        val pages = LinkedHashMap<Long, Page>()
+        var next = emptyMap<String, String>()
+        repeat(MAX_PORTIONS) {
+            val answer = try {
+                request(settings, language, parameters + next)
+            } catch (e: WikiException) {
+                if (pages.isEmpty()) throw e
+                return NearbyAnswer(pages.values.mapNotNull { it.toArticle(language) }, complete = false)
+            }
+            for (page in answer.query?.pages.orEmpty()) pages.merge(page.pageid, page, Page::plus)
+            if (answer.next.isEmpty()) {
+                return NearbyAnswer(pages.values.mapNotNull { it.toArticle(language) }, complete = true)
+            }
+            next = answer.next.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }
+        }
+        return NearbyAnswer(pages.values.mapNotNull { it.toArticle(language) }, complete = false)
+    }
+
+    private suspend fun request(settings: Settings, language: String, parameters: Map<String, String>): Answer {
+        val address = settings.wikiAddress.replace("{language}", language)
+        val url = address + (if ('?' in address) "&" else "?") +
+            parameters.entries.joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
+
+        // The lock is also held while waiting, so that nothing else asks in between.
+        return oneAtATime.withLock {
+            var failure: WikiException? = null
+            for (attempt in 1..ATTEMPTS) {
+                failure = try {
+                    return@withLock read(http.get(url))
+                } catch (e: IOException) {
+                    WikiException(WikiProblem.NoConnection, FIRST_WAIT_MILLIS shl (attempt - 1), e)
+                } catch (e: WikiException) {
+                    if (e.waitMillis == 0L) throw e
+                    e
+                }
+                if (attempt == ATTEMPTS || failure.waitMillis > LONGEST_WAIT_MILLIS) break
+                delay(failure.waitMillis)
+            }
+            throw checkNotNull(failure)
+        }
+    }
+
+    private fun read(answer: HttpAnswer): Answer {
+        when {
+            answer.status == 429 -> {
+                val asked = (answer.retryAfter?.trim()?.toLongOrNull() ?: 0) * 1000
+                throw WikiException(WikiProblem.TooManyRequests, maxOf(asked, SHORTEST_429_WAIT_MILLIS))
+            }
+            answer.status >= 500 -> throw IOException("Error ${answer.status} from the server")
+            answer.status != 200 -> throw WikiException(WikiProblem.BadAnswer)
+        }
+        val read = try {
+            json.decodeFromString<Answer>(answer.body)
+        } catch (e: SerializationException) {
+            throw WikiException(WikiProblem.BadAnswer, cause = e)
+        }
+        if (read.error != null) throw WikiException(WikiProblem.BadAnswer)
+        return read
+    }
+
+    @Serializable
+    private data class Answer(
+        @SerialName("continue") val next: Map<String, JsonElement> = emptyMap(),
+        val query: Query? = null,
+        val error: JsonElement? = null,
+    )
+
+    @Serializable
+    private data class Query(val pages: List<Page> = emptyList())
+
+    @Serializable
+    private data class Page(
+        val pageid: Long = 0,
+        val title: String = "",
+        val length: Int = 0,
+        val lastrevid: Long = 0,
+        val fullurl: String? = null,
+        val coordinates: List<Coordinates> = emptyList(),
+        val pageviews: Map<String, Long?> = emptyMap(),
+        val thumbnail: Thumbnail? = null,
+    ) {
+        operator fun plus(more: Page) = Page(
+            pageid,
+            title,
+            maxOf(length, more.length),
+            maxOf(lastrevid, more.lastrevid),
+            fullurl ?: more.fullurl,
+            coordinates.ifEmpty { more.coordinates },
+            pageviews.ifEmpty { more.pageviews },
+            thumbnail ?: more.thumbnail,
+        )
+
+        fun toArticle(language: String): Article? {
+            val place = coordinates.firstOrNull() ?: return null
+            val counted = pageviews.values.filterNotNull()
+            return Article(
+                id = pageid,
+                language = language,
+                title = title,
+                latitude = place.lat,
+                longitude = place.lon,
+                visits = if (counted.isEmpty()) null else counted.sum(),
+                lengthBytes = length,
+                url = fullurl ?: return null,
+                revision = lastrevid,
+                imageUrl = thumbnail?.source,
+                placeType = place.type,
+            )
+        }
+    }
+
+    @Serializable
+    private data class Coordinates(val lat: Double, val lon: Double, val type: String? = null)
+
+    @Serializable
+    private data class Thumbnail(val source: String)
+
+    companion object {
+        const val SEARCH_RADIUS_METERS = 1000
+        private const val MAX_PORTIONS = 10
+        private const val ATTEMPTS = 3
+        private const val FIRST_WAIT_MILLIS = 2_000L
+        private const val SHORTEST_429_WAIT_MILLIS = 5_000L
+        private const val LONGEST_WAIT_MILLIS = 60_000L
+        private val json = Json { ignoreUnknownKeys = true }
+    }
+}

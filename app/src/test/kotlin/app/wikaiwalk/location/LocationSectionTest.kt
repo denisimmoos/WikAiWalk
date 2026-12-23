@@ -22,7 +22,8 @@ class LocationSectionTest {
 
     private fun show(permission: LocationPermission, status: LocationStatus? = null) = screen.setContent {
         LocationSection(
-            LocationUiState(permission, status),
+            permission,
+            status,
             onAskPermission = { clicks += "ask" },
             onOpenAppSettings = { clicks += "app settings" },
             onOpenLocationSettings = { clicks += "location settings" },
