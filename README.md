@@ -4,7 +4,7 @@
 
 An Android app for walking tours. It finds Wikipedia articles about the places around you, an AI retells them the way your profile asks for, and a voice reads them to you while you walk.
 
-**Status:** planning. There is no app code yet. We build the functions first and make them stable. The design comes last.
+**Status:** first steps. The app opens and shows its name and version, nothing more yet. We build the functions first and make them stable. The design comes last.
 
 | Where | What |
 |---|---|

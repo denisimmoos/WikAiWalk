@@ -4,7 +4,7 @@ description: How to set up, build, test and check the WikAiWalk Android project.
 ---
 # Build and test
 
-The project is created in step 1. Until then there is nothing to build. Correct this file in the same change whenever a command differs.
+Correct this file in the same change whenever a command differs.
 
 ```
 ./gradlew :core:test                 # logic, takes seconds; run after every change
@@ -15,9 +15,14 @@ The project is created in step 1. Until then there is nothing to build. Correct 
 
 ## Set-up on a machine without Android Studio
 
-- JDK 17 or newer.
-- Android command line tools from `dl.google.com`, then `sdkmanager` for the platform and build tools named in the project. Set `ANDROID_HOME`. Never commit `local.properties`.
+- JDK 21 or newer. Gradle needs only 17, but the tests on simulated Android 17 (Robolectric) need 21.
+- Android command line tools from `dl.google.com`, then `sdkmanager` for `platforms;android-37.2` and `build-tools;36.0.0`. The numbers follow `compileSdk` and `compileSdkMinor`. Set `ANDROID_HOME`. Never commit `local.properties`.
 - In a Claude cloud session the `JAVA_TOOL_OPTIONS` variable already holds the proxy settings. Keep it.
+- Maven Central often answers with 404 or 429 on GitHub and in Claude cloud sessions. `mavenCentralMirror` in `gradle.properties` is therefore asked first, by Gradle and by Robolectric.
+
+## Checks on GitHub
+
+`.github/workflows/checks.yml` runs the same four commands for every pull request and every change on `main`. The run page offers the installable app as `app-debug.apk`. Each run signs it with a new test key, so remove the old app from the phone before installing the next one.
 
 ## Rules
 
