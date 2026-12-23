@@ -23,6 +23,11 @@ class AndroidHttpClientTest {
             exchange.sendResponseHeaders(if (tooMany) 429 else 200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
+        createContext("/moved") { exchange ->
+            exchange.responseHeaders.add("Location", "/ok")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
         start()
     }
     private val address = "http://127.0.0.1:${server.address.port}"
@@ -44,6 +49,12 @@ class AndroidHttpClientTest {
         val answer = client.get("$address/429")
         assertEquals(429, answer.status)
         assertEquals("26", answer.retryAfter)
+    }
+
+    @Test
+    fun `a request with a key doesn't follow to another address`() = runBlocking {
+        assertEquals(200, client.get("$address/moved").status)
+        assertEquals(302, client.get("$address/moved", mapOf("x-api-key" to "not-a-real-key")).status)
     }
 
     @Test

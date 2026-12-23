@@ -24,6 +24,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wikaiwalk.ai.KeySetting
+import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.location.LocationSection
@@ -39,6 +41,7 @@ import app.wikaiwalk.wiki.NearbySection
 
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels { MainViewModel.Factory }
+    private val keys: KeysViewModel by viewModels { KeysViewModel.Factory }
     private val options: SettingsViewModel by viewModels { SettingsViewModel.Factory }
 
     private val locationQuestion = registerForActivityResult(RequestMultiplePermissions()) {
@@ -64,10 +67,15 @@ class MainActivity : ComponentActivity() {
                         canDelete = user.canDelete,
                         onChange = { options.draft = it },
                         onSave = options::save,
-                        onDelete = options::delete,
+                        onDelete = {
+                            keys.onProfileDeleted(options.draft.id)
+                            options.delete()
+                        },
                         onCancel = options::back,
-                    )
-                    Page.Settings -> SettingsScreen(user.global, options.phoneLanguage(), options::changeGlobal, options::resetGlobal, options::back)
+                    ) { KeySetting(keys, options.draft.id) }
+                    Page.Settings -> SettingsScreen(user.global, options.phoneLanguage(), options::changeGlobal, options::resetGlobal, options::back) {
+                        KeySetting(keys, profile = null)
+                    }
                 }
             }
         }

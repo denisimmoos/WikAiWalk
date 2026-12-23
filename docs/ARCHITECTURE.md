@@ -63,6 +63,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 | Failure | What the user gets |
 |---|---|
+| The phone lost the key for decrypting | The settings ask for the AI key again. The rest goes on. |
 | No AI key, wrong key, limit reached | One warning, then the plain article, or silence if chosen |
 | AI too slow (over 20 s) or no internet | The plain article if it is saved, otherwise a message |
 | Wikipedia not reachable | The list shows saved places, and the app tries again with growing pauses |
