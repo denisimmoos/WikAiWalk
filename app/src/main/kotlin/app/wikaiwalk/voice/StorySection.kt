@@ -13,14 +13,10 @@ import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.voice.StoryProblem
 import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.settings.SpeedButtons
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
 import java.util.Locale
-
-// Binary fractions, so that adding steps stays exact.
-private const val SPEED_STEP = 0.125f
-private const val SLOWEST = 0.5f
-private const val FASTEST = 2f
 
 @Composable
 fun StorySection(
@@ -55,14 +51,7 @@ fun StorySection(
                 OutlinedButton(onStop) { Text(stringResource(R.string.story_stop)) }
             }
             Text(stringResource(R.string.story_speed, speed))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ onSpeed(speed - SPEED_STEP) }, enabled = speed > SLOWEST) {
-                    Text(stringResource(R.string.story_slower))
-                }
-                OutlinedButton({ onSpeed(speed + SPEED_STEP) }, enabled = speed < FASTEST) {
-                    Text(stringResource(R.string.story_faster))
-                }
-            }
+            SpeedButtons(speed, onSpeed)
         }
     }
 }

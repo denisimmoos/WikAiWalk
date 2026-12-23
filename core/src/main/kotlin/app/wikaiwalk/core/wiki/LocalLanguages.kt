@@ -11,6 +11,9 @@ fun interface CountrySource {
  */
 internal fun languagesOf(country: String?): List<String> = LANGUAGES[country?.uppercase()].orEmpty()
 
+/** Languages the user can choose, as codes. */
+val offeredLanguages: List<String> by lazy { (LANGUAGES.values.flatten() + "en").distinct() }
+
 private val LANGUAGES: Map<String, List<String>> = buildMap {
     fun all(languages: String, vararg countries: String) = countries.forEach { put(it, languages.split(' ')) }
     all("de", "DE", "AT", "LI")

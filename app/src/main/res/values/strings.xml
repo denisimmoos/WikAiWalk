@@ -59,4 +59,41 @@
     <string name="story_install_voice">Install a voice</string>
     <string name="story_voice_failed_title">The voice doesn\'t work</string>
     <string name="story_voice_failed">Your phone\'s voice has failed. Try again, or read the text below.</string>
+
+    <string name="profile_current">Profile: %1$s</string>
+    <string name="profile_change">Change profile</string>
+    <string name="profiles_title">Profiles</string>
+    <string name="profiles_text">A profile says how you want to hear about a place. Tap one to use it.</string>
+    <string name="profile_edit">Edit</string>
+    <string name="profile_edit_name">Edit %1$s</string>
+    <string name="profile_new">New profile</string>
+    <string name="profile_title">Profile</string>
+    <string name="profile_name">Name</string>
+    <string name="profile_name_missing">Please give the profile a name.</string>
+    <string name="profile_words">Describe your guide in your own words</string>
+    <string name="profile_words_later">The app saves these words now. They will change the stories as soon as the AI tells them, in a later version.</string>
+    <string name="profile_own_title">Settings for this profile</string>
+    <string name="profile_own_text">\"Global\" values come from the settings. Change one, and it counts only for this profile.</string>
+    <string name="profile_reset">Use all global values</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_delete">Delete this profile</string>
+    <string name="profile_delete_title">Delete %1$s?</string>
+    <string name="profile_delete_text">Its words and settings are gone then.</string>
+    <string name="profile_delete_yes">Delete</string>
+    <string name="profile_last">This is your last profile, so it can\'t be deleted.</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_text">For every profile, unless a profile has its own.</string>
+    <string name="settings_reset">Reset settings</string>
+    <string name="settings_reset_title">Reset the settings?</string>
+    <string name="settings_reset_text">Language and speaking speed go back to how they were at the start. Your profiles stay.</string>
+    <string name="settings_reset_yes">Reset</string>
+    <string name="setting_language">Language: %1$s</string>
+    <string name="setting_language_choose">Choose language</string>
+    <string name="setting_language_phone">Same as the phone (%1$s)</string>
+    <string name="setting_speed">Speaking speed: %1$.2f</string>
+    <string name="setting_global">Global: %1$s</string>
+    <string name="setting_use_global">Use the global value</string>
+    <string name="cancel">Cancel</string>
+    <string name="done">Done</string>
 </resources>

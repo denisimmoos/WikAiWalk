@@ -6,7 +6,7 @@ import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.places.Surroundings
-import app.wikaiwalk.core.settings.Settings
+import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.voice.Voice
@@ -24,7 +24,6 @@ import app.wikaiwalk.wiki.AndroidHttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.util.Locale
 
@@ -40,11 +39,9 @@ open class WikAiWalkApplication : Application() {
 
     open val voice: Voice by lazy { AndroidVoice(this) }
 
-    /** Kept in memory until step 8. The language is that of the phone, until profiles bring their own. */
-    val settings: MutableStateFlow<Settings> by lazy { MutableStateFlow(startSettings()) }
+    val settings: SettingsKeeper by lazy { SettingsKeeper(store, ::phoneLanguage) }
 
-    protected open fun startSettings(): Settings =
-        Settings(language = Locale.getDefault().toLanguageTag().substringBefore('-'))
+    protected open fun phoneLanguage(): String = Locale.getDefault().toLanguageTag().substringBefore('-')
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -53,13 +50,13 @@ open class WikAiWalkApplication : Application() {
     private val wikipedia by lazy { WikipediaClient(http) }
 
     private val nearbyArticles by lazy {
-        NearbyArticles(wikipedia, store, clock, wallClock, country) { settings.value }
+        NearbyArticles(wikipedia, store, clock, wallClock, country) { settings.effective.value }
     }
 
     val narrator: PlayerNarrator by lazy { PlayerNarrator(this, voice, File(cacheDir, "voice"), scope) }
 
     val storyTeller: StoryTeller by lazy {
-        StoryTeller(ArticleTexts(wikipedia, store) { settings.value }, narrator, scope, background)
+        StoryTeller(ArticleTexts(wikipedia, store) { settings.effective.value }, narrator, scope, background)
     }
 
     val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, scope, background) }

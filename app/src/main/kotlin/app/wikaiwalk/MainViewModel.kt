@@ -13,7 +13,7 @@ import app.wikaiwalk.core.location.locationPermission
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.places.nearestFirst
-import app.wikaiwalk.core.settings.Settings
+import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.voice.Narrator
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class MainUiState(
     val permission: LocationPermission = LocationPermission.NotAsked,
@@ -38,8 +38,8 @@ data class MainUiState(
 
 class MainViewModel(
     surroundings: Surroundings,
-    private val settings: MutableStateFlow<Settings>,
-    private val narrator: Narrator,
+    private val settings: SettingsKeeper,
+    narrator: Narrator,
     val teller: StoryTeller,
 ) : ViewModel() {
     private val permission = MutableStateFlow(LocationPermission.NotAsked)
@@ -65,13 +65,14 @@ class MainViewModel(
         .stateIn(viewModelScope, whileShown, MainUiState())
 
     val story: StateFlow<StoryState> = teller.state
-    val speed: StateFlow<Float> = settings.map { it.speakingSpeed }
-        .stateIn(viewModelScope, whileShown, settings.value.speakingSpeed)
+    val speed: StateFlow<Float> = settings.effective.map { it.speakingSpeed }
+        .stateIn(viewModelScope, whileShown, settings.effective.value.speakingSpeed)
 
-    fun onSpeed(speed: Float) {
-        settings.update { it.copy(speakingSpeed = speed) }
-        narrator.setSpeed(speed)
+    init {
+        viewModelScope.launch { settings.effective.collect { narrator.setSpeed(it.speakingSpeed) } }
     }
+
+    fun onSpeed(speed: Float) = settings.change { withSpeed(speed) }
 
     fun onPermissionAnswered() {
         hasAsked = true
