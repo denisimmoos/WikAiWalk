@@ -50,4 +50,25 @@
     <string name="nearby_no_connection">Wikipedia can\'t be reached. The app shows saved places, if there are any, and tries again by itself.</string>
     <string name="nearby_too_many">Wikipedia asks the app to wait. It tries again by itself.</string>
     <string name="nearby_bad_answer">The app doesn\'t understand the answer. It tries again by itself.</string>
+
+    <string name="listen">Listen</string>
+    <string name="listen_to">Listen to %1$s</string>
+    <string name="story_preparing">Getting ready: %1$s</string>
+    <string name="story_speaking">Now playing: %1$s</string>
+    <string name="story_paused">Paused: %1$s</string>
+    <string name="story_pause">Pause</string>
+    <string name="story_resume">Go on</string>
+    <string name="story_repeat">Repeat</string>
+    <string name="story_stop">Stop</string>
+    <string name="story_speed">Speaking speed: %1$.2f</string>
+    <string name="story_slower">Slower</string>
+    <string name="story_faster">Faster</string>
+    <string name="story_no_text_title">No text for %1$s</string>
+    <string name="story_no_text">Wikipedia can\'t be reached, or the article is empty. Try again later.</string>
+    <string name="story_no_voice_title">No voice for this language</string>
+    <string name="story_no_voice">Your phone has no voice for the language of this article (%1$s). Install one, or read the text below.</string>
+    <string name="story_install_voice">Install a voice</string>
+    <string name="story_voice_failed_title">The voice doesn\'t work</string>
+    <string name="story_voice_failed">Your phone\'s voice has failed. Try again, or read the text below.</string>
+    <string name="tour_channel">Tour and stories</string>
 </resources>

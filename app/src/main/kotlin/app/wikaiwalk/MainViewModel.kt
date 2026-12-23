@@ -16,6 +16,11 @@ import app.wikaiwalk.core.location.locationStatus
 import app.wikaiwalk.core.ranking.Spot
 import app.wikaiwalk.core.ranking.rank
 import app.wikaiwalk.core.settings.Settings
+import app.wikaiwalk.core.voice.Narrator
+import app.wikaiwalk.core.voice.StoryLength
+import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.core.voice.StoryTeller
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.NearbyState
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +38,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 
 data class MainUiState(
     val permission: LocationPermission = LocationPermission.NotAsked,
@@ -42,7 +48,14 @@ data class MainUiState(
     val spots: List<Spot> = emptyList(),
 )
 
-class MainViewModel(source: LocationSource, clock: Clock, nearbyArticles: NearbyArticles, settings: () -> Settings) : ViewModel() {
+class MainViewModel(
+    source: LocationSource,
+    clock: Clock,
+    nearbyArticles: NearbyArticles,
+    private val settings: MutableStateFlow<Settings>,
+    private val teller: StoryTeller,
+    private val narrator: Narrator,
+) : ViewModel() {
     private val permission = MutableStateFlow(LocationPermission.NotAsked)
     private var hasAsked = false
 
@@ -64,7 +77,7 @@ class MainViewModel(source: LocationSource, clock: Clock, nearbyArticles: Nearby
                     val spots = if (here == null) {
                         emptyList()
                     } else {
-                        rank(nearby.articles.orEmpty(), here.latitude, here.longitude, settings().weights)
+                        rank(nearby.articles.orEmpty(), here.latitude, here.longitude, settings.value.weights)
                     }
                     MainUiState(permission, location, nearby, spots)
                 }
@@ -74,6 +87,25 @@ class MainViewModel(source: LocationSource, clock: Clock, nearbyArticles: Nearby
         }
         .distinctUntilChanged()
         .stateIn(viewModelScope, whileShown, MainUiState())
+
+    val story: StateFlow<StoryState> = teller.state
+    val speed: StateFlow<Float> = settings.map { it.speakingSpeed }
+        .stateIn(viewModelScope, whileShown, settings.value.speakingSpeed)
+
+    fun onListen(article: Article) = teller.tell(article, StoryLength.WholeArticle)
+
+    fun onPause() = teller.pause()
+
+    fun onResume() = teller.resume()
+
+    fun onRepeat() = teller.repeat()
+
+    fun onStop() = teller.stop()
+
+    fun onSpeed(speed: Float) {
+        settings.update { it.copy(speakingSpeed = speed) }
+        narrator.setSpeed(speed)
+    }
 
     fun onPermissionAnswered() {
         hasAsked = true
@@ -87,7 +119,7 @@ class MainViewModel(source: LocationSource, clock: Clock, nearbyArticles: Nearby
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MainViewModel(app.locationSource, app.clock, app.nearbyArticles, app::settings)
+                MainViewModel(app.locationSource, app.clock, app.nearbyArticles, app.settings, app.storyTeller, app.narrator)
             }
         }
     }

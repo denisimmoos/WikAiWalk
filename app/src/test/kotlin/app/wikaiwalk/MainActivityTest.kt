@@ -9,11 +9,14 @@ import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.tour.TourService
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -97,6 +100,24 @@ class MainActivityTest {
         assertEquals(places.sorted(), places)
         waitFor("77 m, 325 visits in 30 days")
         waitFor("Visits 50%, closeness 92%, detail 79%")
+    }
+
+    @Test
+    fun `a tap on Listen reads the article aloud`() {
+        app.voice.millisPerPart = 60_000
+        app.http.add(FakeHttpClient.saved("giverny-en"))
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        switchLocation(on = true)
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitFor("Looking for your position…")
+        simulatePosition()
+        waitFor("Giverny")
+        screen.onNodeWithContentDescription("Listen to Giverny").performScrollTo().performClick()
+        waitFor("Now playing: Giverny")
+        assertEquals(TourService::class.java.name, shadowOf(app).nextStartedService.component?.className)
+        screen.onNodeWithText("Pause").performScrollTo().performClick()
+        waitFor("Paused: Giverny")
+        app.storyTeller.stop()
     }
 
     @Test

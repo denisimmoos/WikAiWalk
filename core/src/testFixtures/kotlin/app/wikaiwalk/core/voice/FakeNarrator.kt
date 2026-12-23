@@ -1,0 +1,34 @@
+package app.wikaiwalk.core.voice
+
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** Says nothing, but remembers what it was told. The test decides when a story ends. */
+class FakeNarrator : Narrator {
+    override val state = MutableStateFlow<NarratorState>(NarratorState.Idle)
+    val played = mutableListOf<Story>()
+
+    override fun play(story: Story) {
+        played += story
+        state.value = NarratorState.Speaking(story)
+    }
+
+    override fun pause() = change { NarratorState.Paused(it) }
+
+    override fun resume() = change { NarratorState.Speaking(it) }
+
+    override fun repeat() = change { NarratorState.Speaking(it) }
+
+    override fun stop() {
+        state.value = NarratorState.Idle
+    }
+
+    override fun setSpeed(speed: Float) = Unit
+
+    fun finish() = change { NarratorState.Finished(it) }
+
+    fun fail(reason: VoiceResult) = change { NarratorState.Failed(it, reason) }
+
+    private fun change(next: (Story) -> NarratorState) {
+        (state.value as? NarratorState.WithStory)?.let { state.value = next(it.story) }
+    }
+}

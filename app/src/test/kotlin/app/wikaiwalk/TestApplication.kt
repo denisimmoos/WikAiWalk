@@ -1,12 +1,14 @@
 package app.wikaiwalk
 
-import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.settings.Settings
+import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.voice.SilentVoice
 
-/** The real app, but without internet and with an empty memory. */
+/** The real app, but without internet and voice and with an empty memory. */
 class TestApplication : WikAiWalkApplication() {
     override val http = FakeHttpClient()
+    override val voice = SilentVoice()
     override val store = MemoryTextStore()
-    override fun settings() = Settings()
+    override fun startSettings() = Settings()
 }
