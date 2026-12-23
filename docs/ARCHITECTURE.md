@@ -27,7 +27,8 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | GPS | Android `LocationManager` with the fused provider, behind `LocationSource` | No Google services needed. Can be swapped if field tests show poor positions. |
 | Background | One foreground service, types `location` and `mediaPlayback`, started by the user's tap on "Start tour" | A location service can't be started from the background without the extra background permission, but one started while the app is visible may go on [3]. |
 | Audio | Phone voice writes each part to a sound file; Media3 ExoPlayer plays it in a media session | Pause, repeat, headphone buttons and phone calls then work the usual Android way. Paid voices can use the same path. |
-| Storage | Room for spots, stories and heard spots; DataStore for settings and profiles | Survives restarts and crashes |
+| Storage | Small JSON files behind `TextStore`, written so that a crash keeps the old file. DataStore for settings and profiles from step 8. | Survives restarts and crashes. The data is small and read as a whole, so a database (Room) would only add weight. Add it when something needs real queries. |
+| Internet | Android's own `HttpURLConnection` behind `HttpClient`, kotlinx.serialization for the answers | One request at a time needs no networking library. The serialization works in `core` without Android. |
 | Keys | Encrypted with a key from the Android Keystore, left out of backups | Keys never leave the phone except to their own AI service |
 | Map | MapLibre with OpenStreetMap tiles | Open source, and the map address stays configurable |
 | AI | One `StoryModel` interface, first implementation Claude | Decided by Denis. Gemini, ChatGPT and an own AI (address, key, model) follow behind the same interface. |
@@ -50,6 +51,7 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | AI too slow (over 20 s) or no internet | The plain article if it is saved, otherwise the spot is tried again later |
 | Wikipedia not reachable | The tour goes on with saved spots and tries again with growing pauses |
 | Error 429 | Wait as asked. No request in between. |
+| Wikipedia gives an answer the app can't read | The tour goes on with saved spots and tries again with growing pauses |
 | GPS weak or off | No announcement while the accuracy is worse than the announcement distance. A message after 60 s. |
 | Phone call or other audio | Pause, and go on afterwards if the interruption was short |
 | Headphones removed | Pause |

@@ -26,4 +26,21 @@
         <item quantity="one">Updated %1$d second ago</item>
         <item quantity="other">Updated %1$d seconds ago</item>
     </plurals>
+
+    <string name="nearby_title">Places around you</string>
+    <string name="nearby_searching">Asking Wikipedia…</string>
+    <string name="nearby_empty">Wikipedia has no articles about places within %1$d m. Walk on, and the app looks again.</string>
+    <string name="nearby_distance">%1$d m</string>
+    <plurals name="nearby_visits">
+        <item quantity="one">%1$d visit in 30 days</item>
+        <item quantity="other">%1$d visits in 30 days</item>
+    </plurals>
+    <string name="nearby_visits_unknown">visits unknown</string>
+    <string name="nearby_details">%1$s, %2$s</string>
+    <string name="nearby_open">Open the article</string>
+    <string name="nearby_source">From Wikipedia. Tap a place to open its article.</string>
+    <string name="nearby_problem_title">No news from Wikipedia</string>
+    <string name="nearby_no_connection">Wikipedia can\'t be reached. The app shows saved places, if there are any, and tries again by itself.</string>
+    <string name="nearby_too_many">Wikipedia asks the app to wait. It tries again by itself.</string>
+    <string name="nearby_bad_answer">The app doesn\'t understand the answer. It tries again by itself.</string>
 </resources>

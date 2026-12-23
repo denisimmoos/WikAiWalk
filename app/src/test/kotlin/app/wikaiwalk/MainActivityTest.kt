@@ -2,7 +2,6 @@ package app.wikaiwalk
 
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
-import android.app.Application
 import android.content.Context
 import android.location.Location
 import android.location.LocationManager
@@ -14,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.wikaiwalk.core.wiki.FakeHttpClient
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -26,12 +26,12 @@ import kotlin.test.assertEquals
 
 /** Opens the real app on the oldest and the newest supported Android version. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [31, 37])
+@Config(sdk = [31, 37], application = TestApplication::class)
 class MainActivityTest {
     @get:Rule
     val screen = createEmptyComposeRule()
 
-    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val app: TestApplication = ApplicationProvider.getApplicationContext()
     private val locationManager = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private var scenario: ActivityScenario<MainActivity>? = null
 
@@ -45,8 +45,20 @@ class MainActivityTest {
         shadowOf(locationManager).setProviderEnabled(LocationManager.FUSED_PROVIDER, on)
     }
 
+    private fun simulatePosition() {
+        shadowOf(locationManager).simulateLocation(
+            Location(LocationManager.FUSED_PROVIDER).apply {
+                latitude = 43.3172
+                longitude = -1.9821
+                accuracy = 7.2f
+                time = System.currentTimeMillis()
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            },
+        )
+    }
+
     private fun waitFor(text: String) {
-        screen.waitUntil(5000) {
+        screen.waitUntil(15_000) {
             shadowOf(app.mainLooper).idle()
             screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
         }
@@ -73,19 +85,37 @@ class MainActivityTest {
     }
 
     @Test
-    fun `position from Android is shown, also after the phone is turned`() {
+    fun `places around the position are listed, the closest first`() {
+        app.http.add(FakeHttpClient.saved("san-sebastian-en"))
         switchLocation(on = true)
         open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         waitFor("Looking for your position…")
-        shadowOf(locationManager).simulateLocation(
-            Location(LocationManager.FUSED_PROVIDER).apply {
-                latitude = 43.3172
-                longitude = -1.9821
-                accuracy = 7.2f
-                time = System.currentTimeMillis()
-                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-            },
-        )
+        simulatePosition()
+        waitFor("Pact of San Sebastián")
+        val places = listOf("San Sebastián Cathedral", "Beach of La Concha")
+            .map { screen.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
+        assertEquals(places.sorted(), places)
+        waitFor("77 m, 325 visits in 30 days")
+    }
+
+    @Test
+    fun `without internet the position still works`() {
+        repeat(3) { app.http.add(null) }
+        switchLocation(on = true)
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitFor("Looking for your position…")
+        simulatePosition()
+        waitFor("No news from Wikipedia")
+        waitFor("Accurate to 8 m")
+    }
+
+    @Test
+    fun `position from Android is shown, also after the phone is turned`() {
+        app.http.add(FakeHttpClient.saved("ocean-en"))
+        switchLocation(on = true)
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitFor("Looking for your position…")
+        simulatePosition()
         waitFor("43.31720 / -1.98210")
         waitFor("Accurate to 8 m")
         scenario!!.recreate()

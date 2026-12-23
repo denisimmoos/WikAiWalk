@@ -13,10 +13,17 @@ Nearby articles with the details for ranking, in one request:
 ```
 action=query&format=json&formatversion=2
 &generator=geosearch&ggscoord=<lat>|<lon>&ggsradius=1000&ggslimit=50
-&prop=coordinates|pageviews|pageimages|info&colimit=50&pvipdays=30&piprop=thumbnail|name&pithumbsize=640&inprop=url
+&prop=coordinates|pageviews|pageimages|info&colimit=50&coprop=type&pvipdays=30
+&piprop=thumbnail&pilimit=50&pithumbsize=640&inprop=url
 ```
 
-This request has not been run yet. In step 3, run it, save the real answers as test files under `core/src/test/resources`, and correct it here. Expect partial answers: follow `continue` until it is gone, and treat a missing visit count as unknown, not as zero.
+This request was run on 23 December 2026. Real answers are in `core/src/testFixtures/resources/wikipedia`. What they show:
+
+- Visit counts can come in portions. Follow `continue` until it is gone, and merge the pages by `pageid`. A missing visit count is unknown, not zero. Single days can be `null`.
+- Articles about a whole town, its region or an event there often have exactly the coordinates of the town. In San Sebastian, four articles share one point.
+- `type` is often missing, also for the town itself. Don't rely on it.
+- The image can be larger than asked for.
+- Cloud addresses get error 429 most of the time, with a `Retry-After` of up to a minute, even with a proper `User-Agent`. Fetch test files slowly and one by one.
 
 - Article text: `prop=extracts&explaintext=1` for one page at a time.
 - Image author and licence: `prop=imageinfo&iiprop=extmetadata|url` with the file name.

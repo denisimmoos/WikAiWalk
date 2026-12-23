@@ -4,3 +4,8 @@ package app.wikaiwalk.core
 fun interface Clock {
     fun nowMillis(): Long
 }
+
+/** The time of day, for things that are saved and must still make sense after a restart of the phone. */
+fun interface WallClock {
+    fun epochMillis(): Long
+}

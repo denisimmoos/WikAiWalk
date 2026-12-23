@@ -17,14 +17,15 @@ import kotlin.math.ceil
 
 @Composable
 fun LocationSection(
-    state: LocationUiState,
+    permission: LocationPermission,
+    status: LocationStatus?,
     onAskPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onOpenLocationSettings: () -> Unit,
 ) {
     val ask = MessageAction(stringResource(R.string.location_allow), onAskPermission)
     val settings = MessageAction(stringResource(R.string.open_app_settings), onOpenAppSettings)
-    when (state.permission) {
+    when (permission) {
         LocationPermission.NotAsked ->
             Message(stringResource(R.string.location_ask_title), stringResource(R.string.location_ask_text), ask)
         LocationPermission.Denied ->
@@ -33,7 +34,7 @@ fun LocationSection(
             Message(stringResource(R.string.location_denied_title), stringResource(R.string.location_blocked_text), settings, ask)
         LocationPermission.ApproximateOnly ->
             Message(stringResource(R.string.location_approximate_title), stringResource(R.string.location_approximate_text), ask, settings)
-        LocationPermission.Precise -> Status(state.status ?: LocationStatus.Searching, onOpenLocationSettings)
+        LocationPermission.Precise -> Status(status ?: LocationStatus.Searching, onOpenLocationSettings)
     }
 }
 
