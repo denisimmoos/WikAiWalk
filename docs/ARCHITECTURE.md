@@ -50,6 +50,16 @@ The limits come from real answers of 23 December 2026. Sights in San Sebastian h
 
 If several articles have exactly the same coordinates, only the most visited one counts. The others are mostly events or regions that carry the point of their town.
 
+## How the tour decides
+
+The rules are in `TourEngine.kt`. Values in the settings are marked with *.
+
+- A spot is announced within 100 m*, from 50 points*, if the position is at most 15 s old and exact to 100 m*. After a story there is 1 minute* of quiet.
+- On a tour the app reads the introduction of the article. "Listen" reads all of it.
+- No spot is told twice on one tour. A new tour starts fresh until step 16 brings the setting "Repeat heard spots".
+- A position that nobody can have reached (faster than 10 m/s) counts only after it was confirmed for 10 s.
+- A story that has not begun is dropped when the user is more than 150 m away. One that failed is tried again after 3 minutes, one that a phone call kept from starting after 20 s.
+
 ## Limits of the outside services
 
 **Wikipedia.** Requests that identify the app properly get 200 per minute, unidentified ones only 10 [4]. The `User-Agent` must name the app, its version and a contact. On error 429, wait as long as `Retry-After` says, or at least 5 seconds. Nearby search covers a radius of 10 to 10,000 m and returns up to 500 results [5].

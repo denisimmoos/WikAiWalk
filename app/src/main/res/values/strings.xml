@@ -70,5 +70,20 @@
     <string name="story_install_voice">Install a voice</string>
     <string name="story_voice_failed_title">The voice doesn\'t work</string>
     <string name="story_voice_failed">Your phone\'s voice has failed. Try again, or read the text below.</string>
+    <string name="story_next">Next</string>
+
+    <string name="tour_start">Start tour</string>
+    <string name="tour_stop">Stop tour</string>
+    <string name="tour_pause">Pause tour</string>
+    <string name="tour_resume">Go on</string>
+    <string name="tour_title">Your tour</string>
+    <string name="tour_searching">Waiting for an exact position…</string>
+    <string name="tour_walking">Just walk. The app speaks up at the next interesting place.</string>
+    <string name="tour_preparing">Found a place. The story is on its way.</string>
+    <string name="tour_speaking">Telling a story.</string>
+    <string name="tour_quiet">A moment of quiet after the story.</string>
+    <string name="tour_paused">The tour is paused.</string>
+    <string name="tour_next">Next place: %1$s, %2$d m away</string>
+    <string name="tour_no_next">No other interesting place nearby yet.</string>
     <string name="tour_channel">Tour and stories</string>
 </resources>

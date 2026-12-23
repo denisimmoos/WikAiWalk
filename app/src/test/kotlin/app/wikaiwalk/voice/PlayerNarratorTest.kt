@@ -148,15 +148,22 @@ class PlayerNarratorTest {
     fun `next and previous on the headphones mean the story, not the part`() {
         voice.millisPerPart = 60_000
         val pressed = mutableListOf<String>()
-        val buttons = StoryPlayer(narrator.player, { pressed += "next" }, { pressed += "repeat" }, { pressed += "stop" })
+        val buttons = StoryPlayer(
+            narrator.player,
+            onPlay = { pressed += "play" },
+            onPause = { pressed += "pause" },
+            onNext = { pressed += "next" },
+            onRepeat = { pressed += "repeat" },
+            onStop = { pressed += "stop" },
+        )
         narrator.play(story(3))
         waitFor<NarratorState.Speaking>()
         assertTrue(buttons.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
         buttons.seekToNext()
         buttons.seekToPrevious()
         buttons.stop()
-        assertEquals(listOf("next", "repeat", "stop"), pressed)
         buttons.pause()
-        waitFor<NarratorState.Paused>()
+        buttons.play()
+        assertEquals(listOf("next", "repeat", "stop", "pause", "play"), pressed)
     }
 }

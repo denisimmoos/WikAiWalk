@@ -7,8 +7,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Stories go on while the screen is off. -->
+    <!-- The tour goes on while the screen is off. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -41,6 +42,6 @@
         <service
             android:name=".tour.TourService"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:foregroundServiceType="location|mediaPlayback" />
     </application>
 </manifest>

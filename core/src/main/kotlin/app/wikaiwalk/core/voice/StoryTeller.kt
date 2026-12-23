@@ -8,6 +8,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 enum class StoryProblem { NoText, NoVoice, VoiceFailed }
 
@@ -35,6 +38,7 @@ class StoryTeller(
     private val texts: ArticleTexts,
     private val narrator: Narrator,
     private val scope: CoroutineScope,
+    private val background: CoroutineContext = EmptyCoroutineContext,
 ) {
     private val mutableState = MutableStateFlow<StoryState>(StoryState.Idle)
     val state: StateFlow<StoryState> = mutableState
@@ -46,9 +50,7 @@ class StoryTeller(
         mutableState.value = StoryState.Preparing(article)
         work = scope.launch {
             val paragraphs = try {
-                val text = texts.of(article)
-                val introduction = SpeakableText.introduction(text)
-                if (length == StoryLength.Introduction && introduction.isNotEmpty()) introduction else SpeakableText.article(text)
+                withContext(background) { paragraphs(article, length) }
             } catch (_: WikiException) {
                 emptyList()
             }
@@ -59,6 +61,12 @@ class StoryTeller(
             narrator.play(Story(article, SpeakableText.parts(paragraphs)))
             narrator.state.collect { follow(it, article, paragraphs) }
         }
+    }
+
+    private suspend fun paragraphs(article: Article, length: StoryLength): List<String> {
+        val text = texts.of(article)
+        val introduction = SpeakableText.introduction(text)
+        return if (length == StoryLength.Introduction && introduction.isNotEmpty()) introduction else SpeakableText.article(text)
     }
 
     private fun follow(state: NarratorState, article: Article, text: List<String>) {
