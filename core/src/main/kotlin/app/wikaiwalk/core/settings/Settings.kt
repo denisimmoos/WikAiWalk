@@ -12,6 +12,7 @@ data class Settings(
     val speakingSpeed: Float = 1f,
     val announceWithinMeters: Int = 100,
     val quietMillis: Long = 60_000,
+    val writesWalkLog: Boolean = false,
 ) {
     companion object {
         /** `{language}` is replaced by the language code. */

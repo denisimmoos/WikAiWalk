@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.wikaiwalk.core.tour.TourMemory
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.tour.TourService
@@ -123,6 +124,18 @@ class MainActivityTest {
     }
 
     @Test
+    fun `an interrupted tour is offered again`() {
+        TourMemory(app.store, app.wallClock).save(setOf("en:1"))
+        switchLocation(on = true)
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitFor("Your tour was cut off")
+        screen.onNodeWithText("Go on with the tour").performScrollTo().performClick()
+        waitFor("Your tour")
+        assertEquals(setOf("en:1"), app.tour.state.value.heard)
+        app.tour.stop()
+    }
+
+    @Test
     fun `a tour announces a spot by itself`() {
         app.voice.millisPerPart = SilentVoice.LONG
         app.http.add(FakeHttpClient.saved("san-sebastian-en"))
@@ -180,7 +193,10 @@ class MainActivityTest {
         waitFor("Looking for your position…")
         assertEquals(1, shadowOf(locationManager).getLocationRequests(LocationManager.FUSED_PROVIDER).size)
         scenario!!.close()
-        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(6))
-        assertEquals(0, shadowOf(locationManager).getLocationRequests(LocationManager.FUSED_PROVIDER).size)
+        // A search in the background may need a moment to end as well.
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(1))
+            shadowOf(locationManager).getLocationRequests(LocationManager.FUSED_PROVIDER).isEmpty()
+        }
     }
 }

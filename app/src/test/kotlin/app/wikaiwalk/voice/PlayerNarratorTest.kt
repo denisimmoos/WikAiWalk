@@ -165,6 +165,7 @@ class PlayerNarratorTest {
         val pressed = mutableListOf<String>()
         val buttons = StoryPlayer(
             narrator.player,
+            interlude = { null },
             onPlay = { pressed += "play" },
             onPause = { pressed += "pause" },
             onNext = { pressed += "next" },

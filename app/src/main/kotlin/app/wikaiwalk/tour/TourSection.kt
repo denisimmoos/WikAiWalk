@@ -13,11 +13,30 @@ import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.TourUiState
 import app.wikaiwalk.core.tour.TourPhase
+import app.wikaiwalk.ui.Message
+import app.wikaiwalk.ui.MessageAction
 import kotlin.math.roundToInt
 
 @Composable
-fun TourSection(state: TourUiState, onStart: () -> Unit, onPause: () -> Unit, onResume: () -> Unit, onStop: () -> Unit) {
+fun TourSection(
+    state: TourUiState,
+    onStart: () -> Unit,
+    onContinue: () -> Unit,
+    onForget: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onStop: () -> Unit,
+) {
     val tour = state.tour
+    if (!tour.isRunning && state.isInterrupted) {
+        Message(
+            stringResource(R.string.tour_interrupted_title),
+            stringResource(R.string.tour_interrupted),
+            MessageAction(stringResource(R.string.tour_continue), onContinue),
+            MessageAction(stringResource(R.string.tour_forget), onForget),
+        )
+        return
+    }
     if (!tour.isRunning) {
         Button(onStart) { Text(stringResource(R.string.tour_start)) }
         return

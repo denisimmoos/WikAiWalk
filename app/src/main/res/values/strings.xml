@@ -85,5 +85,14 @@
     <string name="tour_paused">The tour is paused.</string>
     <string name="tour_next">Next place: %1$s, %2$d m away</string>
     <string name="tour_no_next">No other interesting place nearby yet.</string>
+    <string name="tour_interrupted_title">Your tour was cut off</string>
+    <string name="tour_interrupted">The app was ended in the middle of it. Places you have heard are not repeated.</string>
+    <string name="tour_continue">Go on with the tour</string>
+    <string name="tour_forget">End it</string>
     <string name="tour_channel">Tour and stories</string>
+
+    <string name="log_title">Write a walk log</string>
+    <string name="log_text">For finding problems. The app writes your positions and its decisions into a file on this phone. The file shows where you walked, and only you can share it.</string>
+    <string name="log_share">Share the log</string>
+    <string name="log_delete">Delete the log</string>
 </resources>

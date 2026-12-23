@@ -38,6 +38,9 @@ import kotlin.test.assertTrue
 class TourTest {
     private val narrator = FakeNarrator()
     private var isOnline = true
+    private val store = MemoryTextStore()
+    private var settings = Settings()
+    private val logged = mutableListOf<String>()
 
     private val http = object : HttpClient {
         val nearby = FakeHttpClient.saved("san-sebastian-en")
@@ -51,13 +54,25 @@ class TourTest {
     }
 
     private fun TestScope.tour(source: LocationSource): Tour {
-        val settings = { Settings() }
+        val settings = { settings }
         val clock = Clock { currentTime }
         val client = WikipediaClient(http)
-        val store = MemoryTextStore()
         val nearby = NearbyArticles(client, store, clock, WallClock { currentTime }, settings)
         val teller = StoryTeller(ArticleTexts(client, store, settings), narrator, backgroundScope)
-        return Tour(Surroundings(source, clock, nearby, backgroundScope), teller, clock, settings, backgroundScope)
+        val log = object : LogFile {
+            override fun append(line: String) {
+                logged += line
+            }
+        }
+        return Tour(
+            Surroundings(source, clock, nearby, backgroundScope),
+            teller,
+            TourMemory(store, WallClock { currentTime }),
+            WalkLog(log, clock, WallClock { currentTime }),
+            clock,
+            settings,
+            backgroundScope,
+        )
     }
 
     /** Lets the time pass. Every story takes [storySeconds]. */
@@ -283,6 +298,63 @@ class TourTest {
         narrator.isBlocked = false
         walk(20)
         assertEquals(TourPhase.Speaking, tour.state.value.phase)
+    }
+
+    @Test
+    fun `after a restart in the middle the tour is offered again and doesn't repeat itself`() = runTest {
+        val source = ReplayLocationSource(standing(43.3249, -1.98895, 0..900))
+        val first = tour(source)
+        assertNull(first.interrupted.value)
+        first.start()
+        walk(5)
+        narrator.stop()
+
+        val second = tour(source)
+        assertEquals(1, second.interrupted.value?.size)
+        walk(100)
+        assertEquals(1, told().size, "never speaks unasked")
+        second.continueInterrupted()
+        assertNull(second.interrupted.value)
+        // The clock of this test ran on while the walk begins again, so only the state is compared.
+        assertEquals(first.state.value.heard, second.state.value.heard)
+
+        second.stop()
+        assertNull(tour(source).interrupted.value)
+    }
+
+    @Test
+    fun `an interrupted tour can be ended, and is forgotten after a while or when the file is broken`() = runTest {
+        val source = ReplayLocationSource(emptyList())
+        tour(source).start()
+        val next = tour(source)
+        next.forgetInterrupted()
+        assertNull(next.interrupted.value)
+        assertNull(tour(source).interrupted.value)
+
+        tour(source).start()
+        advanceTimeBy(7 * 60 * 60_000L)
+        assertNull(tour(source).interrupted.value)
+
+        store.texts["tour.json"] = "{"
+        assertNull(tour(source).interrupted.value)
+    }
+
+    @Test
+    fun `the walk log is off by default and can be replayed`() = runTest {
+        val source = ReplayLocationSource.ofWalk("old-town")
+        val tour = tour(source)
+        tour.start()
+        walk(100)
+        assertEquals(emptyList(), logged)
+        tour.stop()
+
+        settings = Settings(writesWalkLog = true)
+        tour.start()
+        walk(700)
+        assertTrue(logged.first().startsWith("# 0 tour started 1970-01-01T00:01:4"), logged.first())
+        assertTrue(logged.any { "Speaking: Basilica of Saint Mary of the Chorus, " in it }, logged.toString())
+        val fixes = logged.filterNot { it.startsWith("#") }
+        assertTrue(fixes.size > 50 && fixes.all { Regex("\\d+,43\\.\\d{6},-1\\.\\d{6},\\d+").matches(it) }, fixes.toString())
     }
 
     @Test

@@ -26,6 +26,7 @@ import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.location.LocationSection
+import app.wikaiwalk.log.WalkLogSection
 import app.wikaiwalk.tour.TourSection
 import app.wikaiwalk.tour.TourService
 import app.wikaiwalk.voice.StorySection
@@ -66,6 +67,11 @@ class MainActivity : ComponentActivity() {
                                 model.tour.start()
                                 TourService.start(this@MainActivity)
                             },
+                            onContinue = {
+                                model.tour.continueInterrupted()
+                                TourService.start(this@MainActivity)
+                            },
+                            onForget = model.tour::forgetInterrupted,
                             onPause = model.tour::pause,
                             onResume = model.tour::resume,
                             onStop = model.tour::stop,
@@ -96,6 +102,15 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
+                    val writesWalkLog by model.writesWalkLog.collectAsStateWithLifecycle()
+                    val hasWalkLog by model.walkLog.exists.collectAsStateWithLifecycle()
+                    WalkLogSection(
+                        isOn = writesWalkLog,
+                        exists = hasWalkLog,
+                        onSwitch = model::onWalkLog,
+                        onShare = { open(model.walkLog.shareIntent(getString(R.string.log_share))) },
+                        onDelete = model.walkLog::delete,
+                    )
                 }
             }
         }
