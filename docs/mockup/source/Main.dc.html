@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WikAiWalk</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+body{margin:0}
+a{color:#16204a}a:hover{color:#0b1026}
+@keyframes logoIn{from{opacity:0;transform:scale(.86)}}
+@keyframes guideIn{from{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){.logo-in,.guide-in{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #ffffff; color: #10252f; font-family: Figtree, system-ui, sans-serif; font-size: 16px; line-height: 1.45">
+
+<sc-if value="{{ isProfiles }}" hint-placeholder-val="{{ true }}">
+<div style="height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #16204a; color: #ffffff">
+<div style="padding: 40px 24px 20px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h1 style="margin: 0 0 0 -4px; line-height: 0"><img src="/_blob/e8a96715f417a64c8db131f75a1b8b8b" alt="WikAiWalk" style="display: block; width: 258px; height: 50px"></h1>
+<button onClick="{{ goSettings }}" aria-label="Settings" style="width: 48px; height: 48px; margin-right: -8px; border: 0; border-radius: 50%; background: #2c3872; color: #ffffff; cursor: pointer; display: grid; place-items: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"></path><circle cx="16" cy="7" r="2.6"></circle><circle cx="8" cy="17" r="2.6"></circle></svg></button>
+</div>
+<p style="margin: 10px 0 0; font-size: 17px">Who should guide you today?</p>
+</div>
+<div style="flex-grow: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{ profiles }}" as="p" hint-placeholder-count="3">
+<div style="flex: none; position: relative">
+<button onClick="{{ p.pick }}" aria-pressed="{{ p.on }}" style="font: inherit; width: 100%; box-sizing: border-box; text-align: left; border: 3px solid {{ p.border }}; border-radius: 18px; padding: 12px 16px; background: #ffffff; color: #10252f; cursor: pointer; display: flex; flex-direction: column; gap: 4px">
+<span style="padding-right: 60px"><span style="font-weight: 800; font-size: 19px">{{ p.name }}</span><span style="font-size: 14px; color: #48606b">&nbsp; {{ p.lang }}</span></span>
+<span style="font-size: 15px; color: #334b56">{{ p.words }}</span>
+<span style="font-size: 14px; color: #16204a; font-weight: 600">{{ p.ownText }}</span>
+</button>
+<button onClick="{{ p.edit }}" aria-label="{{ p.editLabel }}" style="position: absolute; right: 6px; top: 4px; font: inherit; font-size: 15px; font-weight: 600; min-width: 56px; min-height: 44px; border: 0; background: transparent; color: #16204a; cursor: pointer">Edit</button>
+</div>
+</sc-for>
+<button onClick="{{ goNew }}" style="flex: none; font: inherit; font-weight: 600; min-height: 52px; border: 2px dashed #8f9bc9; border-radius: 18px; background: transparent; color: #ffffff; cursor: pointer">New profile</button>
+</div>
+<div style="padding: 12px 16px 24px">
+<button onClick="{{ startTour }}" style="font: inherit; font-size: 19px; font-weight: 800; width: 100%; min-height: 60px; border: 0; border-radius: 30px; background: #ffc933; color: #10252f; cursor: pointer">Start tour</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ splash }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ leaveSplash }}" aria-label="WikAiWalk. Your travel guide, al gusto. Tap to continue" style="position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; padding: 0 0 40px; border: 0; background: #16204a; cursor: pointer; display: grid; place-items: center; opacity: {{ splashOpacity }}; transition: opacity 0.9s ease"><img class="logo-in" src="/_blob/c57c17754db23c371668fd1407fb0ec3" alt="" style="display: block; width: 340px; height: 319px; animation: logoIn 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) both"></button>
+</sc-if>
+
+<sc-if value="{{ isNew }}" hint-placeholder-val="{{ false }}">
+<div style="height: 844px; box-sizing: border-box; display: flex; flex-direction: column">
+<div style="flex-grow: 1; min-height: 0; overflow-y: auto; padding: 32px 24px 16px; display: flex; flex-direction: column; gap: 16px">
+<h1 style="margin: 0; font-size: 32px; line-height: 1.05; font-weight: 800">{{ editTitle }}</h1>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="pname" style="font-weight: 600">Name</label>
+<input id="pname" value="{{ draftName }}" onChange="{{ setName }}" style="font: inherit; width: 100%; box-sizing: border-box; border: 2px solid #8aa3ad; border-radius: 12px; background: #ffffff; color: #10252f; min-height: 48px; padding: 0 12px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="plang" style="font-weight: 600">Any language</label>
+<input id="plang" value="{{ draftLang }}" onChange="{{ setLang }}" style="font: inherit; width: 100%; box-sizing: border-box; border: 2px solid #8aa3ad; border-radius: 12px; background: #ffffff; color: #10252f; min-height: 48px; padding: 0 12px">
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="pwords" style="font-weight: 600">Describe your guide in your own words</label>
+<span style="margin-top: -4px; font-size: 14px; color: #48606b">Added to the global AI prompt.</span>
+<textarea id="pwords" value="{{ draftWords }}" onChange="{{ setWords }}" rows="3" style="font: inherit; width: 100%; box-sizing: border-box; border: 2px solid #8aa3ad; border-radius: 12px; background: #ffffff; color: #10252f; padding: 10px 12px; resize: none"></textarea>
+</div>
+<div>
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 19px; font-weight: 800">Settings for this profile</h2><button onClick="{{ resetOwn }}" aria-label="Reset this profile to the global settings" style="flex: none; font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #e8eaf4; color: #16204a; cursor: pointer">Reset</button></div>
+<p style="margin: 2px 0 4px; font-size: 14px; color: #48606b">Grey values are global. Tap one to change it only here.</p>
+<sc-for list="{{ ownRows }}" as="x" hint-placeholder-count="7">
+<button onClick="{{ x.open }}" style="font: inherit; font-size: 15px; width: 100%; min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid #d3dfe4; background: transparent; color: #10252f; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left"><span style="flex: none">{{ x.label }}</span><span style="text-align: right; color: {{ x.color }}; font-weight: {{ x.weight }}">{{ x.value }}</span></button>
+</sc-for>
+</div>
+</div>
+<div style="flex: none; padding: 12px 24px 24px; display: flex; gap: 12px; border-top: 1px solid #d3dfe4">
+<button onClick="{{ goProfiles }}" style="font: inherit; font-weight: 600; min-height: 56px; padding: 0 22px; border: 2px solid #16204a; border-radius: 28px; background: #ffffff; color: #16204a; cursor: pointer">Cancel</button>
+<button onClick="{{ saveProfile }}" style="font: inherit; font-weight: 800; flex-grow: 1; min-height: 56px; border: 0; border-radius: 28px; background: #ffc933; color: #10252f; cursor: pointer">Save profile</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+<div style="height: 844px; box-sizing: border-box; overflow-y: auto; padding: 14px 24px 8px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h1 style="margin: 0; font-size: 32px; line-height: 1.05; font-weight: 800">Settings</h1>
+<div style="display: flex; gap: 8px">
+<button onClick="{{ askReset }}" style="flex: none; font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #e8eaf4; color: #16204a; cursor: pointer">Reset all</button>
+<button onClick="{{ goProfiles }}" style="font: inherit; font-weight: 600; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #16204a; color: #ffffff; cursor: pointer">Done</button>
+</div>
+</div>
+<p style="margin: 6px 0 0; font-size: 14px; color: #48606b">For every profile, unless a profile has its own.</p>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="4">
+<h2 style="margin: 8px 0 0; font-size: 17px; font-weight: 800; color: #16204a">{{ g.name }}</h2>
+<sc-for list="{{ g.rows }}" as="x" hint-placeholder-count="3">
+<button onClick="{{ x.open }}" style="font: inherit; font-size: 15px; width: 100%; min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid #d3dfe4; background: transparent; color: #10252f; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left"><span style="flex: none">{{ x.label }}</span><span style="text-align: right; color: {{ x.color }}; font-weight: {{ x.weight }}">{{ x.value }}</span></button>
+</sc-for>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPrompt }}" hint-placeholder-val="{{ false }}">
+<div style="height: 844px; box-sizing: border-box; overflow-y: auto; padding: 20px 24px 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h1 style="margin: 0; font-size: 28px; line-height: 1.05; font-weight: 800">Global AI prompt</h1>
+<button onClick="{{ goSettings }}" style="font: inherit; font-weight: 600; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #16204a; color: #ffffff; cursor: pointer">Done</button>
+</div>
+<label for="gprompt" style="font-size: 15px; color: #48606b">How every guide should behave. Each profile adds its own words to this.</label>
+<textarea id="gprompt" value="{{ prompt }}" onChange="{{ setPrompt }}" rows="8" style="flex: none; font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; border: 2px solid #8aa3ad; border-radius: 12px; background: #ffffff; color: #10252f; padding: 10px 12px; resize: none"></textarea>
+<button onClick="{{ resetPrompt }}" style="align-self: flex-start; flex: none; font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #e8eaf4; color: #16204a; cursor: pointer">Reset to default</button>
+<h2 style="margin: 4px 0 0; font-size: 19px; font-weight: 800">What the AI receives</h2>
+<div style="flex: none; display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ profiles }}" as="p" hint-placeholder-count="3">
+<button onClick="{{ p.pick }}" aria-pressed="{{ p.on }}" style="font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 14px; border: 2px solid #16204a; border-radius: 22px; background: {{ p.chipFill }}; color: {{ p.chipInk }}; cursor: pointer">{{ p.name }}</button>
+</sc-for>
+</div>
+<div style="flex: none; border-radius: 14px; overflow: hidden; font-size: 15px">
+<sc-for list="{{ parts }}" as="t" hint-placeholder-count="4">
+<div style="padding: 9px 14px; background: {{ t.fill }}; color: {{ t.ink }}"><span style="font-weight: 800">{{ t.name }}</span> {{ t.text }}</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isScore }}" hint-placeholder-val="{{ false }}">
+<div style="height: 844px; box-sizing: border-box; overflow-y: auto; padding: 20px 24px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h1 style="margin: 0; font-size: 28px; line-height: 1.05; font-weight: 800">Interesting spots</h1>
+<button onClick="{{ goSettings }}" style="font: inherit; font-weight: 600; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #16204a; color: #ffffff; cursor: pointer">Done</button>
+</div>
+<p style="margin: 0; font-size: 15px; color: #48606b">Every spot gets a score from 0 to 100. Set how much each thing counts.</p>
+<div style="flex: none">
+<sc-for list="{{ factors }}" as="f" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 30px; align-items: center; gap: 10px; min-height: 44px">
+<label for="{{ f.id }}" style="font-size: 15px">{{ f.label }}</label>
+<input id="{{ f.id }}" type="range" min="0" max="10" step="1" value="{{ f.weight }}" onChange="{{ f.set }}" style="width: 100%; height: 44px; margin: 0; accent-color: #16204a">
+<span style="font-weight: 800; text-align: right">{{ f.weight }}</span>
+</div>
+</sc-for>
+</div>
+<p style="margin: 0; flex: none; padding: 10px 14px; border-radius: 14px; background: #16204a; color: #ffffff; font-size: 15px"><span style="font-weight: 800">Score =</span> {{ formula }}</p>
+<div style="flex: none; display: grid; grid-template-columns: 150px minmax(0, 1fr) 30px; align-items: center; gap: 10px">
+<label for="minscore" style="font-size: 15px; font-weight: 600">Announce from</label>
+<input id="minscore" type="range" min="0" max="100" step="5" value="{{ minScore }}" onChange="{{ setMin }}" style="width: 100%; height: 44px; margin: 0; accent-color: #d8321f">
+<span style="font-weight: 800; text-align: right">{{ minScore }}</span>
+</div>
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">Result for {{ guideName }}</h2>
+<div style="flex: none; display: flex; flex-direction: column; gap: 7px">
+<sc-for list="{{ ranking }}" as="k" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 30px; align-items: center; gap: 10px; font-size: 15px; color: {{ k.ink }}">
+<span>{{ k.title }}</span>
+<span style="height: 12px; border-radius: 6px; background: #e3eaed"><span style="display: block; width: {{ k.width }}; height: 12px; border-radius: 6px; background: {{ k.fill }}"></span></span>
+<span style="font-weight: 800; text-align: right">{{ k.score }}</span>
+</div>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 14px; color: #48606b">{{ rankNote }}</p>
+<label for="rule" style="font-size: 15px; font-weight: 600">Extra rules for the AI, in your own words</label>
+<textarea id="rule" value="{{ rule }}" onChange="{{ setRule }}" rows="2" style="flex: none; margin-top: -4px; font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; border: 2px solid #8aa3ad; border-radius: 12px; background: #ffffff; color: #10252f; padding: 10px 12px; resize: none"></textarea>
+<button onClick="{{ resetScore }}" style="flex: none; align-self: flex-start; font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #e8eaf4; color: #16204a; cursor: pointer">Reset to default</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSources }}" hint-placeholder-val="{{ false }}">
+<div style="height: 844px; box-sizing: border-box; overflow-y: auto; padding: 20px 24px 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h1 style="margin: 0; font-size: 28px; line-height: 1.05; font-weight: 800">Data sources</h1>
+<button onClick="{{ doneSources }}" style="font: inherit; font-weight: 600; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #16204a; color: #ffffff; cursor: pointer">Done</button>
+</div>
+<p style="margin: 0; font-size: 15px; color: #48606b">These are already set up. Change them only to use another server.</p>
+<sc-for list="{{ sources }}" as="d" hint-placeholder-count="3">
+<div style="flex: none; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><label for="{{ d.id }}" style="font-size: 17px; font-weight: 800">{{ d.label }} <span style="font-size: 14px; font-weight: 400; color: #48606b">{{ d.status }}</span></label><button onClick="{{ d.reset }}" aria-label="{{ d.resetLabel }}" style="flex: none; font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #e8eaf4; color: #16204a; cursor: pointer">Reset</button></div>
+<span role="status" style="font-size: 14px; color: {{ d.ink }}">{{ d.about }}</span>
+<textarea id="{{ d.id }}" value="{{ d.value }}" onChange="{{ d.set }}" rows="2" spellcheck="false" style="font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; border: 2px solid {{ d.border }}; border-radius: 12px; background: #ffffff; color: #10252f; padding: 10px 12px; resize: none; overflow-wrap: anywhere"></textarea>
+</div>
+</sc-for>
+<div style="flex: none; padding: 12px 14px; border-radius: 14px; background: #16204a; color: #ffffff; font-size: 14px; overflow-wrap: anywhere"><span style="font-weight: 800">Example GPS request</span><br>{{ request }}</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isLock }}" hint-placeholder-val="{{ false }}">
+<div style="height: 844px; box-sizing: border-box; padding: 84px 16px 28px; background: #0b1026; color: #ffffff; display: flex; flex-direction: column">
+<div style="text-align: center; font-size: 76px; line-height: 1; font-weight: 600">10:24</div>
+<p style="margin: 10px 0 0; text-align: center; font-size: 17px; color: #c2d3da">Your tour goes on with the screen off</p>
+<div style="margin-top: auto; border-radius: 24px; overflow: hidden; background: #1d2958">
+<sc-if value="{{ hasImage }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ show.urgull }}" hint-placeholder-val="{{ false }}"><img src="/_blob/ec6301d572b64373b920d947ebecdb51" alt="Monte Urgull" style="display: block; width: 100%; height: 190px; object-fit: cover"></sc-if>
+<sc-if value="{{ show.square }}" hint-placeholder-val="{{ false }}"><img src="/_blob/d8aa680ff30184647e00f5b3a508cb41" alt="Constitution Square" style="display: block; width: 100%; height: 190px; object-fit: cover"></sc-if>
+<sc-if value="{{ show.zurriola }}" hint-placeholder-val="{{ false }}"><img src="/_blob/a98406826580c1f965f7a41ae02a2c92" alt="Zurriola beach" style="display: block; width: 100%; height: 190px; object-fit: cover"></sc-if>
+<sc-if value="{{ show.concha }}" hint-placeholder-val="{{ false }}"><img src="/_blob/3e27909483ef9ab2a946e5b698d26f16" alt="La Concha beach" style="display: block; width: 100%; height: 190px; object-fit: cover"></sc-if>
+<sc-if value="{{ show.kursaal }}" hint-placeholder-val="{{ false }}"><img src="/_blob/9cc6e2bba39ee50a182fa03b91fe505b" alt="Kursaal" style="display: block; width: 100%; height: 190px; object-fit: cover"></sc-if>
+</sc-if>
+<div style="padding: 16px 18px 18px">
+<p style="margin: 0; font-size: 14px; color: #c2d3da">WikAiWalk, {{ guideName }}</p>
+<h1 style="margin: 2px 0 6px; font-size: 24px; line-height: 1.1; font-weight: 800">{{ title }}</h1>
+<p style="margin: 0 0 16px; font-size: 16px; min-height: 70px">{{ sentence }}</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<button onClick="{{ repeat }}" style="font: inherit; font-size: 16px; font-weight: 600; min-height: 52px; padding: 0 4px; border: 0; border-radius: 26px; background: #37437c; color: #ffffff; cursor: pointer">Repeat</button>
+<button onClick="{{ togglePlay }}" style="font: inherit; font-size: 16px; font-weight: 600; min-height: 52px; padding: 0 4px; border: 0; border-radius: 26px; background: #ffc933; color: #10252f; cursor: pointer">{{ playLabel }}</button>
+<button onClick="{{ next }}" style="font: inherit; font-size: 16px; font-weight: 600; min-height: 52px; padding: 0 4px; border: 0; border-radius: 26px; background: #37437c; color: #ffffff; cursor: pointer">Next</button>
+</div>
+</div>
+</div>
+<p style="margin: 14px 0; text-align: center; font-size: 15px; color: #c2d3da">Headphone buttons do the same.</p>
+<button onClick="{{ unlock }}" style="font: inherit; font-weight: 600; min-height: 52px; border: 2px solid #7b86b5; border-radius: 26px; background: transparent; color: #ffffff; cursor: pointer">Open WikAiWalk</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ sheetOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 2; background: #10252f99; display: flex; flex-direction: column; justify-content: flex-end">
+<button onClick="{{ closeSheet }}" aria-label="Close" style="flex-grow: 1; border: 0; background: transparent; cursor: pointer"></button>
+<div style="position: relative; height: 0; pointer-events: none">
+<sc-if value="{{ guideWarns }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 0; bottom: 0; width: 250px; height: 250px; overflow: hidden"><img class="guide-in" src="/_blob/d1875ac9dba603e2245d05163aef69bd" alt="Your guide, with a raised finger" style="display: block; width: 250px; height: 250px; animation: guideIn 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both"></div></sc-if>
+<sc-if value="{{ guideCalm }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 0; bottom: 0; width: 250px; height: 250px; overflow: hidden"><img class="guide-in" src="/_blob/e3d8e63382a5265e169df7259fe431ad" alt="Your guide" style="display: block; width: 250px; height: 250px; animation: guideIn 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both"></div></sc-if>
+</div>
+<div role="dialog" aria-label="{{ sheetTitle }}" style="background: #ffffff; border-radius: 22px 22px 0 0; padding: 22px 24px 24px">
+<h2 style="margin: 0 0 6px; font-size: 22px; font-weight: 800">{{ sheetTitle }}</h2>
+<p style="margin: 0 0 6px; font-size: 15px; color: #48606b">{{ sheetNote }}</p>
+<sc-for list="{{ sheetOptions }}" as="o" hint-placeholder-count="4">
+<button onClick="{{ o.choose }}" aria-pressed="{{ o.on }}" style="font: inherit; font-weight: {{ o.weight }}; width: 100%; min-height: 50px; margin-top: 8px; padding: 0 16px; text-align: left; border: 2px solid {{ o.border }}; border-radius: 14px; background: {{ o.fill }}; color: #10252f; cursor: pointer">{{ o.label }}</button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isTour }}" hint-placeholder-val="{{ false }}">
+<div style="height: 844px; display: flex; flex-direction: column">
+<div style="position: relative; height: 370px; flex: none; overflow: hidden; background: #a5d5e2">
+<svg width="390" height="420" viewBox="0 0 390 420" role="img" aria-label="Sketch map of San Sebastián" style="display: block">
+<path d="M0,130 C30,110 75,125 78,165 C80,200 60,225 72,255 C90,310 165,325 192,270 C205,240 182,215 183,185 C165,150 175,85 215,82 C255,85 262,120 258,160 L258,175 L282,175 C310,185 345,178 365,150 C372,125 390,110 390,105 L390,430 L0,430Z" fill="#eceeea"></path>
+<path d="M0,130 C30,110 75,125 78,165 C80,200 62,220 60,240 C40,250 20,235 0,240Z" fill="#b9dbae"></path>
+<path d="M183,175 C168,150 175,85 215,82 C255,85 262,120 257,160 C235,170 205,168 183,175Z" fill="#b9dbae"></path>
+<path d="M390,105 C390,110 372,125 365,150 C368,170 380,178 390,180Z" fill="#b9dbae"></path>
+<ellipse cx="118" cy="172" rx="20" ry="11" fill="#b9dbae"></ellipse>
+<g stroke="#ffffff" stroke-width="4" fill="none" stroke-linecap="round">
+<path d="M196,232 L256,228 M200,205 L254,202 M212,186 L214,226 M238,184 L240,226"></path>
+<path d="M208,262 L262,262 M200,295 L262,295 M170,330 L265,330 M215,240 L215,360 M240,240 L240,400"></path>
+<path d="M290,225 L390,215 M288,258 L390,250 M290,292 L390,290 M320,200 L322,320 M358,190 L360,340"></path>
+<path d="M30,270 C60,330 120,350 170,330 M60,420 C80,380 110,360 130,346 M240,400 L390,380"></path>
+</g>
+<path d="M270,160 C272,230 262,300 275,350 S300,410 302,430" stroke="#a5d5e2" stroke-width="22" fill="none"></path>
+<path d="M254,216 L290,214 M252,262 L286,260 M254,312 L286,308" stroke="#ffffff" stroke-width="6"></path>
+<path d="M76,262 C96,308 162,318 190,272" stroke="#f4d98b" stroke-width="10" fill="none" stroke-linecap="round"></path>
+<path d="M288,180 C312,187 342,180 361,158" stroke="#f4d98b" stroke-width="10" fill="none" stroke-linecap="round"></path>
+</svg>
+<sc-for list="{{ spots }}" as="s" hint-placeholder-count="5">
+<button onClick="{{ s.pick }}" aria-label="{{ s.title }}" style="position: absolute; left: {{ s.left }}; top: {{ s.top }}; z-index: {{ s.layer }}; width: 48px; height: 60px; padding: 0; border: 0; background: transparent; cursor: pointer; display: flex; justify-content: center; align-items: flex-end"><svg width="{{ s.size }}" height="{{ s.tall }}" viewBox="0 0 40 50" aria-hidden="true" style="display: block"><path d="M20 48C14 40 3 31 3 19a17 17 0 1 1 34 0c0 12-11 21-17 29z" fill="{{ s.color }}" stroke="#ffffff" stroke-width="3"></path><path d="{{ s.icon }}" transform="translate(9.2 7.6) scale(0.9)" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+<span aria-hidden="true" style="position: absolute; left: {{ s.labelLeft }}; top: {{ s.labelTop }}; width: 120px; text-align: center; pointer-events: none; font-size: 13px; line-height: 16px; font-weight: {{ s.weight }}; text-shadow: 0 0 3px #ffffff, 0 0 3px #ffffff, 0 0 3px #ffffff">{{ s.short }}</span>
+</sc-for>
+<div role="img" aria-label="Your position" style="position: absolute; left: {{ youLeft }}; top: {{ youTop }}; width: 20px; height: 20px; box-sizing: border-box; border: 4px solid #ffffff; border-radius: 50%; background: #1667e0; box-shadow: 0 0 0 8px #1667e040; pointer-events: none; transition: {{ youMove }}"></div>
+<div style="position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; gap: 12px">
+<span style="min-height: 44px; box-sizing: border-box; padding: 11px 18px; border-radius: 22px; background: #ffffff; font-weight: 600; font-size: 15px; box-shadow: 0 2px 8px #10252f33; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ guide }}</span>
+<button onClick="{{ stopTour }}" style="flex: none; font: inherit; font-weight: 600; font-size: 15px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #10252f; color: #ffffff; cursor: pointer">Stop tour</button>
+</div>
+<span style="position: absolute; left: 16px; top: 66px; width: 130px; font-size: 13px; line-height: 16px; color: #10323f">Sketch of the map, example data</span>
+</div>
+
+<div style="position: relative; margin-top: -22px; flex-grow: 1; min-height: 0; box-sizing: border-box; border-radius: 22px 22px 0 0; background: #ffffff; overflow: hidden; display: flex; flex-direction: column">
+<sc-if value="{{ hasImage }}" hint-placeholder-val="{{ true }}">
+<div style="position: relative; height: 150px; flex: none">
+<sc-if value="{{ show.urgull }}" hint-placeholder-val="{{ false }}"><img src="/_blob/ec6301d572b64373b920d947ebecdb51" alt="Monte Urgull" style="display: block; width: 100%; height: 150px; object-fit: cover; object-position: top"></sc-if>
+<sc-if value="{{ show.square }}" hint-placeholder-val="{{ false }}"><img src="/_blob/d8aa680ff30184647e00f5b3a508cb41" alt="Constitution Square" style="display: block; width: 100%; height: 150px; object-fit: cover; object-position: top"></sc-if>
+<sc-if value="{{ show.zurriola }}" hint-placeholder-val="{{ false }}"><img src="/_blob/a98406826580c1f965f7a41ae02a2c92" alt="Zurriola beach" style="display: block; width: 100%; height: 150px; object-fit: cover; object-position: top"></sc-if>
+<sc-if value="{{ show.concha }}" hint-placeholder-val="{{ false }}"><img src="/_blob/3e27909483ef9ab2a946e5b698d26f16" alt="La Concha beach" style="display: block; width: 100%; height: 150px; object-fit: cover; object-position: top"></sc-if>
+<sc-if value="{{ show.kursaal }}" hint-placeholder-val="{{ false }}"><img src="/_blob/9cc6e2bba39ee50a182fa03b91fe505b" alt="Kursaal" style="display: block; width: 100%; height: 150px; object-fit: cover; object-position: top"></sc-if>
+<span style="position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 20px; background: #10252fd9; color: #ffffff; font-size: 14px">{{ look }}</span>
+</div>
+</sc-if>
+<div style="flex-grow: 1; min-height: 0; box-sizing: border-box; padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 9px">
+<div>
+<h2 style="margin: 0; font-size: 24px; line-height: 1.1; font-weight: 800">{{ title }}</h2>
+<p style="margin: 2px 0 0; font-size: 14px; color: #48606b">{{ meta }}</p>
+</div>
+<sc-if value="{{ hasNotice }}" hint-placeholder-val="{{ false }}">
+<p role="status" style="margin: 0; flex: none; padding: 7px 12px; border-radius: 10px; background: #ffc933; color: #10252f; font-size: 14px; font-weight: 600">{{ notice }}</p>
+</sc-if>
+<div style="flex-grow: 1; min-height: 0; overflow-y: auto; font-size: 16px; line-height: 1.42">
+<sc-if value="{{ noChat }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0"><sc-for list="{{ lines }}" as="l" hint-placeholder-count="3"><span style="color: {{ l.color }}; font-weight: {{ l.weight }}">{{ l.text }} </span></sc-for></p>
+<sc-if value="{{ hasImage }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 4px 0 0; font-size: 14px"><a href="{{ wiki }}">{{ source }}</a></p>
+</sc-if>
+</sc-if>
+<sc-for list="{{ chat }}" as="c" hint-placeholder-count="0">
+<div style="display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px">
+<p style="margin: 0; align-self: flex-end; max-width: 280px; padding: 9px 14px; border-radius: 16px 16px 4px 16px; background: #16204a; color: #ffffff; font-size: 16px">{{ c.q }}</p>
+<p style="margin: 0">{{ c.a }}</p>
+</div>
+</sc-for>
+</div>
+<div style="flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<button onClick="{{ togglePlay }}" style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 4px; border: 0; border-radius: 22px; background: #e8eaf4; color: #16204a; cursor: pointer">{{ playLabel }}</button>
+<button onClick="{{ repeat }}" style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 4px; border: 0; border-radius: 22px; background: #e8eaf4; color: #16204a; cursor: pointer">Repeat</button>
+<button onClick="{{ next }}" style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 4px; border: 0; border-radius: 22px; background: #e8eaf4; color: #16204a; cursor: pointer">Next</button>
+<button onClick="{{ screenOff }}" style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 4px; border: 0; border-radius: 22px; background: #e8eaf4; color: #16204a; cursor: pointer">Screen off</button>
+</div>
+<form onSubmit="{{ send }}" style="margin: 0; display: flex; align-items: center; gap: 8px">
+<sc-if value="{{ recording }}" hint-placeholder-val="{{ false }}">
+<span role="status" style="flex-grow: 1; min-height: 56px; box-sizing: border-box; padding: 16px 18px; border-radius: 28px; background: #fde4df; color: #8f1d10; font-weight: 600">Listening. Tap to finish.</span>
+</sc-if>
+<sc-if value="{{ notRecording }}" hint-placeholder-val="{{ true }}">
+<input aria-label="Ask a follow-up question" placeholder="Ask a question" value="{{ typed }}" onChange="{{ setTyped }}" style="flex-grow: 1; min-width: 0; font: inherit; height: 56px; box-sizing: border-box; padding: 0 18px; border: 2px solid #8aa3ad; border-radius: 28px; background: #ffffff; color: #10252f">
+</sc-if>
+<sc-if value="{{ hasTyped }}" hint-placeholder-val="{{ false }}">
+<button type="submit" aria-label="Send question" style="flex: none; width: 56px; height: 56px; border: 0; border-radius: 50%; background: #16204a; color: #ffffff; cursor: pointer; display: grid; place-items: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"></path></svg></button>
+</sc-if>
+<sc-if value="{{ showMic }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ record }}" aria-label="{{ micLabel }}" style="flex: none; width: 56px; height: 56px; border: 0; border-radius: 50%; background: #d8321f; color: #ffffff; cursor: pointer; display: grid; place-items: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="{{ micPath }}"></path></svg></button>
+</sc-if>
+</form>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":null,"default":"app"},"$preview":{"width":390,"height":844}}'>
+const PROFILES = [
+  { id: 'surf', name: 'Surfer dude', lang: 'English', words: 'Laid back. Tell me about the city, the waves and the best surfing spots.', own: {} },
+  { id: 'hist', name: 'History fan', lang: 'English', words: 'I love history. Tell me what happened at the place where I am standing.', own: { voice: 'Calm and deep', length: 'Long, 6 minutes' } },
+  { id: 'kids', name: 'Mit Kindern', lang: 'Deutsch', words: 'Kurze, lustige Geschichten für zwei Kinder, mit einer kleinen Aufgabe.', own: { speed: 'Slow' } }
+];
+const SAMPLE = 'Sample key, ends in 1234', NONE = 'No key yet', BAD = 'Sample key that fails', PHONE = 'Phone voice, free';
+const KEY_NOTE = 'In the app you would paste your key here, and it would stay encrypted on this phone. This mockup only uses a sample, so there is nowhere to enter a real one.';
+const OPTIONS = {
+  ai: ['AI service', ['Claude', 'ChatGPT', 'Gemini', 'My own server']],
+  aiKey: ['AI key', [SAMPLE, BAD, NONE], KEY_NOTE],
+  model: ['AI model', ['Best stories', 'Faster and cheaper']],
+  fail: ['If the AI fails', ['Read the plain article', 'Stay silent'], 'For a wrong key, a reached limit or no internet.'],
+  tts: ['Voice service', [PHONE, 'ElevenLabs', 'OpenAI voice']],
+  ttsKey: ['Voice key', [SAMPLE, NONE], KEY_NOTE],
+  voice: ['Voice', ['Warm', 'Calm and deep', 'Lively']],
+  speed: ['Speaking speed', ['Slow', 'Normal', 'Fast']],
+  length: ['Story length', ['Short, 1 minute', 'Medium, 3 minutes', 'Long, 6 minutes']],
+  near: ['Announce spots within', ['50 m', '100 m', '250 m']],
+  repeat: ['Repeat heard spots', ['Never', 'After a month', 'Always']],
+  quiet: ['Quiet time between stories', ['None', '1 minute', '5 minutes']],
+  budget: ['Monthly AI limit', ['No limit', '5 €', '10 €', '20 €'], 'The app would stop using your AI key when this amount is reached.'],
+  data: ['Prepare stories', ['Wi-Fi and mobile data', 'Only on Wi-Fi']]
+};
+const GROUPS = [['AI', ['ai', 'aiKey', 'model', 'fail', 'prompt']], ['Voice', ['tts', 'ttsKey', 'voice', 'speed']], ['Tour', ['length', 'near', 'score', 'repeat', 'quiet']], ['Costs and data', ['budget', 'data', 'sources']]];
+const OWN = ['ai', 'aiKey', 'tts', 'ttsKey', 'voice', 'speed', 'length'];
+// Settings with a screen of their own.
+const PAGES = { prompt: 'Global AI prompt', score: 'Interesting spots', sources: 'Data sources' };
+const SOURCES = {
+  wiki: ['Wiki GPS API', 'Finds the articles around your position. {language} comes from the profile.', 'https://{language}.wikipedia.org/w/api.php'],
+  visits: ['Article visits API', 'Counts how often each article was read.', 'https://wikimedia.org/api/rest_v1/metrics/pageviews'],
+  map: ['Map server', 'Draws the OpenStreetMap map.', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png']
+};
+const PROMPT = 'You are a friendly tour guide walking next to me. Retell the Wikipedia article for someone who is standing at the spot right now. Start with what I can see. Use only facts from the article. If I ask for something it does not cover, say so and do not guess. Write short sentences that are easy to follow by ear.';
+const DEFAULT_SCORE = { weights: { visits: 5, fit: 3, near: 2, depth: 1 }, minScore: 50, rule: 'Skip shops and hotels. Prefer places I can see from the street.' };
+const DEFAULTS = {
+  prompt: PROMPT, ...DEFAULT_SCORE, urls: { wiki: SOURCES.wiki[2], visits: SOURCES.visits[2], map: SOURCES.map[2] },
+  global: { ai: 'Claude', aiKey: SAMPLE, model: 'Best stories', tts: PHONE, ttsKey: NONE, voice: 'Warm', speed: 'Normal', length: 'Medium, 3 minutes', near: '100 m', fail: 'Read the plain article', repeat: 'Never', quiet: '1 minute', budget: '10 €', data: 'Wi-Fi and mobile data' }
+};
+const valid = (url) => /^https:\/\/[^\s]+$/.test(url);
+const original = (urls) => Object.keys(SOURCES).every((k) => urls[k] === SOURCES[k][2]);
+// Sample values from 0 to 1. Visits use a logarithmic scale, so famous places don't drown out all others.
+const FACTORS = [
+  { key: 'visits', label: 'Wikipedia visits', name: 'visits', of: (x) => Math.min(1, Math.max(0, Math.log10(count(x.reads) / 100) / 2)) },
+  { key: 'fit', label: 'Fits my profile', name: 'profile fit', of: (x, p) => (!p.edited && FIT[p.id] ? FIT[p.id][x.id] : 0.5) },
+  { key: 'near', label: 'Close to me', name: 'closeness', of: (x) => ({ square: 0.92, urgull: 0.65, kursaal: 0.5, concha: 0.2, zurriola: 0.1 })[x.id] },
+  { key: 'depth', label: 'Detailed article', name: 'detail', of: (x) => ({ square: 0.5, urgull: 0.8, kursaal: 0.5, concha: 0.9, zurriola: 0.4 })[x.id] }
+];
+const FIT = {
+  surf: { square: 0.2, urgull: 0.5, zurriola: 1, concha: 0.5, kursaal: 0.2 },
+  hist: { square: 0.9, urgull: 1, zurriola: 0.3, concha: 0.7, kursaal: 0.4 },
+  kids: { square: 0.6, urgull: 0.9, zurriola: 0.7, concha: 0.8, kursaal: 0.3 }
+};
+const KEY_OF = { ai: 'aiKey', tts: 'ttsKey' };
+const count = (text) => Number(text.replace(/[^0-9]/g, ''));
+const SPOTS = [
+  { id: 'square', title: 'Constitution Square', short: 'Constitution Sq.', x: 222, y: 192, you: [208, 224], label: [202, 196], dist: '60 m', look: 'arcades and numbered balconies', icon: 'M4 20V9l8-5 8 5v11M9 20v-5a3 3 0 0 1 6 0v5',
+    plain: 'Constitution Square is a square in the Old Town of San Sebastián. It was once used as a bullring, and its balconies are still numbered.', reads: '1,900',
+    surf: ['Constitution Square, the heart of the Old Town.', 'No waves here, but look up: the balconies still have numbers from the days when this was a bullring.', 'The surf beach, Zurriola, is a short walk away across the river.'],
+    hist: ['Look up at the numbers on the balconies.', 'This square was once used as a bullring, and each numbered balcony was a place for spectators.', 'The Old Town around you was rebuilt after the fire of 1813 destroyed almost all of it.'],
+    kids: ['Schaut mal nach oben: Jeder Balkon hat eine Nummer.', 'Früher gab es auf diesem Platz Stierkämpfe, und auf den Balkonen saßen die Zuschauer.', 'Findet ihr die höchste Nummer?'],
+    en: ['Is there still bullfighting here?', 'No, not on this square. Today it is lined with bars and cafés.'],
+    de: ['Gibt es hier noch Stierkämpfe?', 'Nein, auf diesem Platz nicht mehr. Heute gibt es hier Bars und Cafés.'] },
+  { id: 'urgull', title: 'Monte Urgull', short: 'Monte Urgull', x: 218, y: 122, you: [190, 146], label: [150, 104], dist: '80 m', look: 'the hill with a castle and statue', icon: 'M4 19V7h4v3h2.5V7h3v3H16V7h4v12zM10.5 19v-4h3v4',
+    plain: 'Monte Urgull is a hill beside the Old Town of San Sebastián. The castle of La Mota stands on its top.', reads: '2,600',
+    surf: ['This is Monte Urgull, the hill between the two beaches.', 'From up there you can read the whole coast: calm La Concha on one side, open sea at Zurriola on the other.', 'Check the swell from the top before you carry your board down.'],
+    hist: ['You are at Monte Urgull, the hill that guarded the city.', 'The castle on top, La Mota, goes back to the 12th century.', 'In 1813 British and Portuguese troops stormed the town, and the French garrison held out up here until September.'],
+    kids: ['Das ist der Monte Urgull, ein Berg mit einer echten Burg obendrauf.', 'Früher haben Soldaten von hier oben nach Schiffen Ausschau gehalten.', 'Wer von euch entdeckt zuerst eine alte Kanone?'],
+    en: ['How do I get to the top?', 'On foot. Paths lead up from the Old Town and from the harbour.'],
+    de: ['Wie kommen wir nach oben?', 'Zu Fuß. Wege führen von der Altstadt und vom Hafen hinauf.'] },
+  { id: 'zurriola', title: 'Zurriola beach', short: 'Zurriola', x: 342, y: 172, you: [338, 208], label: [344, 176], dist: '70 m', look: 'wide sand, waves and surfers', icon: 'M2 9c2.5-4 5-4 7 0s4.5 4 6.5 0S20 6 22 9M2 17c2.5-4 5-4 7 0s4.5 4 6.5 0S20 14 22 17',
+    plain: 'Zurriola is a beach in the Gros district of San Sebastián. It lies east of the river mouth and faces the open sea.', reads: '3,100',
+    surf: ['This is Zurriola, the city’s surf beach.', 'It faces the open sea, so it catches swell that La Concha, tucked inside its bay, rarely sees.', 'You will find surf schools and board rental close to the sand.'],
+    hist: ['Zurriola looks natural, but it was remade in the 1990s.', 'A long breakwater was built and sand was added, to give the Gros district a proper beach.', 'Today it is where the city surfs.'],
+    kids: ['Das ist der Strand Zurriola.', 'Hier sind die Wellen größer als in der Bucht nebenan, deshalb seht ihr oft Surfer.', 'Zählt mal: Wie viele Bretter sind gerade im Wasser?'],
+    en: ['Can beginners surf here?', 'Yes. The surf schools by the beach teach beginners, and days with small waves are the easiest.'],
+    de: ['Können Anfänger hier surfen?', 'Ja. Die Surfschulen am Strand geben Kurse für Anfänger. Bei kleinen Wellen ist es am leichtesten.'] },
+  { id: 'concha', title: 'La Concha beach', short: 'La Concha', x: 130, y: 303, you: [174, 334], label: [130, 306], dist: '90 m', look: 'a round bay with a small island', icon: 'M3 12a9 9 0 0 1 18 0zM12 12v9M12 3v9',
+    plain: 'La Concha is a beach on the bay of San Sebastián. The island of Santa Clara lies in the middle of the bay.', reads: '5,400',
+    surf: ['La Concha, the postcard beach.', 'The bay and Santa Clara island block most of the swell, so it is usually flat.', 'Good for a swim, while the waves are over at Zurriola.'],
+    hist: ['La Concha became a royal beach in the 19th century.', 'Queen Isabella II came to bathe here in 1845, and high society followed.', 'Miramar Palace, above the sand, was built as a summer home for Queen Maria Cristina.'],
+    kids: ['Dieser Strand heißt La Concha, das bedeutet: die Muschel.', 'Schaut euch die runde Bucht an, dann wisst ihr, warum.', 'Seht ihr die kleine Insel? Sie heißt Santa Clara.'],
+    en: ['Can I get to the island?', 'Yes. In summer a boat runs from the harbour to Santa Clara.'],
+    de: ['Kommen wir auf die Insel?', 'Ja. Im Sommer fährt ein Boot vom Hafen nach Santa Clara.'] },
+  { id: 'kursaal', title: 'Kursaal', short: 'Kursaal', x: 294, y: 205, you: [300, 238], label: [292, 208], dist: '120 m', look: 'two tilted glass blocks', icon: 'M3 20L5 6l7-1 1 15zM15 20l.5-8 5-1 .8 9z',
+    plain: 'The Kursaal is a congress centre and concert hall in San Sebastián. It was designed by Rafael Moneo and opened in 1999.', reads: '240',
+    surf: ['The Kursaal, two glass blocks at the mouth of the river.', 'The architect, Rafael Moneo, saw them as two rocks stranded on the shore.', 'Zurriola beach starts right beside it.'],
+    hist: ['The Kursaal opened in 1999.', 'It was designed by Rafael Moneo, who saw it as two rocks stranded on the shore.', 'An earlier Kursaal, a grand casino from the 1920s, stood on the same site.'],
+    kids: ['Diese zwei Glasblöcke heißen Kursaal.', 'Der Architekt dachte dabei an zwei gestrandete Felsen.', 'Woran erinnern sie euch?'],
+    en: ['What happens inside?', 'Concerts, congresses and the San Sebastián film festival.'],
+    de: ['Was passiert da drin?', 'Konzerte, Kongresse und das Filmfestival von San Sebastián.'] }
+];
+const MIC = 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21';
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const start = props.start ?? 'app', opening = start === 'app' || start === 'opening';
+    const demo = ['spot', 'ask', 'lock', 'fallback'].includes(start), hist = start === 'spot' || start === 'lock';
+    this.state = {
+      splash: opening ? 'on' : null, screen: opening ? 'profiles' : start === 'lock' ? 'lock' : demo ? 'tour' : start, profile: hist ? 'hist' : 'surf', heard: demo && start !== 'fallback' ? ['square'] : [], quiet: false, profiles: PROFILES, sheet: start === 'fallback' ? { warn: 'key' } : null,
+      ...DEFAULTS, ...(start === 'fallback' ? { global: { ...DEFAULTS.global, aiKey: BAD } } : {}),
+      spot: hist ? 'urgull' : start === 'ask' ? 'zurriola' : 'square',
+      line: hist ? 1 : 0, playing: false, recording: false, typed: '',
+      chat: start === 'ask' ? [{ q: SPOTS[2].en[0], a: SPOTS[2].en[1] }] : [],
+      editing: null, name: 'Food lover', words: 'Tell me what people eat and drink here, and which dishes come from this neighbourhood. Keep it short and funny.', lang: 'Español',
+      own: { ai: 'Gemini', aiKey: SAMPLE, voice: 'Lively' }
+    };
+  }
+  componentDidMount() {
+    this.timer = setInterval(() => this.tick(), 3800);
+    // The board "Opening screen" waits for a tap, the app itself goes on alone.
+    if (this.state.splash && this.props.start !== 'opening') this.splashTimer = setTimeout(() => this.leaveSplash(), 2600);
+  }
+  componentWillUnmount() { clearInterval(this.timer); clearTimeout(this.splashTimer); }
+  leaveSplash() {
+    if (this.state.splash !== 'on') return;
+    clearTimeout(this.splashTimer);
+    this.setState({ splash: 'fading' });
+    this.splashTimer = setTimeout(() => this.setState({ splash: null }), 900);
+  }
+  tick() {
+    const s = this.state;
+    if ((s.screen !== 'tour' && s.screen !== 'lock') || !s.playing) return;
+    if (s.line < this.text().length - 1) this.setState({ line: s.line + 1 });
+    else this.goNext();
+  }
+  // Moves on to the next interesting spot that was not heard yet, or stays quiet.
+  goNext() {
+    const s = this.state, heard = s.heard.concat(s.quiet || s.heard.includes(s.spot) ? [] : s.spot);
+    const at = SPOTS.findIndex((x) => x.id === s.spot);
+    const next = SPOTS.slice(at + 1).concat(SPOTS.slice(0, at)).find((x) => this.isBig(x) && (s.global.repeat === 'Always' || !heard.includes(x.id)));
+    if (next) { this.visit(next.id); this.setState({ heard }); }
+    else this.setState({ heard, quiet: true, playing: false, chat: [] });
+  }
+  visit(id) { this.setState({ spot: id, line: 0, playing: true, recording: false, chat: [], quiet: false }); }
+  aiKey() { return this.profile().own.aiKey ?? this.state.global.aiKey; }
+  failing() { return this.aiKey() !== SAMPLE; }
+  begin() {
+    this.setState({ screen: 'tour', heard: [], sheet: null });
+    const first = this.tour()[0];
+    this.visit(first ? first.id : 'square');
+    if (!first) this.setState({ playing: false });
+  }
+  // Opens the place where the key of the current profile is set.
+  fixKey() {
+    const p = this.profile();
+    if (p.own.aiKey === undefined) this.setState({ screen: 'settings', playing: false, sheet: { scope: 'global', key: 'aiKey' } });
+    else this.setState({ screen: 'new', playing: false, editing: p.id, name: p.name, words: p.words, lang: p.lang, own: p.own, sheet: { scope: 'own', key: 'aiKey' } });
+  }
+  // Messages that the guide brings in person.
+  message() {
+    const s = this.state, close = () => this.setState({ sheet: null }), silent = s.global.fail === 'Stay silent';
+    if (!s.sheet) return null;
+    if (s.sheet.reset) return { title: 'Reset all settings?', note: 'This also resets the AI prompt, the spot formula and the data sources. Your profiles and saved keys stay.', calm: true,
+      options: [['Reset to defaults', () => this.setState({ ...DEFAULTS, sheet: null }), 'danger'], ['Cancel', close]] };
+    if (s.sheet.warn === 'key') return { title: this.aiKey() === NONE ? 'I need an AI key first' : 'Your AI key doesn’t work',
+      note: (this.aiKey() === NONE ? 'Without a key I can’t make the stories fit you. ' : 'The AI service refused it, so I can’t make the stories fit you. ') + (silent ? 'Until then I stay silent, as you chose in the settings.' : 'Until then I can read you the plain Wikipedia article.'),
+      options: [[this.aiKey() === NONE ? 'Add an AI key' : 'Check the AI key', () => this.fixKey(), 'main'], [silent ? 'Go on without a voice' : 'Go on with the plain article', s.screen === 'tour' ? close : () => this.begin()]] };
+    if (s.sheet.warn === 'url') return { title: 'This address can’t work', note: 'The ' + s.sheet.names + ' must start with https://. Until then this part of the tour does not work.',
+      options: [['Correct it', close, 'main'], ['Use the default address', () => this.setState({ screen: 'settings', sheet: null, urls: { ...s.urls, ...s.sheet.fix } })]] };
+    return null;
+  }
+  score(x) {
+    const w = this.state.weights, sum = FACTORS.reduce((n, f) => n + w[f.key], 0);
+    return sum === 0 ? 0 : Math.round(100 * FACTORS.reduce((n, f) => n + w[f.key] * f.of(x, this.profile()), 0) / sum);
+  }
+  isBig(x) { return this.score(x) >= this.state.minScore; }
+  tour() { return SPOTS.filter((x) => this.isBig(x)); }
+  all() { return this.state.profiles; }
+  // What applies in a scope: the profile's own value, else the global one.
+  shown(scope, key) {
+    const s = this.state, own = scope === 'own' ? s.own[key] : undefined;
+    const value = own ?? s.global[key];
+    const phone = key === 'ttsKey' && ((scope === 'own' ? s.own.tts : undefined) ?? s.global.tts) === PHONE;
+    return { value: phone ? 'Not needed' : value, own: own !== undefined, phone };
+  }
+  row(scope, key) {
+    if (PAGES[key]) return { label: PAGES[key], value: key === 'sources' ? (original(this.state.urls) ? 'Default' : 'Changed') : key === 'score' ? 'Score ' + this.state.minScore + ' or more' : this.state.prompt === PROMPT ? 'Default' : 'Changed', color: '#16204a', weight: 600, open: () => this.setState({ screen: key }) };
+    const now = this.shown(scope, key), strong = scope === 'global' || (now.own && !now.phone);
+    return { label: OPTIONS[key][0], value: now.value, color: now.value === NONE || now.value === BAD ? '#b3261a' : strong ? '#16204a' : '#5d737d', weight: strong ? 600 : 400,
+      open: () => { if (!now.phone) this.setState({ sheet: { scope, key } }); } };
+  }
+  choose(value) {
+    const { scope, key } = this.state.sheet, values = { ...this.state[scope] };
+    if (value === undefined) delete values[key]; else values[key] = value;
+    // A key belongs to one service, so another service starts without one.
+    const keyName = KEY_OF[key];
+    if (keyName && value === undefined) delete values[keyName];
+    else if (keyName && value !== this.shown(scope, key).value) values[keyName] = NONE;
+    this.setState({ [scope]: values, sheet: null });
+  }
+  profile() { return this.all().find((p) => p.id === this.state.profile); }
+  place() { return SPOTS.find((x) => x.id === this.state.spot); }
+  text() {
+    const p = this.profile(), s = this.place();
+    if (this.state.quiet) return ['You have heard every interesting spot around here. Keep walking, and your guide speaks up at the next one. Tap a spot to hear it again.'];
+    if (this.failing()) return this.state.global.fail === 'Stay silent' ? ['Add an AI key in the settings to hear your guide.'] : s.plain.split(/(?<=\.) /);
+    return (!p.edited && s[p.id]) || ['Here the AI retells the Wikipedia article about ' + s.title + ' for “' + p.name + '”, in ' + p.lang + '.', 'It follows your words: “' + p.words + '”'];
+  }
+  renderVals() {
+    const s = this.state, p = this.profile(), at = this.place(), sheet = s.sheet, message = this.message();
+    const LOOK = { danger: [800, '#b3261a', '#fde4df'], main: [800, '#ffc933', '#ffc933'] };
+    const set = (key) => (e) => this.setState({ [key]: e.target.value });
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const qa = p.lang === 'Deutsch' ? at.de : at.en;
+    const ask = (q, a) => this.setState({ chat: s.chat.concat({ q, a }), typed: '', recording: false, playing: false });
+    return {
+      isProfiles: s.screen === 'profiles', isNew: s.screen === 'new', isTour: s.screen === 'tour', isSettings: s.screen === 'settings', isPrompt: s.screen === 'prompt', isScore: s.screen === 'score', isSources: s.screen === 'sources',
+      sources: Object.keys(SOURCES).map((k) => {
+        const [label, about, standard] = SOURCES[k], value = s.urls[k], changed = value !== standard, ok = valid(value);
+        const put = (url) => this.setState({ urls: { ...s.urls, [k]: url } });
+        return { id: 'src-' + k, label, about: ok ? about : 'The address must start with https://', value, changed, set: (e) => put(e.target.value), reset: () => put(standard),
+          resetLabel: 'Reset ' + label, status: changed ? 'changed' : 'default', ink: ok ? '#48606b' : '#b3261a', border: ok ? '#8aa3ad' : '#b3261a' };
+      }),
+      request: s.urls.wiki.replace('{language}', p.lang === 'Deutsch' ? 'de' : p.lang === 'Español' ? 'es' : 'en') + '?action=query&list=geosearch&gscoord=43.3245|-1.9850&gsradius=1000',
+      prompt: s.prompt, setPrompt: set('prompt'), askReset: () => this.setState({ sheet: { reset: true } }), resetScore: () => this.setState(DEFAULT_SCORE), resetOwn: () => this.setState({ own: {} }),
+      resetPrompt: () => this.setState({ prompt: PROMPT }), rule: s.rule, setRule: set('rule'),
+      parts: [
+        { name: 'Global prompt.', text: s.prompt.length > 70 ? s.prompt.slice(0, 70).trim() + '…' : s.prompt, fill: '#16204a', ink: '#ffffff' },
+        { name: '+ ' + p.name + '.', text: p.words, fill: '#ffc933', ink: '#10252f' },
+        { name: '+ Settings.', text: 'Write in ' + p.lang + '. Length: ' + (p.own.length ?? s.global.length).toLowerCase() + '.', fill: '#e8eaf4', ink: '#10252f' },
+        { name: '+ Wikipedia article', text: 'about the spot you have reached.', fill: '#eceeea', ink: '#10252f' }
+      ],
+      factors: FACTORS.map((f) => ({ id: 'w-' + f.key, label: f.label, weight: s.weights[f.key], set: (e) => this.setState({ weights: { ...s.weights, [f.key]: Number(e.target.value) } }) })),
+      formula: (FACTORS.filter((f) => s.weights[f.key] > 0).map((f) => s.weights[f.key] + ' × ' + f.name).join(' + ') || '0') + ', scaled to 100',
+      minScore: s.minScore, setMin: (e) => this.setState({ minScore: Number(e.target.value) }), guideName: p.name,
+      ranking: SPOTS.map((x) => ({ title: x.title, score: this.score(x) })).sort((a, b) => b.score - a.score)
+        .map((k) => ({ ...k, width: k.score + '%', fill: k.score >= s.minScore ? '#d8321f' : '#9aabb3', ink: k.score >= s.minScore ? '#10252f' : '#5d737d' })),
+      rankNote: this.tour().length ? 'Red spots are announced. Grey ones open on tap. Example values.' : 'No spot reaches this score, so the tour would stay quiet.',
+      profiles: this.all().map((x) => ({ ...x, on: x.id === s.profile, chipFill: x.id === s.profile ? '#16204a' : '#ffffff', chipInk: x.id === s.profile ? '#ffffff' : '#16204a', border: x.id === s.profile ? '#ffc933' : '#ffffff', pick: () => this.setState({ profile: x.id }),
+        ownText: Object.keys(x.own).length ? 'Own settings: ' + Object.keys(x.own).filter((k) => !k.endsWith('Key')).map((k) => k === 'speed' ? x.own[k].toLowerCase() + ' voice' : k === 'voice' ? x.own[k].toLowerCase() + ' voice' : x.own[k]).join(', ') : 'Uses the global settings',
+        editLabel: 'Edit ' + x.name, edit: () => this.setState({ screen: 'new', editing: x.id, name: x.name, words: x.words, lang: x.lang, own: x.own }) })),
+      splash: s.splash !== null, splashOpacity: s.splash === 'on' ? 1 : 0, leaveSplash: () => this.leaveSplash(),
+      doneSources: () => {
+        const wrong = Object.keys(SOURCES).filter((k) => !valid(s.urls[k]));
+        this.setState(wrong.length ? { sheet: { warn: 'url', names: wrong.map((k) => SOURCES[k][0]).join(' and '), fix: Object.fromEntries(wrong.map((k) => [k, SOURCES[k][2]])) } } : { screen: 'settings' });
+      },
+      goSettings: () => this.setState({ screen: 'settings' }),
+      groups: GROUPS.map(([name, keys]) => ({ name, rows: keys.map((k) => this.row('global', k)) })),
+      ownRows: OWN.map((k) => this.row('own', k)), editTitle: s.editing ? 'Edit profile' : 'New profile',
+      sheetOpen: sheet !== null, closeSheet: () => this.setState({ sheet: null }),
+      guideWarns: !!message && !message.calm, guideCalm: !!message && !!message.calm,
+      sheetTitle: message ? message.title : sheet ? OPTIONS[sheet.key][0] : '',
+      sheetNote: message ? message.note : sheet ? OPTIONS[sheet.key][2] ?? (sheet.scope === 'own' ? 'Only for this profile.' : 'For every profile without its own setting.') : '',
+      sheetOptions: !sheet ? [] : message ? message.options.map(([label, choose, kind]) => { const [weight, border, fill] = LOOK[kind] ?? [600, '#c4d3d9', '#ffffff']; return { label, choose, weight, border, fill }; }) : (sheet.scope === 'own' ? [undefined] : []).concat(OPTIONS[sheet.key][1]).map((o) => {
+        const on = o === s[sheet.scope][sheet.key];
+        const standard = sheet.scope === 'global' && !sheet.key.endsWith('Key') && o === DEFAULTS.global[sheet.key];
+        return { label: o === undefined ? 'Global setting: ' + s.global[sheet.key] : o + (standard ? ' (default)' : ''), on, weight: on ? 800 : 400, border: on ? '#16204a' : '#c4d3d9', fill: on ? '#e8eaf4' : '#ffffff', choose: () => this.choose(o) };
+      }),
+      goNew: () => this.setState({ screen: 'new', ...(s.editing ? { editing: null, name: '', words: '', lang: '', own: {} } : {}) }), goProfiles: () => this.setState({ screen: 'profiles' }),
+      startTour: () => this.failing() ? this.setState({ sheet: { warn: 'key' } }) : this.begin(),
+      stopTour: () => this.setState({ screen: 'profiles', playing: false, recording: false }),
+      draftName: s.name, draftWords: s.words, draftLang: s.lang, setName: set('name'), setWords: set('words'), setLang: set('lang'),
+      saveProfile: () => {
+        const old = s.profiles.find((x) => x.id === s.editing), id = old ? old.id : 'own' + s.profiles.length;
+        const next = { id, name: s.name || 'My profile', words: s.words, lang: s.lang || 'English', own: s.own };
+        next.edited = !old || old.edited || old.words !== next.words || old.lang !== next.lang;
+        this.setState({ profiles: old ? s.profiles.map((x) => x === old ? next : x) : s.profiles.concat(next), profile: id, screen: 'profiles', editing: null, name: '', words: '', lang: '', own: {} });
+      },
+      spots: SPOTS.map((x) => {
+        const on = x.id === s.spot && !s.quiet, big = this.isBig(x);
+        const heard = s.heard.includes(x.id), wide = on ? 48 : big ? 34 : 26;
+        return { ...x, short: x.short + (heard ? ' ✓' : ''), left: x.x - 24 + 'px', top: x.y - 60 + 'px', layer: on ? 1 : 0, size: String(wide), tall: String(wide * 1.25), color: on ? '#d8321f' : big && !heard ? '#16204a' : '#5d737d', weight: on ? 800 : 600,
+          labelLeft: x.label[0] - 60 + 'px', labelTop: x.label[1] - 2 + 'px', pick: () => this.visit(x.id) };
+      }),
+      youLeft: at.you[0] - 10 + 'px', youTop: at.you[1] - 10 + 'px', youMove: still ? 'none' : 'left 1.6s, top 1.6s',
+      guide: p.name + ', ' + p.lang, title: s.quiet ? 'Quiet until the next spot' : at.title,
+      isLock: s.screen === 'lock', screenOff: () => this.setState({ screen: 'lock' }), unlock: () => this.setState({ screen: 'tour' }),
+      hasImage: !s.quiet, show: { [at.id]: !s.quiet }, look: at.dist + ' away. Look for ' + at.look + '.',
+      sentence: this.text()[s.line], source: 'Source: Wikipedia, ' + at.title, hasNotice: this.failing() && !s.quiet,
+      notice: (this.aiKey() === NONE ? 'No AI key yet' : 'Your AI key doesn’t work') + (s.global.fail === 'Stay silent' ? ', so your guide is silent.' : '. You hear the plain article.'),
+      repeat: () => this.setState({ line: 0, playing: true, chat: [] }),
+      meta: s.quiet ? s.heard.length + ' spots heard' : 'Score ' + this.score(at) + (this.isBig(at) ? '. ' : ', so only on tap. ') + 'Read ' + at.reads + ' times last month',
+      noChat: s.chat.length === 0, chat: s.chat,
+      lines: this.text().map((text, i) => ({ text, color: i === s.line ? '#10252f' : '#5d737d', weight: i === s.line ? 600 : 400 })),
+      playLabel: s.playing ? 'Pause' : 'Listen', togglePlay: () => this.setState({ playing: !s.playing, chat: [] }), next: () => this.goNext(),
+      wiki: 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(at.title + ' San Sebastián'),
+      recording: s.recording, notRecording: !s.recording, typed: s.typed, setTyped: set('typed'),
+      hasTyped: !s.recording && s.typed.trim() !== '', showMic: s.recording || s.typed.trim() === '',
+      micLabel: s.recording ? 'Finish recording' : 'Record a question', micPath: s.recording ? 'M7 7h10v10H7z' : MIC,
+      record: () => s.recording ? ask(qa[0], qa[1]) : this.setState({ recording: true, playing: false }),
+      send: (e) => {
+        e.preventDefault();
+        if (s.typed.trim()) ask(s.typed.trim(), 'In the real app, the AI answers here aloud, in the style of “' + p.name + '”. If the article has no answer, it tells you so.');
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

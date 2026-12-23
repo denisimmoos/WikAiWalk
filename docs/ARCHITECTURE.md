@@ -1,0 +1,67 @@
+# Architecture
+
+Facts marked with a source were checked on 23 December 2026. Check them again before relying on them for a release.
+
+## Overview
+
+```
+GPS ──> Tour engine ──> Spot finder ──> Ranking ──> Story maker ──> Voice ──> Headphones
+             │           (Wikipedia)    (formula)   (AI or plain)   (phone voice)
+             └── saved state, so a tour survives a restart
+```
+
+| Module | Contains | Tested with |
+|---|---|---|
+| `core` | Plain Kotlin without Android: ranking, tour rules, prompt building, settings rules, reading API answers | Fast unit tests |
+| `app` | Android: GPS, tour service, network, storage, voice, screens | Unit tests with fakes, a few tests on an emulator |
+
+Two modules are enough. Split further only when one becomes hard to work in.
+
+## Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| Language | Kotlin, Jetpack Compose, Material 3 | Android is the only target, and Kotlin has direct access to the background functions the app depends on |
+| Android version | Runs from Android 12 (API 31), targets API 36 or newer | Google Play requires API 36 for new apps since 31 August 2026 [1]. Android 12 has its own combined location source. |
+| Build | Android Gradle Plugin 9.5.x with Gradle 9.6 or newer, JDK 17 [2] | Current stable versions. Pin exact versions in `gradle/libs.versions.toml`. |
+| GPS | Android `LocationManager` with the fused provider, behind `LocationSource` | No Google services needed. Can be swapped if field tests show poor positions. |
+| Background | One foreground service, types `location` and `mediaPlayback`, started by the user's tap on "Start tour" | A location service can't be started from the background without the extra background permission, but one started while the app is visible may go on [3]. |
+| Audio | Phone voice writes each part to a sound file; Media3 ExoPlayer plays it in a media session | Pause, repeat, headphone buttons and phone calls then work the usual Android way. Paid voices can use the same path. |
+| Storage | Room for spots, stories and heard spots; DataStore for settings and profiles | Survives restarts and crashes |
+| Keys | Encrypted with a key from the Android Keystore, left out of backups | Keys never leave the phone except to their own AI service |
+| Map | MapLibre with OpenStreetMap tiles | Open source, and the map address stays configurable |
+| AI | One `StoryModel` interface, first implementation Claude | Claude is the default in the mockup. Other services follow behind the same interface. |
+
+## Limits of the outside services
+
+**Wikipedia.** Requests that identify the app properly get 200 per minute, unidentified ones only 10 [4]. The `User-Agent` must name the app, its version and a contact. On error 429, wait as long as `Retry-After` says, or at least 5 seconds. Nearby search covers a radius of 10 to 10,000 m and returns up to 500 results [5].
+
+**Map tiles.** The standard OpenStreetMap server requires an own `User-Agent`, visible attribution and caching for at least 7 days when the server's caching headers can't be read. It forbids loading areas in advance and offline downloads, and can block an app without notice [6]. It is fine for our tests. Choose another tile provider before the app has many users.
+
+**Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so show author and licence with each image.
+
+**Privacy.** The position goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route.
+
+## When something fails
+
+| Failure | What the user gets |
+|---|---|
+| No AI key, wrong key, limit reached | One warning, then the plain article, or silence if chosen |
+| AI too slow (over 20 s) or no internet | The plain article if it is saved, otherwise the spot is tried again later |
+| Wikipedia not reachable | The tour goes on with saved spots and tries again with growing pauses |
+| Error 429 | Wait as asked. No request in between. |
+| GPS weak or off | No announcement while the accuracy is worse than the announcement distance. A message after 60 s. |
+| Phone call or other audio | Pause, and go on afterwards if the interruption was short |
+| Headphones removed | Pause |
+| No voice for the language | A message that says how to install it, with the text on screen |
+| Android ends the app | The saved tour is offered again when the app opens |
+| No image for a spot | A clear placeholder with name, distance and direction |
+
+## Sources
+
+1. [Google Play target API level](https://developer.android.com/google/play/requirements/target-sdk)
+2. [Android Gradle Plugin releases](https://developer.android.com/build/releases/gradle-plugin)
+3. [Foreground service types](https://developer.android.com/develop/background-work/services/fgs/service-types)
+4. [Wikimedia rate limits, Wikimedia Enterprise](https://enterprise.wikimedia.com/wikimedia-api-rate-limits/)
+5. [Geosearch parameters](https://www.mediawiki.org/wiki/API:Geosearch); the limits come from the built-in help of another MediaWiki site, so confirm them on Wikipedia
+6. [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/)

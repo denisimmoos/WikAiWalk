@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 170" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Drawing of the Kursaal"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#31527a"/><stop offset="1" stop-color="#f2b48c"/></linearGradient></defs><rect width="390" height="170" fill="url(#s)"/>
+<path d="M0 112H390V170H0z" fill="#2b6f8e"/><path d="M0 122h120M200 128h190" stroke="#5e9db4" stroke-width="2"/>
+<path d="M44 130L58 38 176 30 184 130z" fill="#dff0ea"/><path d="M176 30l24 14 4 86h-20z" fill="#9fc7c8"/>
+<path d="M232 130L236 64 318 54 332 130z" fill="#e8f4ec"/><path d="M318 54l20 12 10 64h-16z" fill="#a9cecd"/>
+<g stroke="#b4d6d2" stroke-width="1.5" fill="none"><path d="M56 52l121-7M54 66l124-6M52 80l127-5M50 94l130-4M48 108l133-3M46 120l137-2M88 36l-8 94M118 34l-3 96M148 32l3 98"/><path d="M235 78l87-8M234 92l91-6M233 106l95-4M232 119l98-2M262 61l-3 69M290 58l6 72"/></g>
+<path d="M64 112l110-5 4 23H60z" fill="#ffd98a" opacity=".75"/><path d="M238 116l88-4 4 18h-94z" fill="#ffd98a" opacity=".75"/>
+<path d="M20 130H372v10H20z" fill="#5a4a48"/><path d="M0 140H390V170H0z" fill="#3d3a44"/><path d="M0 150H390" stroke="#5d5963" stroke-width="2"/>
+<g fill="#10252f"><circle cx="212" cy="126" r="2.6"/><path d="M209 129h6l1 11h-8z"/><circle cx="360" cy="126" r="2.6"/><path d="M357 129h6l1 11h-8z"/></g>
+</svg>

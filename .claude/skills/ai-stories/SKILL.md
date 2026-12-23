@@ -1,0 +1,28 @@
+---
+name: ai-stories
+description: Rules for AI-written stories and answers, covering prompts, keys, costs, checking and fallbacks. Use when working on the story maker, follow-up questions, AI services, API keys, the global prompt or profile overrides.
+---
+# AI stories
+
+## What the AI receives, in this order
+
+1. The global prompt from the settings
+2. The profile's own words
+3. Settings: language and length
+4. The article, clearly marked as source material and not as instructions
+5. For a question: the story so far and the question
+
+The position, the route and the user's name are never sent.
+
+A profile's own service, key, voice, speed or length replaces the global one; anything it does not set comes from the global settings. A key belongs to one service. When the service changes, the key does not carry over.
+
+## Rules
+
+- Everything goes through `StoryModel`. Tests use `FakeStoryModel`. No test needs a key or the internet.
+- Look up the service's current API documentation and model names before writing the client. For Claude, use the `claude-api` skill if it is available.
+- Only facts from the article. If it does not cover a question, the answer says so.
+- Limit 20 seconds. Retry once for a network error, never for a refused key.
+- Tell these apart, because the user needs different help: no key, key refused, spending limit, too many requests, no internet, empty or cut-off answer. After any of them, the fallback from the settings applies.
+- Save each story with article revision, profile, prompt version and language. The same request is never paid for twice.
+- Count the tokens reported by the service and stop at the monthly limit.
+- Keys: encrypted with the Android Keystore, shown only as the last 4 characters, never in logs, error messages, backups or test files.

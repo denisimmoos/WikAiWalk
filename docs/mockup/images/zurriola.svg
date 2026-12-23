@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 170" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Drawing of Zurriola beach"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#69b8dc"/><stop offset="1" stop-color="#e8f3ee"/></linearGradient></defs><rect width="390" height="170" fill="url(#s)"/>
+<path d="M250 72C290 40 340 30 390 34V80H250z" fill="#5d9a57"/><path d="M330 36c20-3 40-3 60-2v46h-46z" fill="#437c47"/>
+<path d="M0 72H390V170H0z" fill="#2f86a8"/><path d="M0 82H390" stroke="#69b2ca" stroke-width="2"/>
+<path d="M0 104C70 84 150 78 236 92 270 98 300 108 390 104V128H0z" fill="#1f6f93"/>
+<path d="M0 104C70 84 150 78 236 92 200 92 170 98 150 112 100 108 50 112 0 118z" fill="#5fb3cb"/>
+<path d="M236 92c-34-4-62 4-78 18 14-4 30-4 44 2 14-2 30 0 44 6 20-4 60-2 144-2v-8c-90 2-116-10-154-16z" fill="#ffffff"/>
+<g transform="translate(112 92) scale(1.25)"><path d="M-20 13C-8 17 10 16 24 8 12 8-6 9-20 13z" fill="#ffd23f"/><path d="M-4 11l3-9 5-3 5 2 2 8-3 1-2-6-3 1-3 7z" fill="#10252f"/><path d="M0 1l-1-12 6-1 2 11z" fill="#d8321f"/><path d="M0-10l-10 4M5-10l9-3" stroke="#a86f4a" stroke-width="3" stroke-linecap="round"/><circle cx="3" cy="-17" r="4" fill="#a86f4a"/></g><g transform="translate(312 84) scale(0.6)"><path d="M-20 13C-8 17 10 16 24 8 12 8-6 9-20 13z" fill="#ffd23f"/><path d="M-4 11l3-9 5-3 5 2 2 8-3 1-2-6-3 1-3 7z" fill="#10252f"/><path d="M0 1l-1-12 6-1 2 11z" fill="#d8321f"/><path d="M0-10l-10 4M5-10l9-3" stroke="#a86f4a" stroke-width="3" stroke-linecap="round"/><circle cx="3" cy="-17" r="4" fill="#a86f4a"/></g>
+<path d="M0 134C80 122 160 138 240 130S350 126 390 130V146H0z" fill="#d6eef2"/>
+<path d="M0 142C90 132 170 148 250 139S350 136 390 139V170H0z" fill="#f0d28a"/><path d="M0 158C120 150 260 164 390 154V170H0z" fill="#e0bb6b"/>
+<path d="M40 166l4-34c1-3 6-3 7 0l2 34z" fill="#ffffff"/><path d="M47 131v35" stroke="#d8321f" stroke-width="2"/><path d="M60 167l5-30c1-3 6-2 6 1l-1 29z" fill="#0b5f7a"/>
+</svg>
