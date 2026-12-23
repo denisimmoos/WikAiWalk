@@ -1,5 +1,6 @@
 package app.wikaiwalk
 
+import app.wikaiwalk.core.ai.FakeStoryModel
 import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.FakeCountrySource
@@ -12,6 +13,7 @@ class TestApplication : WikAiWalkApplication() {
     override val voice = SilentVoice()
     override val store = MemoryTextStore()
     override val keySource = MemoryKeySource()
+    override val storyModel = FakeStoryModel()
     override val country = FakeCountrySource()
     override fun phoneLanguage() = "en"
 }

@@ -15,6 +15,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.voice.SilentVoice
 import app.wikaiwalk.voice.StoryService
@@ -130,6 +132,27 @@ class MainActivityTest {
         assertEquals(StoryService::class.java.name, shadowOf(app).nextStartedService.component?.className)
         screen.onNodeWithText("Pause").performScrollTo().performClick()
         waitFor("Paused: Giverny")
+        app.storyTeller.stop()
+    }
+
+    @Test
+    fun `with a key the AI tells the story, in the language of the profile`() {
+        app.voice.millisPerPart = SilentVoice.LONG
+        app.keys.save(AiService.Claude, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.settings.change { choose(3) }
+        app.storyModel.answer("Schaut mal, ", "ein Garten! Hier hat ein Maler gewohnt.")
+        app.http.add(FakeHttpClient.saved("ocean-en"))
+        app.http.add(FakeHttpClient.saved("giverny-en"))
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        switchLocation(on = true)
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitFor("Looking for your position…")
+        simulatePosition()
+        waitFor("Giverny")
+        screen.onNodeWithText("Giverny").performScrollTo().performClick()
+        waitFor("Now playing: Giverny")
+        screen.onNode(hasText("Retold by AI", substring = true)).assertExists()
+        assertEquals("Schaut mal, ein Garten!", app.voice.spoken.first())
         app.storyTeller.stop()
     }
 

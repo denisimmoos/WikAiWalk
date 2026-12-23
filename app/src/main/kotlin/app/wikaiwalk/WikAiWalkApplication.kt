@@ -5,11 +5,14 @@ import android.os.SystemClock
 import app.wikaiwalk.ai.AndroidKeySource
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.ClaudeKeyTest
+import app.wikaiwalk.core.ai.ClaudeStoryModel
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.KeyTest
 import app.wikaiwalk.core.ai.SecretKeySource
+import app.wikaiwalk.core.ai.StoryModel
 import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.settings.SettingsKeeper
@@ -53,6 +56,7 @@ open class WikAiWalkApplication : Application() {
     open val keySource: SecretKeySource by lazy { AndroidKeySource() }
     val keys: KeyKeeper by lazy { KeyKeeper(store, KeyCipher(keySource)) }
     val keyTest: KeyTest by lazy { ClaudeKeyTest(http) }
+    open val storyModel: StoryModel by lazy { ClaudeStoryModel(http) }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -67,7 +71,14 @@ open class WikAiWalkApplication : Application() {
     val narrator: PlayerNarrator by lazy { PlayerNarrator(this, voice, File(cacheDir, "voice"), scope) }
 
     val storyTeller: StoryTeller by lazy {
-        StoryTeller(ArticleTexts(wikipedia, store) { settings.effective.value }, narrator, scope, background)
+        StoryTeller(
+            ArticleTexts(wikipedia, store) { settings.effective.value },
+            AiStories(storyModel, keys, store, settings),
+            narrator,
+            clock,
+            scope,
+            background,
+        )
     }
 
     val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, scope, background) }

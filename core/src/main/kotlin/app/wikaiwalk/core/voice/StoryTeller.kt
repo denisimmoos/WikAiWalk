@@ -1,12 +1,24 @@
 package app.wikaiwalk.core.voice
 
+import app.wikaiwalk.core.Clock
+import app.wikaiwalk.core.ai.AiException
+import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiStories
+import app.wikaiwalk.core.ai.StoryPiece
+import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.WikiException
+import app.wikaiwalk.core.wiki.WikiProblem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
@@ -27,53 +39,140 @@ sealed interface StoryState {
     data class Paused(override val article: Article) : About
     data class Finished(override val article: Article) : About
 
-    /** [text] is there to be read on the screen, if it was found. */
-    data class Failed(override val article: Article, val problem: StoryProblem, val text: List<String>) : About
+    /** [text] is there to be read on the screen, if it was found. It is in [language]. */
+    data class Failed(
+        override val article: Article,
+        val problem: StoryProblem,
+        val text: List<String>,
+        val language: String = article.language,
+    ) : About
 }
 
-/** Gets the text of an article, makes it speakable and lets the [narrator] read it. */
+/** How the AI is doing with the current story. */
+data class AiState(
+    /** False for the plain article. */
+    val isRetold: Boolean = false,
+    /** Why the plain article is read, or why the story ends early. */
+    val problem: AiProblem? = null,
+    val isSaved: Boolean = false,
+    val firstWordsMillis: Long? = null,
+    val usage: Usage? = null,
+)
+
+/**
+ * Lets the AI retell an article, makes the text speakable and lets the [narrator] read it, while
+ * the rest is still being written. When the AI can't help, the plain article is read.
+ */
 class StoryTeller(
     private val texts: ArticleTexts,
+    private val stories: AiStories,
     private val narrator: Narrator,
+    private val clock: Clock,
     private val scope: CoroutineScope,
     private val background: CoroutineContext = EmptyCoroutineContext,
 ) {
     private val mutableState = MutableStateFlow<StoryState>(StoryState.Idle)
     val state: StateFlow<StoryState> = mutableState
+
+    private val mutableAi = MutableStateFlow(AiState())
+    val ai: StateFlow<AiState> = mutableAi
+
+    /** A cause that stays the same is told once, and again after a story that worked. */
+    private val told = mutableSetOf<AiProblem>()
     private var work: Job? = null
 
     fun tell(article: Article) {
         // Straight to the new story, without a moment of Idle in which the service would end.
         silence()
         mutableState.value = StoryState.Preparing(article)
+        val tapped = clock.nowMillis()
         work = scope.launch {
-            val paragraphs = try {
-                withContext(background) { SpeakableText.article(texts.of(article)) }
+            try {
+                retell(article, tapped)
             } catch (_: WikiException) {
-                emptyList()
-            }
-            if (paragraphs.isEmpty()) {
                 mutableState.value = StoryState.Failed(article, StoryProblem.NoText, emptyList())
-                return@launch
             }
-            narrator.play(Story(article, SpeakableText.parts(paragraphs)))
-            narrator.state.collect { follow(it, article, paragraphs) }
         }
     }
 
-    private fun follow(state: NarratorState, article: Article, text: List<String>) {
-        mutableState.value = when (state) {
-            NarratorState.Idle -> StoryState.Idle
-            is NarratorState.Preparing -> StoryState.Preparing(article)
-            is NarratorState.Speaking -> StoryState.Speaking(article)
-            is NarratorState.Paused -> StoryState.Paused(article)
-            is NarratorState.Finished -> StoryState.Finished(article)
-            is NarratorState.Failed -> StoryState.Failed(
-                article,
-                if (state.reason == VoiceResult.NoVoice) StoryProblem.NoVoice else StoryProblem.VoiceFailed,
-                text,
-            )
+    /** The AI writes faster than the voice speaks, so the parts wait in [parts] and the request ends soon. */
+    private suspend fun CoroutineScope.retell(article: Article, tapped: Long) {
+        val stream = SpeakableStream()
+        val parts = Channel<String>(Channel.UNLIMITED)
+        val text = MutableStateFlow(emptyList<String>())
+        var language = article.language
+
+        fun speak(new: List<String>) {
+            if (new.isEmpty()) return
+            val isFirst = text.value.isEmpty()
+            text.value += new
+            new.forEach(parts::trySend)
+            if (!isFirst) return
+            mutableAi.update { it.copy(isRetold = true) }
+            narrator.play(Story(article, language, parts.receiveAsFlow()))
+            launch { follow(article, language, text, tapped) }
         }
+
+        try {
+            stories.tell(article) { plain(article) }.flowOn(background).collect { piece ->
+                when (piece) {
+                    is StoryPiece.Start -> {
+                        language = piece.language
+                        mutableAi.update { it.copy(isSaved = piece.isSaved) }
+                    }
+                    is StoryPiece.Text -> speak(stream.add(piece.text))
+                    is StoryPiece.End -> {
+                        speak(stream.end(isCut = false))
+                        if (text.value.isEmpty()) throw AiException(AiProblem.NoAnswer)
+                        told.clear()
+                        mutableAi.update { it.copy(usage = piece.usage) }
+                    }
+                }
+            }
+        } catch (e: AiException) {
+            if (text.value.isEmpty()) return readPlain(article, e.problem, tapped)
+            // Too late for the plain article. The good sentences are still spoken.
+            speak(stream.end(isCut = true))
+            mutableAi.update { it.copy(problem = e.problem) }
+        } finally {
+            parts.close()
+        }
+    }
+
+    private suspend fun readPlain(article: Article, problem: AiProblem, tapped: Long) {
+        mutableAi.value = AiState(problem = problem.takeIf(told::add))
+        val paragraphs = plain(article)
+        val parts = Channel<String>(Channel.UNLIMITED)
+        SpeakableText.parts(paragraphs).forEach(parts::trySend)
+        parts.close()
+        narrator.play(Story(article, article.language, parts.receiveAsFlow()))
+        follow(article, article.language, MutableStateFlow(paragraphs), tapped)
+    }
+
+    /** An empty article is the same to the user as one that can't be reached. */
+    private suspend fun plain(article: Article): List<String> =
+        withContext(background) { SpeakableText.article(texts.of(article)) }
+            .ifEmpty { throw WikiException(WikiProblem.BadAnswer) }
+
+    private suspend fun follow(article: Article, language: String, text: StateFlow<List<String>>, tapped: Long) {
+        combine(narrator.state, text) { state, words ->
+            if (state is NarratorState.Speaking && mutableAi.value.firstWordsMillis == null) {
+                mutableAi.update { it.copy(firstWordsMillis = clock.nowMillis() - tapped) }
+            }
+            when (state) {
+                NarratorState.Idle -> StoryState.Idle
+                is NarratorState.Preparing -> StoryState.Preparing(article)
+                is NarratorState.Speaking -> StoryState.Speaking(article)
+                is NarratorState.Paused -> StoryState.Paused(article)
+                is NarratorState.Finished -> StoryState.Finished(article)
+                is NarratorState.Failed -> StoryState.Failed(
+                    article,
+                    if (state.reason == VoiceResult.NoVoice) StoryProblem.NoVoice else StoryProblem.VoiceFailed,
+                    words,
+                    language,
+                )
+            }
+        }.collect { mutableState.value = it }
     }
 
     fun pause() = narrator.pause()
@@ -90,6 +189,7 @@ class StoryTeller(
     private fun silence() {
         work?.cancel()
         work = null
+        mutableAi.value = AiState()
         narrator.stop()
     }
 }

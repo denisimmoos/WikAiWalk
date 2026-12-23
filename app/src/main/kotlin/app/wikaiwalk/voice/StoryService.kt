@@ -92,9 +92,15 @@ class StoryService : LifecycleService() {
     }
 
     private fun follow(story: StoryState) {
-        // The player keeps the phone awake while it plays. Before that, somebody else has to.
-        if (story is StoryState.Preparing) wakeLock.acquire(PREPARING_MILLIS) else releaseWakeLock()
-        if (isStoryActive()) show() else stopSelf()
+        // The player keeps the phone awake while it plays. The AI and the voice may still work on
+        // the rest then, so this lock stays until its time is over or the story ends.
+        if (story is StoryState.Preparing) wakeLock.acquire(PREPARING_MILLIS)
+        if (isStoryActive()) {
+            show()
+        } else {
+            releaseWakeLock()
+            stopSelf()
+        }
     }
 
     private fun isStoryActive(): Boolean = when (teller.state.value) {

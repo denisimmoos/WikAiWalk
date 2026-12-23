@@ -53,7 +53,7 @@ object SpeakableText {
 
     private fun headingText(line: String): String? = HEADING.matchEntire(line.trim())?.groupValues?.get(1)
 
-    private fun sentences(paragraph: String): List<String> {
+    internal fun sentences(paragraph: String): List<String> {
         val sentences = mutableListOf<String>()
         var start = 0
         for (end in SENTENCE_END.findAll(paragraph)) {

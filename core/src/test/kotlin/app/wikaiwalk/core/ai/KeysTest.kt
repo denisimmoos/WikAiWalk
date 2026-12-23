@@ -89,9 +89,9 @@ class KeysTest {
     @Test
     fun `the test tells a wrong key from missing internet`() = runTest {
         val expected = mapOf(
-            200 to KeyResult.Works, 401 to KeyResult.Refused, 402 to KeyResult.Unpaid, 403 to KeyResult.NotAllowed,
-            429 to KeyResult.TooManyRequests, 500 to KeyResult.ServiceDown, 529 to KeyResult.ServiceDown,
-            302 to KeyResult.Unclear, 404 to KeyResult.Unclear, null to KeyResult.NoConnection,
+            200 to null, 401 to AiProblem.Refused, 402 to AiProblem.Unpaid, 403 to AiProblem.NotAllowed,
+            429 to AiProblem.TooManyRequests, 500 to AiProblem.ServiceDown, 529 to AiProblem.ServiceDown,
+            302 to AiProblem.Unclear, 404 to AiProblem.Unclear, null to AiProblem.NoConnection,
         )
         for ((status, result) in expected) {
             val http = FakeHttpClient(status?.let { HttpAnswer(it, "") })

@@ -21,6 +21,9 @@ class KeyKeeper(private val store: TextStore, private val cipher: KeyCipher) {
     fun key(service: AiService, profile: Long?): ApiKey? =
         load().firstOrNull { it.isOf(service, profile) }?.let { cipher.decrypt(it.encrypted) }?.let(ApiKey::of)
 
+    /** True for a lost key as well. */
+    fun has(service: AiService, profile: Long?): Boolean = load().any { it.isOf(service, profile) }
+
     /** By profile. Whoever is missing has no own key. */
     fun statuses(service: AiService): Map<Long?, KeyStatus> =
         load().filter { it.service == service.name }.associate { entry ->

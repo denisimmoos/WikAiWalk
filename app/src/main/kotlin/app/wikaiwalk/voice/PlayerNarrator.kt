@@ -20,7 +20,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -82,20 +84,19 @@ class PlayerNarrator(
     }
 
     private suspend fun speakAll(story: Story, storyFolder: File) {
-        for ((index, part) in story.parts.withIndex()) {
+        var spoken = 0
+        var result = VoiceResult.Failed
+        // After a failure, what is there is still played to its end.
+        story.parts.takeWhile { part ->
             // Two parts ahead are enough, and the user may stop at any time.
-            playingPart.first { index <= it + 2 }
-            val file = File(storyFolder, "$index.wav")
-            val result = voice.speakToFile(part, story.article.language, file)
-            if (result != VoiceResult.Done) {
-                Log.w(TAG, "Part $index of ${story.parts.size} can't be spoken: $result")
-                if (index == 0) return fail(result)
-                break // What is there is still played to its end.
-            }
-            append(story, index, file)
-        }
+            playingPart.first { spoken <= it + 2 }
+            val file = File(storyFolder, "$spoken.wav")
+            result = voice.speakToFile(part, story.language, file)
+            if (result == VoiceResult.Done) append(story, spoken++, file) else Log.w(TAG, "Part $spoken can't be spoken: $result")
+            result == VoiceResult.Done
+        }.collect()
         allPartsReady = true
-        if (story.parts.isEmpty()) fail(VoiceResult.Failed) else update()
+        if (spoken == 0) fail(result) else update()
     }
 
     private fun append(story: Story, index: Int, file: File) {
