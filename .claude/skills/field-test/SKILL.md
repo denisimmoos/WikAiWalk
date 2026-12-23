@@ -1,28 +1,29 @@
 ---
 name: field-test
-description: How to test WikAiWalk on a real walk and turn problems into repeatable tests. Use when preparing a test walk, reading a walk log, judging stability or closing a stage.
+description: How to test WikAiWalk on a real walk and turn problems into repeatable tests. Use when preparing a test walk, judging stability or closing a stage.
 ---
 # Field test
 
 ## Before
 
-Install the build from the issue. Note phone model, Android version, app version, battery level and headphones. Switch the walk log on.
+Install the build from the issue. Note phone model, Android version, app version, battery level and headphones.
 
 ## The walk
 
-At least 30 minutes with 5 spots or more, screen off most of the time. On the way:
-1. Lock the phone and walk past two spots.
-2. Pause, go on and skip with the headphone buttons.
-3. Take a phone call during a story.
-4. Switch on flight mode for 5 minutes, then off again.
-5. Remove the headphones during a story.
-6. Open another app, for example the camera, and come back.
-7. Stop the tour. Check that GPS and notification are gone.
+At least 30 minutes with 5 stories or more. On the way:
+1. Look at the list in different streets. Is the place in front of you near the top? Is one missing or in the wrong spot?
+2. Tap a place, lock the phone and listen to the end.
+3. Pause, go on and repeat with the headphone buttons.
+4. Take a phone call during a story.
+5. Switch on flight mode for 5 minutes, then off again.
+6. Remove the headphones during a story.
+7. Open another app during a story, for example the camera, and come back.
+8. Tap another place during a story, then stop. Check that the notification is gone.
 
 ## After
 
-Record per spot: announced or not, at which distance, right place, voice understood. Record battery used per hour.
+Record per story: right place, voice understood, played to the end. Record battery used per hour.
 
-The walk log is a file on the phone with positions, decisions and errors, never keys. It shows where someone walked, so it is shared only by hand, and a real one is never committed without Denis's yes. For a test, cut it to the needed part and move it to another place.
+A real position is never written into this public repository without Denis's yes. For a test, use another town with the same problem.
 
-Each problem becomes an issue labelled `bug`, plus `stability` if the tour stopped, crashed, went silent or spoke at the wrong time. Add a replay test that fails before the fix.
+Each problem becomes an issue labelled `bug`, plus `stability` if a story stopped, went silent or the app crashed. Add a test that fails before the fix.

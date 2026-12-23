@@ -2,9 +2,6 @@ package app.wikaiwalk.core.voice
 
 /** Turns the plain text of an article into something that sounds right when read aloud. */
 object SpeakableText {
-    /** Only the introduction, for a short stop on a tour. */
-    fun introduction(extract: String): List<String> = clean(extract.lineSequence().takeWhile { !isHeading(it) })
-
     /** The whole article without its headings and without the lists at its end. */
     fun article(extract: String): List<String> =
         clean(extract.lineSequence().takeWhile { headingText(it)?.lowercase() !in CLOSING_SECTIONS }.filterNot(::isHeading))

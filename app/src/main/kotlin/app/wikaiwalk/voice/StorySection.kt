@@ -26,11 +26,9 @@ private const val FASTEST = 2f
 fun StorySection(
     state: StoryState,
     speed: Float,
-    isTour: Boolean,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRepeat: () -> Unit,
-    onNext: () -> Unit,
     onStop: () -> Unit,
     onSpeed: (Float) -> Unit,
     onInstallVoice: () -> Unit,
@@ -54,11 +52,7 @@ fun StorySection(
                 if (state !is StoryState.Preparing) {
                     OutlinedButton(onRepeat) { Text(stringResource(R.string.story_repeat)) }
                 }
-                if (isTour) {
-                    OutlinedButton(onNext) { Text(stringResource(R.string.story_next)) }
-                } else {
-                    OutlinedButton(onStop) { Text(stringResource(R.string.story_stop)) }
-                }
+                OutlinedButton(onStop) { Text(stringResource(R.string.story_stop)) }
             }
             Text(stringResource(R.string.story_speed, speed))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -23,7 +23,19 @@ data class NearbyState(
 )
 
 /**
- * Finds the articles around the user. Uses saved answers first, and asks Wikipedia
+ * Adds the articles of another language. A place that both know stays in the language of [first].
+ */
+internal fun joined(first: List<Article>, second: List<Article>): List<Article> {
+    val others = second.filter { it.wikidataId != null }.associateBy { it.wikidataId }
+    val both = first.mapNotNull { it.wikidataId }.toSet()
+    return first.map { article ->
+        val other = others[article.wikidataId] ?: return@map article
+        article.copy(isBroad = article.isBroad || other.isBroad)
+    } + second.filter { it.wikidataId == null || it.wikidataId !in both }
+}
+
+/**
+ * Finds the articles around the user, in the user's language and in that of the country. Uses saved answers first, and asks Wikipedia
  * only after [SEARCH_AGAIN_METERS] of walking or [SEARCH_AGAIN_MILLIS].
  */
 class NearbyArticles(
@@ -31,6 +43,7 @@ class NearbyArticles(
     private val store: TextStore,
     private val clock: Clock,
     private val wallClock: WallClock,
+    private val country: CountrySource,
     private val settings: () -> Settings,
 ) {
     private var searches: List<Search>? = null
@@ -57,34 +70,67 @@ class NearbyArticles(
         }
     }.distinctUntilChanged()
 
-    private suspend fun search(settings: Settings, position: Position): NearbyState = try {
-        var answer = client.nearby(settings, settings.language, position.latitude, position.longitude)
-        if (answer.articles.isEmpty() && settings.language != FALLBACK_LANGUAGE) {
-            answer = client.nearby(settings, FALLBACK_LANGUAGE, position.latitude, position.longitude)
+    private suspend fun search(settings: Settings, position: Position): NearbyState {
+        val answers = LinkedHashMap<String, NearbyAnswer>()
+        var failure: WikiException? = null
+
+        /** After a failure nothing more is asked. What is there already is still used. */
+        suspend fun ask(language: String) {
+            if (failure != null || language in answers) return
+            try {
+                answers[language] = client.nearby(settings, language, position.latitude, position.longitude)
+            } catch (e: WikiException) {
+                failure = e
+            }
         }
+
+        val own = settings.language
+        val known = knownLocalLanguage(settings, position)
+        val candidates = if (known != null) listOf(known) else languagesOf(country.country())
+        ask(own)
+        candidates.forEach { ask(it) }
+        // The language with the most articles knows the place best.
+        val local = candidates.filter { it in answers }.maxByOrNull { answers.getValue(it).articles.size }
+        if (answers.values.all { it.articles.isEmpty() }) ask(FALLBACK_LANGUAGE)
+
+        failure?.let {
+            lastProblem = it.problem
+            waitLonger(it.waitMillis)
+        }
+        val articles = listOfNotNull(own, local, FALLBACK_LANGUAGE).distinct()
+            .mapNotNull { answers[it]?.articles }
+            .fold(emptyList(), ::joined)
+        val saved = saved(settings, position)
+        if (failure != null && (articles.isEmpty() || saved != null && saved.articles.size > articles.size)) {
+            return NearbyState(saved?.articles, problem = lastProblem)
+        }
+        val isComplete = failure == null && answers.values.all { it.complete }
         remember(
             Search(
                 settings.wikiAddress,
-                settings.language,
+                own,
                 position.latitude,
                 position.longitude,
                 wallClock.epochMillis(),
-                answer.complete,
-                answer.articles,
+                isComplete,
+                articles,
+                localLanguage = if (failure == null) local else known,
             ),
         )
-        if (answer.complete) {
+        if (isComplete) {
             failures = 0
             lastProblem = null
-        } else {
+        } else if (failure == null) {
             waitLonger(0)
         }
-        NearbyState(answer.articles, problem = lastProblem)
-    } catch (e: WikiException) {
-        lastProblem = e.problem
-        waitLonger(e.waitMillis)
-        NearbyState(saved(settings, position)?.articles, problem = e.problem)
+        return NearbyState(articles, problem = lastProblem)
     }
+
+    /** Which language knows a region best is compared only once, because every comparison costs requests. */
+    private fun knownLocalLanguage(settings: Settings, position: Position): String? = load()
+        .filter { it.address == settings.wikiAddress && it.localLanguage != null && it.distanceTo(position) < SAME_REGION_METERS }
+        .minByOrNull { it.distanceTo(position) }
+        ?.localLanguage
 
     private fun waitLonger(askedMillis: Long) {
         val pause = (FIRST_PAUSE_MILLIS shl failures.coerceAtMost(5)).coerceAtMost(LONGEST_PAUSE_MILLIS)
@@ -132,6 +178,8 @@ class NearbyArticles(
         val savedAtMillis: Long,
         val complete: Boolean,
         val articles: List<Article>,
+        /** Null when only the user's own language was asked. */
+        val localLanguage: String?,
     ) {
         fun distanceTo(position: Position) =
             distanceMeters(latitude, longitude, position.latitude, position.longitude)
@@ -141,6 +189,7 @@ class NearbyArticles(
         const val SEARCH_AGAIN_METERS = 300.0
         const val SEARCH_AGAIN_MILLIS = 15 * 60_000L
         private const val FALLBACK_LANGUAGE = "en"
+        private const val SAME_REGION_METERS = 20_000.0
         private const val FIRST_PAUSE_MILLIS = 10_000L
         private const val LONGEST_PAUSE_MILLIS = 5 * 60_000L
         private const val MAX_SAVED = 50

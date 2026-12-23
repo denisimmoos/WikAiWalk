@@ -4,17 +4,17 @@
 
 1. **Android app** called WikAiWalk. Android only, no iPhone version.
 2. **Spots from GPS.** The app uses the GPS position and the Wikipedia API to find articles about places nearby.
-3. **Popular spots pop up.** An algorithm picks spots of interest by how many times the Wikipedia article was visited.
-4. **Tour.** It starts when the user starts it, mentions spots of interest while the user walks, and ends when the user stops it.
+3. **All places, nearest first.** The app shows the real places around the user. Whole towns, districts and similar broad articles come last. Visits to an article don't count.
+4. **Speaks only after a tap.** The user taps the interesting places to hear them. The app never starts a story by itself.
 5. **Profiles.** Several profiles, each described in the user's own words, for example "surfer dude" or "very interested in history". The user chooses one.
 6. **Language.** Each profile names its language, and the AI writes in it. Any language is possible.
 7. **AI story and voice.** The article goes to an AI, which rewrites it for the profile. A voice reads it aloud.
-8. **Map.** OpenStreetMap with the user's position and the spots. Tapping a spot opens it.
+8. **Map.** OpenStreetMap with the user's position and the spots. Comes after the profiles and AI stories.
 9. **Follow-up questions.** Below the map, by record button or keyboard.
-10. **Image and symbol.** Every announced spot always shows an image, so the user recognises it, and a symbol on the map.
+10. **Image and symbol.** Every place has a symbol on the map. One tap on it shows an image, so the user recognises the place, and a short introduction. A "Listen" button on that card is our proposal.
 11. **Global settings** for AI keys, voice and more. They apply to every profile unless the profile overrides them.
 12. **Global AI prompt**, editable. The profile's words are added to it.
-13. **Formula** for what counts as an interesting spot, adjustable. Start values: a score from 0 to 100, announced from 50, with the weights visits 5, fits my profile 3, close to me 2 and detailed article 1. Extra rules in the user's own words are our proposal.
+13. **Local language.** The app also searches the Wikipedia of the country. Until the AI can translate, such an article is read in its own language.
 14. **Wiki GPS API address** is configurable, with a default.
 15. **Reset buttons** bring settings back to their defaults.
 16. **Opening screen** with logo and slogan, fading into the main screen. The **friendly guide** appears for warnings and important messages.
@@ -22,16 +22,20 @@
 18. **Voice.** The first version uses the voice of the phone.
 19. **Contact for Wikipedia:** the address of this public repository.
 20. **Functions first.** The first version is conceptual: the functions work and are rock stable. The design follows later.
+21. **More sources, later.** Places are enriched with data from other sources than Wikipedia.
 
 Points 10 (image) and 20 belong to the first version. The look of point 16 belongs to the design stage; the warnings themselves come earlier, as plain dialogs.
 
 ## Proposed by Claude, not confirmed point by point
 
-- Tours go on with the screen off, and headphone buttons work.
-- No spot is repeated, with 1 minute of quiet between stories.
+- A story goes on with the screen off, and headphone buttons work.
 - Every story links its Wikipedia article. The AI uses only facts from the article and says so when it does not know.
 - When the AI fails, the app reads the plain article, or stays silent if the user prefers.
-- Settings for story length, speaking speed, announcement distance, monthly AI limit and mobile data.
+- Settings for story length, speaking speed, monthly AI limit and mobile data.
+
+## Changed after the first try, 23 December 2026
+
+Denis tried version 0.7.1. The list showed towns and a district instead of the sights, because visits favour famous names and the English Wikipedia knew few places nearby. Denis then decided points 3, 4 and 13. Before that, the app had an automatic tour that announced places by a score of visits, closeness and detail. It is still in the history, last in version 0.7.1. The [mockup](mockup/README.md) still shows it.
 
 ## Still open
 

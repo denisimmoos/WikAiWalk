@@ -2,9 +2,9 @@
 
 *Your travel guide, al gusto.*
 
-An Android app for walking tours. It finds Wikipedia articles about the places around you, an AI retells them the way your profile asks for, and a voice reads them to you while you walk.
+An Android app for walks. It finds Wikipedia articles about the places around you, an AI retells them the way your profile asks for, and a voice reads the ones you tap.
 
-**Status:** first steps. The app finds Wikipedia places around you and reads them aloud on a tour, without AI and without a map yet. We build the functions first and make them stable. The design comes last.
+**Status:** first steps. The app lists the Wikipedia places around you, the nearest first, and reads one aloud when you tap it, without AI and without a map yet. We build the functions first and make them stable. The design comes last.
 
 | Where | What |
 |---|---|

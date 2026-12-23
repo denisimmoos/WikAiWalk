@@ -31,8 +31,6 @@ sealed interface StoryState {
     data class Failed(override val article: Article, val problem: StoryProblem, val text: List<String>) : About
 }
 
-enum class StoryLength { Introduction, WholeArticle }
-
 /** Gets the text of an article, makes it speakable and lets the [narrator] read it. */
 class StoryTeller(
     private val texts: ArticleTexts,
@@ -44,13 +42,13 @@ class StoryTeller(
     val state: StateFlow<StoryState> = mutableState
     private var work: Job? = null
 
-    fun tell(article: Article, length: StoryLength) {
+    fun tell(article: Article) {
         // Straight to the new story, without a moment of Idle in which the service would end.
         silence()
         mutableState.value = StoryState.Preparing(article)
         work = scope.launch {
             val paragraphs = try {
-                withContext(background) { paragraphs(article, length) }
+                withContext(background) { SpeakableText.article(texts.of(article)) }
             } catch (_: WikiException) {
                 emptyList()
             }
@@ -61,12 +59,6 @@ class StoryTeller(
             narrator.play(Story(article, SpeakableText.parts(paragraphs)))
             narrator.state.collect { follow(it, article, paragraphs) }
         }
-    }
-
-    private suspend fun paragraphs(article: Article, length: StoryLength): List<String> {
-        val text = texts.of(article)
-        val introduction = SpeakableText.introduction(text)
-        return if (length == StoryLength.Introduction && introduction.isNotEmpty()) introduction else SpeakableText.article(text)
     }
 
     private fun follow(state: NarratorState, article: Article, text: List<String>) {

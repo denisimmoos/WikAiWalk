@@ -31,28 +31,16 @@
     <string name="nearby_searching">Asking Wikipedia…</string>
     <string name="nearby_empty">Wikipedia has no articles about places within %1$d m. Walk on, and the app looks again.</string>
     <string name="nearby_distance">%1$d m</string>
-    <plurals name="nearby_visits">
-        <item quantity="one">%1$d visit in 30 days</item>
-        <item quantity="other">%1$d visits in 30 days</item>
-    </plurals>
-    <string name="nearby_visits_unknown">visits unknown</string>
-    <string name="nearby_details">%1$s, %2$s</string>
-    <plurals name="nearby_score">
-        <item quantity="one">%1$d point</item>
-        <item quantity="other">%1$d points</item>
-    </plurals>
-    <string name="nearby_score_parts">Visits %1$s, closeness %2$s, detail %3$s</string>
-    <string name="percent">%1$d%%</string>
-    <string name="unknown">unknown</string>
-    <string name="nearby_open">Open the article</string>
-    <string name="nearby_source">From Wikipedia. Tap a place to open its article.</string>
+    <string name="nearby_in_language">%1$s, in %2$s</string>
+    <string name="nearby_source">From Wikipedia. Tap a place to hear about it.</string>
     <string name="nearby_problem_title">No news from Wikipedia</string>
     <string name="nearby_no_connection">Wikipedia can\'t be reached. The app shows saved places, if there are any, and tries again by itself.</string>
     <string name="nearby_too_many">Wikipedia asks the app to wait. It tries again by itself.</string>
     <string name="nearby_bad_answer">The app doesn\'t understand the answer. It tries again by itself.</string>
 
     <string name="listen">Listen</string>
-    <string name="listen_to">Listen to %1$s</string>
+    <string name="read">Read</string>
+    <string name="read_about">Read about %1$s</string>
     <string name="story_preparing">Getting ready: %1$s</string>
     <string name="story_speaking">Now playing: %1$s</string>
     <string name="story_paused">Paused: %1$s</string>
@@ -60,6 +48,7 @@
     <string name="story_resume">Go on</string>
     <string name="story_repeat">Repeat</string>
     <string name="story_stop">Stop</string>
+    <string name="story_channel">Stories</string>
     <string name="story_speed">Speaking speed: %1$.2f</string>
     <string name="story_slower">Slower</string>
     <string name="story_faster">Faster</string>
@@ -70,29 +59,4 @@
     <string name="story_install_voice">Install a voice</string>
     <string name="story_voice_failed_title">The voice doesn\'t work</string>
     <string name="story_voice_failed">Your phone\'s voice has failed. Try again, or read the text below.</string>
-    <string name="story_next">Next</string>
-
-    <string name="tour_start">Start tour</string>
-    <string name="tour_stop">Stop tour</string>
-    <string name="tour_pause">Pause tour</string>
-    <string name="tour_resume">Go on</string>
-    <string name="tour_title">Your tour</string>
-    <string name="tour_searching">Waiting for an exact position…</string>
-    <string name="tour_walking">Just walk. The app speaks up at the next interesting place.</string>
-    <string name="tour_preparing">Found a place. The story is on its way.</string>
-    <string name="tour_speaking">Telling a story.</string>
-    <string name="tour_quiet">A moment of quiet after the story.</string>
-    <string name="tour_paused">The tour is paused.</string>
-    <string name="tour_next">Next place: %1$s, %2$d m away</string>
-    <string name="tour_no_next">No other interesting place nearby yet.</string>
-    <string name="tour_interrupted_title">Your tour was cut off</string>
-    <string name="tour_interrupted">The app was ended in the middle of it. Places you have heard are not repeated.</string>
-    <string name="tour_continue">Go on with the tour</string>
-    <string name="tour_forget">End it</string>
-    <string name="tour_channel">Tour and stories</string>
-
-    <string name="log_title">Write a walk log</string>
-    <string name="log_text">For finding problems. The app writes your positions and its decisions into a file on this phone. The file shows where you walked, and only you can share it.</string>
-    <string name="log_share">Share the log</string>
-    <string name="log_delete">Delete the log</string>
 </resources>

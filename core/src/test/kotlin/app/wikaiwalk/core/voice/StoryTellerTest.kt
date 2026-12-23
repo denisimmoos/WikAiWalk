@@ -23,25 +23,21 @@ import kotlin.test.assertTrue
 class StoryTellerTest {
     private val http = FakeHttpClient()
     private val narrator = FakeNarrator()
-    private val kursaal = Article(1, "en", "Kursaal", 0.0, 0.0, 1, 1, "https://x/1", 1)
-    private val other = Article(2, "en", "Other", 0.0, 0.0, 1, 1, "https://x/2", 1)
+    private val kursaal = Article(1, "en", "Kursaal", 0.0, 0.0, "https://x/1", 1)
+    private val other = Article(2, "en", "Other", 0.0, 0.0, "https://x/2", 1)
 
     private fun TestScope.teller() =
         StoryTeller(ArticleTexts(WikipediaClient(http), MemoryTextStore()) { Settings() }, narrator, backgroundScope)
 
     @Test
-    fun `tells the introduction or the whole article`() = runTest {
+    fun `tells the whole article`() = runTest {
         http.add(FakeHttpClient.saved("text-kursaal-en"))
         val teller = teller()
-        teller.tell(kursaal, StoryLength.Introduction)
+        teller.tell(kursaal)
         assertEquals(StoryState.Preparing(kursaal), teller.state.value)
         runCurrent()
         assertEquals(StoryState.Speaking(kursaal), teller.state.value)
-        teller.tell(kursaal, StoryLength.WholeArticle)
-        runCurrent()
-        val (short, long) = narrator.played.map { it.parts.sumOf(String::length) }
-        assertTrue(short in 300..700, "$short")
-        assertTrue(long > 3000, "$long")
+        assertTrue(narrator.played.single().parts.sumOf(String::length) > 3000)
         narrator.finish()
         runCurrent()
         assertEquals(StoryState.Finished(kursaal), teller.state.value)
@@ -52,10 +48,10 @@ class StoryTellerTest {
         http.add(FakeHttpClient.saved("text-kursaal-en"))
         val teller = teller()
         val seen = mutableListOf<StoryState>()
-        teller.tell(kursaal, StoryLength.Introduction)
+        teller.tell(kursaal)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { teller.state.collect { seen += it } }
         runCurrent()
-        teller.tell(kursaal, StoryLength.WholeArticle)
+        teller.tell(kursaal)
         runCurrent()
         assertTrue(StoryState.Idle !in seen, "$seen")
     }
@@ -64,7 +60,7 @@ class StoryTellerTest {
     fun `no internet and no text`() = runTest {
         repeat(3) { http.add(null) }
         val teller = teller()
-        teller.tell(kursaal, StoryLength.WholeArticle)
+        teller.tell(kursaal)
         advanceTimeBy(10_000)
         assertEquals(StoryState.Failed(kursaal, StoryProblem.NoText, emptyList()), teller.state.value)
         assertTrue(narrator.played.isEmpty())
@@ -74,7 +70,7 @@ class StoryTellerTest {
     fun `without a voice the text can be read on the screen`() = runTest {
         http.add(FakeHttpClient.saved("text-kursaal-en"))
         val teller = teller()
-        teller.tell(kursaal, StoryLength.Introduction)
+        teller.tell(kursaal)
         runCurrent()
         narrator.fail(VoiceResult.NoVoice)
         runCurrent()
@@ -87,7 +83,7 @@ class StoryTellerTest {
     fun `another tap or a stop during the search wins`() = runTest {
         repeat(3) { http.add(null) }
         val teller = teller()
-        teller.tell(kursaal, StoryLength.Introduction)
+        teller.tell(kursaal)
         advanceTimeBy(1000)
         teller.stop()
         advanceTimeBy(60_000)
@@ -95,8 +91,8 @@ class StoryTellerTest {
         assertTrue(narrator.played.isEmpty())
 
         http.add(FakeHttpClient.saved("text-kursaal-en")) // not reached, two answers are still prepared
-        teller.tell(kursaal, StoryLength.Introduction)
-        teller.tell(other, StoryLength.Introduction)
+        teller.tell(kursaal)
+        teller.tell(other)
         advanceTimeBy(10_000)
         assertEquals(listOf(other), narrator.played.map { it.article })
     }

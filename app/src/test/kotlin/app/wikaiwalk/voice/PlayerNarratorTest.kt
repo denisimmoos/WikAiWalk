@@ -24,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -39,7 +40,7 @@ class PlayerNarratorTest {
     private val narrator by lazy { PlayerNarrator(app, voice, folder.root, scope) }
 
     private fun story(parts: Int, id: Long = 1) =
-        Story(Article(id, "en", "Kursaal", 0.0, 0.0, 1, 1, "https://x", 1), List(parts) { "Part $it." })
+        Story(Article(id, "en", "Kursaal", 0.0, 0.0, "https://x", 1), List(parts) { "Part $it." })
 
     private val news = mutableListOf<NarratorState>()
 
@@ -160,26 +161,23 @@ class PlayerNarratorTest {
     }
 
     @Test
-    fun `next and previous on the headphones mean the story, not the part`() {
+    fun `previous on the headphones means the story, not the part, and there is no next`() {
         voice.millisPerPart = SilentVoice.LONG
         val pressed = mutableListOf<String>()
         val buttons = StoryPlayer(
             narrator.player,
-            interlude = { null },
             onPlay = { pressed += "play" },
             onPause = { pressed += "pause" },
-            onNext = { pressed += "next" },
             onRepeat = { pressed += "repeat" },
             onStop = { pressed += "stop" },
         )
         narrator.play(story(3))
         waitFor<NarratorState.Speaking>()
-        assertTrue(buttons.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
-        buttons.seekToNext()
+        assertFalse(buttons.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
         buttons.seekToPrevious()
         buttons.stop()
         buttons.pause()
         buttons.play()
-        assertEquals(listOf("next", "repeat", "stop", "pause", "play"), pressed)
+        assertEquals(listOf("repeat", "stop", "pause", "play"), pressed)
     }
 }

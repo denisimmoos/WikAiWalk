@@ -1,4 +1,4 @@
-package app.wikaiwalk.tour
+package app.wikaiwalk.voice
 
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
@@ -24,24 +24,18 @@ import androidx.media3.session.SessionResult
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.WikAiWalkApplication
-import app.wikaiwalk.core.tour.Tour
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
-import app.wikaiwalk.voice.Interlude
-import app.wikaiwalk.voice.StoryPlayer
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
- * Keeps the app alive while it isn't visible, with the position and the right to play sound.
- * Android 17 only grants that to a service that was started while the app was visible, so it
- * stays until the tour has ended, or the story if there is no tour.
+ * Keeps a story playing while the app isn't visible. Android 17 only allows sound then to a service
+ * that was started while the app was visible, so it starts with the tap and stays until the story ends.
  */
 @OptIn(UnstableApi::class)
-class TourService : LifecycleService() {
-    private lateinit var tour: Tour
+class StoryService : LifecycleService() {
     private lateinit var teller: StoryTeller
     private lateinit var player: StoryPlayer
     private lateinit var session: MediaSession
@@ -51,19 +45,16 @@ class TourService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         val app = application as WikAiWalkApplication
-        tour = app.tour
         teller = app.storyTeller
         player = StoryPlayer(
             app.narrator.player,
-            interlude = ::interlude,
-            onPlay = tour::resume,
-            onPause = tour::pause,
-            onNext = tour::next,
-            onRepeat = tour::repeat,
-            onStop = tour::stop,
+            onPlay = teller::resume,
+            onPause = teller::pause,
+            onRepeat = teller::repeat,
+            onStop = teller::stop,
         )
         val stop = CommandButton.Builder(CommandButton.ICON_STOP)
-            .setDisplayName(getString(R.string.tour_stop))
+            .setDisplayName(getString(R.string.story_stop))
             .setSessionCommand(STOP_COMMAND)
             .build()
         session = MediaSession.Builder(this, player)
@@ -75,17 +66,16 @@ class TourService : LifecycleService() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WikAiWalk:preparing")
             .apply { setReferenceCounted(false) }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.tour_channel), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, getString(R.string.story_channel), NotificationManager.IMPORTANCE_LOW),
         )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
-            ACTION_PAUSE -> tour.pause()
-            ACTION_RESUME -> tour.resume()
-            ACTION_NEXT -> tour.next()
-            ACTION_STOP -> tour.stop()
+            ACTION_PAUSE -> teller.pause()
+            ACTION_RESUME -> teller.resume()
+            ACTION_STOP -> teller.stop()
         }
         try {
             show()
@@ -93,52 +83,33 @@ class TourService : LifecycleService() {
             Log.w(TAG, "Android doesn't allow the service now", e)
             stopSelf()
             return START_NOT_STICKY
-        } catch (e: SecurityException) {
-            Log.w(TAG, "The permission for the location is gone", e)
-            stopSelf()
-            return START_NOT_STICKY
         }
         if (!following) {
             following = true
-            lifecycleScope.launch { combine(tour.state, teller.state) { _, _ -> Shown(isNeeded(), content()) }.collect(::follow) }
+            lifecycleScope.launch { teller.state.collect(::follow) }
         }
         return START_NOT_STICKY
     }
 
-    private fun follow(shown: Shown) {
+    private fun follow(story: StoryState) {
         // The player keeps the phone awake while it plays. Before that, somebody else has to.
-        if (teller.state.value is StoryState.Preparing) wakeLock.acquire(PREPARING_MILLIS) else releaseWakeLock()
-        player.refresh()
-        if (shown.isNeeded) show() else stopSelf()
+        if (story is StoryState.Preparing) wakeLock.acquire(PREPARING_MILLIS) else releaseWakeLock()
+        if (isStoryActive()) show() else stopSelf()
     }
-
-    private fun isNeeded(): Boolean = tour.state.value.isRunning || isStoryActive()
 
     private fun isStoryActive(): Boolean = when (teller.state.value) {
         StoryState.Idle, is StoryState.Finished, is StoryState.Failed -> false
         else -> true
     }
 
-    private fun interlude(): Interlude? {
-        val state = tour.state.value
-        val isStoryAudible = teller.state.value is StoryState.Speaking || teller.state.value is StoryState.Paused
-        if (!state.isRunning || isStoryAudible) return null
-        return Interlude(
-            getString(R.string.tour_title),
-            getString(if (state.isPaused) R.string.tour_paused else R.string.tour_walking),
-            state.isPaused,
-        )
-    }
-
     /** Shows the notification, or a newer one in its place. */
     private fun show() {
-        val forTour = if (tour.state.value.isRunning) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
-        startForeground(NOTIFICATION, notification(content()), forTour or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        startForeground(NOTIFICATION, notification(teller.state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
     }
 
     override fun onDestroy() {
         // Without this service nothing may go on in the background.
-        if (isNeeded()) tour.stop()
+        if (isStoryActive()) teller.stop()
         releaseWakeLock()
         session.release()
         super.onDestroy()
@@ -148,34 +119,21 @@ class TourService : LifecycleService() {
         if (wakeLock.isHeld) wakeLock.release()
     }
 
-    private data class Shown(val isNeeded: Boolean, val content: Content)
-
-    private data class Content(val title: String, val text: String?, val isPaused: Boolean)
-
-    private fun content(): Content {
-        val interlude = interlude()
-        if (interlude != null) return Content(interlude.title, interlude.text, interlude.isPaused)
-        val story = teller.state.value
-        return Content((story as? StoryState.About)?.article?.title ?: getString(R.string.app_name), null, story is StoryState.Paused)
-    }
-
     /** Android 12 shows these buttons. Newer versions take theirs from the media session. */
-    private fun notification(content: Content): Notification =
+    private fun notification(story: StoryState): Notification =
         NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(content.title)
-            .setContentText(content.text)
+            .setContentTitle((story as? StoryState.About)?.article?.title ?: getString(R.string.app_name))
             .setContentIntent(openApp())
             .addAction(
-                if (content.isPaused) {
+                if (story is StoryState.Paused) {
                     action(android.R.drawable.ic_media_play, R.string.story_resume, ACTION_RESUME)
                 } else {
                     action(android.R.drawable.ic_media_pause, R.string.story_pause, ACTION_PAUSE)
                 },
             )
-            .addAction(action(android.R.drawable.ic_media_next, R.string.story_next, ACTION_NEXT))
-            .addAction(action(android.R.drawable.ic_menu_close_clear_cancel, R.string.tour_stop, ACTION_STOP))
-            .setStyle(MediaStyleNotificationHelper.MediaStyle(session).setShowActionsInCompactView(0, 1, 2))
+            .addAction(action(android.R.drawable.ic_menu_close_clear_cancel, R.string.story_stop, ACTION_STOP))
+            .setStyle(MediaStyleNotificationHelper.MediaStyle(session).setShowActionsInCompactView(0, 1))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
@@ -185,7 +143,7 @@ class TourService : LifecycleService() {
     private fun action(icon: Int, label: Int, action: String) = NotificationCompat.Action(
         icon,
         getString(label),
-        PendingIntent.getService(this, 0, Intent(this, TourService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE),
+        PendingIntent.getService(this, 0, Intent(this, StoryService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE),
     )
 
     private fun openApp(): PendingIntent = PendingIntent.getActivity(
@@ -209,25 +167,24 @@ class TourService : LifecycleService() {
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
-            if (customCommand == STOP_COMMAND) tour.stop()
+            if (customCommand == STOP_COMMAND) teller.stop()
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
     }
 
     companion object {
-        private const val TAG = "TourService"
-        private const val CHANNEL = "tour"
+        private const val TAG = "StoryService"
+        private const val CHANNEL = "story"
         private const val NOTIFICATION = 1
         private const val PREPARING_MILLIS = 60_000L
         private const val ACTION_PAUSE = "app.wikaiwalk.PAUSE"
         private const val ACTION_RESUME = "app.wikaiwalk.RESUME"
-        private const val ACTION_NEXT = "app.wikaiwalk.NEXT"
         private const val ACTION_STOP = "app.wikaiwalk.STOP"
         private val STOP_COMMAND = SessionCommand(ACTION_STOP, Bundle.EMPTY)
 
         /** Call it only from a tap, while the app is visible. */
         fun start(context: Context) {
-            context.startForegroundService(Intent(context, TourService::class.java))
+            context.startForegroundService(Intent(context, StoryService::class.java))
         }
     }
 }

@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 
 class ArticleTextsTest {
     private val store = MemoryTextStore()
-    private val article = Article(7, "en", "Kursaal", 0.0, 0.0, 1, 1, "https://x", revision = 1)
+    private val article = Article(7, "en", "Kursaal", 0.0, 0.0, "https://x", revision = 1)
 
     private fun texts(http: HttpClient) = ArticleTexts(WikipediaClient(http), store) { Settings() }
 

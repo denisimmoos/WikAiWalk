@@ -4,28 +4,28 @@ Functions first and rock stable, design last. The steps are issues on GitHub, wh
 
 ## Why this order
 
-Stage 1 goes straight through the riskiest part: GPS, Wikipedia and voice together, with the screen off. If that is not stable, nothing built on top of it can be. The AI comes second, because the plain article is also its fallback.
+Stage 1 goes straight through the riskiest part: GPS, Wikipedia and voice together. If that is not stable, nothing built on top of it can be. The AI comes second, because the plain article is also its fallback.
 
 ## What "rock stable" means
 
-- No crash and no silent stop in 3 real walks in a row of at least 60 minutes each
+- No crash and no story that stops by itself in 3 real walks in a row of at least 60 minutes each
 - Every failure in the table of [the architecture](ARCHITECTURE.md) has been caused on purpose, and the app behaved as described
-- The same recorded walk always gives the same announcements
+- The same answers from Wikipedia always give the same list
 - No open issue labelled `stability`
 
 ## Steps
 
-### Stage 1 Hear one spot
+### Stage 1 Hear one place
 
-The shortest path through the whole app: walk, a real spot is found, and its Wikipedia article is read aloud with the screen off. No AI yet.
+The shortest path through the whole app: walk, see the real places around you, tap one and hear its Wikipedia article, also with the screen off. No AI yet.
 
 1. [Create the Android project and automatic checks](https://github.com/denisimmoos/WikAiWalk/issues/3)
 2. [Show my position](https://github.com/denisimmoos/WikAiWalk/issues/4)
 3. [Find nearby Wikipedia articles](https://github.com/denisimmoos/WikAiWalk/issues/5)
-4. [Rank the interesting spots](https://github.com/denisimmoos/WikAiWalk/issues/6)
+4. [Show the real places, nearest first](https://github.com/denisimmoos/WikAiWalk/issues/6)
 5. [Read an article aloud](https://github.com/denisimmoos/WikAiWalk/issues/7)
-6. [Run a tour: start, announce, stop](https://github.com/denisimmoos/WikAiWalk/issues/8)
-7. [Keep the tour alive with the screen off](https://github.com/denisimmoos/WikAiWalk/issues/9)
+6. Dropped: the automatic tour ([decision](https://github.com/denisimmoos/WikAiWalk/issues/8))
+7. [Keep a story playing with the screen off](https://github.com/denisimmoos/WikAiWalk/issues/9)
 
 ### Stage 2 Your own guide
 
@@ -42,9 +42,9 @@ Profiles, AI stories in any language, warnings and follow-up questions.
 Map, images, all settings and everything else shown in the mockup, with plain standard components.
 
 13. [Show the map](https://github.com/denisimmoos/WikAiWalk/issues/15)
-14. [Show an image for every spot](https://github.com/denisimmoos/WikAiWalk/issues/16)
-15. [Make prompt, formula and data sources adjustable](https://github.com/denisimmoos/WikAiWalk/issues/17)
-16. [Finish the tour and cost settings](https://github.com/denisimmoos/WikAiWalk/issues/18)
+14. [Show an image for every place](https://github.com/denisimmoos/WikAiWalk/issues/16)
+15. [Make prompt and data sources adjustable](https://github.com/denisimmoos/WikAiWalk/issues/17)
+16. [Finish the story and cost settings](https://github.com/denisimmoos/WikAiWalk/issues/18)
 17. [Add more AI and voice services](https://github.com/denisimmoos/WikAiWalk/issues/19)
 
 ### Stage 4 Rock stable
@@ -52,7 +52,7 @@ Map, images, all settings and everything else shown in the mockup, with plain st
 Nothing new. Failure tests, real walks, battery and a version to install.
 
 18. [Test every failure on purpose](https://github.com/denisimmoos/WikAiWalk/issues/20)
-19. [Walk real tours](https://github.com/denisimmoos/WikAiWalk/issues/21)
+19. [Test on real walks](https://github.com/denisimmoos/WikAiWalk/issues/21)
 20. [Make a version to install](https://github.com/denisimmoos/WikAiWalk/issues/22)
 
 ### Stage 5 Design

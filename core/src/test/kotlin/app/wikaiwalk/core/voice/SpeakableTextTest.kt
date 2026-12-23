@@ -15,15 +15,14 @@ class SpeakableTextTest {
     }
 
     @Test
-    fun `introduction of a real English article`() {
-        val introduction = SpeakableText.introduction(saved("text-kursaal-en"))
-        assertEquals(2, introduction.size)
+    fun `beginning of a real English article`() {
+        val article = SpeakableText.article(saved("text-kursaal-en"))
         assertTrue(
-            introduction[0].startsWith(
+            article[0].startsWith(
                 "The Kursaal Congress Centre and Auditorium is a multi-purpose exhibition complex located in " +
                     "Donostia-San Sebastián, Basque Country, Spain. Opened in 1999",
             ),
-            introduction[0],
+            article[0],
         )
     }
 
