@@ -11,4 +11,5 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 - Every outside service (GPS, Wikipedia, AI, voice, clock) sits behind an interface and has a fake for tests.
 - No failure may stop a tour or crash the app. Each one has a defined fallback in `docs/ARCHITECTURE.md`.
 - Never commit, log or show an API key. Tests use fakes, never a real key.
+- This repository is public. No private details in files, commits or issues.
 - App name: WikAiWalk, exactly like that. Texts in the app are in simple English.

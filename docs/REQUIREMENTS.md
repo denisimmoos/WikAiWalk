@@ -20,9 +20,10 @@
 16. **Opening screen** with logo and slogan, fading into the main screen. The **friendly guide** appears for warnings and important messages.
 17. **AI services.** Claude first. Later also Gemini, ChatGPT and an own AI, for which the user enters address, key and model.
 18. **Voice.** The first version uses the voice of the phone.
-19. **Functions first.** The first version is conceptual: the functions work and are rock stable. The design follows later.
+19. **Contact for Wikipedia:** the address of this public repository.
+20. **Functions first.** The first version is conceptual: the functions work and are rock stable. The design follows later.
 
-Points 10 (image) and 19 belong to the first version. The look of point 16 belongs to the design stage; the warnings themselves come earlier, as plain dialogs.
+Points 10 (image) and 20 belong to the first version. The look of point 16 belongs to the design stage; the warnings themselves come earlier, as plain dialogs.
 
 ## Proposed by Claude, not confirmed point by point
 
@@ -34,4 +35,4 @@ Points 10 (image) and 19 belong to the first version. The look of point 16 belon
 
 ## Still open
 
-The contact for Wikipedia. Denis chose the address of the repository, but it is private, so Wikipedia cannot open it. See the issue "Decisions needed from Denis".
+Nothing at the moment. New questions go into the issue "Decisions needed from Denis".

@@ -23,7 +23,7 @@ This request has not been run yet. In step 3, run it, save the real answers as t
 
 ## Rules
 
-- Send a `User-Agent` with name, version and contact on every request: `WikAiWalk/<version> (<contact>)`. The contact is the one decided in the issue "Decisions needed from Denis". Never use Denis's private email address without a clear yes.
+- Send a `User-Agent` with name, version and contact on every request: `WikAiWalk/<version> (https://github.com/denisimmoos/WikAiWalk)`. Denis chose the repository as the contact. Never use a private email address.
 - One request at a time. On 429 wait for `Retry-After`, or at least 5 seconds. For other errors, wait longer each time.
 - Search again only after 300 m of walking or 15 minutes. Save answers and use them first.
 - If the profile's language has no article nearby, search English and let the AI translate.
