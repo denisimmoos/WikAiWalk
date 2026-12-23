@@ -14,7 +14,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -39,7 +41,13 @@ class PlayerNarratorTest {
     private fun story(parts: Int, id: Long = 1) =
         Story(Article(id, "en", "Kursaal", 0.0, 0.0, 1, 1, "https://x", 1), List(parts) { "Part $it." })
 
-    private inline fun <reified T : NarratorState> waitFor() = waitUntil("${T::class.simpleName}") { narrator.state.value is T }
+    private val news = mutableListOf<NarratorState>()
+
+    /** Also finds a state that has already passed since the last call. */
+    private inline fun <reified T : NarratorState> waitFor() {
+        waitUntil("${T::class.simpleName}") { news.any { it is T } }
+        news.subList(0, news.indexOfFirst { it is T } + 1).clear()
+    }
 
     private fun waitUntil(what: String, isTrue: () -> Boolean) {
         val end = System.nanoTime() + 20_000_000_000
@@ -48,6 +56,11 @@ class PlayerNarratorTest {
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(10))
             Thread.sleep(2)
         }
+    }
+
+    @Before
+    fun listen() {
+        scope.launch { narrator.state.collect { news += it } }
     }
 
     @After
@@ -69,7 +82,7 @@ class PlayerNarratorTest {
 
     @Test
     fun `speaks only a little ahead`() {
-        voice.millisPerPart = 60_000
+        voice.millisPerPart = SilentVoice.LONG
         narrator.play(story(50))
         waitFor<NarratorState.Speaking>()
         waitUntil("two parts ahead") { voice.spoken.size >= 3 }
@@ -78,13 +91,15 @@ class PlayerNarratorTest {
 
     @Test
     fun `pause, go on, repeat and stop`() {
-        voice.millisPerPart = 60_000
+        voice.millisPerPart = SilentVoice.LONG
         narrator.play(story(2))
         waitFor<NarratorState.Speaking>()
         narrator.pause()
         waitFor<NarratorState.Paused>()
         narrator.resume()
         waitFor<NarratorState.Speaking>()
+        narrator.pause()
+        waitFor<NarratorState.Paused>()
         narrator.repeat()
         waitFor<NarratorState.Speaking>()
         assertEquals(0, narrator.player.currentMediaItemIndex)
@@ -96,7 +111,7 @@ class PlayerNarratorTest {
 
     @Test
     fun `removed headphones pause the story`() {
-        voice.millisPerPart = 60_000
+        voice.millisPerPart = SilentVoice.LONG
         narrator.play(story(1))
         waitFor<NarratorState.Speaking>()
         app.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
@@ -105,7 +120,7 @@ class PlayerNarratorTest {
 
     @Test
     fun `a call pauses the story, and it goes on afterwards`() {
-        voice.millisPerPart = 60_000
+        voice.millisPerPart = SilentVoice.LONG
         narrator.play(story(1))
         waitFor<NarratorState.Speaking>()
         val request = shadowOf(app.getSystemService(AudioManager::class.java)).lastAudioFocusRequest
@@ -135,7 +150,7 @@ class PlayerNarratorTest {
 
     @Test
     fun `a new story replaces the old one`() {
-        voice.millisPerPart = 60_000
+        voice.millisPerPart = SilentVoice.LONG
         narrator.play(story(5))
         waitFor<NarratorState.Speaking>()
         narrator.play(story(1, id = 2))
@@ -146,17 +161,24 @@ class PlayerNarratorTest {
 
     @Test
     fun `next and previous on the headphones mean the story, not the part`() {
-        voice.millisPerPart = 60_000
+        voice.millisPerPart = SilentVoice.LONG
         val pressed = mutableListOf<String>()
-        val buttons = StoryPlayer(narrator.player, { pressed += "next" }, { pressed += "repeat" }, { pressed += "stop" })
+        val buttons = StoryPlayer(
+            narrator.player,
+            onPlay = { pressed += "play" },
+            onPause = { pressed += "pause" },
+            onNext = { pressed += "next" },
+            onRepeat = { pressed += "repeat" },
+            onStop = { pressed += "stop" },
+        )
         narrator.play(story(3))
         waitFor<NarratorState.Speaking>()
         assertTrue(buttons.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
         buttons.seekToNext()
         buttons.seekToPrevious()
         buttons.stop()
-        assertEquals(listOf("next", "repeat", "stop"), pressed)
         buttons.pause()
-        waitFor<NarratorState.Paused>()
+        buttons.play()
+        assertEquals(listOf("next", "repeat", "stop", "pause", "play"), pressed)
     }
 }

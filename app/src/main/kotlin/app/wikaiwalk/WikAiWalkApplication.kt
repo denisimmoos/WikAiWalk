@@ -7,6 +7,8 @@ import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.tour.Surroundings
+import app.wikaiwalk.core.tour.Tour
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.wiki.ArticleTexts
@@ -42,17 +44,24 @@ open class WikAiWalkApplication : Application() {
         Settings(language = Locale.getDefault().toLanguageTag().substringBefore('-'))
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** One thing at a time, so that saved files are never written twice at once. */
+    private val background = Dispatchers.Default.limitedParallelism(1)
     private val wikipedia by lazy { WikipediaClient(http) }
 
-    val nearbyArticles: NearbyArticles by lazy {
+    private val nearbyArticles by lazy {
         NearbyArticles(wikipedia, store, clock, wallClock) { settings.value }
     }
 
     val narrator: PlayerNarrator by lazy { PlayerNarrator(this, voice, File(cacheDir, "voice"), scope) }
 
     val storyTeller: StoryTeller by lazy {
-        StoryTeller(ArticleTexts(wikipedia, store) { settings.value }, narrator, scope)
+        StoryTeller(ArticleTexts(wikipedia, store) { settings.value }, narrator, scope, background)
     }
+
+    val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, scope, background) }
+
+    val tour: Tour by lazy { Tour(surroundings, storyTeller, clock, { settings.value }, scope) }
 
     companion object {
         /** Wikipedia wants every app to name itself and a contact. */

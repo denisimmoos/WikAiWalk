@@ -23,8 +23,10 @@ import androidx.compose.runtime.getValue
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.core.AppVersion
+import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.location.LocationSection
+import app.wikaiwalk.tour.TourSection
 import app.wikaiwalk.tour.TourService
 import app.wikaiwalk.voice.StorySection
 import app.wikaiwalk.wiki.NearbySection
@@ -56,15 +58,30 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenLocationSettings = { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                     )
+                    val tour by model.tourState.collectAsStateWithLifecycle()
+                    if (state.permission == LocationPermission.Precise || tour.tour.isRunning) {
+                        TourSection(
+                            state = tour,
+                            onStart = {
+                                model.tour.start()
+                                TourService.start(this@MainActivity)
+                            },
+                            onPause = model.tour::pause,
+                            onResume = model.tour::resume,
+                            onStop = model.tour::stop,
+                        )
+                    }
                     val story by model.story.collectAsStateWithLifecycle()
                     val speed by model.speed.collectAsStateWithLifecycle()
                     StorySection(
                         state = story,
                         speed = speed,
-                        onPause = model::onPause,
-                        onResume = model::onResume,
-                        onRepeat = model::onRepeat,
-                        onStop = model::onStop,
+                        isTour = tour.tour.isRunning,
+                        onPause = model.tour::pause,
+                        onResume = model.tour::resume,
+                        onRepeat = model.tour::repeat,
+                        onNext = model.tour::next,
+                        onStop = model.tour::stop,
                         onSpeed = model::onSpeed,
                         onInstallVoice = { open(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) },
                     )
@@ -74,7 +91,7 @@ class MainActivity : ComponentActivity() {
                             state.spots,
                             onOpenArticle = { open(Intent(Intent.ACTION_VIEW, it.url.toUri())) },
                             onListen = {
-                                model.onListen(it)
+                                model.tour.listen(it)
                                 TourService.start(this@MainActivity)
                             },
                         )

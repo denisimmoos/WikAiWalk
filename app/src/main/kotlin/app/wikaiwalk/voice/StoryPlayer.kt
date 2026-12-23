@@ -14,6 +14,8 @@ import com.google.common.util.concurrent.ListenableFuture
 @OptIn(UnstableApi::class)
 class StoryPlayer(
     player: Player,
+    private val onPlay: () -> Unit,
+    private val onPause: () -> Unit,
     private val onNext: () -> Unit,
     private val onRepeat: () -> Unit,
     private val onStop: () -> Unit,
@@ -36,6 +38,11 @@ class StoryPlayer(
             )
             .build()
         return state.buildUpon().setAvailableCommands(commands).build()
+    }
+
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        if (playWhenReady) onPlay() else onPause()
+        return Futures.immediateVoidFuture()
     }
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {

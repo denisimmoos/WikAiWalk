@@ -10,6 +10,8 @@ data class Settings(
     /** A spot is announced from this score on, 0 to 100. */
     val minimumScore: Int = 50,
     val speakingSpeed: Float = 1f,
+    val announceWithinMeters: Int = 100,
+    val quietMillis: Long = 60_000,
 ) {
     companion object {
         /** `{language}` is replaced by the language code. */

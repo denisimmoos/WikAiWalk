@@ -7,9 +7,12 @@ class FakeNarrator : Narrator {
     override val state = MutableStateFlow<NarratorState>(NarratorState.Idle)
     val played = mutableListOf<Story>()
 
+    /** As during a phone call, when Android gives no sound to other apps. */
+    var isBlocked = false
+
     override fun play(story: Story) {
         played += story
-        state.value = NarratorState.Speaking(story)
+        state.value = if (isBlocked) NarratorState.Paused(story) else NarratorState.Speaking(story)
     }
 
     override fun pause() = change { NarratorState.Paused(it) }

@@ -15,8 +15,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.tour.TourService
+import app.wikaiwalk.voice.SilentVoice
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -104,7 +106,7 @@ class MainActivityTest {
 
     @Test
     fun `a tap on Listen reads the article aloud`() {
-        app.voice.millisPerPart = 60_000
+        app.voice.millisPerPart = SilentVoice.LONG
         app.http.add(FakeHttpClient.saved("giverny-en"))
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         switchLocation(on = true)
@@ -117,7 +119,25 @@ class MainActivityTest {
         assertEquals(TourService::class.java.name, shadowOf(app).nextStartedService.component?.className)
         screen.onNodeWithText("Pause").performScrollTo().performClick()
         waitFor("Paused: Giverny")
-        app.storyTeller.stop()
+        app.tour.stop()
+    }
+
+    @Test
+    fun `a tour announces a spot by itself`() {
+        app.voice.millisPerPart = SilentVoice.LONG
+        app.http.add(FakeHttpClient.saved("san-sebastian-en"))
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        switchLocation(on = true)
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitFor("Start tour")
+        screen.onNodeWithText("Start tour").performScrollTo().performClick()
+        waitFor("Waiting for an exact position…")
+        simulatePosition()
+        waitFor("Now playing: San Sebastián Cathedral")
+        waitFor("Telling a story.")
+        screen.onNodeWithText("Stop tour").performScrollTo().performClick()
+        waitFor("Start tour")
+        assertEquals(StoryState.Idle, app.storyTeller.state.value)
     }
 
     @Test

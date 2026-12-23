@@ -19,6 +19,9 @@ data class Article(
     /** What Wikipedia says the coordinates belong to, for example `landmark`, `city` or `event`. */
     val placeType: String? = null,
 ) {
+    /** The same number can mean another article in another language. */
+    val key: String get() = "$language:$id"
+
     fun distanceFrom(latitude: Double, longitude: Double): Double =
         distanceMeters(latitude, longitude, this.latitude, this.longitude)
 }

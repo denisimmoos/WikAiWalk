@@ -6,7 +6,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Writes real sound files that hold only silence. */
+/** Writes real sound files that hold only silence. The simulated phone plays them much faster than a real one. */
 class SilentVoice(var millisPerPart: Int = 200, var result: (part: Int) -> VoiceResult = { VoiceResult.Done }) : Voice {
     val spoken = mutableListOf<String>()
 
@@ -15,6 +15,11 @@ class SilentVoice(var millisPerPart: Int = 200, var result: (part: Int) -> Voice
         spoken += text
         if (answer == VoiceResult.Done) file.writeBytes(silence())
         return answer
+    }
+
+    companion object {
+        /** Long enough that a story doesn't end by itself during a test. */
+        const val LONG = 600_000
     }
 
     private fun silence(): ByteArray {
