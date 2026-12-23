@@ -33,6 +33,10 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all { test ->
+            // Robolectric downloads the simulated Android versions by itself, past Gradle's repositories.
+            test.systemProperty("robolectric.dependency.repo.url", providers.gradleProperty("mavenCentralMirror").get())
+        }
     }
 }
 

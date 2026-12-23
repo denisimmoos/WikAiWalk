@@ -18,7 +18,7 @@ Correct this file in the same change whenever a command differs.
 - JDK 21 or newer. Gradle needs only 17, but the tests on simulated Android 17 (Robolectric) need 21.
 - Android command line tools from `dl.google.com`, then `sdkmanager` for `platforms;android-37.2` and `build-tools;36.0.0`. The numbers follow `compileSdk` and `compileSdkMinor`. Set `ANDROID_HOME`. Never commit `local.properties`.
 - In a Claude cloud session the `JAVA_TOOL_OPTIONS` variable already holds the proxy settings. Keep it.
-- In a Claude cloud session Maven Central often answers with 404 or 429. Put the mirror `https://maven-central.storage-download.googleapis.com/maven2` in front of it with an init script outside the repository (`./gradlew -I <file>`), and pass it to the tests as `robolectric.dependency.repo.url`. Don't add the mirror to the project.
+- Maven Central often answers with 404 or 429 on GitHub and in Claude cloud sessions. `mavenCentralMirror` in `gradle.properties` is therefore asked first, by Gradle and by Robolectric.
 
 ## Checks on GitHub
 
