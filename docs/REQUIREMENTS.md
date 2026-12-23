@@ -14,17 +14,18 @@
 10. **Image and symbol.** Every announced spot always shows an image, so the user recognises it, and a symbol on the map.
 11. **Global settings** for AI keys, voice and more. They apply to every profile unless the profile overrides them.
 12. **Global AI prompt**, editable. The profile's words are added to it.
-13. **Formula** for what counts as an interesting spot, adjustable.
+13. **Formula** for what counts as an interesting spot, adjustable. Start values: a score from 0 to 100, announced from 50, with the weights visits 5, fits my profile 3, close to me 2 and detailed article 1. Extra rules in the user's own words are our proposal.
 14. **Wiki GPS API address** is configurable, with a default.
 15. **Reset buttons** bring settings back to their defaults.
 16. **Opening screen** with logo and slogan, fading into the main screen. The **friendly guide** appears for warnings and important messages.
-17. **Functions first.** The first version is conceptual: the functions work and are rock stable. The design follows later.
+17. **AI services.** Claude first. Later also Gemini, ChatGPT and an own AI, for which the user enters address, key and model.
+18. **Voice.** The first version uses the voice of the phone.
+19. **Functions first.** The first version is conceptual: the functions work and are rock stable. The design follows later.
 
-Points 10 (image) and 17 belong to the first version. The look of point 16 belongs to the design stage; the warnings themselves come earlier, as plain dialogs.
+Points 10 (image) and 19 belong to the first version. The look of point 16 belongs to the design stage; the warnings themselves come earlier, as plain dialogs.
 
 ## Proposed by Claude, not confirmed point by point
 
-- Score from 0 to 100, announced from 50. Weights: visits 5, fits my profile 3, close to me 2, detailed article 1, plus extra rules in the user's words.
 - Tours go on with the screen off, and headphone buttons work.
 - No spot is repeated, with 1 minute of quiet between stories.
 - Every story links its Wikipedia article. The AI uses only facts from the article and says so when it does not know.
@@ -33,4 +34,4 @@ Points 10 (image) and 17 belong to the first version. The look of point 16 belon
 
 ## Still open
 
-See the issue "Decisions needed from Denis".
+The contact for Wikipedia. Denis chose the address of the repository, but it is private, so Wikipedia cannot open it. See the issue "Decisions needed from Denis".

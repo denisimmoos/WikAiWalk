@@ -22,7 +22,7 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | Topic | Decision | Why |
 |---|---|---|
 | Language | Kotlin, Jetpack Compose, Material 3 | Android is the only target, and Kotlin has direct access to the background functions the app depends on |
-| Android version | Runs from Android 12 (API 31), targets API 36 or newer | Google Play requires API 36 for new apps since 31 August 2026 [1]. Android 12 has its own combined location source. |
+| Android version | Runs from Android 12 (API 31), targets API 36 or newer | Google Play requires API 36 for new apps since 31 August 2026 [1]. Android 12 has its own combined location source. Denis tests on Android 17 (API 37). |
 | Build | Android Gradle Plugin 9.5.x with Gradle 9.6 or newer, JDK 17 [2] | Current stable versions. Pin exact versions in `gradle/libs.versions.toml`. |
 | GPS | Android `LocationManager` with the fused provider, behind `LocationSource` | No Google services needed. Can be swapped if field tests show poor positions. |
 | Background | One foreground service, types `location` and `mediaPlayback`, started by the user's tap on "Start tour" | A location service can't be started from the background without the extra background permission, but one started while the app is visible may go on [3]. |
@@ -30,7 +30,7 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | Storage | Room for spots, stories and heard spots; DataStore for settings and profiles | Survives restarts and crashes |
 | Keys | Encrypted with a key from the Android Keystore, left out of backups | Keys never leave the phone except to their own AI service |
 | Map | MapLibre with OpenStreetMap tiles | Open source, and the map address stays configurable |
-| AI | One `StoryModel` interface, first implementation Claude | Claude is the default in the mockup. Other services follow behind the same interface. |
+| AI | One `StoryModel` interface, first implementation Claude | Decided by Denis. Gemini, ChatGPT and an own AI (address, key, model) follow behind the same interface. |
 
 ## Limits of the outside services
 
