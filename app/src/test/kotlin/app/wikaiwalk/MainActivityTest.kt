@@ -18,6 +18,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.tour.TourService
+import app.wikaiwalk.voice.SilentVoice
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -105,7 +106,7 @@ class MainActivityTest {
 
     @Test
     fun `a tap on Listen reads the article aloud`() {
-        app.voice.millisPerPart = 60_000
+        app.voice.millisPerPart = SilentVoice.LONG
         app.http.add(FakeHttpClient.saved("giverny-en"))
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         switchLocation(on = true)
@@ -123,7 +124,7 @@ class MainActivityTest {
 
     @Test
     fun `a tour announces a spot by itself`() {
-        app.voice.millisPerPart = 60_000
+        app.voice.millisPerPart = SilentVoice.LONG
         app.http.add(FakeHttpClient.saved("san-sebastian-en"))
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         switchLocation(on = true)

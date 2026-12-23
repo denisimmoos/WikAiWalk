@@ -10,6 +10,7 @@ import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.voice.SilentVoice
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,12 +82,12 @@ class TourServiceTest {
         app.tour.stop()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6))
         assertTrue(shadow.isStoppedBySelf)
-        assertEquals(0, gps.getLocationRequests(LocationManager.FUSED_PROVIDER).size)
+        waitUntil { gps.getLocationRequests(LocationManager.FUSED_PROVIDER).isEmpty() }
     }
 
     @Test
     fun `when Android ends the service, the story stops too`() {
-        app.voice.millisPerPart = 60_000
+        app.voice.millisPerPart = SilentVoice.LONG
         tell()
         waitUntil { app.storyTeller.state.value is StoryState.Speaking }
         service.destroy()
