@@ -2,4 +2,28 @@
 <resources>
     <string name="app_name" translatable="false">WikAiWalk</string>
     <string name="version">Version %1$s</string>
+    <string name="open_app_settings">Open app settings</string>
+    <string name="open_location_settings">Open location settings</string>
+
+    <string name="location_allow">Allow location</string>
+    <string name="location_ask_title">WikAiWalk needs your location</string>
+    <string name="location_ask_text">The app uses it to find interesting places around you. Please choose \"Precise\".</string>
+    <string name="location_denied_title">No access to your location</string>
+    <string name="location_denied_text">Without it, the app can\'t find places around you. You can allow it now.</string>
+    <string name="location_blocked_text">Without it, the app can\'t find places around you. Open the app settings, then choose Permissions, Location, and allow it with \"Use precise location\".</string>
+    <string name="location_approximate_title">Your location is too rough</string>
+    <string name="location_approximate_text">The app only gets your approximate location. To know which place you are standing at, it needs the precise one.</string>
+
+    <string name="location_searching">Looking for your position…</string>
+    <string name="location_off_title">Location is switched off</string>
+    <string name="location_off_text">Switch it on in your phone. The app then goes on by itself.</string>
+    <string name="location_lost_title">No position</string>
+    <string name="location_lost_text">The app has had no position for a minute. Go outside or away from high walls. The app keeps trying.</string>
+    <string name="location_position">Your position</string>
+    <string name="location_last">Your last known position</string>
+    <string name="location_accuracy">Accurate to %1$d m</string>
+    <plurals name="location_age">
+        <item quantity="one">Updated %1$d second ago</item>
+        <item quantity="other">Updated %1$d seconds ago</item>
+    </plurals>
 </resources>

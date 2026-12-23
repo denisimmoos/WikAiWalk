@@ -1,0 +1,79 @@
+package app.wikaiwalk.location
+
+import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.location.LocationRequest
+import android.util.Log
+import app.wikaiwalk.core.location.LocationEvent
+import app.wikaiwalk.core.location.LocationSource
+import app.wikaiwalk.core.location.Position
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+
+class AndroidLocationSource(private val context: Context) : LocationSource {
+    private val manager = context.getSystemService(LocationManager::class.java)
+
+    // The permission can disappear at any time, so it is caught instead of checked before.
+    @SuppressLint("MissingPermission")
+    override fun events(): Flow<LocationEvent> = callbackFlow {
+        fun reportSwitch() {
+            trySend(if (manager.isLocationEnabled) LocationEvent.SwitchedOn else LocationEvent.SwitchedOff)
+        }
+
+        val switchReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = reportSwitch()
+        }
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                location.toPosition()?.let { trySend(LocationEvent.Fix(it)) }
+            }
+
+            override fun onProviderEnabled(provider: String) = reportSwitch()
+
+            override fun onProviderDisabled(provider: String) = reportSwitch()
+        }
+
+        context.registerReceiver(switchReceiver, IntentFilter(LocationManager.MODE_CHANGED_ACTION))
+        reportSwitch()
+
+        val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER)
+            .firstOrNull(manager::hasProvider)
+        if (provider == null) {
+            Log.w(TAG, "This phone has no location provider")
+        } else {
+            try {
+                manager.requestLocationUpdates(provider, REQUEST, context.mainExecutor, listener)
+            } catch (e: SecurityException) {
+                // The status turns to "no position" by itself, and the screen checks the permission again.
+                Log.w(TAG, "No permission for the location", e)
+            }
+        }
+
+        awaitClose {
+            manager.removeUpdates(listener)
+            context.unregisterReceiver(switchReceiver)
+        }
+    }
+
+    private fun Location.toPosition(): Position? =
+        // Without an accuracy nobody can tell whether the position is good enough.
+        if (!hasAccuracy()) {
+            null
+        } else {
+            Position(latitude, longitude, accuracy.toDouble(), elapsedRealtimeNanos / 1_000_000)
+        }
+
+    private companion object {
+        const val TAG = "LocationSource"
+        val REQUEST: LocationRequest = LocationRequest.Builder(2000)
+            .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
+            .build()
+    }
+}

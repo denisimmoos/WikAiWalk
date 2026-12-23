@@ -1,24 +1,77 @@
 package app.wikaiwalk
 
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.core.AppVersion
+import app.wikaiwalk.location.LocationSection
+import app.wikaiwalk.location.LocationViewModel
 
 class MainActivity : ComponentActivity() {
+    private val location: LocationViewModel by viewModels { LocationViewModel.Factory }
+
+    private val locationQuestion = registerForActivityResult(RequestMultiplePermissions()) {
+        location.onPermissionAnswered()
+        checkLocationPermission()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val version = AppVersion(name = BuildConfig.VERSION_NAME, code = BuildConfig.VERSION_CODE)
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                StartScreen(version)
+                val locationState by location.state.collectAsStateWithLifecycle()
+                StartScreen(version) {
+                    LocationSection(
+                        state = locationState,
+                        onAskPermission = {
+                            locationQuestion.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
+                        },
+                        onOpenAppSettings = {
+                            open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                        },
+                        onOpenLocationSettings = { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
+                    )
+                }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The user may come back from the phone's settings.
+        checkLocationPermission()
+    }
+
+    private fun checkLocationPermission() = location.onPermissionChecked(
+        preciseGranted = checkSelfPermission(ACCESS_FINE_LOCATION) == PERMISSION_GRANTED,
+        approximateGranted = checkSelfPermission(ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED,
+        mayExplain = shouldShowRequestPermissionRationale(ACCESS_FINE_LOCATION),
+    )
+
+    private fun open(settings: Intent) {
+        try {
+            startActivity(settings)
+        } catch (e: ActivityNotFoundException) {
+            Log.w("MainActivity", "This phone has no such settings page", e)
         }
     }
 }

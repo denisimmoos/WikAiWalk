@@ -31,4 +31,4 @@ If several qualify, the highest score wins. Drop a prepared story when the user 
 
 ## Tests
 
-Replay recorded walks (`core/src/test/resources/walks`) with a fake clock. Cover standing still, GPS jumps of 200 m, poor accuracy, passing two spots at once, walking back, no network and a restart in the middle.
+Replay recorded walks (`core/src/testFixtures/resources/walks`, played by `ReplayLocationSource`) with a fake clock. Cover standing still, GPS jumps of 200 m, poor accuracy, passing two spots at once, walking back, no network and a restart in the middle.

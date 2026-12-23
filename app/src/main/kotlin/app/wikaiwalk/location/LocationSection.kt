@@ -1,0 +1,69 @@
+package app.wikaiwalk.location
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import app.wikaiwalk.R
+import app.wikaiwalk.core.location.LocationPermission
+import app.wikaiwalk.core.location.LocationStatus
+import app.wikaiwalk.core.location.Position
+import app.wikaiwalk.ui.Message
+import app.wikaiwalk.ui.MessageAction
+import kotlin.math.ceil
+
+@Composable
+fun LocationSection(
+    state: LocationUiState,
+    onAskPermission: () -> Unit,
+    onOpenAppSettings: () -> Unit,
+    onOpenLocationSettings: () -> Unit,
+) {
+    val ask = MessageAction(stringResource(R.string.location_allow), onAskPermission)
+    val settings = MessageAction(stringResource(R.string.open_app_settings), onOpenAppSettings)
+    when (state.permission) {
+        LocationPermission.NotAsked ->
+            Message(stringResource(R.string.location_ask_title), stringResource(R.string.location_ask_text), ask)
+        LocationPermission.Denied ->
+            Message(stringResource(R.string.location_denied_title), stringResource(R.string.location_denied_text), ask)
+        LocationPermission.Blocked ->
+            Message(stringResource(R.string.location_denied_title), stringResource(R.string.location_blocked_text), settings, ask)
+        LocationPermission.ApproximateOnly ->
+            Message(stringResource(R.string.location_approximate_title), stringResource(R.string.location_approximate_text), ask, settings)
+        LocationPermission.Precise -> Status(state.status ?: LocationStatus.Searching, onOpenLocationSettings)
+    }
+}
+
+@Composable
+private fun Status(status: LocationStatus, onOpenLocationSettings: () -> Unit) {
+    when (status) {
+        LocationStatus.Searching -> Text(stringResource(R.string.location_searching))
+        LocationStatus.SwitchedOff -> Message(
+            stringResource(R.string.location_off_title),
+            stringResource(R.string.location_off_text),
+            MessageAction(stringResource(R.string.open_location_settings), onOpenLocationSettings),
+        )
+        is LocationStatus.Lost -> {
+            Message(stringResource(R.string.location_lost_title), stringResource(R.string.location_lost_text))
+            status.last?.let { Coordinates(stringResource(R.string.location_last), it) }
+        }
+        is LocationStatus.Found -> Column {
+            Coordinates(stringResource(R.string.location_position), status.position)
+            Text(stringResource(R.string.location_accuracy, ceil(status.position.accuracyMeters).toInt()))
+            val age = status.ageSeconds.toInt()
+            Text(pluralStringResource(R.plurals.location_age, age, age))
+        }
+    }
+}
+
+@Composable
+private fun Coordinates(title: String, position: Position) {
+    Column {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        val locale = LocalConfiguration.current.locales[0]
+        Text(String.format(locale, "%.5f / %.5f", position.latitude, position.longitude))
+    }
+}
