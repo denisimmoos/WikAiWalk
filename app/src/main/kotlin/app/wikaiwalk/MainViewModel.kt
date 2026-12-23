@@ -21,6 +21,7 @@ import app.wikaiwalk.core.voice.Narrator
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.wiki.NearbyState
+import app.wikaiwalk.log.WalkLogFile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,13 +41,14 @@ data class MainUiState(
     val spots: List<Spot> = emptyList(),
 )
 
-data class TourUiState(val tour: TourState = TourState(), val next: Spot? = null)
+data class TourUiState(val tour: TourState = TourState(), val next: Spot? = null, val isInterrupted: Boolean = false)
 
 class MainViewModel(
     surroundings: Surroundings,
     val tour: Tour,
     private val settings: MutableStateFlow<Settings>,
     private val narrator: Narrator,
+    val walkLog: WalkLogFile,
     teller: StoryTeller,
 ) : ViewModel() {
     private val permission = MutableStateFlow(LocationPermission.NotAsked)
@@ -71,13 +73,18 @@ class MainViewModel(
         }
         .stateIn(viewModelScope, whileShown, MainUiState())
 
-    val tourState: StateFlow<TourUiState> = combine(tour.state, settings) { tour, settings ->
-        TourUiState(tour, tour.nextSpot(settings))
+    val tourState: StateFlow<TourUiState> = combine(tour.state, tour.interrupted, settings) { tour, interrupted, settings ->
+        TourUiState(tour, tour.nextSpot(settings), interrupted != null)
     }.stateIn(viewModelScope, whileShown, TourUiState())
 
     val story: StateFlow<StoryState> = teller.state
     val speed: StateFlow<Float> = settings.map { it.speakingSpeed }
         .stateIn(viewModelScope, whileShown, settings.value.speakingSpeed)
+
+    val writesWalkLog: StateFlow<Boolean> = settings.map { it.writesWalkLog }
+        .stateIn(viewModelScope, whileShown, settings.value.writesWalkLog)
+
+    fun onWalkLog(isOn: Boolean) = settings.update { it.copy(writesWalkLog = isOn) }
 
     fun onSpeed(speed: Float) {
         settings.update { it.copy(speakingSpeed = speed) }
@@ -96,7 +103,7 @@ class MainViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MainViewModel(app.surroundings, app.tour, app.settings, app.narrator, app.storyTeller)
+                MainViewModel(app.surroundings, app.tour, app.settings, app.narrator, app.walkLogFile, app.storyTeller)
             }
         }
     }

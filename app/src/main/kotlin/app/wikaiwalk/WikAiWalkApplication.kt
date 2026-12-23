@@ -9,6 +9,8 @@ import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.tour.Surroundings
 import app.wikaiwalk.core.tour.Tour
+import app.wikaiwalk.core.tour.TourMemory
+import app.wikaiwalk.core.tour.WalkLog
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.wiki.ArticleTexts
@@ -16,6 +18,7 @@ import app.wikaiwalk.core.wiki.HttpClient
 import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.location.AndroidLocationSource
+import app.wikaiwalk.log.WalkLogFile
 import app.wikaiwalk.storage.FileTextStore
 import app.wikaiwalk.voice.AndroidVoice
 import app.wikaiwalk.voice.PlayerNarrator
@@ -61,7 +64,19 @@ open class WikAiWalkApplication : Application() {
 
     val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, scope, background) }
 
-    val tour: Tour by lazy { Tour(surroundings, storyTeller, clock, { settings.value }, scope) }
+    val walkLogFile: WalkLogFile by lazy { WalkLogFile(this) }
+
+    val tour: Tour by lazy { 
+        Tour(
+            surroundings,
+            storyTeller,
+            TourMemory(store, wallClock),
+            WalkLog(walkLogFile, clock, wallClock),
+            clock,
+            { settings.value },
+            scope,
+        )
+    }
 
     companion object {
         /** Wikipedia wants every app to name itself and a contact. */

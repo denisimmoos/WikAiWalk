@@ -46,7 +46,8 @@ data class TourState(
 }
 
 sealed interface TourEvent {
-    data object Start : TourEvent
+    /** [heard] is filled when an interrupted tour goes on. */
+    data class Start(val heard: Set<String> = emptySet()) : TourEvent
     data object Stop : TourEvent
     data object Pause : TourEvent
     data object Resume : TourEvent
@@ -71,8 +72,11 @@ data class TourStep(val state: TourState, val actions: List<TourAction> = emptyL
 
 /** The rules of the tour. The same events always give the same tour. */
 fun TourState.after(event: TourEvent, nowMillis: Long, settings: Settings): TourStep = when (event) {
-    TourEvent.Start ->
-        if (isRunning) TourStep(this) else TourStep(TourState(TourPhase.Searching), listOf(TourAction.StopStory))
+    is TourEvent.Start -> if (isRunning) {
+        TourStep(this)
+    } else {
+        TourStep(TourState(TourPhase.Searching, heard = event.heard), listOf(TourAction.StopStory))
+    }
     TourEvent.Stop -> TourStep(TourState(), listOf(TourAction.StopStory))
     TourEvent.Pause -> pause()
     TourEvent.Resume -> resume()

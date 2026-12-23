@@ -60,6 +60,14 @@ The rules are in `TourEngine.kt`. Values in the settings are marked with *.
 - A position that nobody can have reached (faster than 10 m/s) counts only after it was confirmed for 10 s.
 - A story that has not begun is dropped when the user is more than 150 m away. One that failed is tried again after 3 minutes, one that a phone call kept from starting after 20 s.
 
+## How the tour stays alive
+
+- `TourService` starts with the tap on "Start tour" and runs until the tour ends. Android 17 silences background sound without such a service, and gives no error.
+- Between two stories the media session shows "Your tour" as playing. The headphone buttons and the lock screen then keep working during the whole tour.
+- While a story is prepared, a wake lock of at most 60 s keeps the phone awake. The player has its own while it plays.
+- The heard spots are saved after every change. If Android ends the app, it offers to go on when it is opened again, for up to 6 hours. It never speaks unasked.
+- The walk log is off by default. Its lines have the format of the test walks in `core/src/testFixtures/resources/walks`, so a problem on a real walk can become a test.
+
 ## Limits of the outside services
 
 **Wikipedia.** Requests that identify the app properly get 200 per minute, unidentified ones only 10 [4]. The `User-Agent` must name the app, its version and a contact. On error 429, wait as long as `Retry-After` says, or at least 5 seconds. Nearby search covers a radius of 10 to 10,000 m and returns up to 500 results [5].
