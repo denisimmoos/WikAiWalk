@@ -74,11 +74,11 @@
     <string name="profile_words_later">The app saves these words now. They will change the stories as soon as the AI tells them, in a later version.</string>
     <string name="profile_own_title">Settings for this profile</string>
     <string name="profile_own_text">\"Global\" values come from the settings. Change one, and it counts only for this profile.</string>
-    <string name="profile_reset">Use all global values</string>
+    <string name="profile_reset">Use global language and speed</string>
     <string name="profile_save">Save</string>
     <string name="profile_delete">Delete this profile</string>
     <string name="profile_delete_title">Delete %1$s?</string>
-    <string name="profile_delete_text">Its words and settings are gone then.</string>
+    <string name="profile_delete_text">Its words, settings and own AI key are gone then.</string>
     <string name="profile_delete_yes">Delete</string>
     <string name="profile_last">This is your last profile, so it can\'t be deleted.</string>
 
@@ -86,7 +86,7 @@
     <string name="settings_text">For every profile, unless a profile has its own.</string>
     <string name="settings_reset">Reset settings</string>
     <string name="settings_reset_title">Reset the settings?</string>
-    <string name="settings_reset_text">Language and speaking speed go back to how they were at the start. Your profiles stay.</string>
+    <string name="settings_reset_text">Language and speaking speed go back to how they were at the start. Your profiles and AI keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="setting_language">Language: %1$s</string>
     <string name="setting_language_choose">Choose language</string>
@@ -94,6 +94,38 @@
     <string name="setting_speed">Speaking speed: %1$.2f</string>
     <string name="setting_global">Global: %1$s</string>
     <string name="setting_use_global">Use the global value</string>
+
+    <string name="key_current">%1$s AI key: %2$s</string>
+    <string name="key_none">none yet</string>
+    <string name="key_ends_in">ends in %1$s</string>
+    <string name="key_lost">lost</string>
+    <string name="key_lost_text">Your phone can\'t read this key any more. Please paste it again.</string>
+    <string name="key_text">You get a key at platform.claude.com. The service charges your account there for its use. The key stays encrypted on this phone. The stories don\'t use it yet; that comes in a later version.</string>
+    <string name="key_add">Add key</string>
+    <string name="key_add_own">Add own key</string>
+    <string name="key_replace">Replace key</string>
+    <string name="key_test">Test key</string>
+    <string name="key_remove">Remove key</string>
+    <string name="key_remove_title">Remove this key?</string>
+    <string name="key_remove_text">Profiles without an own key have none then.</string>
+    <string name="key_remove_own_text">This profile uses the global key then.</string>
+    <string name="key_remove_yes">Remove</string>
+    <string name="key_paste_title">%1$s AI key</string>
+    <string name="key_label">Key</string>
+    <string name="key_paste_text">Paste your key here. The app then tests it.</string>
+    <string name="key_save">Save key</string>
+    <string name="key_save_first">After you save this profile, you can give it an own AI key.</string>
+    <string name="key_testing">Testing the key…</string>
+    <string name="key_works">The key works.</string>
+    <string name="key_refused">%1$s doesn\'t accept this key. Please check that you copied all of it, or make a new one.</string>
+    <string name="key_not_allowed">%1$s knows this key, but it has no permission for this. Please make a new one.</string>
+    <string name="key_unpaid">There is a payment problem with your %1$s account. Please check it at platform.claude.com.</string>
+    <string name="key_too_many">%1$s says there were too many requests, or your limit is reached. Please try again later.</string>
+    <string name="key_service_down">%1$s has a problem right now. Please try again later.</string>
+    <string name="key_no_connection">Can\'t reach %1$s. Please check your internet. Your key is saved but not tested.</string>
+    <string name="key_unclear">%1$s gave an answer the app doesn\'t understand. Your key is saved but not tested.</string>
+    <string name="key_not_a_key">This doesn\'t look like a key, so it was not saved. Please copy all of it and nothing else.</string>
+    <string name="key_not_saved">Your phone couldn\'t save this change. Please try again.</string>
     <string name="cancel">Cancel</string>
     <string name="done">Done</string>
 </resources>

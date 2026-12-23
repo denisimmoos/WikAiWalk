@@ -6,13 +6,15 @@ import java.io.IOException
 class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
     private val answers = ArrayDeque(answers.toList())
     val requests = mutableListOf<String>()
+    val headers = mutableListOf<Map<String, String>>()
 
     fun add(answer: HttpAnswer?) {
         answers.addLast(answer)
     }
 
-    override suspend fun get(url: String): HttpAnswer {
+    override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer {
         requests += url
+        this.headers += headers
         check(answers.isNotEmpty()) { "Unexpected request $url" }
         return answers.removeFirst() ?: throw IOException("No connection")
     }

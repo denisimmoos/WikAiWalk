@@ -2,8 +2,14 @@ package app.wikaiwalk
 
 import android.app.Application
 import android.os.SystemClock
+import app.wikaiwalk.ai.AndroidKeySource
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.ClaudeKeyTest
+import app.wikaiwalk.core.ai.KeyCipher
+import app.wikaiwalk.core.ai.KeyKeeper
+import app.wikaiwalk.core.ai.KeyTest
+import app.wikaiwalk.core.ai.SecretKeySource
 import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.settings.SettingsKeeper
@@ -26,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import java.io.File
 import java.util.Locale
+import kotlin.coroutines.CoroutineContext
 
 /** Holds the outside services. Tests replace them with fakes. */
 open class WikAiWalkApplication : Application() {
@@ -43,10 +50,14 @@ open class WikAiWalkApplication : Application() {
 
     protected open fun phoneLanguage(): String = Locale.getDefault().toLanguageTag().substringBefore('-')
 
+    open val keySource: SecretKeySource by lazy { AndroidKeySource() }
+    val keys: KeyKeeper by lazy { KeyKeeper(store, KeyCipher(keySource)) }
+    val keyTest: KeyTest by lazy { ClaudeKeyTest(http) }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** One thing at a time, so that saved files are never written twice at once. */
-    private val background = Dispatchers.Default.limitedParallelism(1)
+    val background: CoroutineContext = Dispatchers.Default.limitedParallelism(1)
     private val wikipedia by lazy { WikipediaClient(http) }
 
     private val nearbyArticles by lazy {

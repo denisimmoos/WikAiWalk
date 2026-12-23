@@ -78,6 +78,7 @@ fun ProfileScreen(
     onSave: () -> Unit,
     onDelete: () -> Unit,
     onCancel: () -> Unit,
+    key: @Composable () -> Unit,
 ) = SubScreen(stringResource(if (draft.id == Profile.NEW) R.string.profile_new else R.string.profile_title)) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
@@ -114,6 +115,8 @@ fun ProfileScreen(
     OutlinedButton({ onChange(draft.withoutOwnValues()) }, enabled = draft.hasOwnValues) {
         Text(stringResource(R.string.profile_reset))
     }
+    // The key belongs to the number that a profile gets when it is saved.
+    if (draft.id == Profile.NEW) Text(stringResource(R.string.key_save_first)) else key()
     if (draft.name.isBlank()) Text(stringResource(R.string.profile_name_missing))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onSave, enabled = draft.name.isNotBlank()) { Text(stringResource(R.string.profile_save)) }
@@ -144,6 +147,7 @@ fun SettingsScreen(
     onChange: (GlobalSettings) -> Unit,
     onReset: () -> Unit,
     onDone: () -> Unit,
+    key: @Composable () -> Unit,
 ) = SubScreen(stringResource(R.string.settings_title)) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
     Text(stringResource(R.string.settings_text))
@@ -156,6 +160,7 @@ fun SettingsScreen(
         Text(stringResource(R.string.setting_speed, global.speakingSpeed))
         SpeedButtons(global.speakingSpeed) { onChange(global.copy(speakingSpeed = it)) }
     }
+    key()
     OutlinedButton({ isAsking = true }) { Text(stringResource(R.string.settings_reset)) }
     Button(onDone) { Text(stringResource(R.string.done)) }
     if (isAsking) {

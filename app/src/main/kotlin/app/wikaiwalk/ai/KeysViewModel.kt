@@ -1,0 +1,124 @@
+package app.wikaiwalk.ai
+
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.wikaiwalk.WikAiWalkApplication
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.ai.KeyKeeper
+import app.wikaiwalk.core.ai.KeyResult
+import app.wikaiwalk.core.ai.KeyStatus
+import app.wikaiwalk.core.ai.KeyTest
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+
+sealed interface KeyNotice {
+    data object Testing : KeyNotice
+
+    data object NotAKey : KeyNotice
+
+    data object NotSaved : KeyNotice
+
+    data class Tested(val result: KeyResult) : KeyNotice
+}
+
+data class KeysState(
+    /** By profile, null is the global key. */
+    val statuses: Map<Long?, KeyStatus> = emptyMap(),
+    val notices: Map<Long?, KeyNotice> = emptyMap(),
+) {
+    fun status(profile: Long?) = statuses[profile] ?: KeyStatus.None
+}
+
+class KeysViewModel(
+    private val keeper: KeyKeeper,
+    private val tester: KeyTest,
+    private val background: CoroutineContext,
+) : ViewModel() {
+    private val mutableState = MutableStateFlow(KeysState())
+    val state: StateFlow<KeysState> = mutableState
+
+    /** What the user is typing. It is only in memory, never in the state that Android may save to disk. */
+    val input = TextFieldState()
+
+    private var test: Job? = null
+
+    init {
+        viewModelScope.launch { reload() }
+    }
+
+    fun save(profile: Long?) {
+        val key = ApiKey.of(input.text.toString())
+        input.clearText()
+        if (key == null) {
+            stopTest()
+            notice(profile, KeyNotice.NotAKey)
+            return
+        }
+        restartTest {
+            val isSaved = withContext(background) { keeper.save(SERVICE, profile, key) }
+            reload()
+            if (isSaved) test(profile, key) else notice(profile, KeyNotice.NotSaved)
+        }
+    }
+
+    fun test(profile: Long?) = restartTest {
+        val key = withContext(background) { keeper.key(SERVICE, profile) }
+        if (key == null) reload() else test(profile, key)
+    }
+
+    fun remove(profile: Long?) = restartTest {
+        val isRemoved = withContext(background) { keeper.remove(SERVICE, profile) }
+        reload()
+        if (!isRemoved) notice(profile, KeyNotice.NotSaved)
+    }
+
+    fun onProfileDeleted(profile: Long) = restartTest {
+        withContext(background) { keeper.removeAll(profile) }
+        reload()
+    }
+
+    private suspend fun test(profile: Long?, key: ApiKey) {
+        notice(profile, KeyNotice.Testing)
+        notice(profile, KeyNotice.Tested(tester.test(key)))
+    }
+
+    private suspend fun reload() {
+        val statuses = withContext(background) { keeper.statuses(SERVICE) }
+        mutableState.update { it.copy(statuses = statuses) }
+    }
+
+    /** One after the other, so that the answer always belongs to the key that is there now. */
+    private fun restartTest(what: suspend () -> Unit) {
+        stopTest()
+        test = viewModelScope.launch { what() }
+    }
+
+    private fun stopTest() {
+        test?.cancel()
+        mutableState.update { it.copy(notices = emptyMap()) }
+    }
+
+    private fun notice(profile: Long?, notice: KeyNotice) = mutableState.update { it.copy(notices = mapOf(profile to notice)) }
+
+    companion object {
+        val SERVICE = AiService.Claude
+
+        val Factory = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as WikAiWalkApplication
+                KeysViewModel(app.keys, app.keyTest, app.background)
+            }
+        }
+    }
+}
