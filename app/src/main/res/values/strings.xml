@@ -201,15 +201,13 @@
     <string name="voice_google_woman">Google %1$s, woman</string>
     <string name="voice_google_man">Google %1$s, man</string>
     <string name="voice_number">Voice %1$d</string>
-    <string name="voice_listen">Listen</string>
-    <string name="voice_listen_to">Listen to %1$s</string>
     <string name="voice_online">needs internet</string>
     <string name="voice_on_phone">on the phone</string>
     <string name="voice_quality_best">very high quality</string>
     <string name="voice_quality_high">high quality</string>
     <string name="voice_quality_normal">normal quality</string>
     <string name="voice_quality_low">low quality</string>
-    <string name="voice_text">Listen to a few. The ones that need internet often sound more natural. Without internet, the phone\'s own voice reads.</string>
+    <string name="voice_text">Tap a voice to choose and hear it. The ones that need internet often sound more natural. Without internet, the phone\'s own voice reads.</string>
     <string name="voice_loading">Asking the phone for its voices…</string>
     <string name="voice_none">The phone names no voices for this language.</string>
     <string name="voice_preparing">Getting the sample ready…</string>

@@ -48,7 +48,7 @@ Denis tried version 0.7.1. The list showed towns and a district instead of the s
 ## Changed after the first AI stories, 25 December 2026
 
 - A slider sets the longest AI story, from 30 seconds to 5 minutes. It starts at 2:30. A profile can have its own.
-- The user can listen to the voices on the phone and choose one for each language. A profile can have its own.
+- The user can choose a voice for each language. A tap on a voice chooses it and plays a sample at once. A profile can have its own.
 - Denis chose Google Chirp 3 HD as the voice. The app counts the characters and changes to the phone's voice before Google's free million of the month is used up.
 - The user can choose a woman or a man as the Google voice, and the pitch of every voice. A profile can have its own.
 - A budget for each service in a currency of the user's choice, 5 of that currency a month at first for each AI and only what is free for the others. A page shows what each service has used, with a bar, a budget and a stop switch, and a message says when a service starts to cost money. A choice between Wi-Fi only and mobile data comes from the mockup.

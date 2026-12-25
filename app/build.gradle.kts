@@ -17,8 +17,8 @@ android {
         applicationId = "app.wikaiwalk"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 37
-        versionName = "0.30.2"
+        versionCode = 38
+        versionName = "0.30.3"
 
         // The reader for names on the map takes 5 MB for each kind of processor. Other phones do without it.
         //noinspection ChromeOsAbiSupport
@@ -44,6 +44,7 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
+            test.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             // Robolectric downloads the simulated Android versions by itself, past Gradle's repositories.
             test.systemProperty("robolectric.dependency.repo.url", providers.gradleProperty("mavenCentralMirror").get())
         }

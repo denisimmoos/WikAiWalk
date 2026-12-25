@@ -76,6 +76,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - `CharacterMeter` counts every text before it is sent, also samples and tests. At 950,000 characters in a month, by the time in California, Google is no longer asked. When the number can't be read or saved, Google isn't asked either.
 - The user can choose woman or man for the Google voices, for all profiles or for one. A chosen voice that doesn't fit is dropped, and the first one that fits becomes the usual voice.
 - Speed and pitch are changed by the player on the phone, not by Google. So they work for every voice and at once, and cost nothing. Google [names no pitch for these voices](https://docs.cloud.google.com/text-to-speech/docs/chirp3-hd) except in the SSML tag `prosody`, and [counts such tags as characters](https://cloud.google.com/text-to-speech/pricing).
+- A tap on a voice plays a sample. Samples of Google are kept in the cache, so each one costs its characters only once.
 - Another voice counts at once, also for a story that has begun. `PlayerNarrator` keeps the text, and speaks it again from the start of the current part. A paused or finished story does so when the user goes on or repeats it.
 - When a Google voice fails, `PlayerNarrator` lets the phone's voice read the rest of that story. For one minute, Google isn't asked again.
 - A real key was never used in the tests. Google's answer to a wrong key was checked. That Chirp 3 HD accepts a plain API key is not in Google's documentation of the voice.

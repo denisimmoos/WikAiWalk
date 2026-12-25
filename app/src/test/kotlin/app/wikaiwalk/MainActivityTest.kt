@@ -602,7 +602,11 @@ class MainActivityTest {
         waitFor("Daily until 18.")
         screen.onNodeWithText("The miller sells bread.").assertDoesNotExist()
         assertEquals("An old mill stands here. It is open until six.", app.storyTeller.text)
-        // On a slow computer, the story may be over by now.
+        // On a slow computer, the voice may still be busy, or the story over by now.
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            screen.onAllNodes(hasText("Pause") or hasText("Listen")).fetchSemanticsNodes().isNotEmpty()
+        }
         assertEquals(button, screen.onNode(hasText("Pause") or hasText("Listen")).fetchSemanticsNode().positionInRoot.y)
         app.storyTeller.stop()
     }
@@ -625,7 +629,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun `another voice for the profile is heard at once, also in the story that has begun`() {
+    fun `another voice for the profile is heard when the story goes on`() {
         app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
         app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         openMap(millisPerPart = 15_000)
@@ -642,10 +646,15 @@ class MainActivityTest {
         waitFor("Choose voice for English")
         screen.onNodeWithText("Choose voice for English").performScrollTo().performClick()
         screen.onNodeWithText("Voice 1, United States, high quality, on the phone").performScrollTo().performClick()
+        // The sample is heard, and the story waits.
+        waitForStory("Old mill", isPaused = true)
         screen.onNodeWithText("Save profile").performClick()
+        // Back over the list of profiles to the card.
+        screen.onNodeWithContentDescription("Close").performClick()
+        screen.onNodeWithText(app.getString(R.string.story_resume)).performClick()
         screen.waitUntil(15_000) {
             shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
-            app.phoneVoice.voices.last() == "en-us-1"
+            app.phoneVoice.voices.last() == "en-us-1" && app.phoneVoice.spoken.last() == "This is an old mill."
         }
         waitForStory("Old mill")
         app.storyTeller.stop()

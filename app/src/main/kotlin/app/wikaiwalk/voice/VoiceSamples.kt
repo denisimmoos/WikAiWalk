@@ -12,6 +12,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.VoiceResult
 import app.wikaiwalk.core.voice.VoiceSound
+import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.voice.sampleText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -19,14 +20,25 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Lets the user hear a voice. Use it on the main thread only. */
-class VoiceSamples(private val context: Context, private val voice: Voice, private val file: File) {
+class VoiceSamples(private val context: Context, private val voice: Voice, private val folder: File) {
+    /** Google counts every character, so each of its samples is asked for only once. */
+    private suspend fun file(language: String, name: String?): File? {
+        val text = sampleText(language)
+        val kept = if (name != null && isGoogleVoice(name)) File(folder, "$name-${text.hashCode()}") else null
+        val new = File(folder, "sample.wav")
+        val isKept = withContext(Dispatchers.IO) {
+            folder.mkdirs()
+            new.delete()
+            kept?.exists() == true
+        }
+        if (isKept) return kept
+        if (voice.speakToFile(text, language, new, name) != VoiceResult.Done) return null
+        return if (kept != null && withContext(Dispatchers.IO) { new.renameTo(kept) }) kept else new
+    }
+
     /** Returns when the sample has ended, and says if it could be heard. Cancelling it silences it. */
     suspend fun play(language: String, name: String?, sound: VoiceSound, onSound: () -> Unit): Boolean {
-        withContext(Dispatchers.IO) {
-            file.parentFile?.mkdirs()
-            file.delete()
-        }
-        if (voice.speakToFile(sampleText(language), language, file, name) != VoiceResult.Done) return false
+        val file = file(language, name) ?: return false
         val ended = CompletableDeferred<Boolean>()
         val player = ExoPlayer.Builder(context)
             .setAudioAttributes(

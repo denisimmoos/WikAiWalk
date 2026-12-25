@@ -1,10 +1,8 @@
 package app.wikaiwalk.voice
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -12,11 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
 import app.wikaiwalk.core.voice.VoiceGender
@@ -29,7 +23,7 @@ import app.wikaiwalk.settings.languageName
 import java.util.Locale
 
 /**
- * The voice for one language, with a sample of each. [own] is null when another value counts. That is the
+ * The voice for one language, and a tap on one also plays a sample of it. [own] is null when another value counts. That is the
  * global one, [global], when [isInherited], and else the usual voice of the [gender] or the choice of the phone.
  */
 @Composable
@@ -65,12 +59,10 @@ fun VoiceSetting(
 
         @Composable
         fun line(name: String, voice: String?, heard: String?) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Choice(name, own == voice, Modifier.weight(1f)) { onChange(voice) }
-                val description = stringResource(R.string.voice_listen_to, name)
-                TextButton({ model.listen(language, voice, heard ?: options?.usual(gender), sound) }, Modifier.semantics { contentDescription = description }) {
-                    Text(stringResource(R.string.voice_listen))
-                }
+            Choice(name, own == voice) {
+                // First, because it also pauses the story, which would else go on with the new voice.
+                model.listen(language, voice, heard ?: options?.usual(gender), sound)
+                onChange(voice)
             }
             SampleText(state.sample?.takeIf { it.language == language && it.line == voice })
         }

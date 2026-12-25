@@ -169,7 +169,7 @@ open class WikAiWalkApplication : Application() {
         }.also { narrator -> scope.launch { settings.effective.collect { narrator.onVoiceChanged() } } }
     }
 
-    val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample/sample.wav")) }
+    val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample")) }
 
     private val stories by lazy {
         AiStories({ modelOf(settings.effective.value.aiService) }, keys, store, settings) {
