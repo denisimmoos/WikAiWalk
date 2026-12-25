@@ -14,10 +14,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,8 +89,16 @@ fun MapSection(model: MapViewModel, onOpenLicence: () -> Unit, modifier: Modifie
             val further = stringResource(R.string.map_further)
             FilledTonalButton({ model.zoom { zoomed(2.0, screen) } }, Modifier.semantics { contentDescription = closer }) { Text("+") }
             FilledTonalButton({ model.zoom { zoomed(0.5, screen) } }, Modifier.semantics { contentDescription = further }) { Text("−") }
-            // Only there when it does something: the map follows the position by itself.
-            if (!model.isFollowing) Button(model::toPosition) { Text(stringResource(R.string.map_position)) }
+        }
+        val colors = SegmentedButtonDefaults.colors(inactiveContainerColor = MaterialTheme.colorScheme.surface)
+        SingleChoiceSegmentedButtonRow(Modifier.align(Alignment.TopStart).padding(8.dp).width(240.dp)) {
+            // The labels must fit next to the buttons for the zoom, so there is no check mark.
+            SegmentedButton(model.isFollowing, model::follow, SegmentedButtonDefaults.itemShape(0, 2), colors = colors, icon = {}) {
+                Text(stringResource(R.string.map_follow))
+            }
+            SegmentedButton(!model.isFollowing, model::look, SegmentedButtonDefaults.itemShape(1, 2), colors = colors, icon = {}) {
+                Text(stringResource(R.string.map_look))
+            }
         }
         // The licence wants this to be always visible on the map.
         Text(

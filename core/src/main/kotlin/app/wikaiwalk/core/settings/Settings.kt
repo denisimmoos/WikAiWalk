@@ -40,7 +40,8 @@ data class Settings(
     val sound: VoiceSound get() = VoiceSound(speakingSpeed, voicePitch)
 
     companion object {
-        const val USUAL_AI_LIMIT = 10
+        /** What every older version wrote down when the user had chosen nothing. */
+        const val OLD_USUAL_AI_LIMIT = 10
 
         /** `{language}` is replaced by the language code. */
         const val DEFAULT_WIKI_ADDRESS = "https://{language}.wikipedia.org/w/api.php"
@@ -68,8 +69,8 @@ data class GlobalSettings(
     val readsPlainArticle: Boolean = true,
     /** Null means the usual ones, which may get better with a new version. */
     val instructions: String? = null,
-    /** For an AI without an own budget. Older versions had only this one. Null means no limit. */
-    val aiLimitDollars: Int? = Settings.USUAL_AI_LIMIT,
+    /** Only older versions change it, and what the user chose there still counts. Null means no limit. */
+    val aiLimitDollars: Int? = Settings.OLD_USUAL_AI_LIMIT,
     val usesMobileData: Boolean = true,
     val aiService: AiService = AiService.Claude,
     /** For [AiService.Own]. */
@@ -85,7 +86,11 @@ data class GlobalSettings(
     val currency: String = Rates.DOLLAR,
 ) {
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
-        AiService.Claude, AiService.ChatGpt, AiService.Gemini -> aiLimitDollars?.let(Budget::dollars) ?: Budget.NONE
+        AiService.Claude, AiService.ChatGpt, AiService.Gemini -> when (aiLimitDollars) {
+            null -> Budget.NONE
+            Settings.OLD_USUAL_AI_LIMIT -> Budget.usual(currency)
+            else -> Budget.dollars(aiLimitDollars)
+        }
         AiService.Own -> Budget.NONE
         AiService.GoogleVoice -> Budget.dollars(0) // Only what is free.
         AiService.Geoapify -> Budget(CreditMeter.LIMIT)

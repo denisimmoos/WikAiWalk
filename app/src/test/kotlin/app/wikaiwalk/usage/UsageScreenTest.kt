@@ -64,20 +64,24 @@ class UsageScreenTest {
         app.usage.ai(AiService.Claude).stories.take(1, Long.MAX_VALUE)
         app.usage.characters.take(12_345, Long.MAX_VALUE)
         open()
-        waitFor("Costs this month: USD 1.25 of USD 10.00")
+        waitFor("Costs this month: USD 1.25 of USD 5.00")
         screen.onNodeWithText("This month: 1 story, 0 questions").assertExists()
         screen.onNodeWithText("Characters this month: 12,345. Free from Google: 1,000,000.").assertExists()
-        waitFor("No key yet, so no costs: ChatGPT, Gemini, Your own AI, Geoapify")
+        assertEquals(4, screen.onAllNodes(hasText("No key yet. You add it in the global settings.")).fetchSemanticsNodes().size)
+        screen.onNode(hasText("Prices: USD 4.00 for a million tokens it reads, USD 20.00", substring = true)).assertExists()
+        screen.onNodeWithContentDescription("Used by Claude").assertExists()
+        screen.onNodeWithText("25 %").assertExists()
 
         // The first try has no internet.
         app.http.add(null)
         tap("Choose currency")
         tap("CHF, Swiss Franc")
         waitFor("There is no exchange rate yet")
-        screen.onNodeWithText("Costs this month: USD 1.25 of USD 10.00").assertExists()
+        screen.onNodeWithText("Costs this month: USD 1.25 of USD 5.00").assertExists()
         app.http.add(FakeHttpClient.rates())
         tap("Try again")
-        waitFor("Costs this month: CHF 1.00 of CHF 8.00")
+        waitFor("Costs this month: CHF 1.00 of CHF 5.00")
+        screen.onNode(hasText("Price: CHF 24.00 for a million characters", substring = true)).assertExists()
         screen.onNode(hasText("1 USD = 0.8000 CHF on", substring = true)).assertExists()
 
         setBudget("Claude", "seven")
@@ -87,7 +91,7 @@ class UsageScreenTest {
         screen.onNodeWithText("Save budget").performClick()
         waitFor("Costs this month: CHF 1.00 of CHF 7.50")
         assertEquals(9_375_000L, app.usage.allowance(AiService.Claude).limit)
-        assertEquals(10_000_000L, app.usage.allowance(AiService.Gemini).limit)
+        assertEquals(6_250_000L, app.usage.allowance(AiService.Gemini).limit)
         setBudget("Google voice", "3")
         screen.onNodeWithText("Save budget").performClick()
         waitFor("Costs this month: CHF 0.00 of CHF 3.00")
@@ -100,6 +104,8 @@ class UsageScreenTest {
 
         tap("Done")
         screen.onNodeWithText("All services this month: about CHF 1.00").assertExists()
+        screen.onNodeWithText("Claude: CHF 1.00 of CHF 7.50").assertExists()
+        screen.onNodeWithContentDescription("Used by Claude").assertExists()
     }
 
     @Test
@@ -109,7 +115,7 @@ class UsageScreenTest {
         addKey(AiService.Geoapify)
         open()
         waitFor("The app doesn't know what your own AI costs.")
-        screen.onNodeWithText("Budget: no limit").assertExists()
+        assertEquals(2, screen.onAllNodes(hasText("Budget: no limit")).fetchSemanticsNodes().size)
         setBudget("Your own AI", "20")
         screen.onNodeWithText("Save budget").performClick()
         waitFor("Budget, in answers a month: 20")
@@ -127,7 +133,7 @@ class UsageScreenTest {
         fun titles() = notifications.activeNotifications.map { it.notification.extras.getString(Notification.EXTRA_TITLE) }
         app.usage.allowance(AiService.Claude).onCosts()
         waitFor("Claude costs money now")
-        screen.onNode(hasText("It stops at your budget of USD 10.00.", substring = true)).assertExists()
+        screen.onNode(hasText("It stops at your budget of USD 5.00.", substring = true)).assertExists()
         assertEquals(emptyList(), titles())
         screen.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         app.usage.allowance(AiService.GoogleVoice).onBudgetReached()

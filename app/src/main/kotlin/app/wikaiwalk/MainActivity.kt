@@ -122,6 +122,7 @@ class MainActivity : ComponentActivity() {
                         voice = { ProfileVoice(options.draft, user.global, it) },
                     ) { KeySetting(keysOf(user.global.aiService), options.draft.id) }
                     Page.Settings -> SettingsScreen(
+                        version = version,
                         global = user.global,
                         phoneLanguage = options.phoneLanguage(),
                         onChange = options::changeGlobal,
@@ -131,7 +132,7 @@ class MainActivity : ComponentActivity() {
                         onDone = options::back,
                         usage = {
                             val rates by app.exchange.rates.collectAsStateWithLifecycle()
-                            UsageSummary(app.usage, Money(rates, user.global.currency)) { options.page = Page.Usage }
+                            UsageSummary(app.usage, user.global, rates, hasKey = { hasKey(it) }) { options.page = Page.Usage }
                         },
                         voice = { GlobalVoice(user.global, user.languages(options.phoneLanguage())) },
                         key = {
@@ -151,10 +152,8 @@ class MainActivity : ComponentActivity() {
                         usage = app.usage,
                         global = user.global,
                         exchange = app.exchange,
-                        hasKey = {
-                            val keys by keysOf(it).state.collectAsStateWithLifecycle()
-                            keys.statuses.isNotEmpty()
-                        },
+                        hasKey = { hasKey(it) },
+                        priceOf = { if (it in AiService.FOR_STORIES) app.modelOf(it).price else null },
                         onChange = options::changeGlobal,
                         onDone = options::back,
                     )
@@ -178,10 +177,16 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun hasKey(service: AiService): Boolean {
+        val keys by keysOf(service).state.collectAsStateWithLifecycle()
+        return keys.statuses.isNotEmpty()
+    }
+
+    @Composable
     private fun Start(version: AppVersion) {
         val state by model.state.collectAsStateWithLifecycle()
         val user by options.user.collectAsStateWithLifecycle()
-        LaunchedEffect(state) { map.onSurroundings(state.location, state.places) }
+        LaunchedEffect(state) { map.onSurroundings(state) }
         LaunchedEffect(Unit) { map.loadHours() }
         val scroll = rememberScrollState()
         // The card comes above the list, so it must be scrolled into view.
@@ -202,7 +207,7 @@ class MainActivity : ComponentActivity() {
                 Text(stringResource(R.string.map_missing))
                 UsualAddressButton(user.global, DataSource.Map, options::resetAddress)
             }
-            if (state.nearby.problem != null) UsualAddressButton(user.global, DataSource.Wiki, options::resetAddress)
+            if ((map.looked?.nearby ?: state.nearby).problem != null) UsualAddressButton(user.global, DataSource.Wiki, options::resetAddress)
             val location: @Composable () -> Unit = {
                 LocationSection(
                     permission = state.permission,
@@ -233,7 +238,14 @@ class MainActivity : ComponentActivity() {
             }
             ProfileSection(user.chosen, onChange = { options.page = Page.Profiles })
             if (isFound) {
-                NearbySection(state.nearby, state.sights, state.places, onSelect = map::select, thumbnail = map::thumbnail)
+                NearbySection(
+                    map.looked?.nearby ?: state.nearby,
+                    map.looked?.sightsState ?: state.sights,
+                    if (map.looked == null) state.places else map.places,
+                    isLooking = map.looked != null,
+                    onSelect = map::select,
+                    thumbnail = map::thumbnail,
+                )
                 location()
             }
         }

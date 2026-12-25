@@ -21,6 +21,7 @@ import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.map.FileSource
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.WebFiles
+import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.settings.AddressCheck
 import app.wikaiwalk.core.settings.SettingsKeeper
@@ -182,6 +183,7 @@ open class WikAiWalkApplication : Application() {
         }
     }
 
+    val lookAround: LookAround by lazy { LookAround(nearbyArticles, nearbySights, background) }
     val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, nearbySights, scope, background) }
 
     companion object {

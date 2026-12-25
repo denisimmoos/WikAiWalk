@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
+import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.UserSettings
@@ -144,6 +145,7 @@ fun ProfileScreen(
 
 @Composable
 fun SettingsScreen(
+    version: AppVersion,
     global: GlobalSettings,
     phoneLanguage: String,
     onChange: (GlobalSettings) -> Unit,
@@ -156,6 +158,7 @@ fun SettingsScreen(
     usage: @Composable () -> Unit,
 ) = SubScreen(stringResource(R.string.settings_title)) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
+    Text(stringResource(R.string.version, version.label), style = MaterialTheme.typography.bodySmall)
     Text(stringResource(R.string.settings_text))
     usage()
     key()

@@ -33,11 +33,22 @@ data class Budget(
             return Budget(hundredths, currency, toMicroDollars(hundredths, rate))
         }
 
+        /** Five a month in the user's currency, or a round number of about the same worth where money has more zeros. */
+        fun usual(currency: String) = Budget((USUAL[currency] ?: 5) * 100L, currency, 5_000_000)
+
+        private val USUAL = mapOf(
+            "BRL" to 20, "PLN" to 20, "RON" to 20, "CNY" to 50, "DKK" to 50, "HKD" to 50, "NOK" to 50, "SEK" to 50,
+            "CZK" to 100, "MXN" to 100, "ZAR" to 100, "TRY" to 200, "INR" to 500, "JPY" to 500, "HUF" to 1500, "KRW" to 5000,
+        )
+
         fun dollars(dollars: Int) = Budget(dollars * 100L, Rates.DOLLAR, dollars * 1_000_000L)
 
         private fun toMicroDollars(hundredths: Long, rate: Double) = (hundredths * 10_000 / rate).toLong()
     }
 }
+
+/** When somebody last compared all prices in this app with the pages of the services. */
+const val PRICES_CHECKED = "2026-12-25"
 
 /** Google charges by the character, after the free ones. */
 const val MICRO_DOLLARS_PER_CHARACTER = 30L

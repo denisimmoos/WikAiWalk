@@ -30,7 +30,8 @@
     <string name="map_waiting">The map appears when your position is known.</string>
     <string name="map_closer">Zoom in</string>
     <string name="map_further">Zoom out</string>
-    <string name="map_position">Where I am</string>
+    <string name="map_follow">Follow</string>
+    <string name="map_look">Look around</string>
     <string name="map_licence">© OpenStreetMap contributors</string>
     <string name="map_description">Map. Places on it: %1$d. The list shows the same places.</string>
     <string name="map_missing">The map can\'t be loaded right now. The app tries again by itself. You can still tap the places.</string>
@@ -40,6 +41,9 @@
     <string name="nearby_title">Places around you</string>
     <string name="nearby_searching">Asking Wikipedia…</string>
     <string name="nearby_empty">Wikipedia has no articles about places within %1$d m. Walk on, and the app looks again.</string>
+    <string name="nearby_title_look">Places where you look</string>
+    <string name="nearby_empty_look">Wikipedia has no articles about places within %1$d m of the middle of the map.</string>
+    <string name="nearby_distance_far">%1$d km</string>
     <string name="nearby_distance">%1$d m</string>
     <string name="map_no_image">No image of this place</string>
     <string name="nearby_whereabouts">%1$s, %2$s</string>
@@ -288,7 +292,7 @@
     <string name="usage_costs">Costs</string>
     <string name="usage_total">All services this month: about %1$s</string>
     <string name="usage_text">Wikipedia, the map and your phone\'s voice are free. The costs are an estimate of this app, for this phone only. The bills of the services are what counts, and they are usually in dollars.</string>
-    <string name="usage_no_key">No key yet, so no costs: %1$s. You add keys in the global settings.</string>
+    <string name="usage_no_key">No key yet. You add it in the global settings.</string>
     <string name="usage_geoapify">Geoapify (opening hours and small sights)</string>
     <string name="usage_month">Costs this month: %1$s</string>
     <string name="usage_month_of">Costs this month: %1$s of %2$s</string>
@@ -307,6 +311,16 @@
     <string name="usage_stays_free">No costs. It stops at %1$,d, before Google charges anything.</string>
     <string name="usage_credits">Credits today: %1$,d of %2$,d. No costs.</string>
     <string name="usage_bar">Used by %1$s</string>
+    <string name="usage_short_money">%1$s: %2$s of %3$s</string>
+    <string name="usage_short_endless">any amount</string>
+    <string name="usage_short_answers">%1$s, stories and questions: %2$,d</string>
+    <string name="usage_short_characters">%1$s, characters: %2$,d of %3$,d</string>
+    <string name="usage_short_credits">%1$s, credits today: %2$,d of %3$,d</string>
+    <string name="usage_percent">%1$d %%</string>
+    <string name="price_ai">Prices: %1$s for a million tokens it reads, %2$s for a million it writes. A story of usual length costs about %3$s.</string>
+    <string name="price_google">Price: %1$s for a million characters, after the free ones. A story of usual length has about 2,000.</string>
+    <string name="price_geoapify">Price: free. A search costs 5 credits, a tap on a place 1.</string>
+    <string name="price_date">From %1$s, checked on %2$s.</string>
     <string name="usage_switch">Use %1$s</string>
     <string name="usage_off">Stopped. It gets no requests from this app.</string>
     <string name="budget_none">Budget: no limit</string>

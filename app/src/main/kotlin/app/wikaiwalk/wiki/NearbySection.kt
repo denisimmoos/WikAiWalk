@@ -45,11 +45,13 @@ fun NearbySection(
     state: NearbyState,
     sights: SightsState,
     places: List<Place>,
+    /** The user looks somewhere else on the map. */
+    isLooking: Boolean,
     onSelect: (Place) -> Unit,
     thumbnail: suspend (Article) -> ImageBitmap?,
 ) {
     Column {
-        Text(stringResource(R.string.nearby_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(if (isLooking) R.string.nearby_title_look else R.string.nearby_title), style = MaterialTheme.typography.titleMedium)
         state.problem?.let {
             Message(
                 stringResource(R.string.nearby_problem_title),
@@ -67,7 +69,9 @@ fun NearbySection(
         }
         if (state.searching) Text(stringResource(R.string.nearby_searching))
         when {
-            places.isEmpty() -> if (state.articles != null) Text(stringResource(R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
+            places.isEmpty() -> if (state.articles != null) {
+                Text(stringResource(if (isLooking) R.string.nearby_empty_look else R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
+            }
             else -> {
                 for (place in places) key(place.article.key) { PlaceItem(place, onSelect, thumbnail) }
                 Text(stringResource(R.string.nearby_source), style = MaterialTheme.typography.bodySmall)
@@ -118,7 +122,11 @@ private fun PlaceItem(place: Place, onSelect: (Place) -> Unit, thumbnail: suspen
 /** For example "250 m, north-east". */
 @Composable
 fun whereabouts(place: Place): String {
-    val distance = stringResource(R.string.nearby_distance, place.distanceMeters.roundToInt())
+    val distance = if (place.distanceMeters < 10_000) {
+        stringResource(R.string.nearby_distance, place.distanceMeters.roundToInt())
+    } else {
+        stringResource(R.string.nearby_distance_far, (place.distanceMeters / 1000).roundToInt())
+    }
     val direction = when (place.direction) {
         null -> return distance
         Direction.North -> R.string.direction_north
