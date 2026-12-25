@@ -3,6 +3,7 @@ package app.wikaiwalk.core.voice
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.StoryPiece
 import app.wikaiwalk.core.ai.Usage
@@ -66,6 +67,8 @@ data class AiState(
     val problem: AiProblem? = null,
     /** What the AI service says about the [problem]. */
     val detail: String? = null,
+    /** Which AI service has the [problem]. */
+    val service: AiService = AiService.Claude,
     /** False when the same problem was already there for the story before. A short line is enough then. */
     val isNews: Boolean = false,
     val isSaved: Boolean = false,
@@ -153,20 +156,20 @@ class StoryTeller(
             if (text.value.isEmpty()) {
                 if (readsPlainArticle()) return readPlain(article, e, tapped)
                 // Silence always says why, or it would look like a broken app.
-                mutableAi.value = AiState(problem = e.problem, detail = e.detail, isNews = true)
+                mutableAi.value = AiState(problem = e.problem, detail = e.detail, service = stories.service, isNews = true)
                 mutableState.value = StoryState.Failed(article, StoryProblem.NoAi, emptyList())
                 return
             }
             // Too late for the plain article. The good sentences are still spoken.
             speak(stream.end(isCut = true))
-            mutableAi.update { it.copy(problem = e.problem, detail = e.detail, isNews = true) }
+            mutableAi.update { it.copy(problem = e.problem, detail = e.detail, service = stories.service, isNews = true) }
         } finally {
             parts.close()
         }
     }
 
     private suspend fun readPlain(article: Article, failure: AiException, tapped: Long) {
-        mutableAi.value = AiState(problem = failure.problem, detail = failure.detail, isNews = told.add(failure.problem))
+        mutableAi.value = AiState(problem = failure.problem, detail = failure.detail, service = stories.service, isNews = told.add(failure.problem))
         val paragraphs = plain(article)
         text = "" // The questions get the whole article anyway.
         val parts = Channel<String>(Channel.UNLIMITED)

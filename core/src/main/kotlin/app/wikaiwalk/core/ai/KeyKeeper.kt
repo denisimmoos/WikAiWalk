@@ -15,28 +15,28 @@ sealed interface KeyStatus {
 
 /**
  * The user's keys, encrypted. There is one for each service, globally (`profile` is null) and for
- * each profile. Reading a key asks the Keystore, which is slow, so don't call this on the main thread.
+ * each profile. The service is named by its [StoryModel.keyId]. Reading a key asks the Keystore, which is slow, so don't call this on the main thread.
  */
 class KeyKeeper(private val store: TextStore, private val cipher: KeyCipher) {
-    fun key(service: AiService, profile: Long?): ApiKey? =
+    fun key(service: String, profile: Long?): ApiKey? =
         load().firstOrNull { it.isOf(service, profile) }?.let { cipher.decrypt(it.encrypted) }?.let(ApiKey::of)
 
     /** True for a lost key as well. */
-    fun has(service: AiService, profile: Long?): Boolean = load().any { it.isOf(service, profile) }
+    fun has(service: String, profile: Long?): Boolean = load().any { it.isOf(service, profile) }
 
     /** By profile. Whoever is missing has no own key. */
-    fun statuses(service: AiService): Map<Long?, KeyStatus> =
-        load().filter { it.service == service.name }.associate { entry ->
+    fun statuses(service: String): Map<Long?, KeyStatus> =
+        load().filter { it.service == service }.associate { entry ->
             entry.profile to (key(service, entry.profile)?.let { KeyStatus.Saved(it.lastFour) } ?: KeyStatus.Lost)
         }
 
     /** False when the phone can't encrypt or save it. */
-    fun save(service: AiService, profile: Long?, key: ApiKey): Boolean {
+    fun save(service: String, profile: Long?, key: ApiKey): Boolean {
         val encrypted = cipher.encrypt(key.secret) ?: return false
-        return write(load().filterNot { it.isOf(service, profile) } + Entry(service.name, profile, encrypted))
+        return write(load().filterNot { it.isOf(service, profile) } + Entry(service, profile, encrypted))
     }
 
-    fun remove(service: AiService, profile: Long?): Boolean = write(load().filterNot { it.isOf(service, profile) })
+    fun remove(service: String, profile: Long?): Boolean = write(load().filterNot { it.isOf(service, profile) })
 
     /** For a profile that is deleted. */
     fun removeAll(profile: Long): Boolean = write(load().filterNot { it.profile == profile })
@@ -56,7 +56,7 @@ class KeyKeeper(private val store: TextStore, private val cipher: KeyCipher) {
     /** The service is a text, so that an unknown one doesn't make the whole file unreadable. */
     @Serializable
     private data class Entry(val service: String, val profile: Long?, val encrypted: String) {
-        fun isOf(service: AiService, profile: Long?) = this.service == service.name && this.profile == profile
+        fun isOf(service: String, profile: Long?) = this.service == service && this.profile == profile
     }
 
     companion object {

@@ -23,6 +23,7 @@ internal object Claude {
         401 -> AiProblem.Refused
         402 -> AiProblem.Unpaid
         403 -> AiProblem.NotAllowed
+        404 -> AiProblem.NotFound
         429 -> AiProblem.TooManyRequests
         in 500..599 -> AiProblem.ServiceDown
         else -> AiProblem.Unclear

@@ -22,6 +22,12 @@ enum class AiProblem {
     NoAnswer,
     Unclear,
 
+    /** The service doesn't know the address or the model. */
+    NotFound,
+
+    /** Address or model of the user's own AI is missing. */
+    NotSetUp,
+
     /** The user's own limit for the month. */
     LimitReached,
 
@@ -35,7 +41,10 @@ class AiException(val problem: AiProblem, val detail: String? = null, cause: Thr
 data class Usage(val tokensIn: Int, val tokensOut: Int)
 
 /** In dollars for a million tokens. */
-data class Price(val tokensIn: Long, val tokensOut: Long)
+data class Price(val tokensIn: Long, val tokensOut: Long) {
+    /** In millionths of a dollar. One token costs as many of them as a million tokens cost dollars. */
+    fun of(usage: Usage): Long = usage.tokensIn * tokensIn + usage.tokensOut * tokensOut
+}
 
 /** What the AI is asked. [rules] come from the app and the user, [material] and [task] make up the message. */
 data class Prompt(val rules: String, val material: String, val task: String)
@@ -53,7 +62,12 @@ interface StoryModel {
 
     /** Which AI model writes, for example `claude-opus-5-6`. */
     val name: String
-    val price: Price
+
+    /** Null when nobody knows it. */
+    val price: Price?
+
+    /** Under which name the key is saved. Another server always has another one. */
+    val keyId: String get() = service.name
 
     /** Ends with an [AiException] when something goes wrong, also in the middle. */
     fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece>

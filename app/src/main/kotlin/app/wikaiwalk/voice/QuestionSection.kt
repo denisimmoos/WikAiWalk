@@ -27,7 +27,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
-import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.QuestionState
@@ -70,7 +69,7 @@ fun QuestionSection(
         }
         if (state.phase == AnswerPhase.Thinking) Text(stringResource(R.string.question_thinking))
         state.problem?.let {
-            Text(stringResource(R.string.question_problem) + " " + problemText(it, state.detail, KeysViewModel.SERVICE))
+            Text(stringResource(R.string.question_problem) + " " + problemText(it, state.detail, state.service))
         }
         if (state.phase != AnswerPhase.None) {
             OutlinedButton(onCancel) { Text(stringResource(R.string.question_stop)) }

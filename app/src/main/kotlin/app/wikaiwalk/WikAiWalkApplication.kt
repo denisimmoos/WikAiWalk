@@ -9,12 +9,12 @@ import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
+import app.wikaiwalk.core.ai.ChatStoryModel
 import app.wikaiwalk.core.ai.ClaudeStoryModel
 import app.wikaiwalk.core.ai.CostMeter
 import app.wikaiwalk.core.ai.GuardedStoryModel
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
-import app.wikaiwalk.core.ai.KeyTest
 import app.wikaiwalk.core.ai.NetworkSource
 import app.wikaiwalk.core.ai.SecretKeySource
 import app.wikaiwalk.core.ai.StoryModel
@@ -70,13 +70,13 @@ open class WikAiWalkApplication : Application() {
     open val phoneVoice: Voice by lazy { AndroidVoice(this) }
     val characters: CharacterMeter by lazy { CharacterMeter(store, wallClock) }
     val googleVoice: GoogleVoice by lazy {
-        GoogleVoice(http, characters, clock) { withContext(background) { keys.key(AiService.GoogleVoice, null) } }
+        GoogleVoice(http, characters, clock) { withContext(background) { keys.key(AiService.GoogleVoice.name, null) } }
     }
     val voice: AllVoices by lazy {
         AllVoices(
             phoneVoice,
             googleVoice,
-            hasGoogleKey = { withContext(background) { keys.has(AiService.GoogleVoice, null) } },
+            hasGoogleKey = { withContext(background) { keys.has(AiService.GoogleVoice.name, null) } },
             phoneCountry = { Locale.getDefault().country },
         )
     }
@@ -89,11 +89,20 @@ open class WikAiWalkApplication : Application() {
 
     open val keySource: SecretKeySource by lazy { AndroidKeySource() }
     val keys: KeyKeeper by lazy { KeyKeeper(store, KeyCipher(keySource)) }
-    val keyTest: KeyTest by lazy { KeyTest(guardedModel) }
     open val storyModel: StoryModel by lazy { ClaudeStoryModel(http) }
     open val network: NetworkSource by lazy { AndroidNetworkSource(this) }
     val costs: CostMeter by lazy { CostMeter(store, wallClock) }
-    private val guardedModel by lazy { GuardedStoryModel(storyModel, costs, network) { settings.effective.value } }
+
+    /** The own AI is built anew every time, because the user can change its address. */
+    fun modelOf(service: AiService): StoryModel {
+        val model = when (service) {
+            AiService.ChatGpt -> ChatStoryModel.chatGpt(http)
+            AiService.Gemini -> ChatStoryModel.gemini(http)
+            AiService.Own -> settings.effective.value.let { ChatStoryModel.own(http, it.ownAiAddress, it.ownAiModel) }
+            AiService.Claude, AiService.GoogleVoice -> storyModel
+        }
+        return GuardedStoryModel(model, costs, network) { settings.effective.value }
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -123,7 +132,7 @@ open class WikAiWalkApplication : Application() {
 
     val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample/sample.wav")) }
 
-    private val stories by lazy { AiStories(guardedModel, keys, store, settings) }
+    private val stories by lazy { AiStories({ modelOf(settings.effective.value.aiService) }, keys, store, settings) }
 
     val questions: Questions by lazy {
         val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)

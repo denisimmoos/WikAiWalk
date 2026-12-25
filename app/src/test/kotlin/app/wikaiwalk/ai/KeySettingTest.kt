@@ -10,11 +10,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.wiki.HttpAnswer
 import org.junit.Rule
 import org.junit.Test
@@ -56,7 +59,7 @@ class KeySettingTest {
         addClaudeKey()
         paste(key)
         waitFor("Claude doesn't accept this key")
-        screen.onNodeWithText("Claude AI key: ends in 1234").assertExists()
+        screen.onNodeWithText("Claude key: ends in 1234").assertExists()
         app.storyModel.fail(AiProblem.NoConnection)
         tap("Test key")
         waitFor("The app can't reach Claude")
@@ -64,14 +67,14 @@ class KeySettingTest {
         tap("Replace key")
         paste("not-a-real-key-5678")
         waitFor("The key works, and the AI answers.")
-        screen.onNodeWithText("Claude AI key: ends in 5678").assertExists()
+        screen.onNodeWithText("Claude key: ends in 5678").assertExists()
 
         val places = app.store.texts.values + ShadowLog.getLogs().map { "${it.msg} ${it.throwable?.stackTraceToString()}" }
         assertTrue(places.none { "not-a-real" in it })
 
         tap("Remove key")
         screen.onNodeWithText("Remove").performClick()
-        waitFor("Claude AI key: none yet")
+        waitFor("Claude key: none yet")
     }
 
     @Test
@@ -104,11 +107,11 @@ class KeySettingTest {
         app.storyModel.answer("Hello")
         tap("Change profile")
         screen.onNodeWithContentDescription("Edit History fan").performClick()
-        screen.onNodeWithText("Claude AI key: Global: none yet").assertExists()
+        screen.onNodeWithText("Claude key: Global: none yet").assertExists()
         tap("Add own key")
         paste(key)
         waitFor("The key works, and the AI answers.")
-        screen.onNodeWithText("Claude AI key: ends in 1234").assertExists()
+        screen.onNodeWithText("Claude key: ends in 1234").assertExists()
         tap("Delete this profile")
         screen.onNodeWithText("Delete").performClick()
         screen.waitUntil(5000) { app.store.texts["keys.json"] == "[]" }
@@ -157,5 +160,31 @@ class KeySettingTest {
         tap("Google Charon, man")
         assertEquals("en-US-Chirp3-HD-Charon", app.settings.effective.value.voices["en"])
         assertTrue(app.store.texts.values.none { key in it })
+    }
+
+    @Test
+    fun `another AI asks for its own key, and an own AI for address and model`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of(key)!!)
+        tap("Settings")
+        waitFor("Claude key: ends in 1234")
+        tap("ChatGPT")
+        waitFor("ChatGPT key: none yet")
+        screen.onNodeWithText("Model: gpt-6.2-sol").assertExists()
+        tap("Your own AI")
+        waitFor("Your AI key: none yet")
+        screen.onNodeWithText("Address").performScrollTo().performTextInput("https://ai.example.com/v1")
+        screen.onNodeWithText("Name of the model").performScrollTo().performTextInput("my-model")
+        tap("Save address and model")
+        app.http.add(HttpAnswer(404, """{"error":{"message":"No such model"}}"""))
+        screen.onAllNodesWithText("Add key")[1].performScrollTo().performClick()
+        paste("not-a-real-key-7777")
+        waitFor("Your AI doesn't know this address or this model.")
+        waitFor("Your AI key: ends in 7777")
+        assertEquals("https://ai.example.com/v1/chat/completions", app.http.requests.last())
+        screen.onNodeWithText("Address").performScrollTo().performTextReplacement("https://other.example/v1")
+        tap("Save address and model")
+        waitFor("Your AI key: none yet")
+        tap("Claude")
+        waitFor("Claude key: ends in 1234")
     }
 }

@@ -36,24 +36,22 @@ class GuardedStoryModel(
         if (!settings.usesMobileData && network.isMobileData()) throw AiException(AiProblem.OnlyWifi)
         // The real number comes with the end of the answer. When the answer is cut off, the guess stays,
         // because the part before is paid as well.
-        val guess = cost(guess(prompt))
+        val guess = model.price?.of(guess(prompt)) ?: 0
         val limit = settings.aiLimitDollars?.let { it * CostMeter.DOLLAR } ?: Long.MAX_VALUE
-        if (!meter.take(guess, limit)) throw AiException(AiProblem.LimitReached)
+        // Without a price there is nothing to count.
+        if (model.price != null && !meter.take(guess, limit)) throw AiException(AiProblem.LimitReached)
         var hasStarted = false
         try {
             model.write(prompt, key).collect { piece ->
                 hasStarted = true
-                if (piece is AiPiece.Done) meter.correct(guess, cost(piece.usage))
+                if (piece is AiPiece.Done && piece.usage.tokensIn > 0) model.price?.let { meter.correct(guess, it.of(piece.usage)) }
                 emit(piece)
             }
         } catch (e: AiException) {
-            if (!hasStarted && e.problem in FREE) meter.correct(guess, 0)
+            if (guess > 0 && !hasStarted && e.problem in FREE) meter.correct(guess, 0)
             throw e
         }
     }
-
-    /** A price in dollars for a million tokens is the same number in millionths of a dollar for one. */
-    private fun cost(usage: Usage) = usage.tokensIn * price.tokensIn + usage.tokensOut * price.tokensOut
 
     private fun guess(prompt: Prompt) = Usage(
         (prompt.rules.length + prompt.material.length + prompt.task.length) / CHARACTERS_PER_TOKEN,
@@ -67,7 +65,7 @@ class GuardedStoryModel(
         /** Nothing was written, so nothing is paid. */
         val FREE = setOf(
             AiProblem.Refused, AiProblem.NotAllowed, AiProblem.Unpaid, AiProblem.TooManyRequests,
-            AiProblem.ServiceDown, AiProblem.NoConnection, AiProblem.Unclear,
+            AiProblem.ServiceDown, AiProblem.NoConnection, AiProblem.Unclear, AiProblem.NotFound, AiProblem.NotSetUp,
         )
     }
 }

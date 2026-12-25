@@ -36,7 +36,7 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
     val status = state.status(profile)
     val hasKey = status != KeyStatus.None
     val service = model.service
-    val name = stringResource(if (service == AiService.GoogleVoice) R.string.key_name_google else R.string.key_name_claude)
+    val name = if (service == AiService.GoogleVoice) stringResource(R.string.key_name_google) else stringResource(R.string.key_name, service.title)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val shown = if (profile != null && !hasKey) {
@@ -46,7 +46,15 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
         }
         Text(stringResource(R.string.key_current, name, shown))
         if (status == KeyStatus.Lost) Text(stringResource(R.string.key_lost_text))
-        if (profile == null) Text(stringResource(if (service == AiService.GoogleVoice) R.string.key_google_text else R.string.key_text))
+        if (profile == null) {
+            val text = when (service) {
+                AiService.GoogleVoice -> R.string.key_google_text
+                AiService.Gemini -> R.string.key_gemini_text
+                AiService.Own -> R.string.key_own_text
+                else -> R.string.key_text
+            }
+            Text(stringResource(text, service.site))
+        }
         val notice = state.notices[profile]
         if (notice != null) {
             Text(noticeText(notice, service), Modifier.semantics { liveRegion = LiveRegionMode.Polite })

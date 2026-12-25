@@ -18,7 +18,7 @@
 14. **Wiki GPS API address** is configurable, with a default.
 15. **Reset buttons** bring settings back to their defaults.
 16. **Opening screen** with logo and slogan, fading into the main screen. The **friendly guide** appears for warnings and important messages.
-17. **AI services.** Claude first. Later also Gemini, ChatGPT and an own AI, for which the user enters address, key and model.
+17. **AI services.** Claude at first. The user can change to ChatGPT, Gemini or an own AI, for which they enter address, key and model.
 18. **Voice.** Google Chirp 3 HD reads, with the user's own key. Without a key, without internet or when Google fails, the voice of the phone reads.
 19. **Contact for Wikipedia:** the address of this public repository.
 20. **Functions first.** The first version is conceptual: the functions work and are rock stable. The design follows later.

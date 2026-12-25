@@ -7,7 +7,7 @@ import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 
-/** The reason in simple words, with a place for the name of the service. */
+/** The reason in simple words, with places for the name and the site of the service. */
 @StringRes
 fun reason(problem: AiProblem): Int = when (problem) {
     AiProblem.NoKey -> R.string.ai_no_key
@@ -21,6 +21,8 @@ fun reason(problem: AiProblem): Int = when (problem) {
     AiProblem.TooSlow -> R.string.ai_too_slow
     AiProblem.NoAnswer -> R.string.ai_no_answer
     AiProblem.Unclear -> R.string.ai_unclear
+    AiProblem.NotFound -> R.string.ai_not_found
+    AiProblem.NotSetUp -> R.string.ai_not_set_up
     AiProblem.LimitReached -> R.string.ai_limit_reached
     AiProblem.OnlyWifi -> R.string.ai_only_wifi
 }
@@ -43,8 +45,9 @@ fun problemText(problem: AiProblem, detail: String?, service: AiService): String
         isGoogle && problem == AiProblem.Unpaid -> R.string.google_unpaid
         isGoogle && problem == AiProblem.NoAnswer -> R.string.google_no_answer
         isGoogle && problem == AiProblem.NoKey -> R.string.google_no_key
+        service == AiService.Own && problem == AiProblem.Unpaid -> R.string.own_unpaid
         else -> reason(problem)
     }
-    val reason = stringResource(text, service.title)
+    val reason = stringResource(text, service.title, service.site)
     return if (detail == null) reason else reason + " " + stringResource(R.string.ai_detail, service.title, detail)
 }
