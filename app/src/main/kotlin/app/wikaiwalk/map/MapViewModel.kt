@@ -22,6 +22,8 @@ import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.sights.HoursState
+import app.wikaiwalk.core.sights.OpeningHours
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.PlaceCard
 import app.wikaiwalk.core.wiki.WikiException
@@ -43,6 +45,8 @@ data class CardState(
     val image: ImageBitmap? = null,
     /** Everything was tried, and there is none. */
     val isWithoutImage: Boolean = false,
+    /** Null for a town, which never closes. */
+    val hours: HoursState? = null,
 )
 
 class MapViewModel(
@@ -50,6 +54,7 @@ class MapViewModel(
     private val images: WebFiles,
     private val wikipedia: WikipediaClient,
     private val settings: SettingsKeeper,
+    private val openingHours: OpeningHours,
     heardPlaces: HeardPlaces,
 ) : ViewModel() {
     val heard: StateFlow<Set<String>> = heardPlaces.keys
@@ -127,6 +132,7 @@ class MapViewModel(
         taps++
         loading?.cancel()
         card = CardState(place)
+        loadHours()
         loading = viewModelScope.launch {
             try {
                 cards[place.article.key]?.let { card = card?.copy(card = it) }
@@ -140,6 +146,20 @@ class MapViewModel(
             }
             val image = card?.card?.imageUrl?.let { images.get(it) }?.let { decode(it) }
             card = card?.copy(image = image, isWithoutImage = image == null)
+        }
+    }
+
+    private var loadingHours: Job? = null
+
+    /** Also when the user comes back from the settings, where the key may have been added. */
+    fun loadHours() {
+        val place = card?.let(::placeOf) ?: return
+        loadingHours?.cancel()
+        if (place.article.isBroad || card?.hours is HoursState.Known) return
+        card = card?.copy(hours = HoursState.Asking)
+        loadingHours = viewModelScope.launch {
+            val hours = openingHours.of(place)
+            card = card?.copy(hours = hours)
         }
     }
 
@@ -158,6 +178,7 @@ class MapViewModel(
 
     fun closeCard() {
         loading?.cancel()
+        loadingHours?.cancel()
         card = null
     }
 
@@ -183,7 +204,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.heard)
+                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.heard)
             }
         }
     }

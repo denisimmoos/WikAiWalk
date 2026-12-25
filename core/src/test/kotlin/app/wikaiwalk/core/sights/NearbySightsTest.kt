@@ -7,7 +7,9 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.usage.FakeAllowance
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -111,6 +113,60 @@ class NearbySightsTest {
         assertEquals(1, meter.used.value)
         http.add(HttpAnswer(401, "{}"))
         assertEquals(AiProblem.Refused, client.test(key!!)?.problem)
+    }
+
+    private fun TestScope.hours() =
+        OpeningHours(GeoapifyClient(http, CreditMeter(store, time()), allowance, time()), store, time()) { key }
+
+    private val museum = Place(Article(7, "de", "Museum Beispiel", 47.5, 8.5, "https://x/7", 1, wikidataId = "Q7"), 10.0)
+
+    /** In the format of Geoapify's documentation, without the numbers of OpenStreetMap. */
+    private fun details(name: String, more: String = "") = HttpAnswer(
+        200,
+        """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"feature_type":"details","name":"$name",
+        "place_id":"51ab","lat":47.5,"lon":8.5,"categories":["entertainment.museum"]$more}}]}""",
+    )
+
+    @Test
+    fun `the hours of one place are asked once a week, for one credit`() = runTest {
+        http.add(details("Musée", ""","opening_hours":"Mo off","wiki_and_media":{"wikidata":"Q7"}"""))
+        val known = HoursState.Known("Mo off", 1_800_000_000_000)
+        assertEquals(known, hours().of(museum))
+        assertEquals(known, hours().of(museum))
+        assertEquals(1, http.requests.size)
+        assertTrue("place-details?lat=47.5&lon=8.5" in http.requests.single())
+        assertEquals(1, CreditMeter(store, time()).also { it.refresh() }.used.value)
+    }
+
+    @Test
+    fun `the hours of the shop next door are not taken`() = runTest {
+        http.add(details("Bakery", ""","opening_hours":"24/7""""))
+        assertEquals(HoursState.Unknown, hours().of(museum))
+        assertEquals(HoursState.Unknown, hours().of(museum))
+        http.add(HttpAnswer(200, """{"type":"FeatureCollection","features":[]}"""))
+        assertEquals(HoursState.Unknown, hours().of(museum.copy(article = museum.article.copy(id = 8))))
+        assertEquals(2, http.requests.size)
+    }
+
+    @Test
+    fun `why there are no hours is known, and a failure is not saved`() = runTest {
+        http.add(null)
+        assertEquals(HoursState.Failed(AiProblem.NoConnection), hours().of(museum))
+        key = null
+        assertEquals(HoursState.Failed(AiProblem.NoKey), hours().of(museum))
+        key = ApiKey.of("not-a-real-key-1234")
+        allowance.isOn = false
+        assertEquals(HoursState.Failed(AiProblem.SwitchedOff), hours().of(museum))
+    }
+
+    @Test
+    fun `a sight without the number of OpenStreetMap is still shown, and asked by its place`() = runTest {
+        http.add(details("Museum Beispiel"))
+        val sight = sights().at(0.0).sights.single()
+        assertEquals("https://www.openstreetmap.org/?mlat=47.5&mlon=8.5#map=19/47.5/8.5", sight.url)
+        http.add(details("Another name", ""","opening_hours":"24/7""""))
+        assertEquals("24/7", (hours().of(Place(sight.toArticle(), 1.0, sight = sight)) as HoursState.Known).hours)
+        assertTrue("id=51ab" in http.requests.last())
     }
 
     @Test

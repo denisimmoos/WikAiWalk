@@ -26,6 +26,7 @@ import app.wikaiwalk.core.settings.AddressCheck
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.NearbySights
+import app.wikaiwalk.core.sights.OpeningHours
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.usage.ExchangeRates
 import app.wikaiwalk.core.usage.Money
@@ -137,6 +138,9 @@ open class WikAiWalkApplication : Application() {
     }
 
     val geoapify: GeoapifyClient by lazy { GeoapifyClient(http, usage.credits, usage.allowance(AiService.Geoapify), wallClock) }
+    val openingHours: OpeningHours by lazy {
+        OpeningHours(geoapify, store, wallClock, background) { keys.key(AiService.Geoapify.name, null) }
+    }
     private val nearbySights by lazy {
         NearbySights(geoapify, store, clock, wallClock) {
             if (isOn(AiService.Geoapify)) withContext(background) { keys.key(AiService.Geoapify.name, null) } else null

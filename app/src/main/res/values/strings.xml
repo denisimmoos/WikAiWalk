@@ -236,6 +236,11 @@
     <string name="sights_guide">How to get a free key</string>
     <string name="sights_hours">⏳ Opening hours: %1$s</string>
     <string name="sights_hours_source">From OpenStreetMap, seen on %1$s. Hours can be out of date.</string>
+    <string name="hours_asking">Looking for opening hours…</string>
+    <string name="hours_unknown">OpenStreetMap knows no opening hours for this place.</string>
+    <string name="hours_no_key">Opening hours need a free key from Geoapify.</string>
+    <string name="hours_add_key">Add the key in the global settings</string>
+    <string name="hours_failed">No opening hours right now.</string>
     <string name="sights_source">Small sights and opening hours: © OpenStreetMap contributors. Powered by Geoapify.</string>
     <string name="sights_problem">No news about opening hours and small sights.</string>
     <string name="key_geoapify_text">With your own free key from %1$s, the app shows opening hours and small sights that Wikipedia doesn\'t have. The place where you search goes to Geoapify, to within about 10 m. The key stays encrypted on this phone.</string>
