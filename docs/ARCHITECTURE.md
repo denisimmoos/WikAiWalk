@@ -34,8 +34,12 @@ Two modules are enough. Split further only when one becomes hard to work in.
 
 ## Which places are shown
 
-- The app searches 1 km around the user, in the user's language and in that of the country. The mobile network names the country, so no extra permission or service is needed.
-- Where a country speaks several languages, the app compares them once and keeps the one with the most articles for the next 20 km.
+- The app searches 1 km around the user, in the user's language and in that of the country.
+- `Countries` finds the country of the point itself, of the user or of the middle of the map, in a file with all borders. So it works everywhere, without a network, a permission or a service. The borders are those of [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain. `tools/make_countries.py` makes the file from them, simplified. Up to 25 km off a coast still counts as the country.
+- Within 3 km of a border, the languages of both sides are compared.
+- Where the file has no country, for example on the open sea, the country from the global settings counts. Without one, a message asks for it.
+- The user can choose the Wikipedias instead. Then all of them are searched, and nothing is guessed.
+- Where a country speaks several languages, the app compares them once and keeps the one with the most articles for the next 5 km, but not across a border.
 - A place that both languages know has the same number in Wikidata. It appears once, in the user's language.
 - The nearest place comes first. Towns, districts, regions and battles come last, because their point is only somewhere in the middle. The short description of the article decides that, in English, German, French, Italian and Spanish. In other languages the type of the coordinates does.
 - Articles that share the exact point of a town are left out, unless they are marked as a building or landmark. They are mostly events and clubs.
@@ -180,6 +184,7 @@ This one is off until the user switches it on.
 | No summary for a tapped place | The card has no "Listen". It says why, and the buttons for the web and Google Maps stay |
 | Wikidata doesn't name the website, or doesn't answer | The button on the card opens a search for the place |
 | A wrong address for the search | It is not saved, the old one counts, and a line says why |
+| The country of the point is unknown | The own language and English are searched. A message leads to the setting for the country |
 | Error 429 | Wait as asked. No request in between. |
 | Wikipedia gives an answer the app can't read | The list shows saved places, and the app tries again with growing pauses |
 | GPS weak or off | The accuracy is shown. A message after 60 s without a position. |

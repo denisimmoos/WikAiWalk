@@ -75,11 +75,12 @@ import app.wikaiwalk.core.search.WebLink
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.search.Bubbles
 import app.wikaiwalk.search.Summary
+import app.wikaiwalk.settings.Page
 import app.wikaiwalk.wiki.whereabouts
-import kotlinx.coroutines.delay
 import kotlin.math.acos
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlinx.coroutines.delay
 
 /** The map with the own position and the places. A tap on a symbol selects its place in the [model]. */
 @Composable
@@ -287,7 +288,7 @@ fun PlaceCardSection(
     onOpenMaps: () -> Unit,
     /** Null when the internet search is on. */
     onSwitchOnSearch: (() -> Unit)?,
-    onOpenSettings: () -> Unit,
+    onOpenSettings: (Page) -> Unit,
     onClose: () -> Unit,
 ) {
     val article = place.article

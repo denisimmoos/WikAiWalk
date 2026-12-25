@@ -37,6 +37,7 @@ import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.map.SIGHT_COLOR
 import app.wikaiwalk.map.drawPin
 import app.wikaiwalk.ui.Message
+import app.wikaiwalk.ui.MessageAction
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -49,6 +50,7 @@ fun NearbySection(
     isLooking: Boolean,
     onSelect: (Place) -> Unit,
     thumbnail: suspend (Article) -> ImageBitmap?,
+    onOpenSettings: () -> Unit,
 ) {
     Column {
         Text(stringResource(if (isLooking) R.string.nearby_title_look else R.string.nearby_title), style = MaterialTheme.typography.titleMedium)
@@ -62,6 +64,13 @@ fun NearbySection(
                         WikiProblem.BadAnswer -> R.string.nearby_bad_answer
                     },
                 ),
+            )
+        }
+        if (state.isCountryUnknown) {
+            Message(
+                stringResource(R.string.country_unknown_title),
+                stringResource(R.string.country_unknown),
+                MessageAction(stringResource(R.string.country_open), onOpenSettings),
             )
         }
         sights.problem?.let {

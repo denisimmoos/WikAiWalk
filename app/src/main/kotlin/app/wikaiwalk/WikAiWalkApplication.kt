@@ -43,6 +43,7 @@ import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.wiki.ArticleTexts
+import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.CountrySource
 import app.wikaiwalk.core.wiki.HttpClient
 import app.wikaiwalk.core.wiki.NearbyArticles
@@ -57,7 +58,6 @@ import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.AndroidVoice
 import app.wikaiwalk.voice.PlayerNarrator
 import app.wikaiwalk.voice.VoiceSamples
-import app.wikaiwalk.wiki.AndroidCountrySource
 import app.wikaiwalk.wiki.AndroidHttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +77,7 @@ open class WikAiWalkApplication : Application() {
     open val http: HttpClient by lazy { AndroidHttpClient(USER_AGENT) }
     open val store: TextStore by lazy { FileTextStore(filesDir) }
 
-    open val country: CountrySource by lazy { AndroidCountrySource(this) }
+    open val country: CountrySource by lazy { Countries() }
 
     open val phoneVoice: Voice by lazy { AndroidVoice(this) }
     val googleVoice: GoogleVoice by lazy {

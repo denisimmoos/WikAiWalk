@@ -5,7 +5,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -43,7 +42,11 @@ class KeySettingTest {
     private val app: TestApplication = ApplicationProvider.getApplicationContext()
     private val key = "not-a-real-key-1234"
 
-    private fun openSettings() = screen.onNodeWithText("Global settings").performClick()
+    private fun openSettings(topic: String = "AI") {
+        screen.onNodeWithText("Global settings").performClick()
+        tap(topic)
+    }
+
     private fun tap(text: String): SemanticsNodeInteraction = screen.onNodeWithText(text).performScrollTo().performClick()
 
     /** Keys are read and saved on another thread. */
@@ -142,17 +145,16 @@ class KeySettingTest {
         }
     }
 
-    /** The key for Google's voice comes first on the page. */
-    private fun addClaudeKey() = screen.onAllNodesWithText("Add key")[2].performScrollTo().performClick()
+    private fun addClaudeKey() = tap("Add key")
 
     @Test
     fun `with a key for Google, its voice reads and can be chosen`() {
         val key = "not-a-real-key-9999"
         app.settings.change { copy(global = global.copy(voices = mapOf("en" to "en-gb-1"))) }
-        openSettings()
+        openSettings("Voice")
         waitFor("Voice for English: Voice")
         app.http.add(HttpAnswer(403, """{"error":{"message":"Not used before.","details":[{"reason":"SERVICE_DISABLED"}]}}"""))
-        screen.onAllNodesWithText("Add key")[0].performScrollTo().performClick()
+        tap("Add key")
         paste(key)
         waitFor("Please enable the Cloud Text-to-Speech API")
         screen.onNodeWithText("Google voice key: ends in 9999").assertExists()
@@ -181,7 +183,7 @@ class KeySettingTest {
         screen.onNodeWithText("Name of the model").performScrollTo().performTextInput("my-model")
         tap("Save address and model")
         app.http.add(HttpAnswer(404, """{"error":{"message":"No such model"}}"""))
-        screen.onAllNodesWithText("Add key")[2].performScrollTo().performClick()
+        tap("Add key")
         paste("not-a-real-key-7777")
         waitFor("Your AI doesn't know this address or this model.")
         waitFor("Your AI key: ends in 7777")
@@ -197,7 +199,7 @@ class KeySettingTest {
     fun `woman or man filters Google's voices, and a profile can differ`() {
         app.keys.save(AiService.GoogleVoice.name, null, ApiKey.of("not-a-real-key-9999")!!)
         app.http.add(HttpAnswer(500, ""))
-        openSettings()
+        openSettings("Voice")
         waitFor("Voice for English: Google Kore, woman")
         tap("Man")
         waitFor("Voice for English: Google Charon, man")
@@ -207,7 +209,7 @@ class KeySettingTest {
         tap("Choose voice for English")
         screen.onNodeWithText("Google Puck, man").assertExists()
         screen.onNodeWithText("Google Leda, woman").assertDoesNotExist()
-        tap("Done")
+        repeat(2) { tap("Done") }
         tap("Change profile")
         screen.onNodeWithContentDescription("Edit Surfer dude").performClick()
         screen.onNodeWithText("Global: Man").assertExists()

@@ -48,6 +48,9 @@ class UsageScreenTest {
 
     private fun open() {
         screen.onNodeWithText("Global settings").performClick()
+        // The test has saved keys behind the back of the app. This page reads them again.
+        tap("AI")
+        tap("Done")
         tap("Usage and budgets")
     }
 
@@ -67,7 +70,10 @@ class UsageScreenTest {
         waitFor("Costs this month: USD 1.25 of USD 5.00")
         screen.onNodeWithText("This month: 1 story, 0 questions").assertExists()
         screen.onNodeWithText("Characters this month: 12,345. Free from Google: 1,000,000.").assertExists()
-        assertEquals(5, screen.onAllNodes(hasText("No key yet. You add it in the global settings.")).fetchSemanticsNodes().size)
+        // The keys are read in the background.
+        screen.waitUntil(15_000) {
+            screen.onAllNodes(hasText("No key yet. You add it in the global settings.")).fetchSemanticsNodes().size == 5
+        }
         screen.onNode(hasText("Prices: USD 4.00 for a million tokens it reads, USD 20.00", substring = true)).assertExists()
         screen.onNodeWithContentDescription("Used by Claude").assertExists()
         screen.onNodeWithText("25 %").assertExists()

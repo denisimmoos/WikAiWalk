@@ -22,7 +22,7 @@ class TestApplication : WikAiWalkApplication() {
     override val storyModel = FakeStoryModel()
     public override val quickModel = FakeStoryModel()
     override val network = FakeNetworkSource()
-    override val country = FakeCountrySource()
+    override val country = FakeCountrySource("US")
 
     /** What is written right under the finger. */
     @Volatile

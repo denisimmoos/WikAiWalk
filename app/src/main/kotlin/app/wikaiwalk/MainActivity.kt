@@ -54,6 +54,9 @@ import app.wikaiwalk.map.MapSection
 import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.map.PlaceCardSection
 import app.wikaiwalk.map.TappedSection
+import app.wikaiwalk.search.SearchAddressSetting
+import app.wikaiwalk.search.SearchSetting
+import app.wikaiwalk.settings.AiSettingsScreen
 import app.wikaiwalk.settings.InstructionsScreen
 import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.ProfileScreen
@@ -62,10 +65,11 @@ import app.wikaiwalk.settings.ProfilesScreen
 import app.wikaiwalk.settings.SettingsScreen
 import app.wikaiwalk.settings.SettingsViewModel
 import app.wikaiwalk.settings.SourcesScreen
+import app.wikaiwalk.settings.StorySettingsScreen
+import app.wikaiwalk.settings.TopicScreen
 import app.wikaiwalk.settings.UsualAddressButton
-import app.wikaiwalk.voice.GoogleVoiceProblem
-import app.wikaiwalk.search.SearchAddressSetting
-import app.wikaiwalk.search.SearchSetting
+import app.wikaiwalk.settings.VoiceSettingsScreen
+import app.wikaiwalk.settings.WikisSetting
 import app.wikaiwalk.sights.SightsSetting
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
@@ -73,6 +77,7 @@ import app.wikaiwalk.usage.UsageScreen
 import app.wikaiwalk.usage.UsageSummary
 import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.GenderSetting
+import app.wikaiwalk.voice.GoogleVoiceProblem
 import app.wikaiwalk.voice.GoogleVoiceSetting
 import app.wikaiwalk.voice.PitchSetting
 import app.wikaiwalk.voice.QuestionSection
@@ -125,37 +130,42 @@ class MainActivity : ComponentActivity() {
                         onCancel = options::back,
                         voice = { ProfileVoice(options.draft, user.global, it) },
                     ) { KeySetting(keysOf(user.global.aiService), options.draft.id) }
-                    Page.Settings -> SettingsScreen(
-                        version = version,
+                    Page.Settings -> SettingsScreen(version, options::open, options::resetGlobal, options::back) {
+                        val rates by app.exchange.rates.collectAsStateWithLifecycle()
+                        UsageSummary(app.usage, user.global, rates, hasKey = { hasKey(it) }) { options.open(Page.Usage) }
+                    }
+                    Page.AiSettings -> AiSettingsScreen(user.global, options::changeGlobal, options::editInstructions, options::back) {
+                        AiServiceSetting(user.global, app.modelOf(user.global.aiService).name, options::changeGlobal)
+                        val keys = keysOf(user.global.aiService)
+                        LaunchedEffect(keys, user.global.ownAiAddress) { keys.onServerChanged() }
+                        KeySetting(keys, profile = null)
+                    }
+                    Page.VoiceSettings -> VoiceSettingsScreen(
                         global = user.global,
-                        phoneLanguage = options.phoneLanguage(),
                         onChange = options::changeGlobal,
-                        onInstructions = options::editInstructions,
-                        onSources = options::editSources,
-                        onReset = options::resetGlobal,
                         onDone = options::back,
-                        usage = {
-                            val rates by app.exchange.rates.collectAsStateWithLifecycle()
-                            UsageSummary(app.usage, user.global, rates, hasKey = { hasKey(it) }) { options.page = Page.Usage }
-                        },
                         voice = { GlobalVoice(user.global, user.languages(options.phoneLanguage())) },
-                        key = {
+                        google = {
                             val googleKeys = keysOf(AiService.GoogleVoice)
                             val google by googleKeys.state.collectAsStateWithLifecycle()
                             // With a key there are more voices to choose from.
                             LaunchedEffect(google.statuses, user.global.switchedOff) { voices.onPhoneChanged() }
                             GoogleVoiceSetting(googleKeys) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) }
-                            SearchAddressSetting(user.global.searchAddress) { options.changeGlobal(user.global.copy(searchAddress = it)) }
-                            SearchSetting(keysOf(AiService.Tavily), user.global, options::changeGlobal) {
-                                open(Intent(Intent.ACTION_VIEW, TAVILY_GUIDE.toUri()))
-                            }
-                            SightsSetting(keysOf(AiService.Geoapify), user.global, options::changeGlobal) { open(Intent(Intent.ACTION_VIEW, GEOAPIFY_GUIDE.toUri())) }
-                            AiServiceSetting(user.global, app.modelOf(user.global.aiService).name, options::changeGlobal)
-                            val keys = keysOf(user.global.aiService)
-                            LaunchedEffect(keys, user.global.ownAiAddress) { keys.onServerChanged() }
-                            KeySetting(keys, profile = null)
                         },
                     )
+                    Page.StorySettings -> StorySettingsScreen(user.global, options.phoneLanguage(), options::changeGlobal, options::back)
+                    Page.PlacesSettings -> TopicScreen(R.string.topic_places, options::back) {
+                        WikisSetting(user.global, options::changeGlobal)
+                        SightsSetting(keysOf(AiService.Geoapify), user.global, options::changeGlobal) {
+                            open(Intent(Intent.ACTION_VIEW, GEOAPIFY_GUIDE.toUri()))
+                        }
+                    }
+                    Page.SearchSettings -> TopicScreen(R.string.topic_search, options::back) {
+                        SearchAddressSetting(user.global.searchAddress) { options.changeGlobal(user.global.copy(searchAddress = it)) }
+                        SearchSetting(keysOf(AiService.Tavily), user.global, options::changeGlobal) {
+                            open(Intent(Intent.ACTION_VIEW, TAVILY_GUIDE.toUri()))
+                        }
+                    }
                     Page.Usage -> UsageScreen(
                         usage = app.usage,
                         global = user.global,
@@ -207,7 +217,7 @@ class MainActivity : ComponentActivity() {
                     MapSection(map, onOpenLicence = { open(Intent(Intent.ACTION_VIEW, LICENCE.toUri())) }, it)
                 }
             },
-            onSettings = { options.page = Page.Settings },
+            onSettings = { options.open(Page.Settings) },
             scroll = scroll,
         ) {
             UsageAlertMessage(user.global)
@@ -235,7 +245,7 @@ class MainActivity : ComponentActivity() {
             val facts by map.facts.collectAsStateWithLifecycle()
             val search = user.chosen.searchesInternet ?: user.global.searchesInternet
             val card: @Composable () -> Unit = {
-                map.tapped?.let { TappedSection(it, map::choose, ::openMaps, { options.page = Page.Settings }, map::clearTapped) }
+                map.tapped?.let { TappedSection(it, map::choose, ::openMaps, { options.open(Page.PlacesSettings) }, map::clearTapped) }
                 map.card?.let {
                     PlaceCardSection(
                         state = it,
@@ -246,8 +256,8 @@ class MainActivity : ComponentActivity() {
                         onOpenArticle = ::read,
                         onOpenLink = ::openLink,
                         onOpenMaps = { openMaps(MapsLink.of(it.place, it.name)) },
-                        onSwitchOnSearch = { options.page = Page.Settings }.takeIf { !search },
-                        onOpenSettings = { options.page = Page.Settings },
+                        onSwitchOnSearch = { options.open(Page.SearchSettings) }.takeIf { !search },
+                        onOpenSettings = options::open,
                         onClose = map::closeCard,
                     )
                 }
@@ -261,7 +271,7 @@ class MainActivity : ComponentActivity() {
                 card()
                 Story()
             }
-            ProfileSection(user.chosen, onChange = { options.page = Page.Profiles })
+            ProfileSection(user.chosen, onChange = { options.open(Page.Profiles) })
             if (isFound) {
                 NearbySection(
                     map.looked?.nearby ?: state.nearby,
@@ -270,6 +280,7 @@ class MainActivity : ComponentActivity() {
                     isLooking = map.looked != null,
                     onSelect = map::selectFromList,
                     thumbnail = map::thumbnail,
+                    onOpenSettings = { options.open(Page.PlacesSettings) },
                 )
                 location()
             }
@@ -288,7 +299,7 @@ class MainActivity : ComponentActivity() {
             text.title,
             text.text,
             MessageAction(stringResource(R.string.alert_ok)) { app.usage.alerts.close(alert) },
-            MessageAction(stringResource(R.string.usage_title)) { options.page = Page.Usage },
+            MessageAction(stringResource(R.string.usage_title)) { options.open(Page.Usage) },
         )
     }
 
@@ -312,10 +323,10 @@ class MainActivity : ComponentActivity() {
             onTellAgain = ::tell,
             onOpenKey = {
                 // The key that was used is the profile's own one, if it has one.
-                if (savedKeys.status(user.chosen.id) == KeyStatus.None) options.page = Page.Settings else options.edit(user.chosen)
+                if (savedKeys.status(user.chosen.id) == KeyStatus.None) options.open(Page.AiSettings) else options.edit(user.chosen)
             },
-            onOpenSettings = { options.page = Page.Settings },
-            onOpenUsage = { options.page = Page.Usage },
+            onOpenSettings = { options.open(Page.AiSettings) },
+            onOpenUsage = { options.open(Page.Usage) },
             onInstallVoice = ::installVoice,
         )
         val app = application as WikAiWalkApplication

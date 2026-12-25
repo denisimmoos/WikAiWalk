@@ -22,6 +22,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | No summary for a tapped place | `a summary without a page is dropped, and without an address nothing is searched` | |
 | Wikidata names no website | `a place without a website opens a search, also at another address for a profile`, `Wikidata names website and town, and says when it doesn't know them` | |
 | A wrong address for the search | `the address of the search is checked, and a missing placeholder is added where it is clear`, `the search for places without a website can be changed, also per profile` | |
+| The country is unknown | `where the app doesn't know the country, it asks for it once` | |
 | Error 429 | `error 429 waits as long as asked`, `error 429 without a time waits 5 seconds`, `a very long wait is handed to the caller` | |
 | An answer the app can't read | `broken answers are reported and not repeated`, `without internet the saved places stay, and the app tries again after a pause` | |
 | GPS weak or off | `without any position the search is called lost after a minute`, `lost position still shows the last one`, `switched off location shows a message and recovers` | |

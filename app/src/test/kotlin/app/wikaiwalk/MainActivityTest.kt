@@ -37,6 +37,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.map.Download
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.WebFiles
+import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.map.MapViewModel
@@ -218,7 +219,7 @@ class MainActivityTest {
         screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
         screen.onNodeWithText("Opening hours need a free key from Geoapify.").assertExists()
         screen.onNodeWithText("Add the key in the global settings").performScrollTo().performClick()
-        screen.onNodeWithText("Usage and budgets").assertExists()
+        screen.onNodeWithText("Places and Wikipedias").assertExists()
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         assertEquals(emptyList(), app.phoneVoice.spoken)
         // The middle of the map has moved, but the tiles are those around the position.
@@ -299,7 +300,33 @@ class MainActivityTest {
         screen.onNodeWithText("Listen").assertDoesNotExist()
         screen.onNodeWithText("Search the web").assertExists()
         screen.onNodeWithText("Switch it on in the global settings").performScrollTo().performClick()
-        screen.onNodeWithText("Usage and budgets").assertExists()
+        screen.onNodeWithText("Address of the search").assertExists()
+        // "Done" leads back to the place, not to the list of the settings.
+        screen.onNodeWithText("Done").performScrollTo().performClick()
+        screen.onNodeWithText("Search the web").assertExists()
+    }
+
+    @Test
+    fun `where the app doesn't know the country, it asks for it once`() {
+        app.country.code = null
+        openMap()
+        screen.onNodeWithText("Which country is this?").assertExists()
+        screen.onNodeWithText("Choose the country").performScrollTo().performClick()
+        screen.onNodeWithText("Country, if the app can't find it out: Not chosen").assertExists()
+        app.settings.change { copy(global = global.copy(country = "US")) }
+        app.http.add(HttpAnswer(200, """{"query":{"pages":[]}}"""))
+        screen.onNodeWithText("Done").performScrollTo().performClick()
+        simulatePosition()
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idle()
+            screen.onAllNodes(hasText("Which country is this?")).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    /** The other tests know their country, so nothing else reads the file in the app. */
+    @Test
+    fun `the borders of the countries are in the app`() {
+        assertEquals(listOf("NZ"), Countries().at(-41.29, 174.78))
     }
 
     @Test
