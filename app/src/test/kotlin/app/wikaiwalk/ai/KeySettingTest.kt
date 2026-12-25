@@ -4,6 +4,7 @@ import android.content.pm.ApplicationInfo
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -14,6 +15,7 @@ import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.wiki.HttpAnswer
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,7 +53,7 @@ class KeySettingTest {
         ShadowLog.clear()
         app.storyModel.fail(AiProblem.Refused)
         tap("Settings")
-        tap("Add key")
+        addClaudeKey()
         paste(key)
         waitFor("Claude doesn't accept this key")
         screen.onNodeWithText("Claude AI key: ends in 1234").assertExists()
@@ -75,7 +77,7 @@ class KeySettingTest {
     @Test
     fun `a text that is no key is not saved`() {
         tap("Settings")
-        tap("Add key")
+        addClaudeKey()
         paste("hello")
         waitFor("doesn't look like a key")
         assertTrue(app.storyModel.prompts.isEmpty())
@@ -85,7 +87,7 @@ class KeySettingTest {
     fun `a lost Keystore entry asks for the key again`() {
         app.storyModel.answer("Hello")
         tap("Settings")
-        tap("Add key")
+        addClaudeKey()
         paste(key)
         waitFor("The key works, and the AI answers.")
         app.keySource.key = null
@@ -130,5 +132,30 @@ class KeySettingTest {
         for (where in listOf("cloud-backup", "device-transfer")) {
             assertTrue(excluded.getValue(where).containsAll(listOf("root", "file", "sharedpref", "database")))
         }
+    }
+
+    /** The key for Google's voice comes first on the page. */
+    private fun addClaudeKey() = screen.onAllNodesWithText("Add key")[1].performScrollTo().performClick()
+
+    @Test
+    fun `with a key for Google, its voice reads and can be chosen`() {
+        val key = "not-a-real-key-9999"
+        app.settings.change { copy(global = global.copy(voices = mapOf("en" to "en-gb-1"))) }
+        tap("Settings")
+        waitFor("Voice for English: Voice")
+        app.http.add(HttpAnswer(403, """{"error":{"message":"Not used before.","details":[{"reason":"SERVICE_DISABLED"}]}}"""))
+        screen.onAllNodesWithText("Add key")[0].performScrollTo().performClick()
+        paste(key)
+        waitFor("Please enable the Cloud Text-to-Speech API")
+        screen.onNodeWithText("Google voice key: ends in 9999").assertExists()
+        waitFor("Voice for English: Google Kore, woman")
+        app.http.add(HttpAnswer(200, """{"audioContent":"AAAA"}"""))
+        tap("Test key")
+        waitFor("The key works. From now on, Google reads the stories.")
+        waitFor("Characters used this month: 12 of 950,000.")
+        tap("Choose voice for English")
+        tap("Google Charon, man")
+        assertEquals("en-US-Chirp3-HD-Charon", app.settings.effective.value.voices["en"])
+        assertTrue(app.store.texts.values.none { key in it })
     }
 }

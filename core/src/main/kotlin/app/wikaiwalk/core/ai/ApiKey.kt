@@ -1,7 +1,12 @@
 package app.wikaiwalk.core.ai
 
-/** An AI service the user can bring an own key for. More follow behind the same interfaces. */
-enum class AiService(val title: String) { Claude("Claude") }
+/** A service the user can bring an own key for. More follow behind the same interfaces. */
+enum class AiService(val title: String) {
+    Claude("Claude"),
+
+    /** Google's voice, not its AI. */
+    GoogleVoice("Google"),
+}
 
 /** A key in the clear. It prints only its end, so that it can't slip into a log or a message. */
 class ApiKey private constructor(val secret: String) {

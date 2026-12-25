@@ -12,7 +12,7 @@ import app.wikaiwalk.voice.SilentVoice
 class TestApplication : WikAiWalkApplication() {
     override val http = FakeHttpClient()
     override val files = FakeFileSource()
-    override val voice = SilentVoice()
+    override val phoneVoice = SilentVoice()
     override val store = MemoryTextStore()
     override val keySource = MemoryKeySource()
     override val storyModel = FakeStoryModel()

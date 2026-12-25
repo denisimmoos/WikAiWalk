@@ -76,7 +76,7 @@ class StoryServiceTest {
 
     @Test
     fun `headphone buttons control a story, also when the app is closed`() {
-        app.voice.millisPerPart = SilentVoice.LONG
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
         tell()
         waitUntil { app.storyTeller.state.value is StoryState.Speaking }
         val buttons = connect()
@@ -91,7 +91,7 @@ class StoryServiceTest {
 
     @Test
     fun `the notification can pause, go on and stop`() {
-        app.voice.millisPerPart = SilentVoice.LONG
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
         tell()
         waitUntil { app.storyTeller.state.value is StoryState.Speaking }
         fun buttons() = shadowOf(service.get()).lastForegroundNotification.actions
@@ -123,7 +123,7 @@ class StoryServiceTest {
 
     @Test
     fun `when Android ends the service, the story stops too`() {
-        app.voice.millisPerPart = SilentVoice.LONG
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
         tell()
         waitUntil { app.storyTeller.state.value is StoryState.Speaking }
         service.destroy()
@@ -137,7 +137,7 @@ class StoryServiceTest {
 
     @Test
     fun `with the screen off, a problem of the AI is a notification, and the plain article plays`() {
-        app.voice.millisPerPart = SilentVoice.LONG
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
         tell()
         waitUntil { app.storyTeller.state.value is StoryState.Speaking }
         val warning = warnings().single()

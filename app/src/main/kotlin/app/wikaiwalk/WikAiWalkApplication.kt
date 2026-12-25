@@ -6,6 +6,7 @@ import app.wikaiwalk.ai.AiNotice
 import app.wikaiwalk.ai.AndroidKeySource
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.ClaudeStoryModel
 import app.wikaiwalk.core.ai.KeyCipher
@@ -20,6 +21,9 @@ import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.voice.AllVoices
+import app.wikaiwalk.core.voice.CharacterMeter
+import app.wikaiwalk.core.voice.GoogleVoice
 import app.wikaiwalk.core.voice.Questions
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
@@ -43,6 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
@@ -57,7 +62,21 @@ open class WikAiWalkApplication : Application() {
 
     open val country: CountrySource by lazy { AndroidCountrySource(this) }
 
-    open val voice: Voice by lazy { AndroidVoice(this) }
+    open val phoneVoice: Voice by lazy { AndroidVoice(this) }
+    val characters: CharacterMeter by lazy { CharacterMeter(store, wallClock) }
+    val googleVoice: GoogleVoice by lazy {
+        GoogleVoice(http, characters, clock) { withContext(background) { keys.key(AiService.GoogleVoice, null) } }
+    }
+    val voice: AllVoices by lazy {
+        AllVoices(
+            phoneVoice,
+            googleVoice,
+            hasGoogleKey = { withContext(background) { keys.has(AiService.GoogleVoice, null) } },
+            phoneCountry = { Locale.getDefault().country },
+        )
+    }
+
+    private suspend fun voiceFor(language: String): String? = settings.effective.value.voices[language] ?: voice.usual(language)
 
     val settings: SettingsKeeper by lazy { SettingsKeeper(store, ::phoneLanguage) }
 
@@ -88,7 +107,7 @@ open class WikAiWalkApplication : Application() {
     }
 
     val narrator: PlayerNarrator by lazy {
-        PlayerNarrator(this, voice, File(cacheDir, "voice"), scope, { settings.effective.value.voices[it] }) { article ->
+        PlayerNarrator(this, voice, File(cacheDir, "voice"), scope, ::voiceFor) { article ->
             article.thumbnailUrl()?.let { images.get(it) }
         }
     }
@@ -98,7 +117,7 @@ open class WikAiWalkApplication : Application() {
     private val stories by lazy { AiStories(storyModel, keys, store, settings) }
 
     val questions: Questions by lazy {
-        val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, { settings.effective.value.voices[it] })
+        val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)
         scope.launch { settings.effective.collect { answers.setSpeed(it.speakingSpeed) } }
         Questions(storyTeller, stories, answers, scope, background)
     }

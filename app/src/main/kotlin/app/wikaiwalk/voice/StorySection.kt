@@ -71,7 +71,7 @@ fun StorySection(
                 }
             } else {
                 ai.problem?.takeIf { !ai.isNews }?.let {
-                    Text(stringResource(R.string.ai_still_plain) + " " + problemText(it, ai.detail, KeysViewModel.SERVICE.title))
+                    Text(stringResource(R.string.ai_still_plain) + " " + problemText(it, ai.detail, KeysViewModel.SERVICE))
                 }
             }
             Text(stringResource(R.string.story_speed, speed))
@@ -91,7 +91,7 @@ private fun retoldText(ai: AiState): String {
 
 @Composable
 private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean, onOpenKey: () -> Unit) {
-    val reason = problemText(problem, ai.detail, KeysViewModel.SERVICE.title)
+    val reason = problemText(problem, ai.detail, KeysViewModel.SERVICE)
     val texts = aiMessage(ai.isRetold, readsPlainArticle)
     val isAboutKey = problem in setOf(AiProblem.NoKey, AiProblem.KeyLost, AiProblem.Refused, AiProblem.NotAllowed)
     Message(

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
 
 /** The reason in simple words, with a place for the name of the service. */
 @StringRes
@@ -33,7 +34,15 @@ fun aiMessage(isCut: Boolean, readsPlainArticle: Boolean) = when {
 
 /** The reason, followed by what the service itself says. */
 @Composable
-fun problemText(problem: AiProblem, detail: String?, service: String): String {
-    val reason = stringResource(reason(problem), service)
-    return if (detail == null) reason else reason + " " + stringResource(R.string.ai_detail, service, detail)
+fun problemText(problem: AiProblem, detail: String?, service: AiService): String {
+    val isGoogle = service == AiService.GoogleVoice
+    val text = when {
+        isGoogle && problem == AiProblem.NotAllowed -> R.string.google_not_allowed
+        isGoogle && problem == AiProblem.Unpaid -> R.string.google_unpaid
+        isGoogle && problem == AiProblem.NoAnswer -> R.string.google_no_answer
+        isGoogle && problem == AiProblem.NoKey -> R.string.google_no_key
+        else -> reason(problem)
+    }
+    val reason = stringResource(text, service.title)
+    return if (detail == null) reason else reason + " " + stringResource(R.string.ai_detail, service.title, detail)
 }

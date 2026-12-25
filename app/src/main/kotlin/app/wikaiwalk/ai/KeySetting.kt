@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
+import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.settings.Confirmation
 
@@ -34,7 +35,8 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
     var isRemoving by rememberSaveable { mutableStateOf(false) }
     val status = state.status(profile)
     val hasKey = status != KeyStatus.None
-    val service = KeysViewModel.SERVICE.title
+    val service = model.service
+    val name = stringResource(if (service == AiService.GoogleVoice) R.string.key_name_google else R.string.key_name_claude)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val shown = if (profile != null && !hasKey) {
@@ -42,9 +44,9 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
         } else {
             statusText(status)
         }
-        Text(stringResource(R.string.key_current, service, shown))
+        Text(stringResource(R.string.key_current, name, shown))
         if (status == KeyStatus.Lost) Text(stringResource(R.string.key_lost_text))
-        if (profile == null) Text(stringResource(R.string.key_text))
+        if (profile == null) Text(stringResource(if (service == AiService.GoogleVoice) R.string.key_google_text else R.string.key_text))
         val notice = state.notices[profile]
         if (notice != null) {
             Text(noticeText(notice, service), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -70,7 +72,7 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
         }
         AlertDialog(
             onDismissRequest = ::close,
-            title = { Text(stringResource(R.string.key_paste_title, service)) },
+            title = { Text(stringResource(R.string.key_paste_title, name)) },
             text = {
                 OutlinedSecureTextField(
                     state = model.input,
@@ -94,7 +96,13 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
     if (isRemoving) {
         Confirmation(
             stringResource(R.string.key_remove_title),
-            stringResource(if (profile == null) R.string.key_remove_text else R.string.key_remove_own_text),
+            stringResource(
+                when {
+                    service == AiService.GoogleVoice -> R.string.key_remove_google_text
+                    profile == null -> R.string.key_remove_text
+                    else -> R.string.key_remove_own_text
+                },
+            ),
             stringResource(R.string.key_remove_yes),
             onYes = {
                 isRemoving = false
@@ -113,10 +121,14 @@ private fun statusText(status: KeyStatus) = when (status) {
 }
 
 @Composable
-private fun noticeText(notice: KeyNotice, service: String) = when (notice) {
+private fun noticeText(notice: KeyNotice, service: AiService) = when (notice) {
     KeyNotice.Testing -> stringResource(R.string.key_testing)
     KeyNotice.NotAKey -> stringResource(R.string.key_not_a_key)
     KeyNotice.NotSaved -> stringResource(R.string.key_not_saved)
     is KeyNotice.Tested ->
-        if (notice.problem == null) stringResource(R.string.key_works) else problemText(notice.problem, notice.detail, service)
+        if (notice.problem == null) {
+            stringResource(if (service == AiService.GoogleVoice) R.string.key_google_works else R.string.key_works)
+        } else {
+            problemText(notice.problem, notice.detail, service)
+        }
 }

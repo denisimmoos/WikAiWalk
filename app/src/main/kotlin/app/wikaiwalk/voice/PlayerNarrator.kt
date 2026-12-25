@@ -37,8 +37,8 @@ class PlayerNarrator(
     private val voice: Voice,
     private val folder: File,
     private val scope: CoroutineScope,
-    /** The name of the voice the user has chosen for a language. */
-    private val chosenVoice: (language: String) -> String?,
+    /** The name of the voice for a language. If it is null or fails, the phone chooses one. */
+    private val chosenVoice: suspend (language: String) -> String?,
     /** For the notification and the lock screen. The voice doesn't wait for it. */
     private val picture: suspend (Article) -> ByteArray? = { null },
 ) : Narrator {

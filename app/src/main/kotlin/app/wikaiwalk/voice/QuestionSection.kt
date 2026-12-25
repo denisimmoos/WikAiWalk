@@ -70,7 +70,7 @@ fun QuestionSection(
         }
         if (state.phase == AnswerPhase.Thinking) Text(stringResource(R.string.question_thinking))
         state.problem?.let {
-            Text(stringResource(R.string.question_problem) + " " + problemText(it, state.detail, KeysViewModel.SERVICE.title))
+            Text(stringResource(R.string.question_problem) + " " + problemText(it, state.detail, KeysViewModel.SERVICE))
         }
         if (state.phase != AnswerPhase.None) {
             OutlinedButton(onCancel) { Text(stringResource(R.string.question_stop)) }
