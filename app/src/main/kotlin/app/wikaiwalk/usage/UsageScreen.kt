@@ -1,11 +1,15 @@
 package app.wikaiwalk.usage
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -32,11 +36,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.Price
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.usage.Budget
 import app.wikaiwalk.core.usage.ExchangeRates
+import app.wikaiwalk.core.usage.MICRO_DOLLARS_PER_CHARACTER
 import app.wikaiwalk.core.usage.Money
+import app.wikaiwalk.core.usage.PRICES_CHECKED
 import app.wikaiwalk.core.usage.Rates
 import app.wikaiwalk.core.usage.Usage
 import app.wikaiwalk.core.usage.limitOf
@@ -44,15 +51,68 @@ import app.wikaiwalk.core.usage.voiceCosts
 import app.wikaiwalk.core.voice.CharacterMeter
 import app.wikaiwalk.settings.SubScreen
 
-/** What all services together have cost this month, and the way to the rest. */
+/** The bars of the services in use, always with the chosen AI, and the way to the rest. */
 @Composable
-fun UsageSummary(usage: Usage, money: Money, onOpen: () -> Unit) {
+fun UsageSummary(usage: Usage, global: GlobalSettings, rates: Rates?, hasKey: @Composable (AiService) -> Boolean, onOpen: () -> Unit) {
+    val money = remember(rates, global.currency) { Money(rates, global.currency) }
     LaunchedEffect(Unit) { usage.refresh() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.usage_costs), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.usage_total, money.text(totalCosts(usage))))
+        for (service in AiService.entries) {
+            if (!hasKey(service) && service != global.aiService) continue
+            val budget = global.budget(service)
+            val limit = budget.limitOf(service, rates)
+            val used = usedOf(service, usage)
+            Text(
+                when (service) {
+                    AiService.Own -> stringResource(R.string.usage_short_answers, serviceName(service), used)
+                    AiService.GoogleVoice -> stringResource(R.string.usage_short_characters, serviceName(service), used, limit)
+                    AiService.Geoapify -> stringResource(R.string.usage_short_credits, serviceName(service), used, limit)
+                    else -> stringResource(
+                        R.string.usage_short_money,
+                        serviceName(service),
+                        money.text(used),
+                        if (budget.amount == null) stringResource(R.string.usage_short_endless) else money.text(budget),
+                    )
+                },
+            )
+            UsageBar(service, usage, limit)
+        }
         Button(onOpen) { Text(stringResource(R.string.usage_title)) }
     }
+}
+
+/** How much of the budget is used, also as a number. */
+@Composable
+private fun UsageBar(service: AiService, usage: Usage, limit: Long) {
+    val used = usedOf(service, usage)
+    if (limit == Long.MAX_VALUE) {
+        Text(stringResource(R.string.budget_none), style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    val part = if (limit <= 0) 1f else (used.toFloat() / limit).coerceIn(0f, 1f)
+    val description = stringResource(R.string.usage_bar, serviceName(service))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        LinearProgressIndicator(
+            progress = { part },
+            // With an outline, because an empty bar is hard to see in the dark theme.
+            modifier = Modifier.weight(1f).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape).padding(3.dp).height(12.dp)
+                .semantics { contentDescription = description },
+        )
+        Text(stringResource(R.string.usage_percent, (part * 100).toInt()))
+    }
+}
+
+/** In the unit of the service's budget. */
+@Composable
+private fun usedOf(service: AiService, usage: Usage): Long = when (service) {
+    AiService.GoogleVoice -> usage.characters.used.collectAsStateWithLifecycle().value
+    AiService.Geoapify -> usage.credits.used.collectAsStateWithLifecycle().value
+    AiService.Own -> usage.ai(service).let {
+        it.stories.used.collectAsStateWithLifecycle().value + it.questions.used.collectAsStateWithLifecycle().value
+    }
+    else -> usage.ai(service).costs.used.collectAsStateWithLifecycle().value
 }
 
 @Composable
@@ -66,13 +126,14 @@ private fun totalCosts(usage: Usage): Long {
     return sum
 }
 
-/** Every service with its bar, budget and switch. Those without a key come last, in one line each. */
+/** Every service with its bar, prices, budget and switch. Those without a key come last. */
 @Composable
 fun UsageScreen(
     usage: Usage,
     global: GlobalSettings,
     exchange: ExchangeRates,
     hasKey: @Composable (AiService) -> Boolean,
+    priceOf: (AiService) -> Price?,
     onChange: (GlobalSettings) -> Unit,
     onDone: () -> Unit,
 ) = SubScreen(stringResource(R.string.usage_title)) {
@@ -81,16 +142,9 @@ fun UsageScreen(
     LaunchedEffect(Unit) { usage.refresh() }
     Text(stringResource(R.string.usage_total, money.text(totalCosts(usage))), style = MaterialTheme.typography.titleMedium)
     CurrencySetting(global.currency, rates, exchange) { onChange(global.copy(currency = it)) }
-    val (inUse, others) = AiService.entries.map { it to hasKey(it) }.partition { it.second }
-    for ((service) in inUse) {
+    for ((service, isInUse) in AiService.entries.map { it to hasKey(it) }.sortedByDescending { it.second }) {
         HorizontalDivider()
-        ServiceUsage(service, usage, global, rates, money, onChange)
-    }
-    if (others.isNotEmpty()) {
-        HorizontalDivider()
-        val names = mutableListOf<String>()
-        for ((service) in others) names += serviceName(service)
-        Text(stringResource(R.string.usage_no_key, names.joinToString()))
+        ServiceUsage(service, isInUse, priceOf(service), usage, global, rates, money, onChange)
     }
     HorizontalDivider()
     Text(stringResource(R.string.usage_text), style = MaterialTheme.typography.bodySmall)
@@ -100,6 +154,8 @@ fun UsageScreen(
 @Composable
 private fun ServiceUsage(
     service: AiService,
+    isInUse: Boolean,
+    price: Price?,
     usage: Usage,
     global: GlobalSettings,
     rates: Rates?,
@@ -110,22 +166,14 @@ private fun ServiceUsage(
     val budget = global.budget(service)
     val limit = budget.limitOf(service, rates)
     Text(name, style = MaterialTheme.typography.titleMedium)
-    val used = when (service) {
-        AiService.GoogleVoice -> voiceUsage(usage, budget, money)
-        AiService.Geoapify -> {
-            val credits by usage.credits.used.collectAsStateWithLifecycle()
-            Text(stringResource(R.string.usage_credits, credits, limit))
-            credits
-        }
-        else -> aiUsage(service, usage, budget, money)
+    UsageBar(service, usage, limit)
+    if (!isInUse) Text(stringResource(R.string.usage_no_key))
+    when (service) {
+        AiService.GoogleVoice -> VoiceUsage(usage, budget, money)
+        AiService.Geoapify -> Text(stringResource(R.string.usage_credits, usedOf(service, usage), limit))
+        else -> AiUsage(service, usage, budget, money)
     }
-    if (limit != Long.MAX_VALUE) {
-        val description = stringResource(R.string.usage_bar, name)
-        LinearProgressIndicator(
-            progress = { if (limit <= 0) 1f else (used.toFloat() / limit).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },
-        )
-    }
+    Prices(service, price, money)
     val isOn = service !in global.switchedOff
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(isOn, role = Role.Switch) {
@@ -145,7 +193,7 @@ private fun ServiceUsage(
 }
 
 @Composable
-private fun aiUsage(service: AiService, usage: Usage, budget: Budget, money: Money): Long {
+private fun AiUsage(service: AiService, usage: Usage, budget: Budget, money: Money) {
     val meters = usage.ai(service)
     val costs by meters.costs.used.collectAsStateWithLifecycle()
     val stories by meters.stories.used.collectAsStateWithLifecycle()
@@ -165,11 +213,10 @@ private fun aiUsage(service: AiService, usage: Usage, budget: Budget, money: Mon
         ),
     )
     if (service == AiService.Gemini) Text(stringResource(R.string.usage_gemini), style = MaterialTheme.typography.bodySmall)
-    return if (service == AiService.Own) stories + questions else costs
 }
 
 @Composable
-private fun voiceUsage(usage: Usage, budget: Budget, money: Money): Long {
+private fun VoiceUsage(usage: Usage, budget: Budget, money: Money) {
     val characters by usage.characters.used.collectAsStateWithLifecycle()
     Text(stringResource(R.string.usage_characters, characters, CharacterMeter.FREE))
     Text(
@@ -179,8 +226,27 @@ private fun voiceUsage(usage: Usage, budget: Budget, money: Money): Long {
             stringResource(R.string.usage_stays_free, CharacterMeter.LIMIT)
         },
     )
-    return characters
 }
+
+/** What the service charges, in the chosen currency. */
+@Composable
+private fun Prices(service: AiService, price: Price?, money: Money) {
+    val text = when {
+        service == AiService.GoogleVoice -> stringResource(R.string.price_google, money.text(MICRO_DOLLARS_PER_CHARACTER * 1_000_000))
+        service == AiService.Geoapify -> stringResource(R.string.price_geoapify)
+        price == null -> return
+        else -> stringResource(
+            R.string.price_ai,
+            money.text(price.tokensIn * 1_000_000),
+            money.text(price.tokensOut * 1_000_000),
+            money.text(price.of(USUAL_STORY)),
+        )
+    }
+    Text(text + " " + stringResource(R.string.price_date, service.site, dateText(PRICES_CHECKED)), style = MaterialTheme.typography.bodySmall)
+}
+
+/** A guess for a long article. A token is a piece of a word. */
+private val USUAL_STORY = app.wikaiwalk.core.ai.Usage(tokensIn = 5000, tokensOut = 800)
 
 @Composable
 private fun BudgetSetting(

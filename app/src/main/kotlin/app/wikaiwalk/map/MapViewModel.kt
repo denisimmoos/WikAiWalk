@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
@@ -13,6 +14,7 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.wikaiwalk.MainUiState
 import app.wikaiwalk.WikAiWalkApplication
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.location.Position
@@ -20,7 +22,10 @@ import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.WebFiles
+import app.wikaiwalk.core.places.LookAround
+import app.wikaiwalk.core.places.LookedAt
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.places.nearestToMiddle
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.sights.OpeningHours
@@ -33,6 +38,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -55,6 +63,7 @@ class MapViewModel(
     private val wikipedia: WikipediaClient,
     private val settings: SettingsKeeper,
     private val openingHours: OpeningHours,
+    private val lookAround: LookAround,
     heardPlaces: HeardPlaces,
 ) : ViewModel() {
     val heard: StateFlow<Set<String>> = heardPlaces.keys
@@ -65,14 +74,18 @@ class MapViewModel(
     var position by mutableStateOf<Position?>(null)
         private set
 
-    /** The last known ones. They stay when the GPS is lost, like the [position]. */
+    /** The last known ones around the user, or those where the user looks. They stay when the GPS is lost, like the [position]. */
     var places by mutableStateOf(emptyList<Place>())
         private set
     var card by mutableStateOf<CardState?>(null)
         private set
 
-    /** The own position stays in the middle, until the user moves the map. */
+    /** The own position stays in the middle, until the user looks around. */
     var isFollowing by mutableStateOf(true)
+        private set
+
+    /** Null while the map follows. */
+    var looked by mutableStateOf<LookedAt?>(null)
         private set
 
     /** The last tile could not be loaded. */
@@ -83,30 +96,69 @@ class MapViewModel(
     /** By address. */
     private val pictures = LruCache<String, ImageBitmap>(MAX_PICTURES)
 
-    fun onSurroundings(location: LocationStatus?, places: List<Place>) {
-        if (places.isNotEmpty()) this.places = places
-        val now = when (location) {
+    fun onSurroundings(surroundings: MainUiState) {
+        around = surroundings
+        if (isFollowing && surroundings.places.isNotEmpty()) places = surroundings.places
+        val now = when (val location = surroundings.location) {
             is LocationStatus.Found -> location.position
             is LocationStatus.Lost -> location.last
             else -> null
         } ?: return
         position = now
+        if (!isFollowing) sort()
         if (isFollowing) view = view?.centredOn(now.latitude, now.longitude) ?: MapView.of(now.latitude, now.longitude)
     }
 
     /** By the user's fingers, so the map no longer follows the position. */
     fun move(how: MapView.() -> MapView) {
-        isFollowing = false
+        look()
         view = view?.how()
     }
 
-    /** The buttons for the zoom don't change what is in the middle. */
+    /** From now on, only the user moves the map, and it shows the places where the user looks. */
+    fun look() {
+        if (!isFollowing) return
+        isFollowing = false
+        looked = LookedAt()
+        looking = viewModelScope.launch {
+            val middles = snapshotFlow { view }.filterNotNull().map { Position(it.latitude, it.longitude, 0.0, 0) }.distinctUntilChanged()
+            lookAround.at(middles).collect {
+                looked = it
+                sort()
+            }
+        }
+    }
+
+    private var looking: Job? = null
+    private var sorting: Job? = null
+    private var around = MainUiState()
+
+    /** There can be hundreds of places, too many for the thread that draws. */
+    private fun sort() {
+        val found = looked ?: return
+        val user = position ?: return
+        val middle = view ?: return
+        val articles = found.articles + around.nearby.articles.orEmpty()
+        val sights = found.sights + around.sights.sights
+        sorting?.cancel()
+        sorting = viewModelScope.launch {
+            places = withContext(Dispatchers.Default) {
+                nearestToMiddle(articles, sights, user.latitude, user.longitude, middle.latitude, middle.longitude)
+            }
+        }
+    }
+
+    /** The buttons for the zoom don't change what is in the middle, so the map goes on following. */
     fun zoom(how: MapView.() -> MapView) {
         view = view?.how()
     }
 
-    fun toPosition() {
+    fun follow() {
         isFollowing = true
+        looking?.cancel()
+        sorting?.cancel()
+        looked = null
+        if (around.places.isNotEmpty()) places = around.places
         position?.let { view = view?.centredOn(it.latitude, it.longitude) }
     }
 
@@ -204,7 +256,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.heard)
+                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard)
             }
         }
     }

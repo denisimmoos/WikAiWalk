@@ -88,12 +88,20 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - The format of the answers comes from the documentation. A real key was never used.
 - [Guide for the key](GEOAPIFY.md)
 
+## The two modes of the map
+
+- **Follow** is the start: the own position stays in the middle, and map and list show the places around the user.
+- **Look around:** only the user moves the map. A finger on the map switches to it. `LookAround` asks Wikipedia and Geoapify for the middle of the map, once it has stood still for a second and no saved search covers it. What was found on the way stays, up to 300 places. The list starts with the places next to the middle, and the distance is always the one from the user.
+- Both modes share `NearbyArticles` and `NearbySights`, so they also share the saved answers and the pauses after a failure.
+
 ## Usage and budgets
 
 `Usage` holds the meters of all services, and `Allowance` is what the user permits one of them. Every request of the AI, of Google's voice and of Geoapify asks its `Allowance` first, also the test of a key.
 
 - Costs are kept in millionths of a dollar, because the services charge in dollars. Each AI has its own number. The one that older versions kept for all of them belongs to Claude now.
 - A budget keeps the amount and the currency as typed, and follows the rate of the day.
+- Each AI starts with a budget of 5 in the user's currency, or a round number of about the same worth, such as 500 yen. A limit that the user changed in an older version stays.
+- The page shows the prices of each service. After checking them again, change `PRICES_CHECKED` too.
 - Google's voice costs nothing up to 1 million characters a month. Without a budget it stops at 950,000.
 - Nobody knows the price of an own AI, so its budget is a number of answers.
 - Exchange rates come from [Frankfurter](https://frankfurter.dev/), which collects them from central banks. It needs no key and has no monthly limit. The app asks at most twice a day, only while the usage page is open and the currency is not the dollar. A real answer was read on 25 December 2026.
@@ -110,7 +118,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** The position goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the position to within about 10 m, if the user has added its key.
+**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the same place to within about 10 m, and the point of a place that the user taps, if the user has added its key.
 
 ## When something fails
 

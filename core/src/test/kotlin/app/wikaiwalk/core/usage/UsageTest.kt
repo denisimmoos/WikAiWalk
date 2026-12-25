@@ -99,6 +99,18 @@ class UsageTest {
     }
 
     @Test
+    fun `the usual budget is five in the currency of the user, but a changed limit stays`() {
+        val rates = Rates(mapOf("CHF" to Rate(0.8, "2026-12-24")), 0)
+        val swiss = GlobalSettings(currency = "CHF")
+        assertEquals("CHF 5.00", Money(rates, "CHF").text(swiss.budget(AiService.Claude)))
+        assertEquals(6_250_000L, swiss.budget(AiService.Claude).limitOf(AiService.Claude, rates))
+        assertEquals("USD 5.00", Money(null, "CHF").text(swiss.budget(AiService.Claude)))
+        assertEquals(Budget.dollars(20), swiss.copy(aiLimitDollars = 20).budget(AiService.Claude))
+        assertEquals(Budget.NONE, swiss.copy(aiLimitDollars = null).budget(AiService.Claude))
+        assertEquals(500_00L, GlobalSettings(currency = "JPY").budget(AiService.Claude).amount)
+    }
+
+    @Test
     fun `every service has its own budget and switch`() {
         val settings = SettingsKeeper(store) { "en" }
         val usage = Usage(store, clock, { settings.effective.value }, { null }) {}
@@ -106,7 +118,7 @@ class UsageTest {
             copy(global = global.copy(budgets = mapOf(AiService.Claude to Budget.dollars(1)), switchedOff = setOf(AiService.Geoapify)))
         }
         assertEquals(1_000_000L, usage.allowance(AiService.Claude).limit)
-        assertEquals(10_000_000L, usage.allowance(AiService.Gemini).limit)
+        assertEquals(5_000_000L, usage.allowance(AiService.Gemini).limit)
         assertEquals(listOf(AiService.Geoapify), AiService.entries.filterNot { usage.allowance(it).isOn })
         // It is read again after a restart.
         assertEquals(settings.effective.value, SettingsKeeper(store) { "en" }.effective.value)

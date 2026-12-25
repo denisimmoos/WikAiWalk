@@ -43,7 +43,7 @@ Denis tried version 0.7.1. The list showed towns and a district instead of the s
 - The user can listen to the voices on the phone and choose one for each language. A profile can have its own.
 - Denis chose Google Chirp 3 HD as the voice. The app counts the characters and changes to the phone's voice before Google's free million of the month is used up.
 - The user can choose a woman or a man as the Google voice, and the pitch of every voice. A profile can have its own.
-- A budget for each service in a currency of the user's choice, $10 a month at first for each AI and only what is free for the others. A page shows what each service has used, with a bar, a budget and a stop switch, and a message says when a service starts to cost money. A choice between Wi-Fi only and mobile data comes from the mockup.
+- A budget for each service in a currency of the user's choice, 5 of that currency a month at first for each AI and only what is free for the others. A page shows what each service has used, with a bar, a budget and a stop switch, and a message says when a service starts to cost money. A choice between Wi-Fi only and mobile data comes from the mockup.
 - The map always fills the upper half of the main screen. It shows the own position, which moves with the user, and follows it. The own position is a red pin, the sights are blue pins.
 - The first tap on a place, on the map or in the list, shows image and short text. Only "Listen" starts the audio.
 - The map comes before the AI warnings and the follow-up questions.

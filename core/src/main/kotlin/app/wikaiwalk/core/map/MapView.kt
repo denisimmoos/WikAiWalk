@@ -1,12 +1,14 @@
 package app.wikaiwalk.core.map
 
 import kotlin.math.PI
+import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sinh
 import kotlin.math.tan
 
 /** One square picture of the map. At zoom 0, a single one shows the whole world. */
@@ -31,6 +33,10 @@ data class MapScreen(val width: Double, val height: Double, val tileSize: Double
  * goes from 0 to 1.
  */
 data class MapView(val x: Double, val y: Double, val zoom: Double = START_ZOOM) {
+    /** Of the middle. */
+    val latitude: Double get() = Math.toDegrees(atan(sinh(PI * (1 - 2 * y))))
+    val longitude: Double get() = x * 360 - 180
+
     private fun worldSize(screen: MapScreen) = screen.tileSize * 2.0.pow(zoom)
 
     fun centredOn(latitude: Double, longitude: Double): MapView = of(latitude, longitude, zoom)

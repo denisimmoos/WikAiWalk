@@ -11,6 +11,7 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -250,17 +251,44 @@ class MainActivityTest {
     fun `the map follows the position until it is moved, and again after a tap`() {
         openMap()
         assertEquals(-1.9821, middle(), 1e-6)
-        screen.onNodeWithText("Where I am").assertDoesNotExist()
+        screen.onNodeWithText("Follow").assertIsSelected()
         walk(east = 0.0002, to = "43.31720 / -1.98190")
         assertEquals(-1.9819, middle(), 1e-6)
         map.performTouchInput { swipeLeft() }
+        screen.onNodeWithText("Look around").assertIsSelected()
         val moved = middle()
         assertTrue(moved > -1.9815)
         walk(east = 0.0004, to = "43.31720 / -1.98170")
         assertEquals(moved, middle(), 1e-6)
-        screen.onNodeWithText("Where I am").performClick()
+        screen.onNodeWithText("Follow").performClick()
         screen.waitForIdle()
         assertEquals(-1.9817, middle(), 1e-6)
+    }
+
+    @Test
+    fun `looking around finds places far away, and Follow brings back those around the user`() {
+        openMap()
+        app.http.otherwise = { url ->
+            if ("ggscoord" in url) {
+                HttpAnswer(200, """{"query":{"pages":[{"pageid":8,"title":"Far tower","fullurl":"https://x/8","coordinates":[{"lat":43.3172,"lon":-1.8}]}]}}""")
+            } else {
+                HttpAnswer(404, "")
+            }
+        }
+        val before = app.http.requests.size
+        screen.onNodeWithText("Look around").performClick()
+        repeat(3) { map.performTouchInput { swipeLeft() } }
+        waitFor("Far tower")
+        screen.onNodeWithText("Places where you look").assertExists()
+        screen.onNodeWithText("15 km, east").assertExists()
+        assertEquals(1, app.http.requests.size - before)
+        screen.onNodeWithText("Far tower").performScrollTo().performClick()
+        waitFor("There is no introduction right now. You can still listen.")
+        screen.onNodeWithText("Follow").performClick()
+        waitFor("Places around you")
+        // It is still on the card, but no longer in the list.
+        screen.onNode(hasText("Far tower") and hasClickAction()).assertDoesNotExist()
+        screen.onNode(hasText("Old mill") and hasClickAction()).assertExists()
     }
 
     @Test
@@ -271,7 +299,7 @@ class MainActivityTest {
         screen.onNodeWithText("Listen").assertDoesNotExist()
         screen.onNodeWithContentDescription("Zoom in").performClick()
         scenario!!.recreate()
-        screen.onNodeWithText("Where I am").performClick()
+        screen.onNodeWithText("Follow").performClick()
         app.http.add(HttpAnswer(404, ""))
         map.performTouchInput { click(center) }
         waitFor("Listen")
