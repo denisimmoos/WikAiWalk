@@ -98,6 +98,77 @@ class PlayerNarratorTest {
         assertEquals(3, narrator.player.mediaItemCount)
     }
 
+    private fun changeVoice(name: String?) {
+        chosenVoice = name
+        narrator.onVoiceChanged()
+    }
+
+    @Test
+    fun `another voice goes on with the story at once, from the part that is spoken`() {
+        chosenVoice = "Ann"
+        voice.shortTexts += "Part 0."
+        voice.millisPerPart = SilentVoice.LONG
+        narrator.play(story(3))
+        waitUntil("the second part") { narrator.part.value == 1 }
+        voice.spoken.clear()
+        voice.voices.clear()
+        changeVoice("Ben")
+        waitUntil("the new voice") { voice.voices.isNotEmpty() && narrator.state.value is NarratorState.Speaking }
+        assertEquals("Part 1.", voice.spoken.first())
+        assertEquals(setOf<String?>("Ben"), voice.voices.toSet())
+        assertEquals(1, narrator.part.value)
+        // From the start, nothing of the old voice is left.
+        voice.spoken.clear()
+        narrator.repeat()
+        waitUntil("the first part") { "Part 0." in voice.spoken && narrator.part.value == 1 }
+        assertEquals(setOf<String?>("Ben"), voice.voices.toSet())
+    }
+
+    @Test
+    fun `a paused story stays silent, and goes on with the new voice`() {
+        voice.millisPerPart = SilentVoice.LONG
+        chosenVoice = "Ann"
+        narrator.play(story(1))
+        waitFor<NarratorState.Speaking>()
+        narrator.pause()
+        waitFor<NarratorState.Paused>()
+        changeVoice("Ben")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertIs<NarratorState.Paused>(narrator.state.value)
+        assertEquals(listOf<String?>("Ann"), voice.voices)
+        narrator.resume()
+        waitFor<NarratorState.Speaking>()
+        assertEquals(listOf<String?>("Ann", "Ben"), voice.voices)
+    }
+
+    @Test
+    fun `a finished story is repeated with the new voice`() {
+        chosenVoice = "Ann"
+        narrator.play(story(2))
+        waitFor<NarratorState.Finished>()
+        changeVoice("Ben")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertIs<NarratorState.Finished>(narrator.state.value)
+        narrator.repeat()
+        waitFor<NarratorState.Speaking>()
+        waitFor<NarratorState.Finished>()
+        assertEquals(listOf<String?>("Ann", "Ann", "Ben", "Ben"), voice.voices)
+        assertEquals(listOf("Part 0.", "Part 1.", "Part 0.", "Part 1."), voice.spoken)
+    }
+
+    @Test
+    fun `the same voice again changes nothing`() {
+        voice.millisPerPart = SilentVoice.LONG
+        chosenVoice = "Ann"
+        voice.result = { if (it == 0) VoiceResult.Failed else VoiceResult.Done }
+        narrator.play(story(1))
+        waitFor<NarratorState.Speaking>()
+        changeVoice("Ann")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf("Ann", null), voice.voices)
+        assertIs<NarratorState.Speaking>(narrator.state.value)
+    }
+
     @Test
     fun `waits for parts that are still being written`() {
         val slow = flow {

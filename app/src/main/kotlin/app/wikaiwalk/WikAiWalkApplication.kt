@@ -166,7 +166,7 @@ open class WikAiWalkApplication : Application() {
     val narrator: PlayerNarrator by lazy {
         PlayerNarrator(this, voice, File(cacheDir, "voice"), scope, ::voiceFor) { article ->
             article.thumbnailUrl()?.let { images.get(it) }
-        }
+        }.also { narrator -> scope.launch { settings.effective.collect { narrator.onVoiceChanged() } } }
     }
 
     val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample/sample.wav")) }

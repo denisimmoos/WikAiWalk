@@ -625,6 +625,33 @@ class MainActivityTest {
     }
 
     @Test
+    fun `another voice for the profile is heard at once, also in the story that has begun`() {
+        app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        openMap(millisPerPart = 15_000)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        assertEquals(setOf<String?>(null), app.phoneVoice.voices.toSet())
+        screen.onNodeWithContentDescription("Profiles").performClick()
+        screen.onNodeWithContentDescription("Edit Surfer dude").performClick()
+        screen.onNodeWithText("Voice").performScrollTo().performClick()
+        waitFor("Choose voice for English")
+        screen.onNodeWithText("Choose voice for English").performScrollTo().performClick()
+        screen.onNodeWithText("Voice 1, United States, high quality, on the phone").performScrollTo().performClick()
+        screen.onNodeWithText("Save profile").performClick()
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            app.phoneVoice.voices.last() == "en-us-1"
+        }
+        waitForStory("Old mill")
+        app.storyTeller.stop()
+    }
+
+    @Test
     fun `with the AI only on Wi-Fi, mobile data brings the plain article and the reason`() {
         app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.settings.change { copy(global = global.copy(usesMobileData = false)) }
