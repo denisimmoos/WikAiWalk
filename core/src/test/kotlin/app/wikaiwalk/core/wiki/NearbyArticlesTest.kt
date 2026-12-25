@@ -76,6 +76,18 @@ class NearbyArticlesTest {
     }
 
     @Test
+    fun `another address is asked at once, whatever happened to the one before`() = runTest {
+        settings = Settings(wikiAddress = "https://wrong.example/api")
+        repeat(3) { http.add(null) }
+        val nearby = nearby()
+        assertEquals(WikiProblem.NoConnection, nearby.at(0.0).problem)
+        settings = Settings()
+        http.add(city())
+        assertEquals(NearbyState(nearby.at(0.0).articles), nearby.at(0.0))
+        assertEquals(4, http.requests.size)
+    }
+
+    @Test
     fun `far from every saved place there is nothing to show offline`() = runTest {
         repeat(3) { http.add(null) }
         assertEquals(NearbyState(null, problem = WikiProblem.NoConnection), nearby().at(5000.0))

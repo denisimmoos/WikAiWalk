@@ -50,11 +50,19 @@ class NearbyArticles(
     private var failures = 0
     private var notBeforeMillis = Long.MIN_VALUE
     private var lastProblem: WikiProblem? = null
+    private var lastAddress: String? = null
 
     /** While a search runs, older positions are dropped, so the next search uses the newest one. */
     fun around(positions: Flow<Position>): Flow<NearbyState> = flow {
         positions.conflate().collect { position ->
             val settings = settings()
+            if (settings.wikiAddress != lastAddress) {
+                // The pauses were for the server before.
+                lastAddress = settings.wikiAddress
+                failures = 0
+                notBeforeMillis = Long.MIN_VALUE
+                lastProblem = null
+            }
             val saved = saved(settings, position)
             if (saved != null && isFresh(saved, position)) {
                 emit(NearbyState(saved.articles))

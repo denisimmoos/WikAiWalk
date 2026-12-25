@@ -15,6 +15,8 @@ data class Settings(
     val mapAddress: String = DEFAULT_MAP_ADDRESS,
     /** What happens when the AI can't tell a story: the plain article, or silence. */
     val readsPlainArticle: Boolean = true,
+    /** How the AI behaves in general, in the user's words. Null means the usual instructions of the app. */
+    val instructions: String? = null,
 ) {
     companion object {
         /** `{language}` is replaced by the language code. */
@@ -41,7 +43,19 @@ data class GlobalSettings(
     val wikiAddress: String = Settings.DEFAULT_WIKI_ADDRESS,
     val mapAddress: String = Settings.DEFAULT_MAP_ADDRESS,
     val readsPlainArticle: Boolean = true,
-)
+    /** Null means the usual ones, which may get better with a new version. */
+    val instructions: String? = null,
+) {
+    fun address(source: DataSource) = when (source) {
+        DataSource.Wiki -> wikiAddress
+        DataSource.Map -> mapAddress
+    }
+
+    fun withAddress(source: DataSource, address: String) = when (source) {
+        DataSource.Wiki -> copy(wikiAddress = address)
+        DataSource.Map -> copy(mapAddress = address)
+    }
+}
 
 /** A guide in the user's own words. A value that is null comes from the global settings. */
 @Serializable
@@ -84,6 +98,7 @@ data class UserSettings(
             wikiAddress = global.wikiAddress,
             mapAddress = global.mapAddress,
             readsPlainArticle = global.readsPlainArticle,
+            instructions = global.instructions,
             language = language,
             speakingSpeed = chosen.speakingSpeed ?: global.speakingSpeed,
             storySeconds = chosen.storySeconds ?: global.storySeconds,

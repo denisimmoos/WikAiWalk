@@ -19,6 +19,7 @@ import app.wikaiwalk.core.map.FileSource
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.Surroundings
+import app.wikaiwalk.core.settings.AddressCheck
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.voice.AllVoices
@@ -100,6 +101,7 @@ open class WikAiWalkApplication : Application() {
     val notice: AiNotice by lazy { AiNotice(this) }
     val heard: HeardPlaces by lazy { HeardPlaces(store) }
 
+    val addressCheck: AddressCheck by lazy { AddressCheck(http, files) }
     val wikipedia by lazy { WikipediaClient(http) }
 
     private val nearbyArticles by lazy {

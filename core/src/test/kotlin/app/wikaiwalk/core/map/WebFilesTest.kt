@@ -80,6 +80,16 @@ class WebFilesTest {
     }
 
     @Test
+    fun `one server that fails doesn't stop the others`() = runTest {
+        val files = files()
+        source.answer = null
+        assertEquals(null, files.get("https://a.example/1"))
+        source.answer = Download(200, FakeFileSource.PICTURE)
+        assertEquals(null, files.get("https://a.example/2"))
+        assertContentEquals(FakeFileSource.PICTURE, files.get("https://b.example/2"))
+    }
+
+    @Test
     fun `a broken file is asked for again`() = runTest {
         val files = files()
         List(8) { async { files.get("a") } }.awaitAll()

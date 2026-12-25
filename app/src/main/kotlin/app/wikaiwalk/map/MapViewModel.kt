@@ -75,7 +75,8 @@ class MapViewModel(
         private set
 
     private var loading: Job? = null
-    private val pictures = LruCache<TileId, ImageBitmap>(MAX_PICTURES)
+    /** By address. */
+    private val pictures = LruCache<String, ImageBitmap>(MAX_PICTURES)
 
     fun onSurroundings(location: LocationStatus?, places: List<Place>) {
         if (places.isNotEmpty()) this.places = places
@@ -105,14 +106,17 @@ class MapViewModel(
     }
 
     /** What is there at once, or null. */
-    fun picture(tile: TileId): ImageBitmap? = pictures[tile]
+    fun picture(tile: TileId): ImageBitmap? = pictures[addressOf(tile)]
+
+    private fun addressOf(tile: TileId) = tile.address(settings.effective.value.mapAddress)
 
     suspend fun load(tile: TileId): ImageBitmap? {
-        pictures[tile]?.let { return it }
-        val bytes = tiles.get(tile.address(settings.effective.value.mapAddress))
+        val address = addressOf(tile)
+        pictures[address]?.let { return it }
+        val bytes = tiles.get(address)
         val picture = bytes?.let { decode(it) }
         isMapMissing = picture == null
-        return picture?.also { pictures.put(tile, it) }
+        return picture?.also { pictures.put(address, it) }
     }
 
     /** Goes up with every tap on a place, also on the same one. */

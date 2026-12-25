@@ -69,6 +69,23 @@ class AiStoriesTest {
     }
 
     @Test
+    fun `changed instructions count from the next story on, also for questions, and can be taken back`() = runTest {
+        keys.save(AiService.Claude, null, global)
+        repeat(3) { model.answer("Fine.") }
+        tell()
+        settings.change { copy(global = global.copy(instructions = "Talk like a pirate.")) }
+        tell()
+        val rules = model.prompts.last().rules
+        assertTrue(rules.startsWith("Talk like a pirate.") && StoryPrompt.GLOBAL !in rules)
+        assertTrue("Use only facts from the article." in rules && settings.user.value.chosen.words in rules)
+        stories.answer(article, "", emptyList(), "Why?", goesOn = false) { listOf("Two cubes.") }.toList()
+        assertTrue("Talk like a pirate." in model.prompts.last().rules)
+        settings.change { withDefaultGlobals() }
+        assertEquals(true, (tell().first() as StoryPiece.Start).isSaved)
+        assertEquals(3, model.prompts.size)
+    }
+
+    @Test
     fun `an own key wins over the global one`() = runTest {
         assertEquals(AiProblem.NoKey, problem())
         keys.save(AiService.Claude, null, global)

@@ -16,7 +16,8 @@ class ArticleTexts(
 
     @Throws(WikiException::class)
     suspend fun of(article: Article): String {
-        val saved = load().firstOrNull { it.language == article.language && it.id == article.id }
+        val address = settings().wikiAddress
+        val saved = load().firstOrNull { it.address == address && it.language == article.language && it.id == article.id }
         if (saved != null && saved.revision == article.revision) return saved.text
         val text = try {
             client.text(settings(), article.language, article.id)
@@ -24,7 +25,7 @@ class ArticleTexts(
             // An older version is better than silence.
             return saved?.text ?: throw e
         }
-        val all = (listOf(SavedText(article.language, article.id, article.revision, text)) + (load() - setOfNotNull(saved)))
+        val all = (listOf(SavedText(article.language, article.id, article.revision, text, address)) + (load() - setOfNotNull(saved)))
             .take(MAX_SAVED)
         texts = all
         store.write(FILE, Json.encodeToString(all))
@@ -41,7 +42,14 @@ class ArticleTexts(
     }
 
     @Serializable
-    private data class SavedText(val language: String, val id: Long, val revision: Long, val text: String)
+    private data class SavedText(
+        val language: String,
+        val id: Long,
+        val revision: Long,
+        val text: String,
+        /** On another server, the same number is another article. */
+        val address: String = Settings.DEFAULT_WIKI_ADDRESS,
+    )
 
     private companion object {
         const val MAX_SAVED = 30

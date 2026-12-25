@@ -151,6 +151,8 @@ fun SettingsScreen(
     phoneLanguage: String,
     languages: List<String>,
     onChange: (GlobalSettings) -> Unit,
+    onInstructions: () -> Unit,
+    onSources: () -> Unit,
     onReset: () -> Unit,
     onDone: () -> Unit,
     voice: @Composable (language: String) -> Unit,
@@ -175,6 +177,13 @@ fun SettingsScreen(
         Choice(stringResource(R.string.setting_no_ai_silent), !global.readsPlainArticle) { onChange(global.copy(readsPlainArticle = false)) }
     }
     key()
+    Column {
+        Text(stringResource(R.string.settings_more), style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onInstructions) { Text(stringResource(R.string.instructions_title)) }
+            OutlinedButton(onSources) { Text(stringResource(R.string.sources_title)) }
+        }
+    }
     OutlinedButton({ isAsking = true }) { Text(stringResource(R.string.settings_reset)) }
     Button(onDone) { Text(stringResource(R.string.done)) }
     if (isAsking) {
@@ -192,7 +201,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SubScreen(title: String, content: @Composable ColumnScope.() -> Unit) {
+fun SubScreen(title: String, content: @Composable ColumnScope.() -> Unit) {
     Scaffold { innerPadding ->
         Column(
             modifier = Modifier

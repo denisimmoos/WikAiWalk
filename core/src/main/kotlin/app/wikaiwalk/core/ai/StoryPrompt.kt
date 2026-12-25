@@ -9,18 +9,26 @@ object StoryPrompt {
     /** Raise it with every change here, so that saved stories are written anew. */
     const val VERSION = 3
 
-    /** The general behaviour. The user will be able to edit it. */
+    /** The usual general behaviour. The user can replace it. */
     const val GLOBAL = "You are a friendly tour guide walking next to me. Retell the Wikipedia article for someone " +
         "who is standing at the spot right now. Start with what I can see. Use only facts from the article. " +
         "If I ask for something it does not cover, say so and do not guess. " +
         "Write short sentences that are easy to follow by ear."
 
-    fun of(article: Article, paragraphs: List<String>, profile: Profile, language: String, seconds: Int): Prompt {
+    /** [instructions] are the user's own ones for the general behaviour, or null for [GLOBAL]. */
+    fun of(
+        article: Article,
+        paragraphs: List<String>,
+        profile: Profile,
+        language: String,
+        seconds: Int,
+        instructions: String? = null,
+    ): Prompt {
         val words = seconds * WORDS_PER_MINUTE / 60
         val languageName = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
         val wishes = profile.words.trim()
         val rules = listOfNotNull(
-            GLOBAL,
+            if (instructions == null) GLOBAL else "$instructions\n\n$FACTS",
             if (wishes.isEmpty()) null else {
                 "How I want to hear it, in my own words:\n$wishes\n\n" +
                     "These words decide what you pick from the article, your tone and your vocabulary, from the first " +
@@ -36,6 +44,16 @@ object StoryPrompt {
         return Prompt(rules.joinToString("\n\n"), material(article, paragraphs), "Tell me about this place.")
     }
 
+    /** The same prompt with placeholders for the article, to show the user what the AI gets. */
+    fun example(profile: Profile, language: String, seconds: Int, instructions: String?): Prompt = of(
+        Article(0, language, "Name of the place", 0.0, 0.0, url = "", revision = 0),
+        listOf("(Here comes the text of the Wikipedia article.)"),
+        profile,
+        language,
+        seconds,
+        instructions?.takeIf { it != GLOBAL },
+    )
+
     /** [story] is what the user has heard so far, or empty. */
     fun question(
         article: Article,
@@ -46,6 +64,7 @@ object StoryPrompt {
         before: List<Exchange>,
         question: String,
         goesOn: Boolean,
+        instructions: String? = null,
     ): Prompt {
         val languageName = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
         val wishes = profile.words.trim()
@@ -54,6 +73,7 @@ object StoryPrompt {
                 "a question about it. Answer the question itself in the first sentence. Use only facts from the article. " +
                 "If it does not answer my question, say so honestly and do not guess. " +
                 "I may also ask because I did not understand something in the story. Then explain it in simpler words.",
+            instructions?.let { "What I want from you in general, in stories and answers:\n$it\n\n$FACTS" },
             if (wishes.isEmpty()) null else "How I want to hear it, in my own words:\n$wishes",
             "Write in $languageName, whatever the language of the article or of my question.\n" +
                 "Keep it short: 60 words at most, in short sentences that are easy to follow by ear.\n" +
@@ -79,6 +99,9 @@ object StoryPrompt {
 
     private fun material(article: Article, paragraphs: List<String>) =
         "<article title=\"${article.title.replace('"', '\'')}\">\n${shortened(paragraphs)}\n</article>"
+
+    /** Stories stay true, whatever the user writes. */
+    private const val FACTS = "Use only facts from the article. If it does not cover something, say so and do not guess."
 
     private const val SPOKEN = "A voice reads your answer aloud. Write only the words to be spoken, in paragraphs, " +
         "without headings, lists, formatting, links, emojis or remarks about your task.\n" +

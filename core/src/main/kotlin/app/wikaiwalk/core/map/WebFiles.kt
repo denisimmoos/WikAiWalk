@@ -14,6 +14,7 @@ import java.io.DataOutputStream
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 /** [maxAgeSeconds] is how long the server allows to use it without asking again, if it says so. */
 class Download(val status: Int, val bytes: ByteArray, val etag: String? = null, val maxAgeSeconds: Long? = null)
@@ -26,7 +27,7 @@ interface FileSource {
 
 /**
  * Pictures from the web, saved in [folder]. A saved one is used as long as its server allows, and
- * longer when there is no connection. After a failure, nothing is asked for a while.
+ * longer when there is no connection. After a failure, that server is not asked for a while.
  */
 class WebFiles(
     private val source: FileSource,
@@ -37,8 +38,8 @@ class WebFiles(
 ) {
     private val few = Semaphore(PARALLEL)
 
-    @Volatile
-    private var quietUntil = 0L
+    /** By server. */
+    private val quietUntil = ConcurrentHashMap<String, Long>()
 
     @Volatile
     private var written = 0
@@ -58,11 +59,13 @@ class WebFiles(
     private suspend fun ask(url: String, file: File, old: Saved?): ByteArray? {
         val now = clock.epochMillis()
         // A clock that was set back must not keep the app quiet for long.
-        if (now < quietUntil && quietUntil - now <= LONG_PAUSE_MILLIS) return old?.bytes
+        val server = url.substringAfter("://", "").substringBefore('/')
+        val quiet = quietUntil[server] ?: 0
+        if (now < quiet && quiet - now <= LONG_PAUSE_MILLIS) return old?.bytes
         val answer = try {
             source.get(url, old?.etag)
         } catch (_: IOException) {
-            quietUntil = now + SHORT_PAUSE_MILLIS
+            quietUntil[server] = now + SHORT_PAUSE_MILLIS
             return old?.bytes
         }
         val until = now + (answer.maxAgeSeconds ?: USUAL_AGE_SECONDS).coerceIn(0, LONGEST_AGE_SECONDS) * 1000
@@ -73,7 +76,7 @@ class WebFiles(
                 answer.bytes.also { save(file, Saved(until, answer.etag, it)) }
             answer.status == 404 -> old?.bytes
             else -> {
-                quietUntil = now + LONG_PAUSE_MILLIS
+                quietUntil[server] = now + LONG_PAUSE_MILLIS
                 old?.bytes
             }
         }
