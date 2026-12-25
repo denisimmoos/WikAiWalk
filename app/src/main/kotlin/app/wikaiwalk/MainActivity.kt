@@ -39,11 +39,14 @@ import app.wikaiwalk.settings.SettingsScreen
 import app.wikaiwalk.settings.SettingsViewModel
 import app.wikaiwalk.voice.StorySection
 import app.wikaiwalk.voice.StoryService
+import app.wikaiwalk.voice.VoiceSetting
+import app.wikaiwalk.voice.VoicesViewModel
 import app.wikaiwalk.wiki.NearbySection
 
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels { MainViewModel.Factory }
     private val keys: KeysViewModel by viewModels { KeysViewModel.Factory }
+    private val voices: VoicesViewModel by viewModels { VoicesViewModel.Factory }
     private val options: SettingsViewModel by viewModels { SettingsViewModel.Factory }
 
     private val locationQuestion = registerForActivityResult(RequestMultiplePermissions()) {
@@ -74,8 +77,29 @@ class MainActivity : ComponentActivity() {
                             options.delete()
                         },
                         onCancel = options::back,
+                        voice = { language, own, onChange ->
+                            VoiceSetting(voices, language, own, user.global.voices[language], isProfile = true, onChange, ::installVoice)
+                        },
                     ) { KeySetting(keys, options.draft.id) }
-                    Page.Settings -> SettingsScreen(user.global, options.phoneLanguage(), options::changeGlobal, options::resetGlobal, options::back) {
+                    Page.Settings -> SettingsScreen(
+                        global = user.global,
+                        phoneLanguage = options.phoneLanguage(),
+                        languages = user.languages(options.phoneLanguage()),
+                        onChange = options::changeGlobal,
+                        onReset = options::resetGlobal,
+                        onDone = options::back,
+                        voice = { language ->
+                            VoiceSetting(
+                                model = voices,
+                                language = language,
+                                own = user.global.voices[language],
+                                global = null,
+                                isProfile = false,
+                                onChange = { options.changeGlobalVoice(language, it) },
+                                onMore = ::installVoice,
+                            )
+                        },
+                    ) {
                         KeySetting(keys, profile = null)
                     }
                 }
@@ -119,7 +143,7 @@ class MainActivity : ComponentActivity() {
                     // The key that was used is the profile's own one, if it has one.
                     if (savedKeys.status(user.chosen.id) == KeyStatus.None) options.page = Page.Settings else options.edit(user.chosen)
                 },
-                onInstallVoice = { open(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) },
+                onInstallVoice = ::installVoice,
             )
             if (state.location is LocationStatus.Found) {
                 NearbySection(
@@ -132,6 +156,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun installVoice() = open(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
+
     private fun tell(article: Article) {
         model.teller.tell(article)
         StoryService.start(this)
@@ -141,6 +167,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // The user may come back from the phone's settings.
         options.onPhoneChanged()
+        voices.onPhoneChanged()
         checkLocationPermission()
     }
 

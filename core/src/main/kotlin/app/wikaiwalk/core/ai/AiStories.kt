@@ -39,8 +39,9 @@ class AiStories(
     fun tell(article: Article, paragraphs: suspend () -> List<String>): Flow<StoryPiece> = flow {
         val profile = settings.user.value.chosen
         val language = settings.effective.value.language
+        val seconds = settings.effective.value.storySeconds
         val question = Question(
-            article.key, article.revision, profile.words.trim(), language, StoryPrompt.VERSION, model.name,
+            article.key, article.revision, profile.words.trim(), language, StoryPrompt.VERSION, model.name, seconds,
         )
         load().firstOrNull { it.question == question }?.let {
             emit(StoryPiece.Start(language, isSaved = true, profile))
@@ -50,7 +51,7 @@ class AiStories(
         }
 
         val key = key(profile.id)
-        val prompt = StoryPrompt.of(article, paragraphs(), profile, language)
+        val prompt = StoryPrompt.of(article, paragraphs(), profile, language, seconds)
         val text = StringBuilder()
         emit(StoryPiece.Start(language, isSaved = false, profile))
         write(prompt, key).collect { piece ->
@@ -118,6 +119,8 @@ class AiStories(
         val language: String,
         val promptVersion: Int,
         val model: String,
+        /** Stories from before this setting have none. */
+        val seconds: Int = 0,
     )
 
     @Serializable

@@ -1,6 +1,7 @@
 package app.wikaiwalk.voice
 
 import app.wikaiwalk.core.voice.Voice
+import app.wikaiwalk.core.voice.VoiceOption
 import app.wikaiwalk.core.voice.VoiceResult
 import java.io.File
 import java.nio.ByteBuffer
@@ -9,10 +10,18 @@ import java.nio.ByteOrder
 /** Writes real sound files that hold only silence. The simulated phone plays them much faster than a real one. */
 class SilentVoice(var millisPerPart: Int = 200, var result: (part: Int) -> VoiceResult = { VoiceResult.Done }) : Voice {
     val spoken = mutableListOf<String>()
+    val voices = mutableListOf<String?>()
+    var options = listOf(
+        VoiceOption("en-us-1", "US", 400, needsInternet = false),
+        VoiceOption("en-gb-1", "GB", 500, needsInternet = true),
+    )
 
-    override suspend fun speakToFile(text: String, language: String, file: File): VoiceResult {
+    override suspend fun options(language: String) = if (language == "en") options else emptyList()
+
+    override suspend fun speakToFile(text: String, language: String, file: File, voice: String?): VoiceResult {
         val answer = result(spoken.size)
         spoken += text
+        voices += voice
         if (answer == VoiceResult.Done) file.writeBytes(silence())
         return answer
     }

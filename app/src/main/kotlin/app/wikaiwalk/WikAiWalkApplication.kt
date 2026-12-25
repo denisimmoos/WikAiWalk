@@ -27,6 +27,7 @@ import app.wikaiwalk.location.AndroidLocationSource
 import app.wikaiwalk.storage.FileTextStore
 import app.wikaiwalk.voice.AndroidVoice
 import app.wikaiwalk.voice.PlayerNarrator
+import app.wikaiwalk.voice.VoiceSamples
 import app.wikaiwalk.wiki.AndroidCountrySource
 import app.wikaiwalk.wiki.AndroidHttpClient
 import kotlinx.coroutines.CoroutineScope
@@ -67,7 +68,11 @@ open class WikAiWalkApplication : Application() {
         NearbyArticles(wikipedia, store, clock, wallClock, country) { settings.effective.value }
     }
 
-    val narrator: PlayerNarrator by lazy { PlayerNarrator(this, voice, File(cacheDir, "voice"), scope) }
+    val narrator: PlayerNarrator by lazy {
+        PlayerNarrator(this, voice, File(cacheDir, "voice"), scope) { settings.effective.value.voices[it] }
+    }
+
+    val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample/sample.wav")) }
 
     val storyTeller: StoryTeller by lazy {
         StoryTeller(

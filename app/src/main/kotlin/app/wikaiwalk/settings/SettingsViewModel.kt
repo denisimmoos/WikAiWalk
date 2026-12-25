@@ -45,6 +45,11 @@ class SettingsViewModel(private val settings: SettingsKeeper) : ViewModel() {
 
     fun changeGlobal(global: GlobalSettings) = settings.change { copy(global = global) }
 
+    /** Without a [voice], the phone chooses again. */
+    fun changeGlobalVoice(language: String, voice: String?) = settings.change {
+        copy(global = global.copy(voices = if (voice == null) global.voices - language else global.voices + (language to voice)))
+    }
+
     fun resetGlobal() = settings.change { withDefaultGlobals() }
 
     fun phoneLanguage() = settings.phoneLanguage()

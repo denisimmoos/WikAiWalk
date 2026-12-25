@@ -27,6 +27,8 @@ The shortest path through the whole app: walk, see the real places around you, t
 6. Dropped: the automatic tour ([decision](https://github.com/denisimmoos/WikAiWalk/issues/8))
 7. [Keep a story playing with the screen off](https://github.com/denisimmoos/WikAiWalk/issues/9)
 
+**Changed on 25 December 2026:** Step 13, the map, comes before steps 11 and 12.
+
 ### Stage 2 Your own guide
 
 Profiles, AI stories in any language, warnings and follow-up questions.

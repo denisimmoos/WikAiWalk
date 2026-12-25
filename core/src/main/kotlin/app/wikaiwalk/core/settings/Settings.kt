@@ -7,11 +7,18 @@ data class Settings(
     val wikiAddress: String = DEFAULT_WIKI_ADDRESS,
     val language: String = "en",
     val speakingSpeed: Float = NORMAL_SPEED,
+    /** The longest an AI story may take at normal speed. */
+    val storySeconds: Int = USUAL_STORY_SECONDS,
+    /** The names of the voices the user has chosen, by language. For the others, the phone chooses. */
+    val voices: Map<String, String> = emptyMap(),
 ) {
     companion object {
         /** `{language}` is replaced by the language code. */
         const val DEFAULT_WIKI_ADDRESS = "https://{language}.wikipedia.org/w/api.php"
         const val NORMAL_SPEED = 1f
+        const val SHORTEST_STORY_SECONDS = 30
+        const val USUAL_STORY_SECONDS = 150
+        const val LONGEST_STORY_SECONDS = 300
     }
 }
 
@@ -21,6 +28,9 @@ data class GlobalSettings(
     /** Null means the language of the phone. */
     val language: String? = null,
     val speakingSpeed: Float = Settings.NORMAL_SPEED,
+    val storySeconds: Int = Settings.USUAL_STORY_SECONDS,
+    /** By language, because a voice speaks only one. */
+    val voices: Map<String, String> = emptyMap(),
     val wikiAddress: String = Settings.DEFAULT_WIKI_ADDRESS,
 )
 
@@ -33,11 +43,14 @@ data class Profile(
     val words: String = "",
     val language: String? = null,
     val speakingSpeed: Float? = null,
+    val storySeconds: Int? = null,
+    /** For the language of this profile. */
+    val voice: String? = null,
 ) {
-    val hasOwnValues: Boolean get() = language != null || speakingSpeed != null
+    val hasOwnValues: Boolean get() = this != withoutOwnValues()
 
     /** Name and words stay. They are what the profile is. */
-    fun withoutOwnValues() = copy(language = null, speakingSpeed = null)
+    fun withoutOwnValues() = copy(language = null, speakingSpeed = null, storySeconds = null, voice = null)
 
     companion object {
         const val NEW = 0L
@@ -56,11 +69,20 @@ data class UserSettings(
     val chosen: Profile get() = profiles.firstOrNull { it.id == chosenId } ?: profiles.first()
     val canDelete: Boolean get() = profiles.size > 1
 
-    fun effective(phoneLanguage: String) = Settings(
-        wikiAddress = global.wikiAddress,
-        language = chosen.language ?: global.language ?: phoneLanguage,
-        speakingSpeed = chosen.speakingSpeed ?: global.speakingSpeed,
-    )
+    fun effective(phoneLanguage: String): Settings {
+        val language = chosen.language ?: global.language ?: phoneLanguage
+        return Settings(
+            wikiAddress = global.wikiAddress,
+            language = language,
+            speakingSpeed = chosen.speakingSpeed ?: global.speakingSpeed,
+            storySeconds = chosen.storySeconds ?: global.storySeconds,
+            voices = global.voices + listOfNotNull(chosen.voice?.let { language to it }),
+        )
+    }
+
+    /** Every language a story may be told in, that of the global settings first. */
+    fun languages(phoneLanguage: String): List<String> =
+        (listOf(global.language ?: phoneLanguage) + profiles.mapNotNull { it.language }).distinct()
 
     fun choose(id: Long) = if (profiles.any { it.id == id }) copy(chosenId = id) else this
 

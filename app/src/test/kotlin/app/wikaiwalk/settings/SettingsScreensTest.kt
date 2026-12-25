@@ -1,5 +1,6 @@
 package app.wikaiwalk.settings
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -7,12 +8,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.voice.VoiceResult
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,15 +63,55 @@ class SettingsScreensTest {
         tap("Change profile")
         screen.onNodeWithContentDescription("Edit Mit Kindern").performClick()
         screen.onNodeWithText("Language: German").assertExists()
-        tap("Use global language and speed")
+        tap("Use global language, voice, speed and length")
         screen.onNodeWithText("Language: Global: English").assertExists()
         tap("Cancel")
         assertEquals("de", user().profiles.last().language)
         screen.onNodeWithContentDescription("Edit Mit Kindern").performClick()
-        tap("Use global language and speed")
+        tap("Use global language, voice, speed and length")
         screen.onNodeWithText("Mit Kindern").performTextReplacement("Family")
         tap("Save")
         assertEquals(null to "Family", user().profiles.last().let { it.language to it.name })
+    }
+
+    @Test
+    fun `the length has a slider, also per profile`() {
+        fun slide(from: String, seconds: Float) = screen.onNodeWithContentDescription("Longest AI story: $from min")
+            .performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(seconds)) }
+        tap("Settings")
+        slide("2:30", 300f)
+        assertEquals(300, user().global.storySeconds)
+        tap("Done")
+        tap("Change profile")
+        screen.onNodeWithContentDescription("Edit Surfer dude").performClick()
+        screen.onNodeWithText("Global: Longest AI story: 5:00 min").assertExists()
+        slide("5:00", 60f)
+        tap("Save")
+        assertEquals(60, app.settings.effective.value.storySeconds)
+    }
+
+    @Test
+    fun `voices can be heard and chosen, also per profile`() {
+        tap("Settings")
+        tap("Choose voice for English")
+        val british = "Voice 2, United Kingdom, very high quality, needs internet"
+        val american = "Voice 1, United States, high quality, on the phone"
+        app.voice.result = { VoiceResult.Failed }
+        screen.onNodeWithContentDescription("Listen to $british").performScrollTo().performClick()
+        screen.onNodeWithText("This voice doesn't work right now. If it needs internet, please check your connection.").assertExists()
+        assertEquals(listOf<String?>("en-gb-1"), app.voice.voices)
+        tap(british)
+        assertEquals(mapOf("en" to "en-gb-1"), app.settings.effective.value.voices)
+        screen.onNodeWithText("Voice for English: $british").assertExists()
+        tap("Done")
+        tap("Change profile")
+        screen.onNodeWithContentDescription("Edit Surfer dude").performClick()
+        screen.onNodeWithText("Voice for English: Global: $british").assertExists()
+        tap("Choose voice for English")
+        tap(american)
+        tap("Save")
+        assertEquals("en-us-1", app.settings.effective.value.voices["en"])
+        assertEquals("en-gb-1", user().global.voices["en"])
     }
 
     @Test
