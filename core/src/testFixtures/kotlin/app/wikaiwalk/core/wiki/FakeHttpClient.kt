@@ -9,6 +9,9 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
     val bodies = mutableListOf<String>()
     val headers = mutableListOf<Map<String, String>>()
 
+    /** Answers when nothing is prepared. Without it, such a request is a mistake of the test. */
+    var otherwise: ((url: String) -> HttpAnswer?)? = null
+
     fun add(answer: HttpAnswer?) {
         answers.addLast(answer)
     }
@@ -20,8 +23,8 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
     override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer {
         requests += url
         this.headers += headers
-        check(answers.isNotEmpty()) { "Unexpected request $url" }
-        return answers.removeFirst() ?: throw IOException("No connection")
+        val answer = if (answers.isEmpty()) checkNotNull(otherwise) { "Unexpected request $url" }(url) else answers.removeFirst()
+        return answer ?: throw IOException("No connection")
     }
 
     /** A line [BREAK] in the prepared answer stands for a lost connection. */
