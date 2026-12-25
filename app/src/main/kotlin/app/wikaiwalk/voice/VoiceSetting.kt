@@ -1,0 +1,105 @@
+package app.wikaiwalk.voice
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wikaiwalk.R
+import app.wikaiwalk.core.voice.VoiceOption
+import app.wikaiwalk.settings.Choice
+import app.wikaiwalk.settings.languageName
+import java.util.Locale
+
+/**
+ * The voice for one language, with a sample of each. [own] is null when another value counts: in a profile
+ * the global one, [global], and elsewhere the choice of the phone.
+ */
+@Composable
+fun VoiceSetting(
+    model: VoicesViewModel,
+    language: String,
+    own: String?,
+    global: String?,
+    isProfile: Boolean,
+    onChange: (String?) -> Unit,
+    onMore: () -> Unit,
+) {
+    val state by model.state.collectAsStateWithLifecycle()
+    var isOpen by rememberSaveable(language) { mutableStateOf(false) }
+    LaunchedEffect(language) { model.load(language) }
+    val options = state.options[language]
+
+    @Composable
+    fun name(voice: String?): String {
+        val index = options.orEmpty().indexOfFirst { it.name == voice }
+        // Without it, for example after it was removed from the phone, the phone chooses.
+        return if (index < 0) stringResource(R.string.voice_automatic) else voiceName(index + 1, options.orEmpty()[index])
+    }
+
+    val elsewhere = if (isProfile) stringResource(R.string.setting_global, name(global)) else name(null)
+    val languageName = languageName(language)
+    Column {
+        Text(stringResource(R.string.voice_current, languageName, if (own == null) elsewhere else name(own)))
+        OutlinedButton({ isOpen = !isOpen }) {
+            Text(if (isOpen) stringResource(R.string.voice_close) else stringResource(R.string.voice_choose, languageName))
+        }
+        if (!isOpen) return@Column
+        DisposableEffect(language) { onDispose(model::silence) }
+        Text(stringResource(R.string.voice_text))
+
+        @Composable
+        fun line(name: String, voice: String?, heard: String?) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Choice(name, own == voice, Modifier.weight(1f)) { onChange(voice) }
+                val description = stringResource(R.string.voice_listen_to, name)
+                TextButton({ model.listen(language, heard) }, Modifier.semantics { contentDescription = description }) {
+                    Text(stringResource(R.string.voice_listen))
+                }
+            }
+            val sample = state.sample?.takeIf { it.language == language && it.voice == heard } ?: return
+            if (sample.state == SampleState.Preparing) Text(stringResource(R.string.voice_preparing))
+            if (sample.state == SampleState.Failed) Text(stringResource(R.string.voice_failed))
+        }
+        line(elsewhere, null, if (isProfile) global else null)
+        options?.forEachIndexed { index, option -> line(voiceName(index + 1, option), option.name, option.name) }
+        if (options == null) Text(stringResource(R.string.voice_loading))
+        if (options?.isEmpty() == true) Text(stringResource(R.string.voice_none))
+        OutlinedButton(onMore) { Text(stringResource(R.string.voice_more)) }
+    }
+}
+
+/** Android gives the voices only technical names, so they get a number. */
+@Composable
+private fun voiceName(number: Int, option: VoiceOption): String {
+    val quality = when {
+        option.quality >= VERY_HIGH -> R.string.voice_quality_best
+        option.quality >= HIGH -> R.string.voice_quality_high
+        option.quality >= NORMAL -> R.string.voice_quality_normal
+        else -> R.string.voice_quality_low
+    }
+    val country = if (option.country.isEmpty()) null else Locale.Builder().setRegion(option.country).build().displayCountry
+    return listOfNotNull(
+        stringResource(R.string.voice_number, number),
+        country,
+        stringResource(quality),
+        stringResource(if (option.needsInternet) R.string.voice_online else R.string.voice_on_phone),
+    ).joinToString()
+}
+
+private const val VERY_HIGH = android.speech.tts.Voice.QUALITY_VERY_HIGH
+private const val HIGH = android.speech.tts.Voice.QUALITY_HIGH
+private const val NORMAL = android.speech.tts.Voice.QUALITY_NORMAL

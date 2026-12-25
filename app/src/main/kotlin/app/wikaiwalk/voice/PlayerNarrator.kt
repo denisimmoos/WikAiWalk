@@ -36,6 +36,8 @@ class PlayerNarrator(
     private val voice: Voice,
     private val folder: File,
     private val scope: CoroutineScope,
+    /** The name of the voice the user has chosen for a language. */
+    private val chosenVoice: (language: String) -> String?,
 ) : Narrator {
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setAudioAttributes(
@@ -86,12 +88,19 @@ class PlayerNarrator(
     private suspend fun speakAll(story: Story, storyFolder: File) {
         var spoken = 0
         var result = VoiceResult.Failed
+        var chosen = chosenVoice(story.language)
         // After a failure, what is there is still played to its end.
         story.parts.takeWhile { part ->
             // Two parts ahead are enough, and the user may stop at any time.
             playingPart.first { spoken <= it + 2 }
             val file = File(storyFolder, "$spoken.wav")
-            result = voice.speakToFile(part, story.language, file)
+            result = voice.speakToFile(part, story.language, file, chosen)
+            if (result != VoiceResult.Done && chosen != null) {
+                Log.w(TAG, "The chosen voice doesn't work: $result")
+                // For the rest of the story too, so that the listener doesn't wait at every part.
+                chosen = null
+                result = voice.speakToFile(part, story.language, file)
+            }
             if (result == VoiceResult.Done) append(story, spoken++, file) else Log.w(TAG, "Part $spoken can't be spoken: $result")
             result == VoiceResult.Done
         }.collect()

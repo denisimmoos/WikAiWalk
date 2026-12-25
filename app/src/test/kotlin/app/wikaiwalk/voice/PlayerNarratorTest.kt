@@ -40,7 +40,8 @@ class PlayerNarratorTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val scope = CoroutineScope(Job() + Dispatchers.Main.immediate)
     private val voice = SilentVoice()
-    private val narrator by lazy { PlayerNarrator(app, voice, folder.root, scope) }
+    private var chosenVoice: String? = null
+    private val narrator by lazy { PlayerNarrator(app, voice, folder.root, scope) { chosenVoice } }
 
     private fun story(parts: Int, id: Long = 1) =
         Story(Article(id, "en", "Kursaal", 0.0, 0.0, "https://x", 1), "en", List(parts) { "Part $it." }.asFlow())
@@ -82,6 +83,17 @@ class PlayerNarratorTest {
         waitFor<NarratorState.Finished>()
         assertEquals(6, voice.spoken.size)
         assertEquals(5, narrator.player.currentMediaItemIndex)
+    }
+
+    @Test
+    fun `when the chosen voice stops working, the phone's own one goes on`() {
+        chosenVoice = "Ann"
+        voice.result = { if (it == 1) VoiceResult.Failed else VoiceResult.Done }
+        narrator.play(story(3))
+        waitFor<NarratorState.Finished>()
+        assertEquals(listOf("Part 0.", "Part 1.", "Part 1.", "Part 2."), voice.spoken)
+        assertEquals(listOf("Ann", "Ann", null, null), voice.voices)
+        assertEquals(3, narrator.player.mediaItemCount)
     }
 
     @Test

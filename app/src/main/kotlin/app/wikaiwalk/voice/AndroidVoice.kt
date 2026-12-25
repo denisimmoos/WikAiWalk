@@ -6,6 +6,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import app.wikaiwalk.core.voice.Voice
+import app.wikaiwalk.core.voice.VoiceOption
 import app.wikaiwalk.core.voice.VoiceResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -21,35 +22,47 @@ import java.util.concurrent.ConcurrentHashMap
 class AndroidVoice(private val context: Context) : Voice {
     private val oneAtATime = Mutex()
     private var engine: TextToSpeech? = null
-    private var language: String? = null
+    /** Language and voice that the engine is set to. */
+    private var current: Pair<String, String?>? = null
     private var counter = 0
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
 
-    override suspend fun speakToFile(text: String, language: String, file: File): VoiceResult = oneAtATime.withLock {
-        var result = trySpeak(text, language, file)
-        if (result == VoiceResult.Failed) {
+    override suspend fun options(language: String): List<VoiceOption> = oneAtATime.withLock {
+        val engine = engine ?: start()
+        installedVoices(engine, language).map {
+            VoiceOption(it.name, it.locale.country, it.quality, it.isNetworkConnectionRequired)
+        }
+    }
+
+    override suspend fun speakToFile(text: String, language: String, file: File, voice: String?): VoiceResult = oneAtATime.withLock {
+        var result = trySpeak(text, language, file, voice)
+        // A chosen voice gets one try only. Without internet, the listener would wait too long.
+        if (result == VoiceResult.Failed && voice == null) {
             // A fresh engine helps when Android has ended the old one.
             shutDown()
-            result = trySpeak(text, language, file)
+            result = trySpeak(text, language, file, null)
         }
         result
     }
 
-    private suspend fun trySpeak(text: String, language: String, file: File): VoiceResult {
+    private suspend fun trySpeak(text: String, language: String, file: File, voice: String?): VoiceResult {
         val engine = engine ?: start() ?: return VoiceResult.Failed
-        if (language != this.language) {
-            if (!choose(engine, language)) return VoiceResult.NoVoice
-            this.language = language
+        if (current != language to voice) {
+            current = null
+            if (!(if (voice == null) choose(engine, language) else choose(engine, language, voice))) return VoiceResult.NoVoice
+            current = language to voice
         }
         val id = "part-${counter++}"
         val done = CompletableDeferred<Boolean>()
         waiting[id] = done
         try {
             if (engine.synthesizeToFile(text, Bundle(), file, id) != TextToSpeech.SUCCESS) return VoiceResult.Failed
-            val spoken = withTimeoutOrNull(SPEAK_TIMEOUT_MILLIS) { done.await() } ?: false
+            val spoken = withTimeoutOrNull(if (voice == null) SPEAK_TIMEOUT_MILLIS else CHOSEN_TIMEOUT_MILLIS) { done.await() } ?: false
             return if (spoken && file.length() > 0) VoiceResult.Done else VoiceResult.Failed
         } finally {
             waiting.remove(id)
+            // Too slow or no longer wanted. The next text must not wait behind it.
+            if (!done.isCompleted) engine.stop()
         }
     }
 
@@ -65,6 +78,17 @@ class AndroidVoice(private val context: Context) : Voice {
         started.setOnUtteranceProgressListener(Listener())
         engine = started
         return started
+    }
+
+    private fun installedVoices(engine: TextToSpeech?, language: String): List<android.speech.tts.Voice> =
+        engine?.voices.orEmpty().filter {
+            it.locale.language == Locale.forLanguageTag(language).language &&
+                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
+        }
+
+    private fun choose(engine: TextToSpeech, language: String, name: String): Boolean {
+        val voice = installedVoices(engine, language).firstOrNull { it.name == name } ?: return false
+        return engine.setVoice(voice) == TextToSpeech.SUCCESS
     }
 
     private fun choose(engine: TextToSpeech, language: String): Boolean {
@@ -88,7 +112,7 @@ class AndroidVoice(private val context: Context) : Voice {
     private fun shutDown() {
         engine?.shutdown()
         engine = null
-        language = null
+        current = null
     }
 
     private inner class Listener : UtteranceProgressListener() {
@@ -115,5 +139,6 @@ class AndroidVoice(private val context: Context) : Voice {
         const val TAG = "AndroidVoice"
         const val START_TIMEOUT_MILLIS = 10_000L
         const val SPEAK_TIMEOUT_MILLIS = 30_000L
+        const val CHOSEN_TIMEOUT_MILLIS = 12_000L
     }
 }

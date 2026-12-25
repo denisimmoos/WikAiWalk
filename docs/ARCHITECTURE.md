@@ -53,7 +53,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 - `AiStories` asks after the tap. The prompt holds the general rules, the profile's words, the language and the article, marked as material. Only the first 40,000 characters of a very long article are sent, to limit the cost.
 - The voice starts with the first complete sentence, while Claude still writes the rest.
-- Finished stories are saved with the article's revision, the profile's words, the language, the prompt version and the model. The same story is never paid for twice.
+- The user sets the longest length, 2:30 minutes at first. The prompt turns it into words, at 130 per minute, so the real length can differ a little.
+- Finished stories are saved with the article's revision, the profile's words, the language, the longest length, the prompt version and the model. The same story is never paid for twice.
 - The model is `claude-opus-5-6` with low effort, because a retelling needs little thought and the user is waiting. Anthropic keeps the requests to this model for 30 days.
 - Claude is called over plain HTTP. The official Java library is 58 MB, more than three times the whole app.
 - Estimated cost, not measured yet: at $4 per million tokens in and $20 out, an article of 5,000 tokens and an answer of 1,000 tokens cost about 4 US cents. The app shows the real numbers below a story while we test.
@@ -82,6 +83,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 | GPS weak or off | The accuracy is shown. A message after 60 s without a position. |
 | Phone call or other audio | Pause, and go on afterwards if the interruption was short |
 | Headphones removed | Pause |
+| The chosen voice fails, for example without internet | The phone's own voice reads the rest of the story |
 | No voice for the language | A message that says how to install it, with the text on screen |
 | Android ends the app | The story stops. The next start shows the list again. |
 | No image for a place | A clear placeholder with name, distance and direction |

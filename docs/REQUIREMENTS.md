@@ -31,11 +31,17 @@ Points 10 (image) and 20 belong to the first version. The look of point 16 belon
 - A story goes on with the screen off, and headphone buttons work.
 - Every story links its Wikipedia article. The AI uses only facts from the article and says so when it does not know.
 - When the AI fails, the app reads the plain article, or stays silent if the user prefers.
-- Settings for story length, speaking speed, monthly AI limit and mobile data.
+- Settings for speaking speed, monthly AI limit and mobile data.
 
 ## Changed after the first try, 23 December 2026
 
 Denis tried version 0.7.1. The list showed towns and a district instead of the sights, because visits favour famous names and the English Wikipedia knew few places nearby. Denis then decided points 3, 4 and 13. Before that, the app had an automatic tour that announced places by a score of visits, closeness and detail. It is still in the history, last in version 0.7.1. The [mockup](mockup/README.md) still shows it.
+
+## Changed after the first AI stories, 25 December 2026
+
+- A slider sets the longest AI story, from 30 seconds to 5 minutes. It starts at 2:30. A profile can have its own.
+- The user can listen to the voices on the phone and choose one for each language. A profile can have its own.
+- The map comes before the AI warnings and the follow-up questions.
 
 ## Still open
 

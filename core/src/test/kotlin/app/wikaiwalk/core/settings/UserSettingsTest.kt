@@ -35,6 +35,22 @@ class UserSettingsTest {
     }
 
     @Test
+    fun `length and voice follow the same rule, and a voice counts only for its language`() {
+        val keeper = keeper()
+        assertEquals(150, keeper.effective.value.storySeconds)
+        keeper.change { copy(global = global.copy(storySeconds = 300, voices = mapOf("en" to "Ann", "de" to "Uwe"))) }
+        assertEquals(300, keeper.effective.value.storySeconds)
+        keeper.change { save(chosen.copy(storySeconds = 30, voice = "Bob")) }
+        val own = keeper().effective.value
+        assertEquals(30 to mapOf("en" to "Bob", "de" to "Uwe"), own.storySeconds to own.voices)
+        assertTrue(keeper.user.value.chosen.hasOwnValues)
+        keeper.change { save(chosen.withoutOwnValues()) }
+        assertEquals(300 to "Ann" as String?, keeper.effective.value.let { it.storySeconds to it.voices["en"] })
+        assertFalse(keeper.user.value.chosen.hasOwnValues)
+        assertEquals(listOf("fr", "de"), keeper.user.value.languages("fr"))
+    }
+
+    @Test
     fun `choosing another profile changes what counts`() {
         val keeper = keeper()
         keeper.change { choose(3) }
@@ -93,7 +109,7 @@ class UserSettingsTest {
 
     @Test
     fun `reset keeps the profiles`() {
-        val user = UserSettings(global = GlobalSettings("es", 2f, "https://example.org")).choose(2)
+        val user = UserSettings(global = GlobalSettings("es", 2f, 60, mapOf("es" to "Eva"), "https://example.org")).choose(2)
         assertEquals(UserSettings().choose(2), user.withDefaultGlobals())
     }
 
