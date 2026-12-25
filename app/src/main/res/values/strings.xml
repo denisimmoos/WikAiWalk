@@ -27,6 +27,17 @@
         <item quantity="other">Updated %1$d seconds ago</item>
     </plurals>
 
+    <string name="map_show">Show the map</string>
+    <string name="map_list">Back to the list</string>
+    <string name="map_closer">Zoom in</string>
+    <string name="map_further">Zoom out</string>
+    <string name="map_position">Where I am</string>
+    <string name="map_licence">© OpenStreetMap contributors</string>
+    <string name="map_description">Map. Places on it: %1$d. The list shows the same places.</string>
+    <string name="map_missing">The map can\'t be loaded right now. The app tries again by itself. You can still tap the places.</string>
+    <string name="map_close">Close</string>
+    <string name="map_no_card">There is no introduction right now. You can still listen.</string>
+    <string name="map_image_source">Image: %1$s</string>
     <string name="nearby_title">Places around you</string>
     <string name="nearby_searching">Asking Wikipedia…</string>
     <string name="nearby_empty">Wikipedia has no articles about places within %1$d m. Walk on, and the app looks again.</string>

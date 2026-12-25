@@ -8,16 +8,21 @@ import android.location.LocationManager
 import android.os.SystemClock
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.voice.SilentVoice
 import app.wikaiwalk.voice.StoryService
 import org.junit.After
@@ -29,6 +34,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Opens the real app on the oldest and the newest supported Android version. */
 @RunWith(RobolectricTestRunner::class)
@@ -133,6 +139,70 @@ class MainActivityTest {
         screen.onNodeWithText("Pause").performScrollTo().performClick()
         waitFor("Paused: Giverny")
         app.storyTeller.stop()
+    }
+
+    /** The same place as in the position, so its symbol is in the middle of the map. */
+    private fun openMap() {
+        app.voice.millisPerPart = SilentVoice.LONG
+        app.http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":9,"title":"Old mill","fullurl":"https://x/9","coordinates":[{"lat":43.3172,"lon":-1.9821}]}]}}"""))
+        switchLocation(on = true)
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitFor("Looking for your position…")
+        simulatePosition()
+        waitFor("Old mill")
+        screen.onNodeWithText("Show the map").performScrollTo().performClick()
+    }
+
+    private val map get() = screen.onNodeWithContentDescription("Map. Places on it: 1. The list shows the same places.")
+
+    @Test
+    fun `a tap on a symbol shows a card, and only Listen starts the story`() {
+        openMap()
+        app.http.add(FakeHttpClient.saved("card-kursaal-en"))
+        app.http.add(FakeHttpClient.saved("licence-kursaal-en"))
+        map.performTouchInput { click(center) }
+        waitFor("Image: generalpoteito, CC BY-SA 2.5")
+        screen.onNode(hasText("The Kursaal Congress Centre", substring = true)).assertExists()
+        screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
+        assertEquals(emptyList(), app.voice.spoken)
+        // The middle of the map has moved, but the tiles are those around the position.
+        val tiles = app.files.requests.map { it.first }.filter { "openstreetmap" in it }
+        assertTrue(tiles.isNotEmpty() && tiles.all { Regex("https://tile.openstreetmap.org/16/3240[67]/2400[12].png").matches(it) }, "$tiles")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performScrollTo().performClick()
+        waitFor("Now playing: Old mill")
+        assertEquals(setOf("en:9"), app.heard.keys.value)
+        app.storyTeller.stop()
+        screen.onNodeWithText("Back to the list").performScrollTo().performClick()
+        screen.onNodeWithText("Show the map").assertExists()
+    }
+
+    @Test
+    fun `without the map and Wikipedia, a place can still be heard from its card`() {
+        app.files.answer = null
+        openMap()
+        waitFor("The map can't be loaded right now. The app tries again by itself. You can still tap the places.")
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performScrollTo().performClick()
+        waitFor("Now playing: Old mill")
+        app.storyTeller.stop()
+    }
+
+    @Test
+    fun `the map can be moved and finds back`() {
+        openMap()
+        map.performTouchInput { swipeLeft() }
+        map.performTouchInput { click(center) }
+        screen.onNodeWithText("Listen").assertDoesNotExist()
+        screen.onNodeWithContentDescription("Zoom in").performClick()
+        scenario!!.recreate()
+        screen.onNodeWithText("Where I am").performClick()
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("Listen")
     }
 
     @Test

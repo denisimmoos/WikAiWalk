@@ -1,0 +1,158 @@
+package app.wikaiwalk.map
+
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.wikaiwalk.WikAiWalkApplication
+import app.wikaiwalk.core.location.LocationStatus
+import app.wikaiwalk.core.location.Position
+import app.wikaiwalk.core.map.HeardPlaces
+import app.wikaiwalk.core.map.MapView
+import app.wikaiwalk.core.map.TileId
+import app.wikaiwalk.core.map.WebFiles
+import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.core.wiki.PlaceCard
+import app.wikaiwalk.core.wiki.WikiException
+import app.wikaiwalk.core.wiki.WikipediaClient
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The card of the place that was tapped. */
+data class CardState(
+    val place: Place,
+    /** Null while Wikipedia is asked, and also when [isFailed]. */
+    val card: PlaceCard? = null,
+    val isFailed: Boolean = false,
+    val image: ImageBitmap? = null,
+)
+
+class MapViewModel(
+    private val tiles: WebFiles,
+    private val images: WebFiles,
+    private val wikipedia: WikipediaClient,
+    private val settings: SettingsKeeper,
+    heardPlaces: HeardPlaces,
+) : ViewModel() {
+    val heard: StateFlow<Set<String>> = heardPlaces.keys
+
+    /** Null until there is a position. */
+    var view by mutableStateOf<MapView?>(null)
+        private set
+    var position by mutableStateOf<Position?>(null)
+        private set
+
+    /** The last known ones. They stay when the GPS is lost, like the [position]. */
+    var places by mutableStateOf(emptyList<Place>())
+        private set
+    var card by mutableStateOf<CardState?>(null)
+        private set
+
+    /** The last tile could not be loaded. */
+    var isMapMissing by mutableStateOf(false)
+        private set
+
+    private var isFollowing = true
+    private var loading: Job? = null
+    private val pictures = LruCache<TileId, ImageBitmap>(MAX_PICTURES)
+
+    fun onSurroundings(location: LocationStatus?, places: List<Place>) {
+        if (places.isNotEmpty()) this.places = places
+        val now = when (location) {
+            is LocationStatus.Found -> location.position
+            is LocationStatus.Lost -> location.last
+            else -> null
+        } ?: return
+        position = now
+        if (isFollowing) view = view?.centredOn(now.latitude, now.longitude) ?: MapView.of(now.latitude, now.longitude)
+    }
+
+    /** By the user's fingers, so the map no longer follows the position. */
+    fun move(how: MapView.() -> MapView) {
+        isFollowing = false
+        view = view?.how()
+    }
+
+    /** The buttons for the zoom don't change what is in the middle. */
+    fun zoom(how: MapView.() -> MapView) {
+        view = view?.how()
+    }
+
+    fun toPosition() {
+        isFollowing = true
+        position?.let { view = view?.centredOn(it.latitude, it.longitude) }
+    }
+
+    /** What is there at once, or null. */
+    fun picture(tile: TileId): ImageBitmap? = pictures[tile]
+
+    suspend fun load(tile: TileId): ImageBitmap? {
+        pictures[tile]?.let { return it }
+        val bytes = tiles.get(tile.address(settings.effective.value.mapAddress))
+        val picture = bytes?.let { decode(it) }
+        isMapMissing = picture == null
+        return picture?.also { pictures.put(tile, it) }
+    }
+
+    fun select(place: Place) {
+        loading?.cancel()
+        card = CardState(place)
+        loading = viewModelScope.launch {
+            val answer = try {
+                card(place.article)
+            } catch (_: WikiException) {
+                card = card?.copy(isFailed = true)
+                return@launch
+            }
+            card = card?.copy(card = answer)
+            val bytes = answer.imageUrl?.let { images.get(it) } ?: return@launch
+            card = card?.copy(image = decode(bytes))
+        }
+    }
+
+    private val cards = mutableMapOf<String, PlaceCard>()
+
+    private suspend fun card(article: Article): PlaceCard = cards[article.key]
+        ?: wikipedia.card(settings.effective.value, article.language, article.id).also { cards[article.key] = it }
+
+    fun closeCard() {
+        loading?.cancel()
+        card = null
+    }
+
+    private suspend fun decode(bytes: ByteArray): ImageBitmap? = withContext(Dispatchers.Default) {
+        try {
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
+
+    companion object {
+        /** A screen shows about 12. A tile takes 256 KB. */
+        private const val MAX_PICTURES = 80
+
+        val Factory = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as WikAiWalkApplication
+                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.heard)
+            }
+        }
+    }
+}

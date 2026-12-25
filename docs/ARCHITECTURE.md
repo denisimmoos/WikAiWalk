@@ -29,7 +29,7 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | Storage | Small JSON files behind `TextStore`, written so that a crash keeps the old file. Settings and profiles are in `settings.json`. If that file can't be read, the app keeps a copy as `settings-broken.json` and starts with the examples. | Survives restarts and crashes. The data is small and read as a whole, so a database (Room) would only add weight. Add it when something needs real queries. |
 | Internet | Android's own `HttpURLConnection` behind `HttpClient`, kotlinx.serialization for the answers | One request at a time needs no networking library. The serialization works in `core` without Android. |
 | Keys | Encrypted with a key from the Android Keystore, left out of backups | Keys never leave the phone except to their own AI service |
-| Map | MapLibre with OpenStreetMap tiles | Open source, and the map address stays configurable |
+| Map | Own small map that draws OpenStreetMap tiles | Moving, zooming and symbols are all it needs. MapLibre would add about 5 MB of native code per processor type, which the tests here can't run. The map address stays configurable. |
 | AI | One `StoryModel` interface, first implementation Claude | Decided by Denis. Gemini, ChatGPT and an own AI (address, key, model) follow behind the same interface. |
 
 ## Which places are shown
@@ -63,7 +63,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 **Wikipedia.** Requests that identify the app properly get 200 per minute, unidentified ones only 10 [4]. The `User-Agent` must name the app, its version and a contact. On error 429, wait as long as `Retry-After` says, or at least 5 seconds. Nearby search covers a radius of 10 to 10,000 m and returns up to 500 results [5].
 
-**Map tiles.** The standard OpenStreetMap server requires an own `User-Agent`, visible attribution and caching for at least 7 days when the server's caching headers can't be read. It forbids loading areas in advance and offline downloads, and can block an app without notice [6]. It is fine for our tests. Choose another tile provider before the app has many users.
+**Map tiles.** The standard OpenStreetMap server requires an own `User-Agent`, visible attribution and caching for at least 7 days when the server's caching headers can't be read. It forbids loading areas in advance and offline downloads, and can block an app without notice [6]. `WebFiles` keeps each tile as long as the server's headers allow, or 7 days, and then asks with its `ETag`. Only visible tiles are loaded. It is fine for our tests. Choose another tile provider before the app has many users.
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so show author and licence with each image.
 
@@ -84,6 +84,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 | Phone call or other audio | Pause, and go on afterwards if the interruption was short |
 | Headphones removed | Pause |
 | The chosen voice fails, for example without internet | The phone's own voice reads the rest of the story |
+| The map can't be loaded | Saved tiles, and a message. The symbols can still be tapped, and stories go on. The app tries again after 15 s. |
+| No introduction or image for a place | The card says so and still has "Listen" |
 | No voice for the language | A message that says how to install it, with the text on screen |
 | Android ends the app | The story stops. The next start shows the list again. |
 | No image for a place | A clear placeholder with name, distance and direction |
