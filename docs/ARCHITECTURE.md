@@ -59,6 +59,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - Claude is called over plain HTTP. The official Java library is 58 MB, more than three times the whole app.
 - A question goes to Claude with the article, the story and the last ten answers. The story waits meanwhile and then goes on. The phone's own dialog turns speech into text, so the app needs no permission for the microphone.
 - Estimated cost, not measured yet: at $4 per million tokens in and $20 out, an article of 5,000 tokens and an answer of 1,000 tokens cost about 4 US cents. The app shows the real numbers below a story while we test.
+- Every request goes through `GuardedStoryModel`. It asks for the user's monthly limit ($10 at first) and for "only on Wi-Fi" before anything is sent. `CostMeter` adds a guess first and replaces it with the tokens that Claude reports. When an answer is cut off, the guess stays. The prices stand in `ClaudeStoryModel`.
 - The user can replace the general instructions. The app then adds that only facts from the article count, whatever the user has written. Questions get the user's instructions too. The usual instructions are not saved with the settings, so a new version can improve them.
 
 ## How the voice works
@@ -88,6 +89,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 |---|---|
 | The phone lost the key for decrypting | The settings ask for the AI key again. The rest goes on. |
 | No AI key, wrong key, limit reached | One warning, then the plain article. While it plays, a line always says that it is the plain article, why, and what the service says. While the app is not on the screen, the warning is a notification. The user can choose silence instead of the plain article, and then the app always shows why. |
+| The user's monthly limit is reached, or the AI is only allowed on Wi-Fi | No request. The same warning as for a missing key, with a button to the settings |
 | The AI breaks off after the first words | The whole sentences are spoken, and a message says that the story ends early. It is not saved. |
 | AI too slow (over 20 s) or no internet | The plain article if it is saved, otherwise a message |
 | Wikipedia not reachable | The list shows saved places, and the app tries again with growing pauses |

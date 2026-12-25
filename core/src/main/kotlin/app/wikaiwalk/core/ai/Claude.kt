@@ -44,6 +44,9 @@ class ClaudeStoryModel(private val http: HttpClient) : StoryModel {
     override val service = AiService.Claude
     override val name = "claude-opus-5-6"
 
+    /** From Anthropic's price list, December 2026. */
+    override val price = Price(tokensIn = 4, tokensOut = 20)
+
     override fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece> = channelFlow {
         var tokensIn = 0
         var tokensOut = 0

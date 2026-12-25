@@ -100,7 +100,7 @@ class GoogleVoiceTest {
 
     @Test
     fun `stops before the free characters are used up, and starts again next month`() = runTest {
-        assertTrue(meter.take(CharacterMeter.LIMIT - 5))
+        assertTrue(meter.take(CharacterMeter.LIMIT.toInt() - 5))
         assertEquals(VoiceResult.Failed, google.speakToFile("Too long", file, kore))
         assertEquals(GoogleVoiceFailure(null), google.failure.value)
         assertEquals(emptyList(), http.requests)
@@ -110,10 +110,10 @@ class GoogleVoiceTest {
         time = Instant.parse("2027-01-01T09:00:00Z")
         http.add(good)
         assertEquals(VoiceResult.Done, google.speakToFile("Too long", file, kore))
-        assertEquals(8, meter.used.value)
+        assertEquals(8L, meter.used.value)
         time = Instant.parse("2026-12-25T12:00:00Z")
         assertTrue(meter.take(1))
-        assertEquals(9, meter.used.value)
+        assertEquals(9L, meter.used.value)
     }
 
     @Test
@@ -121,7 +121,7 @@ class GoogleVoiceTest {
         meter.take(100)
         val restarted = CharacterMeter(store, WallClock { time.toEpochMilli() })
         restarted.refresh()
-        assertEquals(100, restarted.used.value)
+        assertEquals(100L, restarted.used.value)
         store.texts[CharacterMeter.FILE] = "broken"
         assertFalse(meter.take(1))
         time = Instant.parse("2027-01-15T12:00:00Z")

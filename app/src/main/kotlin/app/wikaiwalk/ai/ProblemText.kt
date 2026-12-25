@@ -21,6 +21,8 @@ fun reason(problem: AiProblem): Int = when (problem) {
     AiProblem.TooSlow -> R.string.ai_too_slow
     AiProblem.NoAnswer -> R.string.ai_no_answer
     AiProblem.Unclear -> R.string.ai_unclear
+    AiProblem.LimitReached -> R.string.ai_limit_reached
+    AiProblem.OnlyWifi -> R.string.ai_only_wifi
 }
 
 class AiMessageTexts(@param:StringRes val title: Int, @param:StringRes val text: Int)

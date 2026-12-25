@@ -171,6 +171,19 @@ class SettingsScreensTest {
     }
 
     @Test
+    fun `the limit for the AI and the network can be chosen, and the costs are shown`() {
+        app.costs.take(1_234_567, Long.MAX_VALUE)
+        tap("Settings")
+        screen.onNodeWithText("This month: about $1.23").assertExists()
+        screen.onNodeWithText("Stop at $10 a month").assertIsSelected()
+        tap("Stop at $5 a month")
+        tap("Only on Wi-Fi")
+        assertEquals(5 to false, app.settings.effective.value.let { it.aiLimitDollars to it.usesMobileData })
+        tap("No limit")
+        assertEquals(null, SettingsKeeper(app.store) { "en" }.effective.value.aiLimitDollars)
+    }
+
+    @Test
     fun `profiles are deleted after a question, but not the last one`() {
         tap("Change profile")
         for (name in listOf("Surfer dude", "History fan")) {
