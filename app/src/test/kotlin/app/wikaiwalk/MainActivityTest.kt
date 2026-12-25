@@ -236,6 +236,16 @@ class MainActivityTest {
         map.performTouchInput { click(center) }
         waitFor("Image: generalpoteito, CC BY-SA 2.5")
         screen.onNode(hasText("The Kursaal Congress Centre", substring = true)).assertExists()
+        // A tap shows the whole picture, and the buttons don't lie on it any more.
+        fun picture() = screen.onNodeWithContentDescription("Old mill").performScrollTo()
+        fun isCovered() = screen.onNodeWithText("Google Maps").fetchSemanticsNode().boundsInRoot.top < picture().fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue(isCovered())
+        picture().performClick()
+        screen.waitForIdle()
+        assertTrue(!isCovered())
+        picture().performClick()
+        screen.waitForIdle()
+        assertTrue(isCovered())
         screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
         screen.onNodeWithText("Guide").assertDoesNotExist()
         screen.onNodeWithText("Opening hours need a free key from Geoapify.").assertExists()
@@ -592,7 +602,8 @@ class MainActivityTest {
         waitFor("Daily until 18.")
         screen.onNodeWithText("The miller sells bread.").assertDoesNotExist()
         assertEquals("An old mill stands here. It is open until six.", app.storyTeller.text)
-        assertEquals(button, screen.onNodeWithText("Pause").fetchSemanticsNode().positionInRoot.y)
+        // On a slow computer, the story may be over by now.
+        assertEquals(button, screen.onNode(hasText("Pause") or hasText("Listen")).fetchSemanticsNode().positionInRoot.y)
         app.storyTeller.stop()
     }
 

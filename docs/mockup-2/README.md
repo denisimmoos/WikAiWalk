@@ -18,3 +18,4 @@ The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
 - A line with pause and stop while a story goes on and another place is open
 - Repeat, stop and speed below the story
 - The panel stands next to the map when the phone is turned
+- Bigger pictures than in the mockup, as Denis wished. A tap shows the whole picture, inside the lower half

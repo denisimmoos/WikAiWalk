@@ -24,7 +24,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,7 +71,10 @@ import app.wikaiwalk.ui.softShadow
 import app.wikaiwalk.wiki.whereabouts
 import kotlin.math.min
 
-/** The picture of the chosen place, with the way back to the list and the ways out to other apps. */
+/**
+ * The picture of the chosen place, with the way back to the list and the ways out to other apps. It fills its
+ * frame, so its edges are cut off. A tap shows all of it, and the frame never becomes higher than the panel.
+ */
 @Composable
 private fun PlaceHeader(
     image: ImageBitmap?,
@@ -77,31 +85,48 @@ private fun PlaceHeader(
     onOpenMaps: () -> Unit,
     link: WebLink?,
     onOpenLink: (String) -> Unit,
-) = Box(
-    Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp)
-        .clip(MaterialTheme.shapes.large).background(Brand.Bubble)
-        .heightIn(min = if (isLow || isWithoutImage) 104.dp else 160.dp),
-) {
-    if (image != null) Image(image, name, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-    if (isWithoutImage) {
-        Text(
-            stringResource(R.string.map_no_image),
-            Modifier.padding(start = 66.dp, top = 22.dp, end = 12.dp, bottom = 60.dp),
-            color = Brand.SecondText,
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
-    RoundButton(R.drawable.ic_back, stringResource(R.string.back), onBack, Modifier.padding(8.dp), iconColor = Brand.Navy, isRaised = true)
-    FlowRow(
-        Modifier.align(Alignment.BottomEnd).padding(start = 8.dp, end = 8.dp, bottom = 6.dp, top = 56.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-    ) {
-        // Google knows hours, photos and reviews. It works at once, also when nobody knows what is there.
-        FloatingPill(R.drawable.ic_google_maps, stringResource(R.string.link_google_maps), onOpenMaps)
-        link?.let {
-            FloatingPill(R.drawable.ic_website, stringResource(if (it.isWebsite) R.string.link_website else R.string.link_search), { onOpenLink(it.url) })
+) = Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp)) {
+    var isWhole by rememberSaveable(name, isLow) { mutableStateOf(false) }
+    val links: @Composable (Modifier) -> Unit = { modifier ->
+        FlowRow(modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            // Google knows hours, photos and reviews. It works at once, also when nobody knows what is there.
+            FloatingPill(R.drawable.ic_google_maps, stringResource(R.string.link_google_maps), onOpenMaps)
+            link?.let {
+                FloatingPill(R.drawable.ic_website, stringResource(if (it.isWebsite) R.string.link_website else R.string.link_search), { onOpenLink(it.url) })
+            }
         }
     }
+    Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Brand.Bubble)) {
+        if (image != null) {
+            val size = if (isWhole) {
+                val screen = LocalWindowInfo.current.containerDpSize
+                val highest = screen.height * if (screen.width > screen.height) 0.75f else 0.4f
+                Modifier.align(Alignment.Center).fillMaxWidth().heightIn(max = highest)
+            } else {
+                Modifier.matchParentSize()
+            }
+            Image(
+                image,
+                name,
+                size.clickable(onClickLabel = stringResource(if (isWhole) R.string.map_image_less else R.string.map_image_whole)) { isWhole = !isWhole },
+                contentScale = if (isWhole) ContentScale.Fit else ContentScale.Crop,
+            )
+        }
+        if (isWithoutImage) {
+            Text(
+                stringResource(R.string.map_no_image),
+                Modifier.padding(start = 66.dp, top = 22.dp, end = 12.dp, bottom = 60.dp),
+                color = Brand.SecondText,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        RoundButton(R.drawable.ic_back, stringResource(R.string.back), onBack, Modifier.padding(8.dp), iconColor = Brand.Navy, isRaised = true)
+        if (!isWhole || image == null) {
+            Box(Modifier.fillMaxWidth().heightIn(min = if (isLow || isWithoutImage) 104.dp else 210.dp).padding(top = 56.dp), Alignment.BottomEnd) { links(Modifier) }
+        }
+    }
+    // Here they hide nothing of the picture.
+    if (isWhole && image != null) links(Modifier.align(Alignment.End).padding(top = 8.dp))
 }
 
 /** Everything below the picture. */

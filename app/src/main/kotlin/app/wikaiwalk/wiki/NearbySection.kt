@@ -121,10 +121,10 @@ private fun PlaceItem(place: Place, onSelect: (Place) -> Unit, thumbnail: suspen
     ) {
         val picture = image
         if (picture != null) {
-            Image(picture, contentDescription = null, Modifier.size(76.dp, 56.dp).clip(IMAGE_SHAPE), contentScale = ContentScale.Crop)
+            Image(picture, contentDescription = null, Modifier.size(108.dp, 80.dp).clip(IMAGE_SHAPE), contentScale = ContentScale.Crop)
         } else {
-            Canvas(Modifier.size(76.dp, 56.dp).background(Brand.Bubble, IMAGE_SHAPE)) {
-                drawPin(Offset(size.width / 2, size.height * 0.85f), 30.dp, Brand.Blue, symbol = article.symbol)
+            Canvas(Modifier.size(108.dp, 80.dp).background(Brand.Bubble, IMAGE_SHAPE)) {
+                drawPin(Offset(size.width / 2, size.height * 0.8f), 36.dp, Brand.Blue, symbol = article.symbol)
             }
         }
         Column(Modifier.weight(1f)) {

@@ -42,6 +42,8 @@
     <string name="nearby_empty_look">Wikipedia has no articles about places within %1$d m of the middle of the map.</string>
     <string name="nearby_distance_far">%1$d km</string>
     <string name="nearby_distance">%1$d m</string>
+    <string name="map_image_whole">Show the whole picture</string>
+    <string name="map_image_less">Make the picture smaller</string>
     <string name="map_no_image">No image of this place</string>
     <string name="nearby_whereabouts">%1$s, %2$s</string>
     <string name="direction_north">north</string>

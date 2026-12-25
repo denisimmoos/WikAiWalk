@@ -31,6 +31,7 @@
 
 27. **Design.** Light and modern, as in the [second mockup](mockup-2/README.md), with all its elements and icons. Three small round buttons lie at the upper right of the map: red for the global settings, blue for the profiles, green for the current profile. The lower half has only the image and the text of a place, with bigger buttons "Listen" and "Ask" at the right, which reach up into the map. The name of the current profile stands small and slightly transparent at the lower edge of the map.
 28. **Own position in numbers.** Coordinates, accuracy and age are in the global settings. The main screen has only the red pin, and a message when something is wrong with the position.
+29. **Whole picture.** The picture of a place fills its frame. A tap shows all of it, still inside the lower half.
 
 ## Proposed by Claude, not confirmed point by point
 
