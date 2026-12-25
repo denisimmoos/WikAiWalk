@@ -12,6 +12,8 @@ data class Settings(
     /** The names of the voices the user has chosen, by language. For the others, the phone chooses. */
     val voices: Map<String, String> = emptyMap(),
     val mapAddress: String = DEFAULT_MAP_ADDRESS,
+    /** What happens when the AI can't tell a story: the plain article, or silence. */
+    val readsPlainArticle: Boolean = true,
 ) {
     companion object {
         /** `{language}` is replaced by the language code. */
@@ -37,6 +39,7 @@ data class GlobalSettings(
     val voices: Map<String, String> = emptyMap(),
     val wikiAddress: String = Settings.DEFAULT_WIKI_ADDRESS,
     val mapAddress: String = Settings.DEFAULT_MAP_ADDRESS,
+    val readsPlainArticle: Boolean = true,
 )
 
 /** A guide in the user's own words. A value that is null comes from the global settings. */
@@ -79,6 +82,7 @@ data class UserSettings(
         return Settings(
             wikiAddress = global.wikiAddress,
             mapAddress = global.mapAddress,
+            readsPlainArticle = global.readsPlainArticle,
             language = language,
             speakingSpeed = chosen.speakingSpeed ?: global.speakingSpeed,
             storySeconds = chosen.storySeconds ?: global.storySeconds,

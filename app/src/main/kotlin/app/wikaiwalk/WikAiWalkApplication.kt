@@ -2,6 +2,7 @@ package app.wikaiwalk
 
 import android.app.Application
 import android.os.SystemClock
+import app.wikaiwalk.ai.AiNotice
 import app.wikaiwalk.ai.AndroidKeySource
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
@@ -38,6 +39,7 @@ import app.wikaiwalk.wiki.AndroidHttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
@@ -74,6 +76,7 @@ open class WikAiWalkApplication : Application() {
     /** Android may empty the cache folder when the phone is full. */
     val tiles: WebFiles by lazy { WebFiles(files, File(cacheDir, "map"), wallClock, maxBytes = 100_000_000) }
     val images: WebFiles by lazy { WebFiles(files, File(cacheDir, "images"), wallClock, maxBytes = 50_000_000) }
+    val notice: AiNotice by lazy { AiNotice(this) }
     val heard: HeardPlaces by lazy { HeardPlaces(store) }
 
     val wikipedia by lazy { WikipediaClient(http) }
@@ -96,7 +99,13 @@ open class WikAiWalkApplication : Application() {
             clock,
             scope,
             background,
+            readsPlainArticle = { settings.effective.value.readsPlainArticle },
         ).also { teller ->
+            scope.launch {
+                teller.ai.distinctUntilChangedBy { it.problem to it.isNews }.collect { ai ->
+                    ai.problem?.takeIf { ai.isNews }?.let { notice.onProblem(it, ai, settings.effective.value.readsPlainArticle) }
+                }
+            }
             scope.launch { teller.state.collect { if (it is StoryState.Speaking) heard.add(it.article) } }
         }
     }

@@ -25,7 +25,14 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
-enum class StoryProblem { NoText, NoVoice, VoiceFailed }
+enum class StoryProblem {
+    NoText,
+    NoVoice,
+    VoiceFailed,
+
+    /** The AI can't help, and the user doesn't want the plain article. [AiState] has the cause. */
+    NoAi,
+}
 
 sealed interface StoryState {
     data object Idle : StoryState
@@ -77,6 +84,7 @@ class StoryTeller(
     private val clock: Clock,
     private val scope: CoroutineScope,
     private val background: CoroutineContext = EmptyCoroutineContext,
+    private val readsPlainArticle: () -> Boolean = { true },
 ) {
     private val mutableState = MutableStateFlow<StoryState>(StoryState.Idle)
     val state: StateFlow<StoryState> = mutableState
@@ -137,7 +145,13 @@ class StoryTeller(
                 }
             }
         } catch (e: AiException) {
-            if (text.value.isEmpty()) return readPlain(article, e, tapped)
+            if (text.value.isEmpty()) {
+                if (readsPlainArticle()) return readPlain(article, e, tapped)
+                // Silence always says why, or it would look like a broken app.
+                mutableAi.value = AiState(problem = e.problem, detail = e.detail, isNews = true)
+                mutableState.value = StoryState.Failed(article, StoryProblem.NoAi, emptyList())
+                return
+            }
             // Too late for the plain article. The good sentences are still spoken.
             speak(stream.end(isCut = true))
             mutableAi.update { it.copy(problem = e.problem, detail = e.detail, isNews = true) }

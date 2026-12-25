@@ -61,6 +61,13 @@ class StorySectionTest {
     }
 
     @Test
+    fun `silence says why`() {
+        show(StoryState.Failed(article, StoryProblem.NoAi, emptyList()), ai = AiState(problem = AiProblem.TooSlow, isNews = true))
+        screen.onNodeWithText("The AI can't tell this story").assertIsDisplayed()
+        screen.onNodeWithText("Claude took too long to answer. The app stays silent", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun `a missing key leads to the settings`() {
         show(StoryState.Speaking(article), ai = AiState(problem = AiProblem.NoKey, isNews = true))
         screen.onNodeWithText("You hear the plain article").assertIsDisplayed()

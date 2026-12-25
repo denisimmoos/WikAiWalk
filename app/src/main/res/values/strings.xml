@@ -68,6 +68,12 @@
     <string name="story_numbers">For testing: first words after %1$.1f s, tokens in: %2$d, tokens out: %3$d.</string>
     <string name="ai_plain_title">You hear the plain article</string>
     <string name="ai_plain_text">The app reads the Wikipedia article instead. It is the same for every profile.</string>
+    <string name="ai_silent_title">The AI can\'t tell this story</string>
+    <string name="ai_silent_text">The app stays silent, as you chose in the settings. Tap the place to try again.</string>
+    <string name="ai_channel">Problems with the AI</string>
+    <string name="setting_no_ai">When the AI can\'t tell a story</string>
+    <string name="setting_no_ai_plain">Read the plain article</string>
+    <string name="setting_no_ai_silent">Stay silent and show why</string>
     <string name="ai_cut_title">This story ends early</string>
     <string name="ai_cut_text">Tap the place to try again.</string>
     <string name="story_tell_for">Tell it for \"%1$s\"</string>

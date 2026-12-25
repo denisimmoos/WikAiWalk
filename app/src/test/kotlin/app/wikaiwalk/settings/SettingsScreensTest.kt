@@ -132,6 +132,8 @@ class SettingsScreensTest {
     fun `global settings change at once and can be reset`() {
         tap("Settings")
         tap("Slower")
+        tap("Stay silent and show why")
+        assertEquals(false, app.settings.effective.value.readsPlainArticle)
         tap("Choose language")
         tap("French")
         assertEquals("fr" to 0.875f, app.settings.effective.value.let { it.language to it.speakingSpeed })

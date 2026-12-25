@@ -12,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.KeysViewModel
+import app.wikaiwalk.ai.aiMessage
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.settings.Profile
@@ -39,7 +40,9 @@ fun StorySection(
     onOpenKey: () -> Unit,
     onInstallVoice: () -> Unit,
 ) {
-    ai.problem?.takeIf { ai.isNews }?.let { AiMessage(it, ai, onOpenKey) }
+    ai.problem?.takeIf { ai.isNews }?.let {
+        AiMessage(it, ai, readsPlainArticle = (state as? StoryState.Failed)?.problem != StoryProblem.NoAi, onOpenKey)
+    }
     when (state) {
         StoryState.Idle, is StoryState.Finished -> Unit
         is StoryState.Failed -> Failure(state, onInstallVoice)
@@ -87,13 +90,13 @@ private fun retoldText(ai: AiState): String {
 }
 
 @Composable
-private fun AiMessage(problem: AiProblem, ai: AiState, onOpenKey: () -> Unit) {
+private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean, onOpenKey: () -> Unit) {
     val reason = problemText(problem, ai.detail, KeysViewModel.SERVICE.title)
-    val isCut = ai.isRetold
+    val texts = aiMessage(ai.isRetold, readsPlainArticle)
     val isAboutKey = problem in setOf(AiProblem.NoKey, AiProblem.KeyLost, AiProblem.Refused, AiProblem.NotAllowed)
     Message(
-        stringResource(if (isCut) R.string.ai_cut_title else R.string.ai_plain_title),
-        reason + " " + stringResource(if (isCut) R.string.ai_cut_text else R.string.ai_plain_text),
+        stringResource(texts.title),
+        reason + " " + stringResource(texts.text),
         if (isAboutKey) MessageAction(stringResource(R.string.ai_open_key), onOpenKey) else null,
     )
 }
@@ -110,6 +113,7 @@ private fun Failure(state: StoryState.Failed, onInstallVoice: () -> Unit) {
             stringResource(R.string.story_no_voice, Locale.forLanguageTag(state.language).displayLanguage),
             MessageAction(stringResource(R.string.story_install_voice), onInstallVoice),
         )
+        StoryProblem.NoAi -> Unit // The message about the AI says it all.
         StoryProblem.VoiceFailed -> Message(
             stringResource(R.string.story_voice_failed_title),
             stringResource(R.string.story_voice_failed),

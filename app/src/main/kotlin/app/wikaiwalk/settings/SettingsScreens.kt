@@ -169,6 +169,11 @@ fun SettingsScreen(
     }
     LengthSetting(global.storySeconds, onChange = { onChange(global.copy(storySeconds = it)) })
     for (language in languages) voice(language)
+    Column {
+        Text(stringResource(R.string.setting_no_ai), style = MaterialTheme.typography.titleMedium)
+        Choice(stringResource(R.string.setting_no_ai_plain), global.readsPlainArticle) { onChange(global.copy(readsPlainArticle = true)) }
+        Choice(stringResource(R.string.setting_no_ai_silent), !global.readsPlainArticle) { onChange(global.copy(readsPlainArticle = false)) }
+    }
     key()
     OutlinedButton({ isAsking = true }) { Text(stringResource(R.string.settings_reset)) }
     Button(onDone) { Text(stringResource(R.string.done)) }

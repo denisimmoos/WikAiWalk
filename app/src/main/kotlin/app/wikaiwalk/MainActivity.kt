@@ -2,10 +2,12 @@ package app.wikaiwalk
 
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
@@ -15,6 +17,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.Button
@@ -60,6 +63,10 @@ class MainActivity : ComponentActivity() {
         model.onPermissionAnswered()
         checkLocationPermission()
     }
+
+    /** Without it, there are no warnings while the screen is off. The app shows them later. */
+    private val warningQuestion = registerForActivityResult(RequestPermission()) {}
+    private var hasAskedForWarnings = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -189,8 +196,23 @@ class MainActivity : ComponentActivity() {
     private fun installVoice() = open(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
 
     private fun tell(article: Article) {
+        // Android shows this question at most twice. The story doesn't wait for the answer.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && checkSelfPermission(POST_NOTIFICATIONS) != PERMISSION_GRANTED && !hasAskedForWarnings) {
+            hasAskedForWarnings = true
+            warningQuestion.launch(POST_NOTIFICATIONS)
+        }
         model.teller.tell(article)
         StoryService.start(this)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (application as WikAiWalkApplication).notice.isAppVisible = true
+    }
+
+    override fun onStop() {
+        (application as WikAiWalkApplication).notice.isAppVisible = false
+        super.onStop()
     }
 
     override fun onResume() {
