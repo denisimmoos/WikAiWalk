@@ -243,4 +243,26 @@ class StoryTellerTest {
         assertEquals("Mit Kindern", teller.ai.value.profile?.name)
         assertTrue("surfing" in model.prompts[0].rules && "Kinder" in model.prompts[1].rules)
     }
+
+    @Test
+    fun `the user can prefer silence, which always says why`() = runTest {
+        addKey()
+        val teller = StoryTeller(
+            ArticleTexts(WikipediaClient(http), store) { Settings() },
+            AiStories(model, keys, store, settings),
+            narrator,
+            { currentTime },
+            backgroundScope,
+            readsPlainArticle = { false },
+        )
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        repeat(2) {
+            model.fail(AiProblem.Unpaid)
+            teller.tell(kursaal)
+            runCurrent()
+            assertEquals(StoryState.Failed(kursaal, StoryProblem.NoAi, emptyList()), teller.state.value)
+            assertEquals(AiProblem.Unpaid to true, teller.ai.value.let { it.problem to it.isNews })
+        }
+        assertEquals(emptyList(), narrator.played)
+    }
 }

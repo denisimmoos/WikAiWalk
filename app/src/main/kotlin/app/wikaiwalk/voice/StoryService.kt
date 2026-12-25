@@ -24,10 +24,14 @@ import androidx.media3.session.SessionResult
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.WikAiWalkApplication
+import app.wikaiwalk.core.voice.AnswerPhase
+import app.wikaiwalk.core.voice.Questions
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
@@ -37,6 +41,7 @@ import kotlinx.coroutines.launch
 @OptIn(UnstableApi::class)
 class StoryService : LifecycleService() {
     private lateinit var teller: StoryTeller
+    private lateinit var questions: Questions
     private lateinit var player: StoryPlayer
     private lateinit var session: MediaSession
     private lateinit var wakeLock: PowerManager.WakeLock
@@ -46,6 +51,7 @@ class StoryService : LifecycleService() {
         super.onCreate()
         val app = application as WikAiWalkApplication
         teller = app.storyTeller
+        questions = app.questions
         player = StoryPlayer(
             app.narrator.player,
             onPlay = teller::resume,
@@ -86,15 +92,19 @@ class StoryService : LifecycleService() {
         }
         if (!following) {
             following = true
-            lifecycleScope.launch { teller.state.collect(::follow) }
+            lifecycleScope.launch {
+                combine(teller.state, questions.state) { story, talk -> story to talk.phase }
+                    .distinctUntilChanged()
+                    .collect { (story, phase) -> follow(story, phase) }
+            }
         }
         return START_NOT_STICKY
     }
 
-    private fun follow(story: StoryState) {
+    private fun follow(story: StoryState, phase: AnswerPhase) {
         // The player keeps the phone awake while it plays. The AI and the voice may still work on
         // the rest then, so this lock stays until its time is over or the story ends.
-        if (story is StoryState.Preparing) wakeLock.acquire(PREPARING_MILLIS)
+        if (story is StoryState.Preparing || phase == AnswerPhase.Thinking) wakeLock.acquire(PREPARING_MILLIS)
         if (isStoryActive()) {
             show()
         } else {
@@ -103,7 +113,7 @@ class StoryService : LifecycleService() {
         }
     }
 
-    private fun isStoryActive(): Boolean = when (teller.state.value) {
+    private fun isStoryActive(): Boolean = questions.state.value.phase != AnswerPhase.None || when (teller.state.value) {
         StoryState.Idle, is StoryState.Finished, is StoryState.Failed -> false
         else -> true
     }
@@ -115,7 +125,10 @@ class StoryService : LifecycleService() {
 
     override fun onDestroy() {
         // Without this service nothing may go on in the background.
-        if (isStoryActive()) teller.stop()
+        if (isStoryActive()) {
+            questions.stop()
+            teller.stop()
+        }
         releaseWakeLock()
         session.release()
         super.onDestroy()

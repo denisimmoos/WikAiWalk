@@ -114,8 +114,17 @@ class PlayerNarrator(
             MediaItem.Builder().setMediaId("$index").setUri(file.toUri()).setMediaMetadata(metadata).build(),
         )
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
-        // The voice was slower than the player, which has stopped after the last part.
-        if (player.playbackState == Player.STATE_ENDED) player.seekTo(index, 0)
+        goOnAfterGap()
+    }
+
+    /**
+     * When the voice is slower than the player, the player stops after the last part it has. It can also
+     * stop just while a new part is added, so this is checked at both moments.
+     */
+    private fun goOnAfterGap(): Boolean {
+        if (player.playbackState != Player.STATE_ENDED || !player.hasNextMediaItem()) return false
+        player.seekToNextMediaItem()
+        return true
     }
 
     override fun pause() = player.pause()
@@ -152,6 +161,7 @@ class PlayerNarrator(
 
     private fun update() {
         val story = story ?: return
+        if (goOnAfterGap()) return // The player reports again by itself.
         playingPart.value = player.currentMediaItemIndex
         val isInterrupted = player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
         mutableState.value = when {

@@ -13,6 +13,10 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
         answers.addLast(answer)
     }
 
+    fun addFirst(answer: HttpAnswer?) {
+        answers.addFirst(answer)
+    }
+
     override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer {
         requests += url
         this.headers += headers

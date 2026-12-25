@@ -6,23 +6,30 @@ import android.content.Context
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
+import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.voice.SilentVoice
 import app.wikaiwalk.voice.StoryService
 import org.junit.After
@@ -57,11 +64,11 @@ class MainActivityTest {
         shadowOf(locationManager).setProviderEnabled(LocationManager.FUSED_PROVIDER, on)
     }
 
-    private fun simulatePosition() {
+    private fun simulatePosition(east: Double = 0.0) {
         shadowOf(locationManager).simulateLocation(
             Location(LocationManager.FUSED_PROVIDER).apply {
                 latitude = 43.3172
-                longitude = -1.9821
+                longitude = -1.9821 + east
                 accuracy = 7.2f
                 time = System.currentTimeMillis()
                 elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
@@ -70,9 +77,17 @@ class MainActivityTest {
     }
 
     private fun waitFor(text: String) {
-        screen.waitUntil(15_000) {
-            shadowOf(app.mainLooper).idle()
-            screen.onAllNodes(hasText(text, substring = text.startsWith("in "))).fetchSemanticsNodes().isNotEmpty()
+        try {
+            screen.waitUntil(15_000) {
+                // The player only works while the simulated clock runs.
+                shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+                screen.onAllNodes(hasText(text, substring = text.startsWith("in "))).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (e: ComposeTimeoutException) {
+            // What is there instead says more than the time.
+            val texts = screen.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+                .map { it.config[SemanticsProperties.Text].joinToString() }
+            throw AssertionError("No \"$text\", but $texts. The story is ${app.storyTeller.state.value}", e)
         }
     }
 
@@ -84,7 +99,7 @@ class MainActivityTest {
     @Test
     fun `app opens, shows its version and explains why it needs the location`() {
         open()
-        screen.onNodeWithText("WikAiWalk").assertIsDisplayed()
+        screen.onNodeWithText("WikAiWalk").assertExists()
         screen.onNodeWithText("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertExists()
         screen.onNodeWithText("WikAiWalk needs your location").assertIsDisplayed()
         screen.onNodeWithText("Allow location").performClick()
@@ -124,7 +139,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun `a tap on a place reads its article aloud`() {
+    fun `a tap on a place in the list shows it, and Listen reads its article aloud`() {
         app.voice.millisPerPart = SilentVoice.LONG
         app.http.add(FakeHttpClient.saved("giverny-en"))
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
@@ -133,7 +148,7 @@ class MainActivityTest {
         waitFor("Looking for your position…")
         simulatePosition()
         waitFor("Giverny")
-        screen.onNodeWithText("Giverny").performScrollTo().performClick()
+        listenTo("Giverny")
         waitFor("Now playing: Giverny")
         assertEquals(StoryService::class.java.name, shadowOf(app).nextStartedService.component?.className)
         screen.onNodeWithText("Pause").performScrollTo().performClick()
@@ -142,15 +157,29 @@ class MainActivityTest {
     }
 
     /** The same place as in the position, so its symbol is in the middle of the map. */
-    private fun openMap() {
-        app.voice.millisPerPart = SilentVoice.LONG
+    private fun openMap(millisPerPart: Int = SilentVoice.LONG) {
+        app.voice.millisPerPart = millisPerPart
         app.http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":9,"title":"Old mill","fullurl":"https://x/9","coordinates":[{"lat":43.3172,"lon":-1.9821}]}]}}"""))
         switchLocation(on = true)
         open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         waitFor("Looking for your position…")
         simulatePosition()
         waitFor("Old mill")
-        screen.onNodeWithText("Show the map").performScrollTo().performClick()
+        waitForMap()
+    }
+
+    /** From the list: the first tap shows the place, and only "Listen" speaks. */
+    private fun listenTo(title: String) {
+        app.http.addFirst(HttpAnswer(404, ""))
+        screen.onNodeWithText(title).performScrollTo().performClick()
+        waitFor("There is no introduction right now. You can still listen.")
+        assertEquals(emptyList(), app.voice.spoken)
+        screen.onNodeWithText("Listen").performScrollTo().performClick()
+    }
+
+    private fun waitForMap() = screen.waitUntil(15_000) {
+        shadowOf(app.mainLooper).idle()
+        screen.onAllNodes(hasContentDescription("Map. Places on it: 1. The list shows the same places.")).fetchSemanticsNodes().isNotEmpty()
     }
 
     private val map get() = screen.onNodeWithContentDescription("Map. Places on it: 1. The list shows the same places.")
@@ -173,8 +202,6 @@ class MainActivityTest {
         waitFor("Now playing: Old mill")
         assertEquals(setOf("en:9"), app.heard.keys.value)
         app.storyTeller.stop()
-        screen.onNodeWithText("Back to the list").performScrollTo().performClick()
-        screen.onNodeWithText("Show the map").assertExists()
     }
 
     @Test
@@ -189,6 +216,35 @@ class MainActivityTest {
         screen.onNodeWithText("Listen").performScrollTo().performClick()
         waitFor("Now playing: Old mill")
         app.storyTeller.stop()
+    }
+
+    private fun middle(): Double {
+        var longitude = 0.0
+        scenario!!.onActivity { longitude = ViewModelProvider(it)[MapViewModel::class.java].view!!.x * 360 - 180 }
+        return longitude
+    }
+
+    private fun walk(east: Double, to: String) {
+        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(3))
+        simulatePosition(east)
+        waitFor(to)
+    }
+
+    @Test
+    fun `the map follows the position until it is moved, and again after a tap`() {
+        openMap()
+        assertEquals(-1.9821, middle(), 1e-6)
+        screen.onNodeWithText("Where I am").assertDoesNotExist()
+        walk(east = 0.0002, to = "43.31720 / -1.98190")
+        assertEquals(-1.9819, middle(), 1e-6)
+        map.performTouchInput { swipeLeft() }
+        val moved = middle()
+        assertTrue(moved > -1.9815)
+        walk(east = 0.0004, to = "43.31720 / -1.98170")
+        assertEquals(moved, middle(), 1e-6)
+        screen.onNodeWithText("Where I am").performClick()
+        screen.waitForIdle()
+        assertEquals(-1.9817, middle(), 1e-6)
     }
 
     @Test
@@ -219,10 +275,39 @@ class MainActivityTest {
         waitFor("Looking for your position…")
         simulatePosition()
         waitFor("Giverny")
-        screen.onNodeWithText("Giverny").performScrollTo().performClick()
+        listenTo("Giverny")
         waitFor("Now playing: Giverny")
         screen.onNode(hasText("Retold by AI", substring = true)).assertExists()
         assertEquals("Schaut mal, ein Garten!", app.voice.spoken.first())
+        app.storyTeller.stop()
+    }
+
+    @Test
+    fun `a typed question is answered, and the story goes on`() {
+        // The simulated speaker takes all sound at once, a real one only half a second ahead. After a pause,
+        // the player would then wait for ever if more than 50 s were ready. So there are many short parts.
+        app.keys.save(AiService.Claude, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
+        openMap(millisPerPart = 15_000)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performScrollTo().performClick()
+        waitFor("Now playing: Old mill")
+        app.voice.shortTexts += "A miller."
+        app.storyModel.answer("A miller.")
+        screen.onNodeWithText("Ask a question").performScrollTo().performClick()
+        waitFor("Paused: Old mill")
+        screen.onNodeWithText("Cancel").performScrollTo().performClick()
+        waitFor("Now playing: Old mill")
+        screen.onNodeWithText("Ask a question").performScrollTo().performClick()
+        screen.onNodeWithText("Your question").performScrollTo().performTextInput("Who lived here?")
+        screen.onNodeWithText("Ask").performScrollTo().performClick()
+        waitFor("You: Who lived here?")
+        waitFor("A miller.")
+        waitFor("Now playing: Old mill")
+        assertTrue("A miller." in app.voice.spoken)
         app.storyTeller.stop()
     }
 

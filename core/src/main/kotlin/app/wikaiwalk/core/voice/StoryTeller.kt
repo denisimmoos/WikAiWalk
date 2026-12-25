@@ -25,7 +25,14 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
-enum class StoryProblem { NoText, NoVoice, VoiceFailed }
+enum class StoryProblem {
+    NoText,
+    NoVoice,
+    VoiceFailed,
+
+    /** The AI can't help, and the user doesn't want the plain article. [AiState] has the cause. */
+    NoAi,
+}
 
 sealed interface StoryState {
     data object Idle : StoryState
@@ -77,6 +84,7 @@ class StoryTeller(
     private val clock: Clock,
     private val scope: CoroutineScope,
     private val background: CoroutineContext = EmptyCoroutineContext,
+    private val readsPlainArticle: () -> Boolean = { true },
 ) {
     private val mutableState = MutableStateFlow<StoryState>(StoryState.Idle)
     val state: StateFlow<StoryState> = mutableState
@@ -87,6 +95,10 @@ class StoryTeller(
     /** A cause that stays the same is told once, and again after a story that worked. */
     private val told = mutableSetOf<AiProblem>()
     private var work: Job? = null
+
+    /** What the current story says, as far as it is known. */
+    var text: String = ""
+        private set
 
     fun tell(article: Article) {
         // Straight to the new story, without a moment of Idle in which the service would end.
@@ -113,6 +125,7 @@ class StoryTeller(
             if (new.isEmpty()) return
             val isFirst = text.value.isEmpty()
             text.value += new
+            this@StoryTeller.text = text.value.joinToString(" ")
             new.forEach(parts::trySend)
             if (!isFirst) return
             mutableAi.update { it.copy(isRetold = true) }
@@ -137,7 +150,13 @@ class StoryTeller(
                 }
             }
         } catch (e: AiException) {
-            if (text.value.isEmpty()) return readPlain(article, e, tapped)
+            if (text.value.isEmpty()) {
+                if (readsPlainArticle()) return readPlain(article, e, tapped)
+                // Silence always says why, or it would look like a broken app.
+                mutableAi.value = AiState(problem = e.problem, detail = e.detail, isNews = true)
+                mutableState.value = StoryState.Failed(article, StoryProblem.NoAi, emptyList())
+                return
+            }
             // Too late for the plain article. The good sentences are still spoken.
             speak(stream.end(isCut = true))
             mutableAi.update { it.copy(problem = e.problem, detail = e.detail, isNews = true) }
@@ -149,6 +168,7 @@ class StoryTeller(
     private suspend fun readPlain(article: Article, failure: AiException, tapped: Long) {
         mutableAi.value = AiState(problem = failure.problem, detail = failure.detail, isNews = told.add(failure.problem))
         val paragraphs = plain(article)
+        text = "" // The questions get the whole article anyway.
         val parts = Channel<String>(Channel.UNLIMITED)
         SpeakableText.parts(paragraphs).forEach(parts::trySend)
         parts.close()
@@ -157,7 +177,7 @@ class StoryTeller(
     }
 
     /** An empty article is the same to the user as one that can't be reached. */
-    private suspend fun plain(article: Article): List<String> =
+    internal suspend fun plain(article: Article): List<String> =
         withContext(background) { SpeakableText.article(texts.of(article)) }
             .ifEmpty { throw WikiException(WikiProblem.BadAnswer) }
 
@@ -197,6 +217,7 @@ class StoryTeller(
         work?.cancel()
         work = null
         mutableAi.value = AiState()
+        text = ""
         narrator.stop()
     }
 }

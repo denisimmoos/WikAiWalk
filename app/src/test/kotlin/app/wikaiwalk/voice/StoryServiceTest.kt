@@ -1,5 +1,6 @@
 package app.wikaiwalk.voice
 
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Looper
@@ -129,5 +130,24 @@ class StoryServiceTest {
         isDestroyed = true
         assertEquals(StoryState.Idle, app.storyTeller.state.value)
         assertTrue(!app.narrator.player.playWhenReady || app.narrator.player.mediaItemCount == 0)
+    }
+
+    private fun warnings() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
+        .filter { it.channelId == "warnings" }.map { shadowOf(it) }
+
+    @Test
+    fun `with the screen off, a problem of the AI is a notification, and the plain article plays`() {
+        app.voice.millisPerPart = SilentVoice.LONG
+        tell()
+        waitUntil { app.storyTeller.state.value is StoryState.Speaking }
+        val warning = warnings().single()
+        assertEquals("You hear the plain article", warning.contentTitle.toString())
+        assertTrue(warning.contentText.startsWith("Add a Claude key"))
+        app.notice.isAppVisible = true
+        assertEquals(0, warnings().size)
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        app.storyTeller.tell(article.copy(id = 2))
+        waitUntil { app.storyTeller.state.value is StoryState.Speaking }
+        assertEquals(0, warnings().size)
     }
 }

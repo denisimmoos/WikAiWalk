@@ -2,6 +2,7 @@ package app.wikaiwalk
 
 import android.app.Application
 import android.os.SystemClock
+import app.wikaiwalk.ai.AiNotice
 import app.wikaiwalk.ai.AndroidKeySource
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
@@ -19,6 +20,7 @@ import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.voice.Questions
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.voice.Voice
@@ -38,6 +40,7 @@ import app.wikaiwalk.wiki.AndroidHttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
@@ -74,6 +77,7 @@ open class WikAiWalkApplication : Application() {
     /** Android may empty the cache folder when the phone is full. */
     val tiles: WebFiles by lazy { WebFiles(files, File(cacheDir, "map"), wallClock, maxBytes = 100_000_000) }
     val images: WebFiles by lazy { WebFiles(files, File(cacheDir, "images"), wallClock, maxBytes = 50_000_000) }
+    val notice: AiNotice by lazy { AiNotice(this) }
     val heard: HeardPlaces by lazy { HeardPlaces(store) }
 
     val wikipedia by lazy { WikipediaClient(http) }
@@ -88,15 +92,29 @@ open class WikAiWalkApplication : Application() {
 
     val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample/sample.wav")) }
 
+    private val stories by lazy { AiStories(storyModel, keys, store, settings) }
+
+    val questions: Questions by lazy {
+        val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope) { settings.effective.value.voices[it] }
+        scope.launch { settings.effective.collect { answers.setSpeed(it.speakingSpeed) } }
+        Questions(storyTeller, stories, answers, scope, background)
+    }
+
     val storyTeller: StoryTeller by lazy {
         StoryTeller(
             ArticleTexts(wikipedia, store) { settings.effective.value },
-            AiStories(storyModel, keys, store, settings),
+            stories,
             narrator,
             clock,
             scope,
             background,
+            readsPlainArticle = { settings.effective.value.readsPlainArticle },
         ).also { teller ->
+            scope.launch {
+                teller.ai.distinctUntilChangedBy { it.problem to it.isNews }.collect { ai ->
+                    ai.problem?.takeIf { ai.isNews }?.let { notice.onProblem(it, ai, settings.effective.value.readsPlainArticle) }
+                }
+            }
             scope.launch { teller.state.collect { if (it is StoryState.Speaking) heard.add(it.article) } }
         }
     }

@@ -25,6 +25,9 @@ sealed interface StoryPiece {
     data class End(val usage: Usage) : StoryPiece
 }
 
+/** One question of the user and its answer. */
+data class Exchange(val question: String, val answer: String)
+
 /** Lets the AI retell articles for the chosen profile, and keeps the stories so that none is paid for twice. */
 class AiStories(
     private val model: StoryModel,
@@ -63,6 +66,38 @@ class AiStories(
                 is AiPiece.Done -> {
                     if (text.isBlank()) throw AiException(AiProblem.NoAnswer)
                     save(Saved(question, text.toString(), piece.usage.tokensIn, piece.usage.tokensOut))
+                    emit(StoryPiece.End(piece.usage))
+                }
+            }
+        }
+    }
+
+    /**
+     * An answer about the place, from the article and the talk [before]. It is not saved, because nobody
+     * asks the same twice. With [goesOn], the story continues after it.
+     */
+    fun answer(
+        article: Article,
+        story: String,
+        before: List<Exchange>,
+        question: String,
+        goesOn: Boolean,
+        paragraphs: suspend () -> List<String>,
+    ): Flow<StoryPiece> = flow {
+        val profile = settings.user.value.chosen
+        val language = settings.effective.value.language
+        val key = key(profile.id)
+        val prompt = StoryPrompt.question(article, paragraphs(), profile, language, story, before.takeLast(MAX_BEFORE), question, goesOn)
+        emit(StoryPiece.Start(language, isSaved = false, profile))
+        var isEmpty = true
+        write(prompt, key).collect { piece ->
+            when (piece) {
+                is AiPiece.Text -> {
+                    if (piece.text.isNotBlank()) isEmpty = false
+                    emit(StoryPiece.Text(piece.text))
+                }
+                is AiPiece.Done -> {
+                    if (isEmpty) throw AiException(AiProblem.NoAnswer)
                     emit(StoryPiece.End(piece.usage))
                 }
             }
@@ -129,6 +164,7 @@ class AiStories(
     companion object {
         const val FILE = "stories.json"
         const val MAX_SAVED = 100
+        private const val MAX_BEFORE = 10
         val LONGEST_WAIT = 20.seconds
         private val WORTH_ANOTHER_TRY = setOf(AiProblem.NoConnection, AiProblem.ServiceDown)
     }
