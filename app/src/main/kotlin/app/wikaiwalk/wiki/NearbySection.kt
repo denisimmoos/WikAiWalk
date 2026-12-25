@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.location.Direction
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.ai.problemText
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.sights.SightsState
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.NearbyState
 import app.wikaiwalk.core.wiki.WikiProblem
@@ -38,7 +41,13 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
-fun NearbySection(state: NearbyState, places: List<Place>, onSelect: (Place) -> Unit, thumbnail: suspend (Article) -> ImageBitmap?) {
+fun NearbySection(
+    state: NearbyState,
+    sights: SightsState,
+    places: List<Place>,
+    onSelect: (Place) -> Unit,
+    thumbnail: suspend (Article) -> ImageBitmap?,
+) {
     Column {
         Text(stringResource(R.string.nearby_title), style = MaterialTheme.typography.titleMedium)
         state.problem?.let {
@@ -53,13 +62,16 @@ fun NearbySection(state: NearbyState, places: List<Place>, onSelect: (Place) -> 
                 ),
             )
         }
+        sights.problem?.let {
+            Text(stringResource(R.string.sights_problem) + " " + problemText(it, sights.detail, AiService.Geoapify))
+        }
         if (state.searching) Text(stringResource(R.string.nearby_searching))
         when {
-            state.articles == null -> Unit
-            places.isEmpty() -> Text(stringResource(R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
+            places.isEmpty() -> if (state.articles != null) Text(stringResource(R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
             else -> {
                 for (place in places) key(place.article.key) { PlaceItem(place, onSelect, thumbnail) }
                 Text(stringResource(R.string.nearby_source), style = MaterialTheme.typography.bodySmall)
+                if (places.any { it.sight != null }) Text(stringResource(R.string.sights_source), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -87,7 +99,9 @@ private fun PlaceItem(place: Place, onSelect: (Place) -> Unit, thumbnail: suspen
         },
         supportingContent = {
             Text(
-                if (article.language == locale.language) {
+                if (article.facts != null) {
+                    listOfNotNull(distance, place.sight?.kind).joinToString(" · ")
+                } else if (article.language == locale.language) {
                     distance
                 } else {
                     val language = Locale.forLanguageTag(article.language).displayLanguage

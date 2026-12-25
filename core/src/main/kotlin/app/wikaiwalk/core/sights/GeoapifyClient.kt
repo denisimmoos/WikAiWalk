@@ -1,0 +1,164 @@
+package app.wikaiwalk.core.sights
+
+import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.AiException
+import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.ai.KeyTester
+import app.wikaiwalk.core.storage.Meter
+import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.wiki.HttpAnswer
+import app.wikaiwalk.core.wiki.HttpClient
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import java.io.IOException
+import java.net.URLEncoder
+import java.time.ZoneOffset
+import java.util.Locale
+
+/** The credits of a day. Geoapify doesn't say when its day begins, so this one is by world time. */
+class CreditMeter(store: TextStore, clock: WallClock) :
+    Meter(store, clock, FILE, ZoneOffset.UTC, whenBroken = 0, isDaily = true) {
+    companion object {
+        const val FILE = "geoapify-credits.json"
+
+        /** What is free. More would cost nothing at once, but Geoapify could block the key. */
+        const val LIMIT = 3000L
+    }
+}
+
+/** Asks Geoapify for the sights of OpenStreetMap, with the user's own key. */
+class GeoapifyClient(private val http: HttpClient, private val meter: CreditMeter, private val clock: WallClock) : KeyTester {
+    /** The nearest ones. Every number of [MOST] places costs one credit for each 20. */
+    @Throws(AiException::class)
+    suspend fun nearby(latitude: Double, longitude: Double, key: ApiKey): List<Sight> = ask(latitude, longitude, MOST, key)
+
+    /** At the Eiffel Tower, never at the position of the user. */
+    override suspend fun test(key: ApiKey): AiException? = try {
+        ask(48.8584, 2.2945, 1, key)
+        null
+    } catch (e: AiException) {
+        e
+    }
+
+    private suspend fun ask(latitude: Double, longitude: Double, most: Int, key: ApiKey): List<Sight> {
+        if (!meter.take((most + PLACES_PER_CREDIT - 1L) / PLACES_PER_CREDIT, CreditMeter.LIMIT)) throw AiException(AiProblem.LimitReached)
+        // Four decimals are about 10 m. More is nobody's business.
+        val here = String.format(Locale.ROOT, "%.4f,%.4f", longitude, latitude)
+        val parameters = mapOf(
+            "categories" to CATEGORIES,
+            "conditions" to "named",
+            "filter" to "circle:$here,$RADIUS_METERS",
+            "bias" to "proximity:$here",
+            "limit" to "$most",
+            "apiKey" to key.secret,
+        )
+        val url = "$ADDRESS?" + parameters.entries.joinToString("&") { (name, value) -> "$name=${URLEncoder.encode(value, "UTF-8")}" }
+        val answer = try {
+            withTimeoutOrNull(LONGEST_WAIT_MILLIS) { http.get(url) } ?: throw AiException(AiProblem.TooSlow)
+        } catch (_: IOException) {
+            throw AiException(AiProblem.NoConnection) // Without the cause, which could contain the address with the key.
+        }
+        if (answer.status != 200) throw problem(answer, key)
+        return try {
+            json.decodeFromString<Answer>(answer.body).features.mapNotNull { it.properties.toSight(clock.epochMillis()) }
+        } catch (_: IllegalArgumentException) {
+            throw AiException(AiProblem.Unclear)
+        }
+    }
+
+    private fun problem(answer: HttpAnswer, key: ApiKey): AiException {
+        val problem = when (answer.status) {
+            401 -> AiProblem.Refused
+            403 -> AiProblem.NotAllowed
+            429 -> AiProblem.TooManyRequests
+            in 500..599 -> AiProblem.ServiceDown
+            else -> AiProblem.Unclear
+        }
+        val message = try {
+            json.decodeFromString<Failure>(answer.body).message
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        return AiException(problem, message?.replace(key.secret, key.toString())?.take(LONGEST_DETAIL))
+    }
+
+    @Serializable
+    private data class Failure(val message: String? = null)
+
+    @Serializable
+    private data class Answer(val features: List<Feature>)
+
+    @Serializable
+    private data class Feature(val properties: Properties)
+
+    @Serializable
+    private data class Properties(
+        val name: String? = null,
+        val lat: Double,
+        val lon: Double,
+        val categories: List<String> = emptyList(),
+        @SerialName("opening_hours") val openingHours: String? = null,
+        val website: String? = null,
+        val datasource: Source? = null,
+        @SerialName("wiki_and_media") val wiki: Wiki? = null,
+    ) {
+        fun toSight(now: Long): Sight? {
+            val raw = datasource?.raw.orEmpty()
+            fun tag(name: String) = (raw[name] as? JsonPrimitive)?.content?.trim()?.ifEmpty { null }
+            // Small brass plates with the name of a person. In many towns there are hundreds of them.
+            if (tag("memorial") == "stolperstein") return null
+            val name = name?.trim()?.ifEmpty { null } ?: return null
+            val number = tag("osm_id")?.toLongOrNull() ?: return null
+            val (type, digit) = TYPES[tag("osm_type")?.take(1)?.lowercase()] ?: return null
+            val kind = categories.filter { it.startsWith("tourism.sights.") || it.startsWith("tourism.attraction.") || it.startsWith("entertainment.") }
+                .maxByOrNull { it.count { letter -> letter == '.' } }
+                ?.substringAfterLast('.')?.replace('_', ' ')
+            return Sight(
+                id = number * 10 + digit,
+                name = name,
+                latitude = lat,
+                longitude = lon,
+                kind = kind,
+                openingHours = openingHours ?: tag("opening_hours"),
+                website = website ?: tag("website"),
+                wikidataId = tag("wikidata") ?: wiki?.wikidata,
+                wikipedia = tag("wikipedia") ?: wiki?.wikipedia,
+                facts = listOfNotNull(
+                    if (kind == null) "$name." else "$name. This is what it is: $kind.",
+                    tag("start_date")?.let { "It dates from $it." },
+                    (tag("artist_name") ?: tag("architect"))?.let { "It was made by $it." },
+                    tag("description")?.let { "Somebody wrote about it: $it" },
+                    tag("inscription")?.let { "The inscription says: $it" },
+                ),
+                url = "https://www.openstreetmap.org/$type/$number",
+                seenAtMillis = now,
+            )
+        }
+    }
+
+    @Serializable
+    private data class Source(val raw: Map<String, JsonElement> = emptyMap())
+
+    @Serializable
+    private data class Wiki(val wikidata: String? = null, val wikipedia: String? = null)
+
+    companion object {
+        const val ADDRESS = "https://api.geoapify.com/v2/places"
+        const val RADIUS_METERS = 1000
+        const val MOST = 100
+        private const val PLACES_PER_CREDIT = 20
+        private const val CATEGORIES = "tourism.attraction,tourism.sights,heritage,entertainment.museum," +
+            "entertainment.culture,entertainment.zoo,entertainment.aquarium,entertainment.planetarium"
+        private const val LONGEST_WAIT_MILLIS = 20_000L
+        private const val LONGEST_DETAIL = 300
+
+        /** OpenStreetMap counts points, lines and groups separately. */
+        private val TYPES = mapOf("n" to ("node" to 1), "w" to ("way" to 2), "r" to ("relation" to 3))
+        private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+    }
+}

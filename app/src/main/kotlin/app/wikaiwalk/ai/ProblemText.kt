@@ -45,6 +45,7 @@ fun problemText(problem: AiProblem, detail: String?, service: AiService): String
         isGoogle && problem == AiProblem.Unpaid -> R.string.google_unpaid
         isGoogle && problem == AiProblem.NoAnswer -> R.string.google_no_answer
         isGoogle && problem == AiProblem.NoKey -> R.string.google_no_key
+        service == AiService.Geoapify && problem == AiProblem.LimitReached -> R.string.geoapify_used_up
         service == AiService.Own && problem == AiProblem.Unpaid -> R.string.own_unpaid
         else -> reason(problem)
     }

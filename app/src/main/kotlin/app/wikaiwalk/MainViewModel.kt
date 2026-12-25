@@ -18,6 +18,7 @@ import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.Narrator
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
+import app.wikaiwalk.core.sights.SightsState
 import app.wikaiwalk.core.wiki.NearbyState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,7 @@ data class MainUiState(
     val location: LocationStatus? = null,
     val nearby: NearbyState = NearbyState(),
     val places: List<Place> = emptyList(),
+    val sights: SightsState = SightsState(),
 )
 
 class MainViewModel(
@@ -50,14 +52,14 @@ class MainViewModel(
     val state: StateFlow<MainUiState> = permission
         .flatMapLatest { permission ->
             if (permission == LocationPermission.Precise) {
-                surroundings.now.map { (location, nearby) ->
+                surroundings.now.map { (location, nearby, sights) ->
                     val here = (location as? LocationStatus.Found)?.position
                     val places = if (here == null) {
                         emptyList()
                     } else {
-                        nearestFirst(nearby.articles.orEmpty(), here.latitude, here.longitude)
+                        nearestFirst(nearby.articles.orEmpty(), here.latitude, here.longitude, sights.sights)
                     }
-                    MainUiState(permission, location, nearby, places)
+                    MainUiState(permission, location, nearby, places, sights)
                 }
             } else {
                 flowOf(MainUiState(permission))

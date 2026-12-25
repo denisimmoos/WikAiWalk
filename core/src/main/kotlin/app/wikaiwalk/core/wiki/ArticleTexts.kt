@@ -16,6 +16,7 @@ class ArticleTexts(
 
     @Throws(WikiException::class)
     suspend fun of(article: Article): String {
+        article.facts?.let { return it.joinToString("\n") }
         val address = settings().wikiAddress
         val saved = load().firstOrNull { it.address == address && it.language == article.language && it.id == article.id }
         if (saved != null && saved.revision == article.revision) return saved.text

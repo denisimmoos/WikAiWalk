@@ -100,6 +100,17 @@ class WikipediaClient(private val http: HttpClient) {
      */
     @Throws(WikiException::class)
     fun card(settings: Settings, article: Article): Flow<PlaceCard> = flow {
+        article.facts?.let { facts ->
+            val text = PlaceCard(facts.joinToString(" "))
+            emit(text)
+            val card = try {
+                article.wikidataId?.let { wikidataImage(it) }?.let { withImage(text, settings, article.language, it) }
+            } catch (_: WikiException) {
+                null
+            }
+            card?.let { emit(it) }
+            return@flow
+        }
         val page = request(
             settings,
             article.language,

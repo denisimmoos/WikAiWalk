@@ -25,6 +25,9 @@ import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.settings.AddressCheck
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.sights.CreditMeter
+import app.wikaiwalk.core.sights.GeoapifyClient
+import app.wikaiwalk.core.sights.NearbySights
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.voice.AllVoices
 import app.wikaiwalk.core.voice.CharacterMeter
@@ -100,7 +103,7 @@ open class WikAiWalkApplication : Application() {
             AiService.ChatGpt -> ChatStoryModel.chatGpt(http)
             AiService.Gemini -> ChatStoryModel.gemini(http)
             AiService.Own -> settings.effective.value.let { ChatStoryModel.own(http, it.ownAiAddress, it.ownAiModel) }
-            AiService.Claude, AiService.GoogleVoice -> storyModel
+            AiService.Claude, AiService.GoogleVoice, AiService.Geoapify -> storyModel
         }
         return GuardedStoryModel(model, costs, network) { settings.effective.value }
     }
@@ -123,6 +126,12 @@ open class WikAiWalkApplication : Application() {
 
     private val nearbyArticles by lazy {
         NearbyArticles(wikipedia, store, clock, wallClock, country) { settings.effective.value }
+    }
+
+    val credits: CreditMeter by lazy { CreditMeter(store, wallClock) }
+    val geoapify: GeoapifyClient by lazy { GeoapifyClient(http, credits, wallClock) }
+    private val nearbySights by lazy {
+        NearbySights(geoapify, store, clock, wallClock) { withContext(background) { keys.key(AiService.Geoapify.name, null) } }
     }
 
     val narrator: PlayerNarrator by lazy {
@@ -160,7 +169,7 @@ open class WikAiWalkApplication : Application() {
         }
     }
 
-    val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, scope, background) }
+    val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, nearbySights, scope, background) }
 
     companion object {
         /** Wikipedia wants every app to name itself and a contact. */

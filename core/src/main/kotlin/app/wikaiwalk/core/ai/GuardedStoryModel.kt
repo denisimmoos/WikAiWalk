@@ -2,7 +2,7 @@ package app.wikaiwalk.core.ai
 
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.settings.Settings
-import app.wikaiwalk.core.storage.MonthlyMeter
+import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -14,7 +14,7 @@ fun interface NetworkSource {
 }
 
 /** What the AI has cost this month, in millionths of a dollar. */
-class CostMeter(store: TextStore, clock: WallClock) : MonthlyMeter(store, clock, FILE, ZoneOffset.UTC, whenBroken = 0) {
+class CostMeter(store: TextStore, clock: WallClock) : Meter(store, clock, FILE, ZoneOffset.UTC, whenBroken = 0) {
     companion object {
         const val FILE = "ai-costs.json"
         const val DOLLAR = 1_000_000L

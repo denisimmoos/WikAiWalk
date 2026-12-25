@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.places
 
 import app.wikaiwalk.core.settings.Settings
+import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.WikipediaClient
@@ -68,5 +69,36 @@ class PlacesTest {
         assertEquals("en", places.single { it.title == "Hallstatt" }.language)
         assertEquals("de", places.single { it.title == "Katholische Pfarrkirche Hallstatt" }.language)
         assertEquals("Hallstatt", places.last().title)
+    }
+
+    private fun sight(id: Long, name: String, latitude: Double, hours: String? = null, wikidata: String? = null, wikipedia: String? = null) =
+        Sight(id, name, latitude, 0.0, "church", hours, null, wikidata, wikipedia, listOf("$name."), "https://osm/$id", 0)
+
+    @Test
+    fun `a sight that has an article is added to it, and the others appear once`() {
+        val articles = listOf(
+            article(1, 0.001).copy(title = "St. Martin (Rheintal)"),
+            article(2, 0.002).copy(title = "Museum of Art", wikidataId = "Q2"),
+            article(3, 0.003).copy(title = "Old Bridge"),
+        )
+        val sights = listOf(
+            sight(10, "St Martin", 0.0011),
+            sight(11, "St. Martin", 0.0012, hours = "24/7"),
+            sight(12, "Kunstmuseum", 0.0025, hours = "Mo-Fr 09:00-17:00", wikidata = "Q2"),
+            sight(13, "Alte Brücke", 0.0031, wikipedia = "en:Old Bridge"),
+            sight(14, "Museum of Art", 0.0021, wikidata = "Q9"), // another one with the same name
+            sight(15, "Old Bridge", 0.009), // too far away to be the same
+            sight(16, "Small statue", 0.004),
+            sight(17, "Small Statue", 0.0041, hours = "Mo off"),
+        )
+        val places = nearestFirst(articles, 0.0, 0.0, sights)
+        assertEquals(listOf(1L, 2, -14, 3, -17, -15), places.map { it.article.id })
+        assertEquals(listOf("24/7", "Mo-Fr 09:00-17:00", null, null, "Mo off", null), places.map { it.sight?.openingHours })
+        assertEquals(listOf("Small Statue."), places[4].article.facts)
+    }
+
+    @Test
+    fun `without articles there are still sights`() {
+        assertEquals(listOf(-1L), nearestFirst(emptyList(), 0.0, 0.0, listOf(sight(1, "Statue", 0.001))).map { it.article.id })
     }
 }

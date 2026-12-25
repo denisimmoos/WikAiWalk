@@ -76,7 +76,20 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - A real key was never used in the tests. Google's answer to a wrong key was checked. That Chirp 3 HD accepts a plain API key is not in Google's documentation of the voice.
 - [Guide for the key](GOOGLE_VOICE.md)
 
+## How opening hours and small sights work
+
+- `GeoapifyClient` asks [Geoapify](https://apidocs.geoapify.com/docs/places/) for the 100 nearest sights of OpenStreetMap within 1000 m, with the user's own free key. Without a key, the app shows Wikipedia only and says nothing about it.
+- Geoapify was chosen by Denis on 25 December 2026. The free public Overpass server without a key answered none of about ten requests that day.
+- `NearbySights` searches again after 300 m and keeps answers for a week. It runs next to the search in Wikipedia and never holds it up. `CreditMeter` stops at 3,000 credits a day.
+- A sight and an article are the same place when their Wikidata numbers match. Without numbers, the Wikipedia link counts, or the same name within 200 m.
+- A sight without an article becomes a place of its own. Its text is a few facts in English, and the AI is told that there is nothing more. Its link leads to OpenStreetMap.
+- Small memorial plates of the kind "Stolperstein" are left out, because some towns have hundreds of them.
+- The format of the answers comes from the documentation. A real key was never used.
+- [Guide for the key](GEOAPIFY.md)
+
 ## Limits of the outside services
+
+**Geoapify.** [3,000 credits a day are free](https://www.geoapify.com/pricing/), without a payment card and also for apps. A search costs 5 credits by our count: one for each 20 places. The name of Geoapify and OpenStreetMap must be shown.
 
 **Google voice.** 5,000 bytes for each text and [200 requests a minute](https://docs.cloud.google.com/text-to-speech/quotas). [Free up to 1 million characters a month, then $30 per million](https://cloud.google.com/text-to-speech/pricing), charged automatically. Google's [spend caps](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps) don't cover this service yet.
 
@@ -86,7 +99,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** The position goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it.
+**Privacy.** The position goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the position to within about 10 m, if the user has added its key.
 
 ## When something fails
 
@@ -99,6 +112,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 | The AI breaks off after the first words | The whole sentences are spoken, and a message says that the story ends early. It is not saved. |
 | AI too slow (over 20 s) or no internet | The plain article if it is saved, otherwise a message |
 | Wikipedia not reachable | The list shows saved places, and the app tries again with growing pauses |
+| Geoapify can't be reached, refuses the key, or its free credits are used up | Saved sights, and a line above the list with the reason. The places from Wikipedia stay, and the app tries again with growing pauses |
 | Error 429 | Wait as asked. No request in between. |
 | Wikipedia gives an answer the app can't read | The list shows saved places, and the app tries again with growing pauses |
 | GPS weak or off | The accuracy is shown. A message after 60 s without a position. |
