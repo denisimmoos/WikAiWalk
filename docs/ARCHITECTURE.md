@@ -70,6 +70,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - `AllVoices` joins the voices of the phone and those of Google. With a key, a Google voice is the usual one. The user can choose any voice for each language.
 - `GoogleVoice` sends each part of a story to Google Chirp 3 HD and gets an Opus file back. It uses the user's own key, over plain HTTP like Claude.
 - `CharacterMeter` counts every text before it is sent, also samples and tests. At 950,000 characters in a month, by the time in California, Google is no longer asked. When the number can't be read or saved, Google isn't asked either.
+- The user can choose woman or man for the Google voices, for all profiles or for one. A chosen voice that doesn't fit is dropped, and the first one that fits becomes the usual voice.
+- Speed and pitch are changed by the player on the phone, not by Google. So they work for every voice and at once, and cost nothing. Google [names no pitch for these voices](https://docs.cloud.google.com/text-to-speech/docs/chirp3-hd) except in the SSML tag `prosody`, and [counts such tags as characters](https://cloud.google.com/text-to-speech/pricing).
 - When a Google voice fails, `PlayerNarrator` lets the phone's voice read the rest of that story. For one minute, Google isn't asked again.
 - A real key was never used in the tests. Google's answer to a wrong key was checked. That Chirp 3 HD accepts a plain API key is not in Google's documentation of the voice.
 - [Guide for the key](GOOGLE_VOICE.md)

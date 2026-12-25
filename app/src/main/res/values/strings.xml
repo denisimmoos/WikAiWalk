@@ -201,6 +201,15 @@
     <string name="voice_none">The phone names no voices for this language.</string>
     <string name="voice_preparing">Getting the sample ready…</string>
     <string name="voice_failed">This voice doesn\'t work right now. If it needs internet, please check your connection.</string>
+    <string name="gender_title">Google voice: woman or man</string>
+    <string name="gender_any">Any</string>
+    <string name="gender_woman">Woman</string>
+    <string name="gender_man">Man</string>
+    <string name="pitch_normal">Pitch of the voice: normal</string>
+    <string name="pitch_higher">Pitch of the voice: higher by %1$d</string>
+    <string name="pitch_lower">Pitch of the voice: lower by %1$d</string>
+    <string name="pitch_text">For all voices. Your phone changes the pitch, so it costs no characters.</string>
+    <string name="pitch_listen">Hear this pitch</string>
     <string name="voice_more">Get more voices</string>
     <string name="setting_global">Global: %1$s</string>
     <string name="setting_use_global">Use the global value</string>

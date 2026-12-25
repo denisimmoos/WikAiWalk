@@ -19,14 +19,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
+import app.wikaiwalk.core.voice.VoiceGender
 import app.wikaiwalk.core.voice.VoiceOption
+import app.wikaiwalk.core.voice.VoiceSound
+import app.wikaiwalk.core.voice.of
+import app.wikaiwalk.core.voice.usual
 import app.wikaiwalk.settings.Choice
 import app.wikaiwalk.settings.languageName
 import java.util.Locale
 
 /**
- * The voice for one language, with a sample of each. [own] is null when another value counts: in a profile
- * the global one, [global], and elsewhere the choice of the phone.
+ * The voice for one language, with a sample of each. [own] is null when another value counts. That is the
+ * global one, [global], when [isInherited], and else the usual voice of the [gender] or the choice of the phone.
  */
 @Composable
 fun VoiceSetting(
@@ -34,7 +38,9 @@ fun VoiceSetting(
     language: String,
     own: String?,
     global: String?,
-    isProfile: Boolean,
+    isInherited: Boolean,
+    gender: VoiceGender?,
+    sound: VoiceSound,
     onChange: (String?) -> Unit,
     onMore: () -> Unit,
 ) {
@@ -47,11 +53,11 @@ fun VoiceSetting(
     fun name(voice: String?): String {
         val all = options.orEmpty()
         // Without it, for example after it was removed from the phone, the phone chooses.
-        val option = all.firstOrNull { it.name == (voice ?: state.usual[language]) } ?: return stringResource(R.string.voice_automatic)
+        val option = all.firstOrNull { it.name == (voice ?: all.usual(gender)) } ?: return stringResource(R.string.voice_automatic)
         return voiceName(all, option)
     }
 
-    val elsewhere = if (isProfile) stringResource(R.string.setting_global, name(global)) else name(null)
+    val elsewhere = if (isInherited) stringResource(R.string.setting_global, name(global)) else name(null)
     val languageName = languageName(language)
     Column {
         Text(stringResource(R.string.voice_current, languageName, if (own == null) elsewhere else name(own)))
@@ -67,18 +73,16 @@ fun VoiceSetting(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Choice(name, own == voice, Modifier.weight(1f)) { onChange(voice) }
                 val description = stringResource(R.string.voice_listen_to, name)
-                TextButton({ model.listen(language, heard) }, Modifier.semantics { contentDescription = description }) {
+                TextButton({ model.listen(language, voice, heard ?: options?.usual(gender), sound) }, Modifier.semantics { contentDescription = description }) {
                     Text(stringResource(R.string.voice_listen))
                 }
             }
-            val sample = state.sample?.takeIf { it.language == language && it.voice == heard } ?: return
-            if (sample.state == SampleState.Preparing) Text(stringResource(R.string.voice_preparing))
-            if (sample.state == SampleState.Failed) Text(stringResource(R.string.voice_failed))
+            SampleText(state.sample?.takeIf { it.language == language && it.line == voice })
         }
         // Google's usual voice is also in the list under its name.
-        val isNamed = !isProfile && state.usual[language] != null
-        line(if (isNamed) stringResource(R.string.voice_usual, elsewhere) else elsewhere, null, if (isProfile) global else null)
-        options?.forEach { line(voiceName(options, it), it.name, it.name) }
+        val isNamed = !isInherited && options?.usual(gender) != null
+        line(if (isNamed) stringResource(R.string.voice_usual, elsewhere) else elsewhere, null, if (isInherited) global else null)
+        options?.of(gender)?.forEach { line(voiceName(options, it), it.name, it.name) }
         if (options == null) Text(stringResource(R.string.voice_loading))
         if (options?.isEmpty() == true) Text(stringResource(R.string.voice_none))
         OutlinedButton(onMore) { Text(stringResource(R.string.voice_more)) }
@@ -89,7 +93,7 @@ fun VoiceSetting(
 @Composable
 private fun voiceName(all: List<VoiceOption>, option: VoiceOption): String {
     option.speaker?.let {
-        return stringResource(if (it.isWoman) R.string.voice_google_woman else R.string.voice_google_man, it.name)
+        return stringResource(if (it.gender == VoiceGender.Woman) R.string.voice_google_woman else R.string.voice_google_man, it.name)
     }
     val number = all.filter { it.speaker == null }.indexOf(option) + 1
     val quality = when {

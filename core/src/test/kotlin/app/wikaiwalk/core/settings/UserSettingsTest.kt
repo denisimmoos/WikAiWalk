@@ -1,6 +1,8 @@
 package app.wikaiwalk.core.settings
 
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.voice.VoiceGender
+import app.wikaiwalk.core.voice.VoiceSound
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -48,6 +50,38 @@ class UserSettingsTest {
         assertEquals(300 to "Ann" as String?, keeper.effective.value.let { it.storySeconds to it.voices["en"] })
         assertFalse(keeper.user.value.chosen.hasOwnValues)
         assertEquals(listOf("fr", "de"), keeper.user.value.languages("fr"))
+    }
+
+    @Test
+    fun `woman or man replaces the voices that don't fit, for all profiles or for one`() {
+        val kore = "en-US-Chirp3-HD-Kore"
+        val puck = "de-DE-Chirp3-HD-Puck"
+        val keeper = keeper()
+        keeper.change { copy(global = global.copy(voices = mapOf("en" to kore, "de" to puck, "fr" to "phone")).withGender(VoiceGender.Man)) }
+        assertEquals(VoiceGender.Man to mapOf("de" to puck), keeper.effective.value.let { it.voiceGender to it.voices })
+        // A voice that is chosen afterwards counts, also one of the phone.
+        keeper.change { copy(global = global.copy(voices = global.voices + ("fr" to "phone"))) }
+        assertEquals(mapOf("de" to puck, "fr" to "phone"), keeper.effective.value.voices)
+        keeper.change { save(chosen.copy(voice = "en-US-Chirp3-HD-Charon").withGender(VoiceGender.Woman)) }
+        assertEquals(VoiceGender.Woman to emptyMap<String, String>(), keeper().effective.value.let { it.voiceGender to it.voices })
+        assertEquals(VoiceGender.Man, keeper.user.value.global.voiceGender)
+        keeper.change { save(chosen.copy(voice = kore).withGender(null)) }
+        assertEquals(kore, keeper.effective.value.voices["en"])
+        keeper.change { save(chosen.withoutOwnValues()) }
+        assertEquals(VoiceGender.Man, keeper.effective.value.voiceGender)
+    }
+
+    @Test
+    fun `the pitch of the profile wins, and it stays within its limits`() {
+        val keeper = keeper()
+        assertEquals(VoiceSound(1f, 0), keeper.effective.value.sound)
+        keeper.change { copy(global = global.copy(voicePitch = 3)).save(chosen.copy(voicePitch = 0)) }
+        assertEquals(0, keeper().effective.value.voicePitch)
+        keeper.change { save(chosen.withoutOwnValues()) }
+        assertEquals(3, keeper().effective.value.voicePitch)
+        assertEquals(1f, VoiceSound().pitchFactor)
+        assertEquals(VoiceSound(pitch = 5).pitchFactor, VoiceSound(pitch = 99).pitchFactor)
+        assertTrue(VoiceSound(pitch = -1).pitchFactor in 0.94f..0.95f)
     }
 
     @Test

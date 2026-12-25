@@ -79,7 +79,7 @@ fun ProfileScreen(
     onSave: () -> Unit,
     onDelete: () -> Unit,
     onCancel: () -> Unit,
-    voice: @Composable (language: String, own: String?, onChange: (String?) -> Unit) -> Unit,
+    voice: @Composable (language: String) -> Unit,
     key: @Composable () -> Unit,
 ) = SubScreen(stringResource(if (draft.id == Profile.NEW) R.string.profile_new else R.string.profile_title)) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
@@ -105,7 +105,7 @@ fun ProfileScreen(
         elsewhere = stringResource(R.string.setting_global, languageName(global.language ?: phoneLanguage)),
         onChange = { onChange(draft.copy(language = it, voice = null)) }, // A voice speaks only one language.
     )
-    voice(draft.language ?: global.language ?: phoneLanguage, draft.voice) { onChange(draft.copy(voice = it)) }
+    voice(draft.language ?: global.language ?: phoneLanguage)
     Column {
         val speed = draft.speakingSpeed ?: global.speakingSpeed
         val text = stringResource(R.string.setting_speed, speed)
@@ -150,13 +150,12 @@ fun ProfileScreen(
 fun SettingsScreen(
     global: GlobalSettings,
     phoneLanguage: String,
-    languages: List<String>,
     onChange: (GlobalSettings) -> Unit,
     onInstructions: () -> Unit,
     onSources: () -> Unit,
     onReset: () -> Unit,
     onDone: () -> Unit,
-    voice: @Composable (language: String) -> Unit,
+    voice: @Composable () -> Unit,
     key: @Composable () -> Unit,
     costs: CostMeter,
 ) = SubScreen(stringResource(R.string.settings_title)) {
@@ -172,7 +171,7 @@ fun SettingsScreen(
         SpeedButtons(global.speakingSpeed) { onChange(global.copy(speakingSpeed = it)) }
     }
     LengthSetting(global.storySeconds, onChange = { onChange(global.copy(storySeconds = it)) })
-    for (language in languages) voice(language)
+    voice()
     Column {
         Text(stringResource(R.string.setting_no_ai), style = MaterialTheme.typography.titleMedium)
         Choice(stringResource(R.string.setting_no_ai_plain), global.readsPlainArticle) { onChange(global.copy(readsPlainArticle = true)) }

@@ -6,6 +6,7 @@ import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.voice.VoiceResult
+import app.wikaiwalk.core.voice.VoiceSound
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,7 +32,7 @@ class VoiceSamplesTest {
 
     private fun play(): Boolean {
         val samples = VoiceSamples(app, voice, File(folder.root, "new/sample.wav"))
-        val heard = CoroutineScope(Dispatchers.Main.immediate).async { samples.play("en", "Ann", 1.5f) { sounds++ } }
+        val heard = CoroutineScope(Dispatchers.Main.immediate).async { samples.play("en", "Ann", VoiceSound(1.5f, pitch = -2)) { sounds++ } }
         val end = System.nanoTime() + 20_000_000_000
         while (!heard.isCompleted) {
             check(System.nanoTime() < end)
