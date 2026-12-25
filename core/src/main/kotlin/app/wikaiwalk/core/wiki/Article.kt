@@ -19,6 +19,8 @@ data class Article(
     val wikidataId: String? = null,
     /** A town, a region or a battle, and nothing one can stand in front of. */
     val isBroad: Boolean = false,
+    /** All that is known of a place without an article. Null means that there is an article. */
+    val facts: List<String>? = null,
 ) {
     /** The same number can mean another article in another language. */
     val key: String get() = "$language:$id"

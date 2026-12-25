@@ -9,6 +9,9 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
     val bodies = mutableListOf<String>()
     val headers = mutableListOf<Map<String, String>>()
 
+    /** Answers when nothing is prepared. Without it, such a request is a mistake of the test. */
+    var otherwise: ((url: String) -> HttpAnswer?)? = null
+
     fun add(answer: HttpAnswer?) {
         answers.addLast(answer)
     }
@@ -20,8 +23,8 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
     override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer {
         requests += url
         this.headers += headers
-        check(answers.isNotEmpty()) { "Unexpected request $url" }
-        return answers.removeFirst() ?: throw IOException("No connection")
+        val answer = if (answers.isEmpty()) checkNotNull(otherwise) { "Unexpected request $url" }(url) else answers.removeFirst()
+        return answer ?: throw IOException("No connection")
     }
 
     /** A line [BREAK] in the prepared answer stands for a lost connection. */
@@ -39,6 +42,22 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
     }
 
     companion object {
+        /** Made up in the format of Geoapify's documentation: a cathedral that also has an article, and a statue that has none. */
+        fun sights(): HttpAnswer = HttpAnswer(
+            200,
+            """{"type":"FeatureCollection","features":[
+            {"type":"Feature","properties":{"name":"Catedral del Buen Pastor","lat":43.3168,"lon":-1.9815,"opening_hours":"Mo-Fr 09:00-13:00; PH off",
+            "categories":["tourism","tourism.sights","tourism.sights.place_of_worship","tourism.sights.place_of_worship.cathedral"],
+            "datasource":{"sourcename":"openstreetmap","raw":{"osm_id":1234,"osm_type":"w","wikipedia":"en:San Sebastián Cathedral"}}},"geometry":{"type":"Point","coordinates":[-1.98,43.3]}},
+            {"type":"Feature","properties":{"name":"Statue of a whale","lat":43.3175,"lon":-1.9825,"new_field":[1],
+            "categories":["tourism","tourism.attraction","tourism.attraction.artwork","tourism.attraction.artwork.statue"],
+            "datasource":{"sourcename":"openstreetmap","raw":{"osm_id":99,"osm_type":"n","start_date":1998}}}},
+            {"type":"Feature","properties":{"name":"Anna Example","lat":43.3175,"lon":-1.9825,
+            "datasource":{"raw":{"osm_id":98,"osm_type":"n","memorial":"stolperstein"}}}},
+            {"type":"Feature","properties":{"lat":43.3175,"lon":-1.9825,"datasource":{"raw":{"osm_id":97,"osm_type":"n"}}}}
+            ]}""",
+        )
+
         const val BREAK = "<connection lost>"
 
         /** The real answer about author and licence, to which the address of the image is added. */

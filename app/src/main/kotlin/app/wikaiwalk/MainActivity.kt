@@ -60,6 +60,7 @@ import app.wikaiwalk.settings.SettingsViewModel
 import app.wikaiwalk.settings.SourcesScreen
 import app.wikaiwalk.settings.UsualAddressButton
 import app.wikaiwalk.voice.GoogleVoiceProblem
+import app.wikaiwalk.sights.SightsSetting
 import app.wikaiwalk.voice.GenderSetting
 import app.wikaiwalk.voice.GoogleVoiceSetting
 import app.wikaiwalk.voice.PitchSetting
@@ -129,6 +130,7 @@ class MainActivity : ComponentActivity() {
                             // With a key there are more voices to choose from.
                             LaunchedEffect(google.statuses) { voices.onPhoneChanged() }
                             GoogleVoiceSetting(googleKeys, app.characters) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) }
+                            SightsSetting(keysOf(AiService.Geoapify), app.credits) { open(Intent(Intent.ACTION_VIEW, GEOAPIFY_GUIDE.toUri())) }
                             AiServiceSetting(user.global, app.modelOf(user.global.aiService).name, options::changeGlobal)
                             val keys = keysOf(user.global.aiService)
                             LaunchedEffect(keys, user.global.ownAiAddress) { keys.onServerChanged() }
@@ -207,7 +209,7 @@ class MainActivity : ComponentActivity() {
             }
             ProfileSection(user.chosen, onChange = { options.page = Page.Profiles }, onSettings = { options.page = Page.Settings })
             if (isFound) {
-                NearbySection(state.nearby, state.places, onSelect = map::select, thumbnail = map::thumbnail)
+                NearbySection(state.nearby, state.sights, state.places, onSelect = map::select, thumbnail = map::thumbnail)
                 location()
             }
         }
@@ -361,6 +363,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val GOOGLE_GUIDE = "https://github.com/denisimmoos/WikAiWalk/blob/main/docs/GOOGLE_VOICE.md"
+        const val GEOAPIFY_GUIDE = "https://github.com/denisimmoos/WikAiWalk/blob/main/docs/GEOAPIFY.md"
         const val LICENCE = "https://www.openstreetmap.org/copyright"
     }
 }

@@ -35,6 +35,10 @@ object StoryPrompt {
                     "sentence on. Someone with other wishes must hear a clearly different story about the same place. " +
                     "If the article has nothing about my interests, keep the tone and do not invent anything."
             },
+            if (article.facts == null) null else {
+                "There is no Wikipedia article about this place, only these few facts from OpenStreetMap. Tell them in " +
+                    "two or three sentences, and add nothing that is not there."
+            },
             "Write in $languageName, whatever the language of the article or of my words.\n" +
                 "Write at most $words words, so that reading it aloud takes no longer than $seconds seconds. " +
                 "Use most of that if the article has enough to say, and less if it has not. Never fill it up with guesses. " +

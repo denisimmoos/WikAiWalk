@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -419,5 +420,38 @@ class MainActivityTest {
             shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(1))
             shadowOf(locationManager).getLocationRequests(LocationManager.FUSED_PROVIDER).isEmpty()
         }
+    }
+
+    @Test
+    fun `with a key for Geoapify, small sights and opening hours are shown, and a failure hides no place`() {
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        var sights: HttpAnswer? = FakeHttpClient.sights()
+        app.http.otherwise = { url -> if ("geoapify" in url) sights else FakeHttpClient.saved("san-sebastian-en") }
+        switchLocation(on = true)
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitFor("Looking for your position…")
+        simulatePosition()
+        waitFor("Statue of a whale")
+        screen.onNodeWithText("Beach of La Concha").assertExists()
+        app.http.otherwise = { HttpAnswer(404, "") }
+        screen.onNodeWithText("San Sebastián Cathedral").performScrollTo().performClick()
+        screen.onNode(hasText("Mon-Fri 09:00-13:00", substring = true)).assertExists()
+        screen.onNodeWithText("Statue of a whale").performScrollTo().performClick()
+        waitFor("Statue of a whale. This is what it is: statue. It dates from 1998.")
+        screen.onNode(hasText("Opening hours", substring = true)).assertDoesNotExist()
+        screen.onNodeWithText("Listen").performScrollTo().performClick()
+        waitFor("Now playing: Statue of a whale")
+        assertTrue(app.phoneVoice.spoken.first().startsWith("Statue of a whale."))
+        app.storyTeller.stop()
+
+        sights = HttpAnswer(401, """{"statusCode":401,"error":"Unauthorized","message":"Invalid apiKey"}""")
+        app.http.otherwise = { url -> if ("geoapify" in url) sights else FakeHttpClient.saved("san-sebastian-en") }
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(100))
+            simulatePosition(east = 0.005)
+            screen.onAllNodes(hasText("No news about opening hours", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        screen.onNodeWithText("Beach of La Concha").assertExists()
+        screen.onNode(hasText("Statue of a whale") and hasClickAction()).assertExists() // in the list
     }
 }

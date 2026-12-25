@@ -132,7 +132,7 @@ class MapViewModel(
                 cards[place.article.key]?.let { card = card?.copy(card = it) }
                     ?: wikipedia.card(settings.effective.value, place.article).collect {
                         card = card?.copy(card = it)
-                        if (it.imageUrl != null) cards[place.article.key] = it
+                        if (it.imageUrl != null) cards.put(place.article.key, it)
                     }
             } catch (_: WikiException) {
                 card = card?.copy(isFailed = true, isWithoutImage = true)
@@ -143,7 +143,7 @@ class MapViewModel(
         }
     }
 
-    private val cards = mutableMapOf<String, PlaceCard>()
+    private val cards = LruCache<String, PlaceCard>(MAX_CARDS)
 
     private val thumbnails = LruCache<String, ImageBitmap>(MAX_THUMBNAILS)
 
@@ -174,6 +174,8 @@ class MapViewModel(
     companion object {
         /** A screen shows about 12. A tile takes 256 KB. */
         private const val MAX_PICTURES = 80
+
+        private const val MAX_CARDS = 100
 
         /** Wikipedia names at most 50 places per language. */
         private const val MAX_THUMBNAILS = 100

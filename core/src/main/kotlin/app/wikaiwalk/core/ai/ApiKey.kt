@@ -15,6 +15,9 @@ enum class AiService(
 
     /** Google's voice, not its AI. */
     GoogleVoice("Google", "console.cloud.google.com"),
+
+    /** Not an AI, but it also needs a key: opening hours and small sights. */
+    Geoapify("Geoapify", "myprojects.geoapify.com"),
     ;
 
     companion object {

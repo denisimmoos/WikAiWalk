@@ -4,6 +4,8 @@ import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.location.locationStatus
+import app.wikaiwalk.core.sights.NearbySights
+import app.wikaiwalk.core.sights.SightsState
 import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.NearbyState
 import kotlinx.coroutines.CoroutineScope
@@ -18,7 +20,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
-data class Surrounding(val location: LocationStatus, val nearby: NearbyState)
+data class Surrounding(val location: LocationStatus, val nearby: NearbyState, val sights: SightsState = SightsState())
 
 /**
  * Position and articles. GPS runs as long as the screen needs it, plus 5 seconds so that turning
@@ -28,6 +30,7 @@ class Surroundings(
     source: LocationSource,
     clock: Clock,
     nearbyArticles: NearbyArticles,
+    nearbySights: NearbySights,
     scope: CoroutineScope,
     background: CoroutineContext = EmptyCoroutineContext,
 ) {
@@ -39,6 +42,12 @@ class Surroundings(
         .flowOn(background)
         .onStart { emit(NearbyState()) }
 
-    val now: Flow<Surrounding> = combine(location, nearby, ::Surrounding)
+    /** An extra that never holds up the articles. */
+    private val sights = nearbySights
+        .around(location.filterIsInstance<LocationStatus.Found>().map { it.position })
+        .flowOn(background)
+        .onStart { emit(SightsState()) }
+
+    val now: Flow<Surrounding> = combine(location, nearby, sights, ::Surrounding)
         .shareIn(scope, SharingStarted.WhileSubscribed(5000, replayExpirationMillis = 0), replay = 1)
 }

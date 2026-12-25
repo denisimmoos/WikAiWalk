@@ -65,7 +65,7 @@ fun StorySection(
                 OutlinedButton(onStop) { Text(stringResource(R.string.story_stop)) }
             }
             if (ai.isRetold) {
-                Text(retoldText(ai))
+                Text(retoldText(ai, state.article))
                 if (chosen.id != ai.profile?.id) {
                     OutlinedButton({ onTellAgain(state.article) }) { Text(stringResource(R.string.story_tell_for, chosen.name)) }
                 }
@@ -82,8 +82,8 @@ fun StorySection(
 
 /** The numbers are for testing: how soon the voice starts, and what a story costs. */
 @Composable
-private fun retoldText(ai: AiState): String {
-    val source = stringResource(R.string.story_retold, ai.profile?.name.orEmpty())
+private fun retoldText(ai: AiState, article: Article): String {
+    val source = stringResource(if (article.facts == null) R.string.story_retold else R.string.story_retold_facts, ai.profile?.name.orEmpty())
     val usage = ai.usage ?: return source
     if (ai.isSaved) return source + " " + stringResource(R.string.story_saved)
     return source + " " + stringResource(R.string.story_numbers, (ai.firstWordsMillis ?: 0) / 1000f, usage.tokensIn, usage.tokensOut)

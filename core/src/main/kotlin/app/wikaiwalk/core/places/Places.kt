@@ -2,23 +2,52 @@ package app.wikaiwalk.core.places
 
 import app.wikaiwalk.core.location.Direction
 import app.wikaiwalk.core.location.direction
+import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.wiki.Article
 
 /** [direction] is null when the place is so close that the GPS can't tell it. */
-data class Place(val article: Article, val distanceMeters: Double, val direction: Direction? = null)
+data class Place(
+    val article: Article,
+    val distanceMeters: Double,
+    val direction: Direction? = null,
+    /** What OpenStreetMap knows about it. */
+    val sight: Sight? = null,
+)
 
 /**
  * The places around a point, the nearest first. Towns, regions and battles come at the end, because
  * nobody can stand in front of them. Equal distances are sorted by id, so the order never jumps.
  */
-fun nearestFirst(articles: List<Article>, latitude: Double, longitude: Double): List<Place> =
-    withoutTownPoints(articles)
-        .map {
+fun nearestFirst(articles: List<Article>, latitude: Double, longitude: Double, sights: List<Sight> = emptyList()): List<Place> =
+    withSights(withoutTownPoints(articles), sights)
+        .map { (it, sight) ->
             val distance = it.distanceFrom(latitude, longitude)
             val direction = direction(latitude, longitude, it.latitude, it.longitude)
-            Place(it, distance, direction.takeIf { distance >= SHORTEST_DIRECTION_METERS })
+            Place(it, distance, direction.takeIf { distance >= SHORTEST_DIRECTION_METERS }, sight)
         }
         .sortedWith(compareBy<Place> { it.article.isBroad }.thenBy { it.distanceMeters }.thenBy { it.article.id })
+
+/** A sight that has an article is added to it. The others become places of their own, each only once. */
+private fun withSights(articles: List<Article>, sights: List<Sight>): List<Pair<Article, Sight?>> {
+    val byArticle = sights.groupBy { sight -> articles.firstOrNull { isSame(it, sight) } }
+    val alone = byArticle[null].orEmpty().fold(emptyList<Sight>()) { all, sight ->
+        // OpenStreetMap often knows a building and the museum in it, or a point and its outline.
+        val twin = all.firstOrNull { isSame(it.toArticle(), sight) } ?: return@fold all + sight
+        if (twin.openingHours == null && sight.openingHours != null) all - twin + sight else all
+    }
+    // The same church can have hours at its door and none at its outline.
+    return articles.map { article -> article to byArticle[article]?.let { same -> same.firstOrNull { it.openingHours != null } ?: same.first() } } +
+        alone.map { it.toArticle() to it }
+}
+
+private fun isSame(article: Article, sight: Sight): Boolean {
+    if (article.wikidataId != null && sight.wikidataId != null) return article.wikidataId == sight.wikidataId
+    if (sight.wikipedia == "${article.language}:${article.title}") return true
+    return plain(article.title) == plain(sight.name) && article.distanceFrom(sight.latitude, sight.longitude) < SAME_NAME_METERS
+}
+
+/** `St. Martin (Rheintal)` and `St Martin` are the same name. */
+private fun plain(name: String) = name.substringBefore(" (").lowercase().filter(Char::isLetterOrDigit)
 
 /**
  * Articles about an event or a club often carry the exact point of their town. Next to a town, only
@@ -30,5 +59,6 @@ private fun withoutTownPoints(articles: List<Article>): List<Article> = articles
         if (sharing.none { it.isBroad }) sharing else sharing.filter { it.isBroad || it.placeType in SIGHT_TYPES }
     }
 
+private const val SAME_NAME_METERS = 200
 private const val SHORTEST_DIRECTION_METERS = 20
 private val SIGHT_TYPES = setOf("landmark", "building")
