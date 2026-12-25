@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.Price
+import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.usage.Budget
@@ -69,6 +70,7 @@ fun UsageSummary(usage: Usage, global: GlobalSettings, rates: Rates?, hasKey: @C
                     AiService.Own -> stringResource(R.string.usage_short_answers, serviceName(service), used)
                     AiService.GoogleVoice -> stringResource(R.string.usage_short_characters, serviceName(service), used, limit)
                     AiService.Geoapify -> stringResource(R.string.usage_short_credits, serviceName(service), used, limit)
+                    AiService.Tavily -> stringResource(R.string.usage_short_searches, serviceName(service), used, limit)
                     else -> stringResource(
                         R.string.usage_short_money,
                         serviceName(service),
@@ -108,6 +110,7 @@ private fun UsageBar(service: AiService, usage: Usage, limit: Long) {
 @Composable
 private fun usedOf(service: AiService, usage: Usage): Long = when (service) {
     AiService.GoogleVoice -> usage.characters.used.collectAsStateWithLifecycle().value
+    AiService.Tavily -> usage.searches.used.collectAsStateWithLifecycle().value
     AiService.Geoapify -> usage.credits.used.collectAsStateWithLifecycle().value
     AiService.Own -> usage.ai(service).let {
         it.stories.used.collectAsStateWithLifecycle().value + it.questions.used.collectAsStateWithLifecycle().value
@@ -170,6 +173,7 @@ private fun ServiceUsage(
     if (!isInUse) Text(stringResource(R.string.usage_no_key))
     when (service) {
         AiService.GoogleVoice -> VoiceUsage(usage, budget, money)
+        AiService.Tavily -> Text(stringResource(R.string.usage_searches, usedOf(service, usage), limit))
         AiService.Geoapify -> Text(stringResource(R.string.usage_credits, usedOf(service, usage), limit))
         else -> AiUsage(service, usage, budget, money)
     }
@@ -234,6 +238,7 @@ private fun Prices(service: AiService, price: Price?, money: Money) {
     val text = when {
         service == AiService.GoogleVoice -> stringResource(R.string.price_google, money.text(MICRO_DOLLARS_PER_CHARACTER * 1_000_000))
         service == AiService.Geoapify -> stringResource(R.string.price_geoapify)
+        service == AiService.Tavily -> stringResource(R.string.price_tavily)
         price == null -> return
         else -> stringResource(
             R.string.price_ai,
@@ -258,13 +263,20 @@ private fun BudgetSetting(
     onChange: (Budget) -> Unit,
 ) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
-    val isMoney = service != AiService.Own && service != AiService.Geoapify
+    val isMoney = service != AiService.Own && service != AiService.Geoapify && service != AiService.Tavily
+    /** What is free. */
+    val most = when (service) {
+        AiService.Geoapify -> CreditMeter.LIMIT
+        AiService.Tavily -> SearchMeter.LIMIT
+        else -> Long.MAX_VALUE
+    }
     Text(
         when {
             budget.amount == null -> stringResource(R.string.budget_none)
             service == AiService.GoogleVoice && budget.microDollars <= 0 -> stringResource(R.string.budget_free)
             isMoney -> stringResource(R.string.budget_money, money.text(budget))
             service == AiService.Geoapify -> stringResource(R.string.budget_credits, budget.amount!!)
+            service == AiService.Tavily -> stringResource(R.string.budget_searches, budget.amount!!)
             else -> stringResource(R.string.budget_answers, budget.amount!!)
         },
     )
@@ -278,11 +290,12 @@ private fun BudgetSetting(
         label = when {
             isMoney -> stringResource(R.string.budget_label_money, money.currency)
             service == AiService.Geoapify -> stringResource(R.string.budget_label_credits)
+            service == AiService.Tavily -> stringResource(R.string.budget_label_searches)
             else -> stringResource(R.string.budget_label_answers)
         },
         help = when (service) {
             AiService.GoogleVoice -> stringResource(R.string.budget_help_google)
-            AiService.Geoapify -> stringResource(R.string.budget_help_geoapify, CreditMeter.LIMIT)
+            AiService.Geoapify, AiService.Tavily -> stringResource(R.string.budget_help_geoapify, most)
             else -> null
         },
         start = if (budget.amount == null) "" else if (isMoney) money.plain(budget) else "${budget.amount}",
@@ -290,7 +303,7 @@ private fun BudgetSetting(
             if (isMoney) {
                 Money.hundredths(typed)?.let { Budget.money(it, money.currency, rates) }
             } else {
-                typed.trim().toLongOrNull()?.takeIf { it >= 0 && (service != AiService.Geoapify || it <= CreditMeter.LIMIT) }?.let { Budget(it) }
+                typed.trim().toLongOrNull()?.takeIf { it in 0..most }?.let { Budget(it) }
             }
         },
         mayBeEndless = service in AiService.FOR_STORIES,

@@ -44,15 +44,20 @@ class AiException(val problem: AiProblem, val detail: String? = null, cause: Thr
 data class Usage(val tokensIn: Int, val tokensOut: Int)
 
 /** In dollars for a million tokens. */
-data class Price(val tokensIn: Long, val tokensOut: Long) {
+data class Price(
+    val tokensIn: Long,
+    val tokensOut: Long,
+    /** For prices of less than a dollar: 1 and 10 parts is a tenth of a dollar. */
+    val parts: Int = 1,
+) {
     /** In millionths of a dollar. One token costs as many of them as a million tokens cost dollars. */
-    fun of(usage: Usage): Long = usage.tokensIn * tokensIn + usage.tokensOut * tokensOut
+    fun of(usage: Usage): Long = (usage.tokensIn * tokensIn + usage.tokensOut * tokensOut + parts - 1) / parts
 }
 
 /** What the AI is asked. [rules] come from the app and the user, [material] and [task] make up the message. */
 data class Prompt(val rules: String, val material: String, val task: String, val kind: PromptKind = PromptKind.Test)
 
-enum class PromptKind { Story, Question, Test }
+enum class PromptKind { Story, Question, Facts, Test }
 
 sealed interface AiPiece {
     data class Text(val text: String) : AiPiece

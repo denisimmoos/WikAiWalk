@@ -27,6 +27,8 @@ import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.LookedAt
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.nearestToMiddle
+import app.wikaiwalk.core.search.FactsState
+import app.wikaiwalk.core.search.WebFacts
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.sights.OpeningHours
@@ -66,7 +68,11 @@ class MapViewModel(
     private val openingHours: OpeningHours,
     private val lookAround: LookAround,
     heardPlaces: HeardPlaces,
+    private val webFacts: WebFacts,
 ) : ViewModel() {
+    /** What the internet search knows, by the key of the article. */
+    val facts: StateFlow<Map<String, FactsState>> = webFacts.states
+
     val heard: StateFlow<Set<String>> = heardPlaces.keys
 
     /** Null until there is a position. */
@@ -186,6 +192,7 @@ class MapViewModel(
         loading?.cancel()
         card = CardState(place)
         loadHours()
+        viewModelScope.launch { webFacts.show(place.article) }
         loading = viewModelScope.launch {
             try {
                 cards[place.article.key]?.let { card = card?.copy(card = it) }
@@ -271,7 +278,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard)
+                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts)
             }
         }
     }

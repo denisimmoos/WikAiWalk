@@ -41,22 +41,24 @@ internal object Claude {
 }
 
 /** Claude writes, and the text arrives while it is being written. */
-class ClaudeStoryModel(private val http: HttpClient) : StoryModel {
+class ClaudeStoryModel private constructor(
+    private val http: HttpClient,
+    override val name: String,
+    override val price: Price,
+    /** If Claude's safety check stops an answer by mistake, another Claude model writes it. */
+    private val hasFallback: Boolean,
+) : StoryModel {
     override val service = AiService.Claude
-    override val name = "claude-opus-5-6"
 
-    /** From Anthropic's price list, December 2026. */
-    override val price = Price(tokensIn = 4, tokensOut = 20)
+    constructor(http: HttpClient) : this(http, "claude-opus-5-6", Price(tokensIn = 4, tokensOut = 20), hasFallback = true)
 
     override fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece> = channelFlow {
         var tokensIn = 0
         var tokensOut = 0
         var stopReason: String? = null
         var hasEnded = false
-        val headers = Claude.headers(key) + mapOf(
-            "content-type" to "application/json",
-            "anthropic-beta" to "server-side-fallback-2026-07-01",
-        )
+        val headers = Claude.headers(key) + ("content-type" to "application/json") +
+            if (hasFallback) mapOf("anthropic-beta" to "server-side-fallback-2026-07-01") else emptyMap()
         val answer = try {
             http.post("${Claude.ADDRESS}/messages", headers, body(prompt)) { line ->
                 val event = read(line) ?: return@post
@@ -92,8 +94,7 @@ class ClaudeStoryModel(private val http: HttpClient) : StoryModel {
         put("stream", true)
         // Retelling an article needs little thought, and the user is waiting.
         putJsonObject("output_config") { put("effort", "low") }
-        // If Claude's safety check stops a story by mistake, another Claude model tells it.
-        put("fallbacks", "default")
+        if (hasFallback) put("fallbacks", "default")
         put("system", prompt.rules)
         putJsonArray("messages") {
             addJsonObject {
@@ -151,13 +152,17 @@ class ClaudeStoryModel(private val http: HttpClient) : StoryModel {
     @Serializable
     private data class Error(val type: String? = null, val message: String? = null)
 
-    private companion object {
-        const val DATA = "data:"
-        const val LONGEST_DETAIL = 300
+    companion object {
+        /** For small jobs. Prices from Anthropic's list, December 2026, for up to 100,000 tokens in. */
+        fun quick(http: HttpClient) =
+            ClaudeStoryModel(http, "claude-haiku-5-5", Price(tokensIn = 1, tokensOut = 5, parts = 10), hasFallback = false)
+
+        private const val DATA = "data:"
+        private const val LONGEST_DETAIL = 300
 
         /** Far more than a story needs, because Claude's own thinking counts too. */
-        const val MAX_TOKENS = 8000
-        val json = Json {
+        private const val MAX_TOKENS = 8000
+        private val json = Json {
             ignoreUnknownKeys = true
             coerceInputValues = true
         }

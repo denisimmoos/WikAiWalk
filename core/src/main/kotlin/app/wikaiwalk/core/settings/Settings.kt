@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.settings
 
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.usage.Budget
 import app.wikaiwalk.core.usage.Rates
@@ -36,6 +37,7 @@ data class Settings(
     /** Of the usual voice, when Google reads. Null means any. */
     val voiceGender: VoiceGender? = null,
     val voicePitch: Int = 0,
+    val searchesInternet: Boolean = true,
 ) {
     val sound: VoiceSound get() = VoiceSound(speakingSpeed, voicePitch)
 
@@ -86,6 +88,8 @@ data class GlobalSettings(
     val currency: String = Rates.DOLLAR,
     /** They need a search around the user while walking. Everything else at Geoapify needs a tap. */
     val showsSmallSights: Boolean = false,
+    /** For what is current, and only after "Listen". */
+    val searchesInternet: Boolean = true,
 ) {
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
         AiService.Claude, AiService.ChatGpt, AiService.Gemini -> when (aiLimitDollars) {
@@ -96,6 +100,7 @@ data class GlobalSettings(
         AiService.Own -> Budget.NONE
         AiService.GoogleVoice -> Budget.dollars(0) // Only what is free.
         AiService.Geoapify -> Budget(CreditMeter.LIMIT)
+        AiService.Tavily -> Budget(SearchMeter.LIMIT)
     }
 
     /** The choice counts at once, so voices that don't fit are no longer chosen. */
@@ -130,12 +135,13 @@ data class Profile(
     val voice: String? = null,
     val voiceGender: VoiceGender? = null,
     val voicePitch: Int? = null,
+    val searchesInternet: Boolean? = null,
 ) {
     val hasOwnValues: Boolean get() = this != withoutOwnValues()
 
     /** Name and words stay. They are what the profile is. */
     fun withoutOwnValues() =
-        copy(language = null, speakingSpeed = null, storySeconds = null, voice = null, voiceGender = null, voicePitch = null)
+        copy(language = null, speakingSpeed = null, storySeconds = null, voice = null, voiceGender = null, voicePitch = null, searchesInternet = null)
 
     fun withGender(gender: VoiceGender?) =
         copy(voiceGender = gender, voice = voice?.takeIf { gender == null || genderOf(it) == gender })
@@ -176,6 +182,7 @@ data class UserSettings(
             voices = global.voicesFor(chosen.voiceGender) + listOfNotNull(chosen.voice?.let { language to it }),
             voiceGender = chosen.voiceGender ?: global.voiceGender,
             voicePitch = chosen.voicePitch ?: global.voicePitch,
+            searchesInternet = chosen.searchesInternet ?: global.searchesInternet,
         )
     }
 

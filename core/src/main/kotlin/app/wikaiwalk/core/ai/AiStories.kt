@@ -35,6 +35,8 @@ class AiStories(
     private val keys: KeyKeeper,
     private val store: TextStore,
     private val settings: SettingsKeeper,
+    /** Of the same service, for small jobs that a cheaper one does well enough. */
+    private val quickModel: () -> StoryModel = model,
 ) {
     val service: AiService get() = model().service
 
@@ -88,6 +90,8 @@ class AiStories(
         before: List<Exchange>,
         question: String,
         goesOn: Boolean,
+        /** What an internet search has found, each with its source. */
+        current: List<String> = emptyList(),
         paragraphs: suspend () -> List<String>,
     ): Flow<StoryPiece> = flow {
         val model = model()
@@ -97,6 +101,7 @@ class AiStories(
         val prompt = StoryPrompt.question(
             article, paragraphs(), profile, language, story, before.takeLast(MAX_BEFORE), question, goesOn,
             settings.effective.value.instructions,
+            current,
         )
         emit(StoryPiece.Start(language, isSaved = false, profile))
         var isEmpty = true
@@ -112,6 +117,14 @@ class AiStories(
                 }
             }
         }
+    }
+
+    /** A small job that is not told word by word. */
+    suspend fun sumUp(prompt: Prompt): String {
+        val model = quickModel()
+        val text = StringBuilder()
+        write(model, prompt, key(model, settings.user.value.chosen.id)).collect { if (it is AiPiece.Text) text.append(it.text) }
+        return text.toString()
     }
 
     private fun key(model: StoryModel, profile: Long): ApiKey {

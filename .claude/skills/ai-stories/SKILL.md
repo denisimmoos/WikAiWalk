@@ -20,6 +20,7 @@ A profile's own service, key, voice, speed or length replaces the global one; an
 
 - Everything goes through `StoryModel`. Tests use `FakeStoryModel`. No test needs a key or the internet.
 - Look up the service's current API documentation and model names before writing the client. For Claude, use the `claude-api` skill if it is available.
+- Nothing current (opening hours, prices, events, closures) comes from Wikipedia. Only the internet search and OpenStreetMap may say it, always with source and date.
 - Only facts from the article. If it does not cover a question, the answer says so.
 - Limit 20 seconds. Retry once for a network error, never for a refused key.
 - Tell these apart, because the user needs different help: no key, key refused, spending limit, too many requests, no internet, empty or cut-off answer. After any of them, the fallback from the settings applies.

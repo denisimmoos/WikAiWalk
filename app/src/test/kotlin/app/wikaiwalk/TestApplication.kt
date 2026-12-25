@@ -17,6 +17,7 @@ class TestApplication : WikAiWalkApplication() {
     override val store = MemoryTextStore()
     override val keySource = MemoryKeySource()
     override val storyModel = FakeStoryModel()
+    public override val quickModel = FakeStoryModel()
     override val network = FakeNetworkSource()
     override val country = FakeCountrySource()
     override fun phoneLanguage() = "en"

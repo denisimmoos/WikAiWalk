@@ -18,6 +18,9 @@ enum class AiService(
 
     /** Not an AI, but it also needs a key: opening hours and small sights. */
     Geoapify("Geoapify", "myprojects.geoapify.com"),
+
+    /** Not an AI either: it searches the internet. */
+    Tavily("Tavily", "app.tavily.com"),
     ;
 
     companion object {
