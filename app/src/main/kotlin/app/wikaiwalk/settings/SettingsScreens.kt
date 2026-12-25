@@ -34,6 +34,7 @@ import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.UserSettings
+import app.wikaiwalk.search.ProfileSearchSetting
 
 /** The part of the start screen that leads to the profiles. */
 @Composable
@@ -115,6 +116,7 @@ fun ProfileScreen(
     LengthSetting(draft.storySeconds, global.storySeconds, onChange = { onChange(draft.copy(storySeconds = it)) }) {
         onChange(draft.copy(storySeconds = null))
     }
+    ProfileSearchSetting(draft.searchesInternet, global.searchesInternet) { onChange(draft.copy(searchesInternet = it)) }
     OutlinedButton({ onChange(draft.withoutOwnValues()) }, enabled = draft.hasOwnValues) {
         Text(stringResource(R.string.profile_reset))
     }

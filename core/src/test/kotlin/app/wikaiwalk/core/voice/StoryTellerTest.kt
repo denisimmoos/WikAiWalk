@@ -45,13 +45,37 @@ class StoryTellerTest {
     private val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
     private val settings = SettingsKeeper(store) { "en" }
 
+    private var ending: suspend (Article) -> String? = { null }
+
     private fun TestScope.teller() = StoryTeller(
         ArticleTexts(WikipediaClient(http), store) { Settings() },
         AiStories({ model }, keys, store, settings),
         narrator,
         { currentTime },
         backgroundScope,
+        ending = { ending(it) },
     )
+
+    @Test
+    fun `current facts come at the end, and the story never waits for them`() = runTest {
+        addKey()
+        http.otherwise = { FakeHttpClient.saved("text-kursaal-en") }
+        suspend fun told(millis: Long): Pair<Long, List<String>> {
+            model.answer("Two cubes of glass.")
+            store.texts.remove(AiStories.FILE)
+            ending = { delay(millis); "Open until six." }
+            val teller = teller()
+            val start = currentTime
+            teller.tell(kursaal)
+            runCurrent()
+            assertEquals(StoryState.Speaking(kursaal), teller.state.value)
+            assertEquals("Two cubes of glass.", teller.text)
+            val parts = narrator.played.last().parts.toList()
+            return currentTime - start to parts
+        }
+        assertEquals(5_000L to listOf("Two cubes of glass.", "Open until six."), told(5_000))
+        assertEquals(15_000L to listOf("Two cubes of glass."), told(60_000), "too late")
+    }
 
     private fun addKey() = keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
 

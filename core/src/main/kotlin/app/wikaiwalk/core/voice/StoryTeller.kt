@@ -14,6 +14,7 @@ import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.WikiProblem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -88,6 +90,8 @@ class StoryTeller(
     private val scope: CoroutineScope,
     private val background: CoroutineContext = EmptyCoroutineContext,
     private val readsPlainArticle: () -> Boolean = { true },
+    /** Starts with the story, and says something current at its end. The story never waits for it. */
+    private val ending: suspend (Article) -> String? = { null },
 ) {
     private val mutableState = MutableStateFlow<StoryState>(StoryState.Idle)
     val state: StateFlow<StoryState> = mutableState
@@ -123,6 +127,7 @@ class StoryTeller(
         val parts = Channel<String>(Channel.UNLIMITED)
         val text = MutableStateFlow(emptyList<String>())
         var language = article.language
+        val last = async { ending(article) }
 
         fun speak(new: List<String>) {
             if (new.isEmpty()) return
@@ -152,6 +157,8 @@ class StoryTeller(
                     }
                 }
             }
+            // The voice is still busy with the story.
+            withTimeoutOrNull(LONGEST_ENDING_WAIT_MILLIS) { last.await() }?.let { speak(SpeakableText.parts(listOf(it))) }
         } catch (e: AiException) {
             if (text.value.isEmpty()) {
                 if (readsPlainArticle()) return readPlain(article, e, tapped)
@@ -222,5 +229,9 @@ class StoryTeller(
         mutableAi.value = AiState()
         text = ""
         narrator.stop()
+    }
+
+    private companion object {
+        const val LONGEST_ENDING_WAIT_MILLIS = 15_000L
     }
 }

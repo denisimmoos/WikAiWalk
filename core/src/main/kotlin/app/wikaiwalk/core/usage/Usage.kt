@@ -3,6 +3,7 @@ package app.wikaiwalk.core.usage
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.CostMeter
+import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.storage.Meter
@@ -47,6 +48,7 @@ class Usage(
     private val ais = AiService.FOR_STORIES.associateWith { AiMeters(store, clock, it) }
     val characters = CharacterMeter(store, clock)
     val credits = CreditMeter(store, clock)
+    val searches = SearchMeter(store, clock)
     val alerts = UsageAlerts(store, clock, onAlert)
 
     fun ai(service: AiService): AiMeters = ais.getValue(service)
@@ -59,6 +61,7 @@ class Usage(
         }
         characters.refresh()
         credits.refresh()
+        searches.refresh()
     }
 
     fun allowance(service: AiService): Allowance = object : Allowance {

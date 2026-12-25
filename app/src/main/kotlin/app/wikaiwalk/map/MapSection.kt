@@ -64,8 +64,9 @@ import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.tapped
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.search.FactsState
 import app.wikaiwalk.core.wiki.Article
-import app.wikaiwalk.sights.HoursSection
+import app.wikaiwalk.search.Bubbles
 import app.wikaiwalk.wiki.whereabouts
 import kotlinx.coroutines.delay
 import kotlin.math.acos
@@ -231,6 +232,8 @@ fun PlaceCardSection(
     state: CardState,
     /** With the distance of now. */
     place: Place,
+    /** Null when nothing was searched. */
+    facts: FactsState?,
     onListen: (Article) -> Unit,
     onOpenArticle: (Article) -> Unit,
     onOpenSettings: () -> Unit,
@@ -245,7 +248,8 @@ fun PlaceCardSection(
             OutlinedButton({ onOpenArticle(article) }) { Text(stringResource(R.string.read)) }
             OutlinedButton(onClose) { Text(stringResource(R.string.map_close)) }
         }
-        state.hours?.let { HoursSection(it, onOpenSettings) }
+        // Below the buttons, so that bubbles that come later move none of them.
+        Bubbles(article.key, state.hours, facts, onOpenSettings)
         val card = state.card
         when {
             state.isFailed -> Text(stringResource(R.string.map_no_card))

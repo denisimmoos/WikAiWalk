@@ -88,6 +88,19 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - The format of the answers comes from the documentation. A real key was never used.
 - [Guide for the key](GEOAPIFY.md)
 
+## How the internet search works
+
+- It starts together with a story, after "Listen", and never when a card is opened. `WebFacts` leads it. The first words of the story don't wait for it.
+- `PlaceNames` asks Wikidata for the town and the website of the place. A place that Wikidata doesn't know is not searched, because the wrong castle could be found.
+- `TavilyClient` makes two searches: one for opening hours and prices, one for events and tips. The place's own website is preferred. Wikipedia and its copies are excluded in the question, and once more when the answer is read.
+- The AI of the user picks the facts out of the pages, with the prompt in `FactsPrompt`. For Claude that is `claude-haiku-5-5`, which costs a fraction of the model for the stories. Each line must name the number of its page. Lines without one are dropped, so every fact on the screen has a source.
+- The bubbles on the card show the facts with page and date. They come below the buttons, so they don't move "Listen". One or two sentences come at the end of the story, if the search is ready at most 15 s after the text of the story.
+- Questions get the facts too. Stories and answers never take opening hours, prices or events from Wikipedia.
+- Pages are kept for three days. Another profile or language then costs only a new summary.
+- Denis chose Tavily on 25 December 2026. Google Search with Gemini [needs billing](https://aistudio.google.com/docs/pricing), and [its terms](https://ai.google.dev/gemini-api/terms) forbid saving the results or mixing them with other text. Claude's own search costs 1 US cent each.
+- The formats come from the documentation. A real key was never used.
+- [Guide for the key](TAVILY.md)
+
 ## The two modes of the map
 
 - **Follow** is the start: the own position stays in the middle, and map and list show the places around the user.
@@ -96,7 +109,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 ## Usage and budgets
 
-`Usage` holds the meters of all services, and `Allowance` is what the user permits one of them. Every request of the AI, of Google's voice and of Geoapify asks its `Allowance` first, also the test of a key.
+`Usage` holds the meters of all services, and `Allowance` is what the user permits one of them. Every request of the AI, of Google's voice, of Geoapify and of the internet search asks its `Allowance` first, also the test of a key.
 
 - Costs are kept in millionths of a dollar, because the services charge in dollars. Each AI has its own number. The one that older versions kept for all of them belongs to Claude now.
 - A budget keeps the amount and the currency as typed, and follows the rate of the day.
@@ -110,6 +123,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 **Geoapify.** [3,000 credits a day are free](https://www.geoapify.com/pricing/), without a payment card and also for apps. A search costs 5 credits by our count: one for each 20 places. The name of Geoapify and OpenStreetMap must be shown.
 
+**Tavily.** [1,000 searches a month are free](https://docs.tavily.com/documentation/api-credits), without a payment card.
+
 **Google voice.** 5,000 bytes for each text and [200 requests a minute](https://docs.cloud.google.com/text-to-speech/quotas). [Free up to 1 million characters a month, then $30 per million](https://cloud.google.com/text-to-speech/pricing), charged automatically. Google's [spend caps](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps) don't cover this service yet.
 
 **Wikipedia.** Requests that identify the app properly get 200 per minute, unidentified ones only 10 [4]. The `User-Agent` must name the app, its version and a contact. On error 429, wait as long as `Retry-After` says, or at least 5 seconds. Nearby search covers a radius of 10 to 10,000 m and returns up to 500 results [5].
@@ -118,7 +133,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point of a place that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m.
+**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point of a place that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. Wikidata gets the number of the place.
 
 ## When something fails
 
@@ -135,6 +150,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 | AI too slow (over 20 s) or no internet | The plain article if it is saved, otherwise a message |
 | Wikipedia not reachable | The list shows saved places, and the app tries again with growing pauses |
 | Geoapify can't be reached, refuses the key, or its free credits are used up | Saved sights, and a line above the list with the reason. The places from Wikipedia stay, and the app tries again with growing pauses |
+| The internet search fails, is slow, has no key or no free searches left | The story is told without it, and a line on the card says why |
+| The internet search finds nothing current | The story doesn't mention it, and a line on the card says so |
 | Error 429 | Wait as asked. No request in between. |
 | Wikipedia gives an answer the app can't read | The list shows saved places, and the app tries again with growing pauses |
 | GPS weak or off | The accuracy is shown. A message after 60 s without a position. |

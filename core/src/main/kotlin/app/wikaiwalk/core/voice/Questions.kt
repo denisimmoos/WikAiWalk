@@ -45,6 +45,8 @@ class Questions(
     private val narrator: Narrator,
     private val scope: CoroutineScope,
     private val background: CoroutineContext = EmptyCoroutineContext,
+    /** What an internet search has found about the place. */
+    private val current: (Article) -> List<String> = { emptyList() },
 ) {
     private val mutableState = MutableStateFlow(QuestionState())
     val state: StateFlow<QuestionState> = mutableState
@@ -117,7 +119,7 @@ class Questions(
         }
 
         try {
-            stories.answer(article, teller.text, before, question, goesOn = isStoryWaiting) { teller.plain(article) }.flowOn(background).collect { piece ->
+            stories.answer(article, teller.text, before, question, goesOn = isStoryWaiting, current(article)) { teller.plain(article) }.flowOn(background).collect { piece ->
                 when (piece) {
                     is StoryPiece.Start -> language = piece.language
                     is StoryPiece.Text -> {

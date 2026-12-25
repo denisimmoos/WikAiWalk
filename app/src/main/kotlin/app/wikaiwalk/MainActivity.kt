@@ -62,6 +62,7 @@ import app.wikaiwalk.settings.SettingsViewModel
 import app.wikaiwalk.settings.SourcesScreen
 import app.wikaiwalk.settings.UsualAddressButton
 import app.wikaiwalk.voice.GoogleVoiceProblem
+import app.wikaiwalk.search.SearchSetting
 import app.wikaiwalk.sights.SightsSetting
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
@@ -141,6 +142,9 @@ class MainActivity : ComponentActivity() {
                             // With a key there are more voices to choose from.
                             LaunchedEffect(google.statuses, user.global.switchedOff) { voices.onPhoneChanged() }
                             GoogleVoiceSetting(googleKeys) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) }
+                            SearchSetting(keysOf(AiService.Tavily), user.global, options::changeGlobal) {
+                                open(Intent(Intent.ACTION_VIEW, TAVILY_GUIDE.toUri()))
+                            }
                             SightsSetting(keysOf(AiService.Geoapify), user.global, options::changeGlobal) { open(Intent(Intent.ACTION_VIEW, GEOAPIFY_GUIDE.toUri())) }
                             AiServiceSetting(user.global, app.modelOf(user.global.aiService).name, options::changeGlobal)
                             val keys = keysOf(user.global.aiService)
@@ -224,8 +228,9 @@ class MainActivity : ComponentActivity() {
             val isFound = state.location is LocationStatus.Found
             // What is missing comes first, mere numbers come last.
             if (!isFound) location()
+            val facts by map.facts.collectAsStateWithLifecycle()
             val card: @Composable () -> Unit = {
-                map.card?.let { PlaceCardSection(it, map.placeOf(it), ::tell, ::read, { options.page = Page.Settings }, map::closeCard) }
+                map.card?.let { PlaceCardSection(it, map.placeOf(it), facts[it.place.article.key], ::tell, ::read, { options.page = Page.Settings }, map::closeCard) }
             }
             // After "Listen", the buttons for the story come first. After a tap on another place, its card does.
             val playing by model.story.collectAsStateWithLifecycle()
@@ -416,6 +421,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val GOOGLE_GUIDE = "https://github.com/denisimmoos/WikAiWalk/blob/main/docs/GOOGLE_VOICE.md"
+        const val TAVILY_GUIDE = "https://github.com/denisimmoos/WikAiWalk/blob/main/docs/TAVILY.md"
         const val GEOAPIFY_GUIDE = "https://github.com/denisimmoos/WikAiWalk/blob/main/docs/GEOAPIFY.md"
         const val LICENCE = "https://www.openstreetmap.org/copyright"
     }

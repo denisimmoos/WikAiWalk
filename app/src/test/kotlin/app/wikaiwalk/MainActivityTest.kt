@@ -169,9 +169,12 @@ class MainActivityTest {
     }
 
     /** The same place as in the position, so its symbol is in the middle of the map. */
-    private fun openMap(millisPerPart: Int = SilentVoice.LONG) {
+    private fun openMap(
+        millisPerPart: Int = SilentVoice.LONG,
+        page: String = """{"pageid":9,"title":"Old mill","fullurl":"https://x/9","coordinates":[{"lat":43.3172,"lon":-1.9821}]}""",
+    ) {
         app.phoneVoice.millisPerPart = millisPerPart
-        app.http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":9,"title":"Old mill","fullurl":"https://x/9","coordinates":[{"lat":43.3172,"lon":-1.9821}]}]}}"""))
+        app.http.add(HttpAnswer(200, """{"query":{"pages":[$page]}}"""))
         switchLocation(on = true)
         open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         waitFor("Looking for your position…")
@@ -328,6 +331,43 @@ class MainActivityTest {
     }
 
     @Test
+    fun `after Listen, bubbles show what is current, and they don't move the button`() {
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        for (service in listOf(AiService.Claude, AiService.Tavily)) app.keys.save(service.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.storyModel.answer("An old mill stands here.")
+        app.quickModel.answer("HOURS [1] Daily until 18.\nNICE [1] The miller sells bread.\nSAY It is open until six.")
+        openMap(
+            page = """{"pageid":9,"title":"Old mill","fullurl":"https://x/9","pageprops":{"wikibase_item":"Q9"},"coordinates":[{"lat":43.3172,"lon":-1.9821}]}""",
+        )
+        app.http.otherwise = { url ->
+            when {
+                "tavily" in url -> HttpAnswer(200, """{"results":[{"title":"Mill","url":"https://www.mill.example/visit","content":"Open daily until 18:00"}]}""")
+                "wbgetentities" in url -> HttpAnswer(200, """{"entities":{"Q9":{"claims":{}}}}""")
+                "exintro" in url || "wbgetclaims" in url -> HttpAnswer(404, "")
+                else -> FakeHttpClient.saved("text-kursaal-en")
+            }
+        }
+        map.performTouchInput { click(center) }
+        waitFor("Listen")
+        assertTrue(app.http.requests.none { "tavily" in it }, "opening a card is free")
+        screen.onNodeWithText("⏳ Opening hours").assertDoesNotExist()
+        screen.onNodeWithText("Listen").performScrollTo().performClick()
+        waitFor("⏳ Opening hours")
+        screen.onNodeWithText("Additional info").assertDoesNotExist()
+        screen.onNodeWithText("Nice to know").performScrollTo().performClick()
+        waitFor("The miller sells bread.")
+        screen.onNode(hasText("From mill.example, found on", substring = true)).assertExists()
+        screen.onNodeWithText("⏳ Opening hours").performScrollTo().performClick()
+        waitFor("Daily until 18.")
+        screen.onNodeWithText("The miller sells bread.").assertDoesNotExist()
+        assertEquals("An old mill stands here. It is open until six.", app.storyTeller.text)
+        // Everything that came later is below the button.
+        val button = screen.onNodeWithText("Listen").fetchSemanticsNode().positionInRoot.y
+        assertTrue(screen.onNodeWithText("⏳ Opening hours").fetchSemanticsNode().positionInRoot.y > button)
+        app.storyTeller.stop()
+    }
+
+    @Test
     fun `when Google's voice fails, the phone's voice reads and the app says why`() {
         app.keys.save(AiService.GoogleVoice.name, null, ApiKey.of("not-a-real-key-1234")!!)
         openMap()
@@ -474,7 +514,9 @@ class MainActivityTest {
         }
         app.http.otherwise = { url -> if ("geoapify" in url) HttpAnswer(200, """{"features":[]}""") else HttpAnswer(404, "") }
         screen.onNodeWithText("San Sebastián Cathedral").performScrollTo().performClick()
-        waitFor("⏳ Opening hours: \nMon-Fri 09:00-13:00\nPublic holidays closed")
+        waitFor("⏳ Opening hours")
+        screen.onNodeWithText("⏳ Opening hours").performScrollTo().performClick()
+        waitFor("Opening hours: \nMon-Fri 09:00-13:00\nPublic holidays closed")
         screen.onNodeWithText("Statue of a whale").performScrollTo().performClick()
         waitFor("Statue of a whale. This is what it is: statue. It dates from 1998.")
         waitFor("Geoapify doesn't find this place in OpenStreetMap, so there are no opening hours.")

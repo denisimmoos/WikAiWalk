@@ -1,0 +1,217 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
+package app.wikaiwalk.core.search
+
+import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.AiStories
+import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.ai.FakeStoryModel
+import app.wikaiwalk.core.ai.KeyCipher
+import app.wikaiwalk.core.ai.KeyKeeper
+import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.usage.FakeAllowance
+import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.core.wiki.HttpAnswer
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
+import java.time.ZoneOffset
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class WebFactsTest {
+    private val http = FakeHttpClient()
+    private val store = MemoryTextStore()
+    private val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
+    private val settings = SettingsKeeper(store) { "en" }
+    private val model = FakeStoryModel()
+    private val allowance = FakeAllowance(SearchMeter.LIMIT)
+    private val museum = Article(7, "de", "Museum Beispiel", 47.123456, 8.654321, "https://x/7", 1, wikidataId = "Q7")
+
+    private var claims = """{"entities":{"Q7":{"claims":{
+        "P856":[{"mainsnak":{"datavalue":{"value":"https://www.museum.example/"}},"rank":"normal"}],
+        "P131":[{"mainsnak":{"datavalue":{"value":{"id":"Q1"}}},"rank":"normal"}]}}}}"""
+    private var searched: HttpAnswer? = pages(
+        "https://museum.example/besuch" to "Di-So 10-17 Uhr", "https://de.wikipedia.org/wiki/Museum" to "Di-So 9-12 Uhr",
+        "https://stadt.example/museum" to "Nachtführung am 28. Dezember",
+    )
+
+    private fun pages(vararg pages: Pair<String, String>) = HttpAnswer(
+        200,
+        pages.joinToString(",", """{"query":"x","results":[""", "]}") { (url, text) -> """{"title":"T","url":"$url","content":"$text","score":0.9}""" },
+    )
+
+    init {
+        http.otherwise = { url ->
+            when {
+                "tavily" in url -> searched
+                "props=claims" in url -> HttpAnswer(200, claims)
+                else -> HttpAnswer(200, """{"entities":{"Q1":{"labels":{"de":{"language":"de","value":"Beispielstadt"}}}}}""")
+            }
+        }
+    }
+
+    private fun TestScope.clock() = WallClock { 1_798_200_000_000 + currentTime } // 25 December 2026
+    private fun TestScope.meter() = SearchMeter(store, clock()).also { it.refresh() }
+    private fun TestScope.facts() = WebFacts(
+        TavilyClient(http, SearchMeter(store, clock()), allowance), PlaceNames(http), AiStories({ model }, keys, store, settings),
+        keys, store, settings, clock(), zone = { ZoneOffset.UTC },
+    )
+
+    private fun addKeys() {
+        for (service in listOf(AiService.Tavily, AiService.Claude)) keys.save(service.name, null, ApiKey.of("not-a-real-key-1234")!!)
+    }
+
+    private val searches get() = http.requests.count { "tavily" in it }
+
+    @Test
+    fun `finds current facts, each with its page, and never on Wikipedia`() = runTest {
+        addKeys()
+        model.answer("HOURS [1] Tue to Sun, 10 to 17.\nINFO [2] Night tour on 28 December.\n", "INFO [9] Invented.\nSAY Better check first, dude.")
+        val facts = facts()
+        assertEquals("Better check first, dude.", facts.search(museum))
+        val found = assertIs<FactsState.Found>(facts.states.value["de:7"])
+        assertEquals(
+            listOf(
+                Fact(FactKind.Hours, "Tue to Sun, 10 to 17.", "https://museum.example/besuch"),
+                Fact(FactKind.Info, "Night tour on 28 December.", "https://stadt.example/museum"),
+            ),
+            found.facts.facts,
+        )
+        assertEquals("Tue to Sun, 10 to 17. (museum.example, read on 2026-12-25)", facts.lines(museum).first())
+        val prompt = model.prompts.single()
+        assertFalse("wikipedia" in prompt.material || "9-12" in prompt.material)
+        assertTrue("website=\"the place's own\">" in prompt.material.lines().first(), prompt.material)
+        assertTrue("2026-12-25" in prompt.rules && "Beispielstadt" in prompt.rules && "in English" in prompt.rules)
+        val bodies = http.bodies
+        assertEquals(2, bodies.size)
+        assertTrue("\"query\":\"Museum Beispiel Beispielstadt Öffnungszeiten Eintritt\"" in bodies[0], bodies[0])
+        assertTrue(bodies.all { "\"wikipedia.org\"" in it && "\"include_domains\":[\"museum.example\"]" in it })
+        assertTrue((bodies + http.requests).none { "47.1" in it || "8.6" in it }, "the position stays on the phone")
+        assertEquals(2, meter().used.value)
+    }
+
+    @Test
+    fun `the same place is searched once in three days, also for another profile and after a restart`() = runTest {
+        addKeys()
+        model.answer("HOURS [1] Tue to Sun.\nSAY One.")
+        facts().search(museum)
+        assertEquals("One.", facts().search(museum))
+        settings.change { choose(2) }
+        model.answer("HOURS [1] Tue to Sun.\nSAY Two.")
+        assertEquals("Two.", facts().search(museum))
+        assertEquals(2, searches)
+        advanceTimeBy(WebFacts.KEEP_MILLIS)
+        model.answer("NOTHING")
+        assertNull(facts().search(museum))
+        assertEquals(4, searches)
+    }
+
+    @Test
+    fun `showing a place never asks anybody`() = runTest {
+        addKeys()
+        val facts = facts()
+        facts.show(museum)
+        assertTrue(http.requests.isEmpty() && facts.states.value.isEmpty())
+        model.answer("NICE [1] Free on Sundays.")
+        facts().search(museum)
+        val before = http.requests.size
+        facts.show(museum)
+        assertEquals("Free on Sundays.", (facts.states.value["de:7"] as FactsState.Found).facts.facts.single().text)
+        settings.change { copy(global = global.copy(searchesInternet = false)) }
+        facts.show(museum)
+        assertNull(facts.search(museum))
+        assertTrue(facts.states.value.isEmpty())
+        settings.change { save(chosen.copy(searchesInternet = true)) }
+        facts.show(museum)
+        assertEquals(1, facts.states.value.size, "the profile overrules it")
+        assertEquals(before, http.requests.size)
+    }
+
+    @Test
+    fun `nothing found is not made up, and without its town a place is not searched`() = runTest {
+        addKeys()
+        searched = pages("https://de.wikipedia.org/wiki/Museum" to "Di-So 9-12 Uhr")
+        assertNull(facts().search(museum))
+        assertTrue(model.prompts.isEmpty(), "the AI has nothing to read")
+        val facts = facts()
+        assertNull(facts.search(museum.copy(id = 8, wikidataId = null)))
+        assertTrue(facts.states.value.isEmpty())
+        assertEquals(Facts(emptyList(), null), FactsPrompt.read("NOTHING\nSAY Have fun.", listOf(WebPage("", "https://x", ""))))
+        assertEquals(Facts(emptyList(), null), FactsPrompt.read("HOURS Always open.\nHOURS [0] Open.", listOf(WebPage("", "https://x", ""))))
+    }
+
+    @Test
+    fun `every failure has its reason and its service, and the next try is not blocked`() = runTest {
+        val facts = facts()
+        suspend fun failure(): Pair<AiProblem, AiService> {
+            assertNull(facts.search(museum))
+            return assertIs<FactsState.Failed>(facts.states.value["de:7"]).let { it.problem to it.service }
+        }
+        assertEquals(AiProblem.NoKey to AiService.Tavily, failure())
+        addKeys()
+        for ((answer, problem) in listOf(
+            HttpAnswer(401, """{"detail":{"error":"Unauthorized: not-a-real-key-1234"}}""") to AiProblem.Refused,
+            HttpAnswer(429, "{}") to AiProblem.TooManyRequests,
+            HttpAnswer(432, "{}") to AiProblem.LimitReached,
+            HttpAnswer(502, "<html>") to AiProblem.ServiceDown,
+            HttpAnswer(200, "<html>") to AiProblem.Unclear,
+            null to AiProblem.NoConnection,
+        )) {
+            searched = answer
+            assertEquals(problem to AiService.Tavily, failure())
+            assertFalse("not-a-real-key" in facts.states.value.toString())
+        }
+        claims = "{}"
+        assertEquals(AiProblem.NoConnection to AiService.Tavily, failure())
+        claims = """{"entities":{"Q7":{"claims":{}}}}"""
+        searched = pages("https://museum.example/" to "Di-So")
+        model.fail(AiProblem.Unpaid)
+        assertEquals(AiProblem.Unpaid to AiService.Claude, failure())
+        val before = searches
+        model.answer("HOURS [1] Tue to Sun.")
+        facts.search(museum)
+        assertIs<FactsState.Found>(facts.states.value["de:7"])
+        assertEquals(before, searches, "the pages were kept")
+    }
+
+    @Test
+    fun `when Tavily doesn't understand the website, it searches without it`() = runTest {
+        val client = TavilyClient(http, SearchMeter(store, clock()), allowance)
+        http.add(HttpAnswer(400, """{"detail":{"error":"Invalid domain"}}"""))
+        assertEquals(2, client.search("Museum", "https://museum.example", ApiKey.of("not-a-real-key-1234")!!).size)
+        assertFalse("include_domains" in http.bodies.last())
+        assertEquals(1, meter().used.value)
+    }
+
+    @Test
+    fun `stops at the free searches, and the test of a key costs none`() = runTest {
+        addKeys()
+        SearchMeter(store, clock()).take(999, SearchMeter.LIMIT)
+        model.answer("HOURS [1] Tue to Sun.")
+        facts().search(museum)
+        assertEquals(1, searches, "one is left")
+        advanceTimeBy(WebFacts.KEEP_MILLIS)
+        val facts = facts()
+        facts.search(museum)
+        assertEquals(AiProblem.LimitReached, (facts.states.value["de:7"] as FactsState.Failed).problem)
+        assertEquals(1, searches)
+        searched = HttpAnswer(200, """{"key":{"usage":150,"limit":1000}}""")
+        val client = TavilyClient(http, SearchMeter(store, clock()), allowance)
+        assertNull(client.test(ApiKey.of("not-a-real-key-1234")!!))
+        assertEquals("https://api.tavily.com/usage", http.requests.last())
+        assertEquals("Bearer not-a-real-key-1234", http.headers.last()["Authorization"])
+        assertEquals(1000, meter().used.value)
+    }
+}

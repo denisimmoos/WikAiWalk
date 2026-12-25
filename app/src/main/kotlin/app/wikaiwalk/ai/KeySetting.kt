@@ -52,6 +52,7 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
                 AiService.Gemini -> R.string.key_gemini_text
                 AiService.Own -> R.string.key_own_text
                 AiService.Geoapify -> R.string.key_geoapify_text
+                AiService.Tavily -> R.string.key_tavily_text
                 else -> R.string.key_text
             }
             Text(stringResource(text, service.site))
@@ -109,6 +110,7 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
                 when {
                     service == AiService.GoogleVoice -> R.string.key_remove_google_text
                     service == AiService.Geoapify -> R.string.key_remove_geoapify_text
+                    service == AiService.Tavily -> R.string.key_remove_tavily_text
                     profile == null -> R.string.key_remove_text
                     else -> R.string.key_remove_own_text
                 },
@@ -141,6 +143,7 @@ private fun noticeText(notice: KeyNotice, service: AiService) = when (notice) {
                 when (service) {
                     AiService.GoogleVoice -> R.string.key_google_works
                     AiService.Geoapify -> R.string.key_geoapify_works
+                    AiService.Tavily -> R.string.key_tavily_works
                     else -> R.string.key_works
                 },
             )

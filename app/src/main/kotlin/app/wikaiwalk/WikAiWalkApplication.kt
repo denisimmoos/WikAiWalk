@@ -25,6 +25,9 @@ import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.settings.AddressCheck
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.search.PlaceNames
+import app.wikaiwalk.core.search.TavilyClient
+import app.wikaiwalk.core.search.WebFacts
 import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.NearbySights
 import app.wikaiwalk.core.sights.OpeningHours
@@ -96,6 +99,9 @@ open class WikAiWalkApplication : Application() {
     open val keySource: SecretKeySource by lazy { AndroidKeySource() }
     val keys: KeyKeeper by lazy { KeyKeeper(store, KeyCipher(keySource)) }
     open val storyModel: StoryModel by lazy { ClaudeStoryModel(http) }
+
+    /** Sums up what a search has found. */
+    protected open val quickModel: StoryModel by lazy { ClaudeStoryModel.quick(http) }
     open val network: NetworkSource by lazy { AndroidNetworkSource(this) }
     val exchange: ExchangeRates by lazy { ExchangeRates(http, store, wallClock) }
     val money: Money get() = Money(exchange.rates.value, settings.user.value.global.currency)
@@ -108,12 +114,12 @@ open class WikAiWalkApplication : Application() {
     private fun isOn(service: AiService) = usage.allowance(service).isOn
 
     /** The own AI is built anew every time, because the user can change its address. */
-    fun modelOf(service: AiService): StoryModel {
+    fun modelOf(service: AiService, isQuick: Boolean = false): StoryModel {
         val model = when (service) {
             AiService.ChatGpt -> ChatStoryModel.chatGpt(http)
             AiService.Gemini -> ChatStoryModel.gemini(http)
             AiService.Own -> settings.effective.value.let { ChatStoryModel.own(http, it.ownAiAddress, it.ownAiModel) }
-            AiService.Claude, AiService.GoogleVoice, AiService.Geoapify -> storyModel
+            AiService.Claude, AiService.GoogleVoice, AiService.Geoapify, AiService.Tavily -> if (isQuick) quickModel else storyModel
         }
         return GuardedStoryModel(model, usage.ai(model.service), network, usage.allowance(model.service)) { settings.effective.value.usesMobileData }
     }
@@ -156,12 +162,19 @@ open class WikAiWalkApplication : Application() {
 
     val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample/sample.wav")) }
 
-    private val stories by lazy { AiStories({ modelOf(settings.effective.value.aiService) }, keys, store, settings) }
+    private val stories by lazy {
+        AiStories({ modelOf(settings.effective.value.aiService) }, keys, store, settings) {
+            modelOf(settings.effective.value.aiService, isQuick = true)
+        }
+    }
+
+    val tavily: TavilyClient by lazy { TavilyClient(http, usage.searches, usage.allowance(AiService.Tavily)) }
+    val webFacts: WebFacts by lazy { WebFacts(tavily, PlaceNames(http), stories, keys, store, settings, wallClock, background) }
 
     val questions: Questions by lazy {
         val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)
         scope.launch { settings.effective.collect { answers.setSound(it.sound) } }
-        Questions(storyTeller, stories, answers, scope, background)
+        Questions(storyTeller, stories, answers, scope, background, webFacts::lines)
     }
 
     val storyTeller: StoryTeller by lazy {
@@ -173,6 +186,7 @@ open class WikAiWalkApplication : Application() {
             scope,
             background,
             readsPlainArticle = { settings.effective.value.readsPlainArticle },
+            ending = webFacts::search,
         ).also { teller ->
             scope.launch {
                 teller.ai.distinctUntilChangedBy { it.problem to it.isNews }.collect { ai ->

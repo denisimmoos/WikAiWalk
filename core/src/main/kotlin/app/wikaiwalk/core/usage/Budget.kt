@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.usage
 
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.voice.CharacterMeter
 import kotlinx.serialization.Serializable
@@ -63,5 +64,6 @@ fun Budget.limitOf(service: AiService, rates: Rates?): Long = when (service) {
     AiService.GoogleVoice -> microDollars(rates).let {
         if (it <= 0) CharacterMeter.LIMIT else CharacterMeter.FREE + it / MICRO_DOLLARS_PER_CHARACTER
     }
+    AiService.Tavily -> (amount ?: SearchMeter.LIMIT).coerceIn(0, SearchMeter.LIMIT)
     AiService.Geoapify -> (amount ?: CreditMeter.LIMIT).coerceIn(0, CreditMeter.LIMIT)
 }

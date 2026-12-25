@@ -53,6 +53,8 @@ class GuardedStoryModel(
         val answers = when (prompt.kind) {
             PromptKind.Story -> meters.stories
             PromptKind.Question -> meters.questions
+            // It is a part of a story. Only where answers are the budget, it counts by itself.
+            PromptKind.Facts -> if (price == null) meters.questions else null
             PromptKind.Test -> null
         }
         answers?.take(1, Long.MAX_VALUE)
