@@ -4,9 +4,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ListItem
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,28 +22,36 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
-import app.wikaiwalk.core.location.Direction
-import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.location.Direction
+import app.wikaiwalk.core.location.direction
+import app.wikaiwalk.core.location.distanceMeters
+import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.sights.SightsState
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.NearbyState
 import app.wikaiwalk.core.wiki.WikiProblem
 import app.wikaiwalk.core.wiki.WikipediaClient
-import app.wikaiwalk.map.SIGHT_COLOR
 import app.wikaiwalk.map.drawPin
+import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
+import app.wikaiwalk.ui.SmallText
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -52,8 +66,7 @@ fun NearbySection(
     thumbnail: suspend (Article) -> ImageBitmap?,
     onOpenSettings: () -> Unit,
 ) {
-    Column {
-        Text(stringResource(if (isLooking) R.string.nearby_title_look else R.string.nearby_title), style = MaterialTheme.typography.titleMedium)
+    Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) {
         state.problem?.let {
             Message(
                 stringResource(R.string.nearby_problem_title),
@@ -76,15 +89,15 @@ fun NearbySection(
         sights.problem?.let {
             Text(stringResource(R.string.sights_problem) + " " + problemText(it, sights.detail, AiService.Geoapify))
         }
-        if (state.searching) Text(stringResource(R.string.nearby_searching))
+        if (state.searching) SmallText(stringResource(R.string.nearby_searching))
         when {
             places.isEmpty() -> if (state.articles != null) {
                 Text(stringResource(if (isLooking) R.string.nearby_empty_look else R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
             }
             else -> {
                 for (place in places) key(place.article.key) { PlaceItem(place, onSelect, thumbnail) }
-                Text(stringResource(R.string.nearby_source), style = MaterialTheme.typography.bodySmall)
-                if (places.any { it.sight != null }) Text(stringResource(R.string.sights_source), style = MaterialTheme.typography.bodySmall)
+                SmallText(stringResource(R.string.nearby_source))
+                if (places.any { it.sight != null }) SmallText(stringResource(R.string.sights_source))
             }
         }
     }
@@ -99,19 +112,24 @@ private fun PlaceItem(place: Place, onSelect: (Place) -> Unit, thumbnail: suspen
     var image by remember { mutableStateOf<ImageBitmap?>(null) }
     // Only what is on the screen is loaded.
     if (isSeen) LaunchedEffect(article.imageUrl) { image = thumbnail(article) }
-    ListItem(
-        leadingContent = {
-            val picture = image
-            if (picture != null) {
-                Image(picture, contentDescription = null, Modifier.size(THUMBNAIL), contentScale = ContentScale.Crop)
-            } else {
-                Canvas(Modifier.size(THUMBNAIL).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                    drawPin(Offset(size.width / 2, size.height * 0.75f), size.width / 6, SIGHT_COLOR, isHollow = false)
-                }
+    Row(
+        Modifier.fillMaxWidth().onVisibilityChanged { if (it) isSeen = true }
+            .clip(IMAGE_SHAPE)
+            .clickable(onClickLabel = stringResource(R.string.nearby_open), role = Role.Button) { onSelect(place) },
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val picture = image
+        if (picture != null) {
+            Image(picture, contentDescription = null, Modifier.size(108.dp, 80.dp).clip(IMAGE_SHAPE), contentScale = ContentScale.Crop)
+        } else {
+            Canvas(Modifier.size(108.dp, 80.dp).background(Brand.Bubble, IMAGE_SHAPE)) {
+                drawPin(Offset(size.width / 2, size.height * 0.8f), 36.dp, Brand.Blue, symbol = article.symbol)
             }
-        },
-        supportingContent = {
-            Text(
+        }
+        Column(Modifier.weight(1f)) {
+            Text(article.title, style = MaterialTheme.typography.titleMedium)
+            SmallText(
                 if (article.facts != null) {
                     listOfNotNull(distance, place.sight?.kind).joinToString(" · ")
                 } else if (article.language == locale.language) {
@@ -121,10 +139,7 @@ private fun PlaceItem(place: Place, onSelect: (Place) -> Unit, thumbnail: suspen
                     stringResource(R.string.nearby_in_language, distance, language)
                 },
             )
-        },
-        modifier = Modifier.onVisibilityChanged { if (it) isSeen = true }.clickable(onClickLabel = stringResource(R.string.nearby_open)) { onSelect(place) },
-    ) {
-        Text(article.title)
+        }
     }
 }
 
@@ -150,4 +165,4 @@ fun whereabouts(place: Place): String {
     return stringResource(R.string.nearby_whereabouts, distance, stringResource(direction))
 }
 
-private val THUMBNAIL = 56.dp
+private val IMAGE_SHAPE = RoundedCornerShape(14.dp)

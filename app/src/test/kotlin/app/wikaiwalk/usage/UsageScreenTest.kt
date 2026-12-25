@@ -22,6 +22,8 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.usage.Budget
 import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.openSettings
+import app.wikaiwalk.openTopic
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,11 +49,9 @@ class UsageScreenTest {
     private fun global() = SettingsKeeper(app.store) { "en" }.user.value.global
 
     private fun open() {
-        screen.onNodeWithText("Global settings").performClick()
-        // The test has saved keys behind the back of the app. This page reads them again.
-        tap("AI")
-        tap("Done")
-        tap("Usage and budgets")
+        // The test has saved keys behind the back of the app. This row reads them again.
+        screen.openSettings("Stories", "AI key")
+        screen.openTopic("Usage and costs")
     }
 
     private fun setBudget(service: String, typed: String) {
@@ -108,7 +108,7 @@ class UsageScreenTest {
         assertEquals(setOf(AiService.GoogleVoice), global().switchedOff)
         assertEquals(Budget(750, "CHF", 9_375_000), global().budgets[AiService.Claude])
 
-        tap("Done")
+        tap("Usage and costs") // Closed, it still shows the bars.
         screen.onNodeWithText("All services this month: about CHF 1.00").assertExists()
         screen.onNodeWithText("Claude: CHF 1.00 of CHF 7.50").assertExists()
         screen.onNodeWithContentDescription("Used by Claude").assertExists()

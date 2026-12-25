@@ -25,12 +25,23 @@ import kotlinx.coroutines.launch
 enum class Page {
     Start, Profiles, Profile, Settings,
 
-    /** The topics of the global settings. */
-    AiSettings, VoiceSettings, StorySettings, PlacesSettings, SearchSettings, Sources, Usage,
+    /** The topics of the global settings. They open in place, so each is the page [Settings] with one open card. */
+    Usage, StorySettings, VoiceSettings, LanguageSettings, PlacesSettings, Sources,
 
-    /** Belongs to the topic AI. */
+    /** Belongs to the topic [StorySettings]. */
     Instructions,
 }
+
+/** A line of a topic that opens in place. */
+enum class SettingsRow(val page: Page) {
+    Service(Page.StorySettings), Key(Page.StorySettings), Length(Page.StorySettings), Network(Page.StorySettings), Fallback(Page.StorySettings),
+    Voice(Page.VoiceSettings), Speed(Page.VoiceSettings), Pitch(Page.VoiceSettings), Google(Page.VoiceSettings),
+    Wikis(Page.LanguageSettings),
+    Position(Page.PlacesSettings), Sights(Page.PlacesSettings), WebSearch(Page.PlacesSettings), AiSearch(Page.PlacesSettings),
+}
+
+/** A short line on the start screen after something was done. */
+data class Toast(val profile: String, val isSaved: Boolean)
 
 data class AddressState(
     val text: String,
@@ -46,8 +57,17 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     var page by mutableStateOf(Page.Start)
         private set
 
-    /** A message on the start screen leads right to a topic. "Done" then leads back to the start screen. */
+    /** The open line of the open topic. */
+    var row by mutableStateOf<SettingsRow?>(null)
+        private set
+
+    var toast by mutableStateOf<Toast?>(null)
+
+    /** A message on the start screen leads right to a topic. Back then leads to the start screen. */
     private var isTopicFromStart = false
+
+    /** The round green button leads right to the profile. */
+    private var isProfileFromStart = false
 
     /** Not saved until the user says so. */
     var draft by mutableStateOf(Profile())
@@ -55,21 +75,51 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     fun open(target: Page) {
         isTopicFromStart = page == Page.Start
         if (target == Page.Sources) prepareSources()
+        row = null
         page = target
     }
 
-    fun choose(id: Long) = settings.change { choose(id) }
+    fun open(target: SettingsRow) {
+        open(target.page)
+        row = target
+    }
+
+    /** Opens a topic, or closes it. Only one is open at a time. */
+    fun toggle(topic: Page) = open(if (page == topic) Page.Settings else topic)
+
+    fun toggle(target: SettingsRow) {
+        row = target.takeIf { it != row }
+    }
+
+    /** The user goes on with the new guide right away. */
+    fun choose(profile: Profile) {
+        settings.change { choose(profile.id) }
+        toast = Toast(profile.name, isSaved = false)
+        page = Page.Start
+    }
 
     fun create() = edit(Profile())
 
     fun edit(profile: Profile) {
+        isProfileFromStart = page == Page.Start
         draft = profile
         page = Page.Profile
     }
 
     fun save() {
-        settings.change { save(draft.copy(name = draft.name.trim(), words = draft.words.trim())) }
-        page = Page.Profiles
+        val saved = draft.copy(name = draft.name.trim(), words = draft.words.trim())
+        settings.change { save(saved) }
+        if (isProfileFromStart) toast = Toast(saved.name, isSaved = true)
+        page = if (isProfileFromStart) Page.Start else Page.Profiles
+    }
+
+    /** From wherever the user is, back to the map or to the page before. */
+    fun close() {
+        page = when (page) {
+            Page.Profile -> if (isProfileFromStart) Page.Start else Page.Profiles
+            Page.Instructions -> Page.StorySettings
+            else -> Page.Start
+        }
     }
 
     fun delete() {
@@ -90,13 +140,10 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
 
     fun onPhoneChanged() = settings.refresh()
 
+    /** Like [close], but it closes an open topic first. */
     fun back() {
-        page = when (page) {
-            Page.Profile -> Page.Profiles
-            Page.Instructions -> Page.AiSettings
-            Page.Start, Page.Profiles, Page.Settings -> Page.Start
-            else -> if (isTopicFromStart) Page.Start else Page.Settings
-        }
+        val isTopic = page !in setOf(Page.Start, Page.Profiles, Page.Profile, Page.Settings, Page.Instructions)
+        if (isTopic && !isTopicFromStart) open(Page.Settings) else close()
     }
 
     /** Not saved until the user says so. */
@@ -110,7 +157,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     fun saveInstructions() {
         val own = instructions.trim().takeIf { it.isNotEmpty() && it != StoryPrompt.GLOBAL }
         settings.change { copy(global = global.copy(instructions = own)) }
-        page = Page.AiSettings
+        page = Page.StorySettings
     }
 
     /** What the AI would get for the chosen profile, with the text as it is now. */

@@ -23,9 +23,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -57,8 +56,28 @@ class PlayerNarrator(
     override val state: StateFlow<NarratorState> = mutableState
 
     private val playingPart = MutableStateFlow(0)
+    override val part: StateFlow<Int> = playingPart
+
+    override fun progress(): Float {
+        val whole = player.duration
+        return if (whole > 0) (player.currentPosition.toFloat() / whole).coerceIn(0f, 1f) else 0f
+    }
     private var story: Story? = null
+    private var reading: Job? = null
     private var work: Job? = null
+    private var voiceCheck: Job? = null
+
+    /** The parts that have come so far. They stay, because another voice may have to speak them again. */
+    private var texts = MutableStateFlow(Texts())
+
+    /** The part that the first sound file in the player belongs to. */
+    private var firstPart = 0
+
+    /** What [chosenVoice] has said for the files in the player, null before it was asked. */
+    private var askedVoice: Asked? = null
+
+    /** The files in the player have an old voice, and must be spoken again before they are heard. */
+    private var isVoiceOld = false
     private var pictureWork: Job? = null
     private var pictureBytes: ByteArray? = null
     private var allPartsReady = false
@@ -78,18 +97,13 @@ class PlayerNarrator(
     override fun play(story: Story) {
         end()
         this.story = story
-        allPartsReady = false
-        playingPart.value = 0
-        mutableState.value = NarratorState.Preparing(story)
-        player.playWhenReady = true
-        val storyFolder = File(folder, "story-${storyCounter++}")
-        work = scope.launch {
-            withContext(Dispatchers.IO) {
-                folder.deleteRecursively()
-                storyFolder.mkdirs()
-            }
-            speakAll(story, storyFolder)
+        val texts = MutableStateFlow(Texts())
+        this.texts = texts
+        reading = scope.launch {
+            story.parts.collect { part -> texts.update { it.copy(parts = it.parts + part) } }
+            texts.update { it.copy(isComplete = true) }
         }
+        speakFrom(story, 0)
         pictureWork = scope.launch {
             pictureBytes = picture(story.article) ?: return@launch
             // The same sound with other details, so the player goes on without a break.
@@ -100,21 +114,59 @@ class PlayerNarrator(
         }
     }
 
+    /** Replaces everything in the player, and plays. */
+    private fun speakFrom(story: Story, first: Int) {
+        work?.cancel()
+        player.stop()
+        player.clearMediaItems()
+        player.playWhenReady = true
+        firstPart = first
+        askedVoice = null
+        isVoiceOld = false
+        allPartsReady = false
+        playingPart.value = first
+        mutableState.value = NarratorState.Preparing(story)
+        val storyFolder = File(folder, "story-${storyCounter++}")
+        work = scope.launch {
+            withContext(Dispatchers.IO) {
+                folder.deleteRecursively()
+                storyFolder.mkdirs()
+            }
+            speakAll(story, first, storyFolder)
+        }
+    }
+
+    /**
+     * Call it when [chosenVoice] may have a new answer. A story that is heard goes on with the new voice
+     * from the start of the current part. One that is paused or finished waits for the user.
+     */
+    fun onVoiceChanged() {
+        val story = story ?: return
+        voiceCheck?.cancel()
+        voiceCheck = scope.launch {
+            isVoiceOld = askedVoice != Asked(chosenVoice(story.language))
+            if (isVoiceOld && player.playWhenReady && mutableState.value !is NarratorState.Finished) {
+                speakFrom(story, playingPart.value)
+            }
+        }
+    }
+
     private fun details(story: Story) = MediaMetadata.Builder()
         .setTitle(story.article.title)
         .setArtist("WikAiWalk")
         .setArtworkData(pictureBytes, MediaMetadata.PICTURE_TYPE_ILLUSTRATION)
         .build()
 
-    private suspend fun speakAll(story: Story, storyFolder: File) {
-        var spoken = 0
+    private suspend fun speakAll(story: Story, first: Int, storyFolder: File) {
+        var next = first
         var result = VoiceResult.Failed
         var chosen = chosenVoice(story.language)
-        // After a failure, what is there is still played to its end.
-        story.parts.takeWhile { part ->
+        askedVoice = Asked(chosen)
+        while (true) {
+            val part = texts.first { it.isComplete || next < it.parts.size }.parts.getOrNull(next) ?: break
             // Two parts ahead are enough, and the user may stop at any time.
-            playingPart.first { spoken <= it + 2 }
-            val file = File(storyFolder, "$spoken.wav")
+            playingPart.first { next <= it + 2 }
+            val file = File(storyFolder, "$next.wav")
             result = voice.speakToFile(part, story.language, file, chosen)
             if (result != VoiceResult.Done && chosen != null) {
                 Log.w(TAG, "The chosen voice doesn't work: $result")
@@ -122,11 +174,15 @@ class PlayerNarrator(
                 chosen = null
                 result = voice.speakToFile(part, story.language, file)
             }
-            if (result == VoiceResult.Done) append(story, spoken++, file) else Log.w(TAG, "Part $spoken can't be spoken: $result")
-            result == VoiceResult.Done
-        }.collect()
+            if (result != VoiceResult.Done) {
+                // What is there is still played to its end.
+                Log.w(TAG, "Part $next can't be spoken: $result")
+                break
+            }
+            append(story, next++, file)
+        }
         allPartsReady = true
-        if (spoken == 0) fail(result) else update()
+        if (next == first) fail(result) else update()
     }
 
     private fun append(story: Story, index: Int, file: File) {
@@ -149,12 +205,19 @@ class PlayerNarrator(
 
     override fun pause() = player.pause()
 
-    override fun resume() = player.play()
+    override fun resume() {
+        val story = story
+        if (story != null && isVoiceOld && state.value !is NarratorState.Finished) speakFrom(story, playingPart.value) else player.play()
+    }
 
     override fun repeat() {
-        if (story == null || player.mediaItemCount == 0) return
-        player.seekTo(0, 0)
-        player.play()
+        val story = story ?: return
+        if (isVoiceOld || firstPart > 0) {
+            speakFrom(story, 0)
+        } else if (player.mediaItemCount > 0) {
+            player.seekTo(0, 0)
+            player.play()
+        }
     }
 
     override fun stop() {
@@ -175,6 +238,8 @@ class PlayerNarrator(
     /** Silences everything. The story goes first, so that the player's last events change nothing. */
     private fun end() {
         story = null
+        reading?.cancel()
+        voiceCheck?.cancel()
         work?.cancel()
         work = null
         pictureWork?.cancel()
@@ -186,7 +251,7 @@ class PlayerNarrator(
     private fun update() {
         val story = story ?: return
         if (goOnAfterGap()) return // The player reports again by itself.
-        playingPart.value = player.currentMediaItemIndex
+        playingPart.value = firstPart + player.currentMediaItemIndex
         val isInterrupted = player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
         mutableState.value = when {
             player.playbackState == Player.STATE_ENDED && allPartsReady -> {
@@ -198,6 +263,10 @@ class PlayerNarrator(
             else -> NarratorState.Preparing(story)
         }
     }
+
+    private data class Texts(val parts: List<String> = emptyList(), val isComplete: Boolean = false)
+
+    private data class Asked(val voice: String?)
 
     private companion object {
         const val TAG = "PlayerNarrator"

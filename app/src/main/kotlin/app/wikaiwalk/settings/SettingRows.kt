@@ -1,19 +1,26 @@
 package app.wikaiwalk.settings
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
@@ -27,14 +34,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.wiki.offeredLanguages
+import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.Pill
 import java.util.Locale
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.cancel
 
 // Binary fractions, so that adding steps stays exact.
 const val SPEED_STEP = 0.125f
@@ -44,22 +60,43 @@ private const val LENGTH_STEP = 30
 
 fun languageName(code: String): String = Locale.forLanguageTag(code).displayLanguage
 
-/** [own] is null when the value comes from elsewhere. [elsewhere] then says which one, in words. */
+/** A line of the settings. [own] is null when the value comes from elsewhere. [elsewhere] then says which one, in words. */
 @Composable
-fun LanguageSetting(own: String?, elsewhere: String, onChange: (String?) -> Unit) {
+fun LanguageRow(own: String?, elsewhere: String, onChange: (String?) -> Unit) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
-    Column {
-        Text(stringResource(R.string.setting_language, own?.let(::languageName) ?: elsewhere))
-        OutlinedButton({ isOpen = true }) { Text(stringResource(R.string.setting_language_choose)) }
+    HorizontalDivider()
+    ValueLine(stringResource(R.string.row_language), own?.let(::languageName) ?: elsewhere, Modifier.clickable(role = Role.Button) { isOpen = true })
+    if (isOpen) LanguageDialog(own, elsewhere, onChange) { isOpen = false }
+}
+
+/** The same in the form of a text field. */
+@Composable
+fun LanguageField(own: String?, elsewhere: String, onChange: (String?) -> Unit, modifier: Modifier = Modifier) {
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    val label = stringResource(R.string.row_language)
+    Column(modifier, Arrangement.spacedBy(6.dp)) {
+        Text(label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleSmall)
+        Surface(
+            { isOpen = true },
+            Modifier.fillMaxWidth().semantics { contentDescription = label },
+            shape = MaterialTheme.shapes.small,
+            border = BorderStroke(1.dp, Brand.FieldBorder),
+        ) {
+            Text(own?.let(::languageName) ?: elsewhere, Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp).wrapContentHeight())
+        }
     }
-    if (!isOpen) return
+    if (isOpen) LanguageDialog(own, elsewhere, onChange) { isOpen = false }
+}
+
+@Composable
+private fun LanguageDialog(own: String?, elsewhere: String, onChange: (String?) -> Unit, onClose: () -> Unit) {
     fun choose(language: String?) {
-        isOpen = false
+        onClose()
         onChange(language)
     }
     AlertDialog(
-        onDismissRequest = { isOpen = false },
-        confirmButton = { TextButton({ isOpen = false }) { Text(stringResource(R.string.cancel)) } },
+        onDismissRequest = onClose,
+        confirmButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.setting_language_choose)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -92,6 +129,16 @@ fun SpeedButtons(speed: Float, onSpeed: (Float) -> Unit) {
     }
 }
 
+/** The same without a frame, for the row below a story. */
+@Composable
+fun SpeedPills(speed: Float, onSpeed: (Float) -> Unit) {
+    Pill(stringResource(R.string.story_slower), { onSpeed(speed - SPEED_STEP) }, enabled = speed > SLOWEST)
+    Pill(stringResource(R.string.story_faster), { onSpeed(speed + SPEED_STEP) }, enabled = speed < FASTEST)
+}
+
+@Composable
+fun lengthText(seconds: Int): String = stringResource(R.string.row_length_value, seconds / 60, seconds % 60)
+
 /** [own] is null when the global length counts. [onUseGlobal] is only there for a profile. */
 @Composable
 fun LengthSetting(own: Int?, global: Int = 0, onChange: (Int) -> Unit, onUseGlobal: (() -> Unit)? = null) {
@@ -119,16 +166,4 @@ fun LengthSetting(own: Int?, global: Int = 0, onChange: (Int) -> Unit, onUseGlob
             TextButton(onUseGlobal) { Text(stringResource(R.string.setting_use_global)) }
         }
     }
-}
-
-/** Asks before something is lost. */
-@Composable
-fun Confirmation(title: String, text: String, yes: String, onYes: () -> Unit, onNo: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onNo,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = { TextButton(onYes) { Text(yes) } },
-        dismissButton = { TextButton(onNo) { Text(stringResource(R.string.cancel)) } },
-    )
 }

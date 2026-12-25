@@ -1,8 +1,10 @@
 package app.wikaiwalk.voice
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.wikaiwalk.core.ai.AiProblem
@@ -26,32 +28,41 @@ class StorySectionTest {
     private val article = Article(1, "de", "Hallstatt", 0.0, 0.0, "https://x", 1)
     private val clicks = mutableListOf<String>()
 
-    private fun show(state: StoryState, speed: Float = 1f, ai: AiState = AiState()) = screen.setContent {
-        StorySection(
-            state,
-            ai,
-            UserSettings.EXAMPLES[2],
-            speed,
-            onPause = { clicks += "pause" },
-            onResume = { clicks += "resume" },
-            onRepeat = { clicks += "repeat" },
-            onStop = { clicks += "stop" },
-            onSpeed = { clicks += "speed $it" },
-            onTellAgain = { clicks += "again ${it.title}" },
-            onOpenKey = { clicks += "key" },
-            onOpenSettings = {},
-            onOpenUsage = {},
-            onInstallVoice = { clicks += "install" },
-        )
+    private val actions = StoryActions(
+        onPause = { clicks += "pause" },
+        onResume = { clicks += "resume" },
+        onRepeat = { clicks += "repeat" },
+        onStop = { clicks += "stop" },
+        onSpeed = { clicks += "speed $it" },
+        onTellAgain = { clicks += "again ${it.title}" },
+        onOpenKey = { clicks += "key" },
+        onOpenSettings = {},
+        onOpenUsage = {},
+        onInstallVoice = { clicks += "install" },
+    )
+
+    private fun show(state: StoryState.About, speed: Float = 1f, ai: AiState = AiState()) = screen.setContent {
+        Column {
+            StoryNotices(state, ai, actions)
+            StorySection(state, ai, UserSettings.EXAMPLES[2], speed, StoryWords(listOf("Am See."), 0) { 0f }, actions)
+        }
     }
 
     @Test
     fun `controls while speaking`() {
         show(StoryState.Speaking(article), speed = 2f)
-        screen.onNodeWithText("Now playing: Hallstatt").assertIsDisplayed()
-        for (button in listOf("Pause", "Repeat", "Stop", "Slower")) screen.onNodeWithText(button).performClick()
+        screen.onNodeWithText("Am See.").assertIsDisplayed()
+        for (button in listOf("Repeat", "Stop", "Slower")) screen.onNodeWithText(button).performClick()
         screen.onNodeWithText("Faster").assertIsNotEnabled()
-        assertEquals(listOf("pause", "repeat", "stop", "speed 1.875"), clicks)
+        assertEquals(listOf("repeat", "stop", "speed 1.875"), clicks)
+    }
+
+    @Test
+    fun `next to another place, the story can be stopped, and a tap leads to it`() {
+        screen.setContent { StoryBar(StoryState.Speaking(article), actions) { clicks += "open ${it.title}" } }
+        screen.onNodeWithText("Now playing: Hallstatt").performClick()
+        for (button in listOf("Pause", "Stop")) screen.onNodeWithContentDescription(button).performClick()
+        assertEquals(listOf("open Hallstatt", "pause", "stop"), clicks)
     }
 
     @Test

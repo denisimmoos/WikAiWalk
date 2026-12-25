@@ -58,6 +58,30 @@ class QuestionsTest {
     }
 
     @Test
+    fun `a question needs no story, and one about another place goes on afterwards`() = runTest {
+        start()
+        val mill = Article(2, "en", "Mill", 0.0, 0.0, "https://x/2", 1)
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        questions.open(mill)
+        runCurrent()
+        assertIs<StoryState.Paused>(teller.state.value)
+        assertEquals(mill, questions.state.value.article)
+        model.answer("A miller.")
+        questions.ask("Who lived here?")
+        runCurrent()
+        assertTrue("Two cubes" !in model.prompts.last().toString(), "the story is about another place")
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+        assertEquals("A miller.", questions.state.value.talk.single().answer)
+        teller.stop()
+        runCurrent()
+        questions.open(mill)
+        questions.cancel()
+        assertEquals(StoryState.Idle, teller.state.value)
+    }
+
+    @Test
     fun `the story waits for the answer and goes on afterwards`() = runTest {
         start()
         model.answer {

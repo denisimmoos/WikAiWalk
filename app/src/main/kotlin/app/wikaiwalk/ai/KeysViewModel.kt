@@ -130,6 +130,7 @@ class KeysViewModel(
                 when (service) {
                     AiService.GoogleVoice -> KeysViewModel(app.keys, app.googleVoice, app.background, service, onSaved = {
                         app.settings.change { withoutPhoneVoices() }
+                        app.narrator.onVoiceChanged()
                     })
                     AiService.Tavily -> KeysViewModel(app.keys, app.tavily, app.background, service)
                     AiService.Geoapify -> KeysViewModel(app.keys, app.geoapify, app.background, service)

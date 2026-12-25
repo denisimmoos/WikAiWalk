@@ -12,8 +12,12 @@ class FakeFileSource(@Volatile var answer: Download? = Download(200, PICTURE)) :
 
     override suspend fun get(url: String, etag: String?): Download {
         synchronized(mutableRequests) { mutableRequests += url to etag }
+        answerFor?.let { return it(url) ?: throw IOException("No connection") }
         return answer ?: throw IOException("No connection")
     }
+
+    /** Another answer for some addresses. */
+    @Volatile var answerFor: ((String) -> Download?)? = null
 
     companion object {
         /** A PNG with a single point. */

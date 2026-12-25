@@ -141,7 +141,7 @@ class StoryService : LifecycleService() {
     /** Android 12 shows these buttons. Newer versions take theirs from the media session. */
     private fun notification(story: StoryState): Notification =
         NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setSmallIcon(R.drawable.ic_listen)
             .setContentTitle((story as? StoryState.About)?.article?.title ?: getString(R.string.app_name))
             .setContentIntent(openApp())
             .addAction(

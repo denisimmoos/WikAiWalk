@@ -1,0 +1,291 @@
+package app.wikaiwalk.map
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import app.wikaiwalk.R
+import app.wikaiwalk.ai.problemText
+import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.places.TappedState
+import app.wikaiwalk.core.search.FactsState
+import app.wikaiwalk.core.search.MapsLink
+import app.wikaiwalk.core.search.WebLink
+import app.wikaiwalk.core.voice.of
+import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.search.Bubbles
+import app.wikaiwalk.search.Summary
+import app.wikaiwalk.settings.SettingsRow
+import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.FloatingPill
+import app.wikaiwalk.ui.GuideFace
+import app.wikaiwalk.ui.Pill
+import app.wikaiwalk.ui.RoundButton
+import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.softShadow
+import app.wikaiwalk.wiki.whereabouts
+import kotlin.math.min
+
+/**
+ * The picture of the chosen place, with the way back to the list and the ways out to other apps. It fills its
+ * frame, so its edges are cut off. A tap shows all of it, and the frame never becomes higher than the panel.
+ */
+@Composable
+private fun PlaceHeader(
+    image: ImageBitmap?,
+    name: String?,
+    isWithoutImage: Boolean,
+    isLow: Boolean,
+    onBack: () -> Unit,
+    onOpenMaps: () -> Unit,
+    link: WebLink?,
+    onOpenLink: (String) -> Unit,
+) = Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp)) {
+    var isWhole by rememberSaveable(name, isLow) { mutableStateOf(false) }
+    val links: @Composable (Modifier) -> Unit = { modifier ->
+        FlowRow(modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            // Google knows hours, photos and reviews. It works at once, also when nobody knows what is there.
+            FloatingPill(R.drawable.ic_google_maps, stringResource(R.string.link_google_maps), onOpenMaps)
+            link?.let {
+                FloatingPill(R.drawable.ic_website, stringResource(if (it.isWebsite) R.string.link_website else R.string.link_search), { onOpenLink(it.url) })
+            }
+        }
+    }
+    Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Brand.Bubble)) {
+        if (image != null) {
+            val size = if (isWhole) {
+                val screen = LocalWindowInfo.current.containerDpSize
+                val highest = screen.height * if (screen.width > screen.height) 0.75f else 0.4f
+                Modifier.align(Alignment.Center).fillMaxWidth().heightIn(max = highest)
+            } else {
+                Modifier.matchParentSize()
+            }
+            Image(
+                image,
+                name,
+                size.clickable(onClickLabel = stringResource(if (isWhole) R.string.map_image_less else R.string.map_image_whole)) { isWhole = !isWhole },
+                contentScale = if (isWhole) ContentScale.Fit else ContentScale.Crop,
+            )
+        }
+        if (isWithoutImage) {
+            Text(
+                stringResource(R.string.map_no_image),
+                Modifier.padding(start = 66.dp, top = 22.dp, end = 12.dp, bottom = 60.dp),
+                color = Brand.SecondText,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        RoundButton(R.drawable.ic_back, stringResource(R.string.back), onBack, Modifier.padding(8.dp), iconColor = Brand.Navy, isRaised = true)
+        if (!isWhole || image == null) {
+            Box(Modifier.fillMaxWidth().heightIn(min = if (isLow || isWithoutImage) 104.dp else 210.dp).padding(top = 56.dp), Alignment.BottomEnd) { links(Modifier) }
+        }
+    }
+    // Here they hide nothing of the picture.
+    if (isWhole && image != null) links(Modifier.align(Alignment.End).padding(top = 8.dp))
+}
+
+/** Everything below the picture. */
+@Composable
+private fun Texts(content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp), content = content)
+
+/** What a tap on the map has found where there is no pin. */
+@Composable
+fun TappedSection(state: TappedState, onChoose: (Place) -> Unit, onOpenMaps: (MapsLink) -> Unit, onOpenSettings: () -> Unit, onClose: () -> Unit) {
+    PlaceHeader(
+        image = null,
+        name = null,
+        isWithoutImage = false,
+        isLow = true,
+        onBack = onClose,
+        onOpenMaps = { onOpenMaps(MapsLink.of(state.point.latitude, state.point.longitude, state.point.name)) },
+        link = null,
+        onOpenLink = {},
+    )
+    Texts {
+        Text(state.point.name ?: stringResource(R.string.tapped_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        when (state) {
+            is TappedState.Asking -> Text(stringResource(R.string.tapped_asking))
+            is TappedState.TooFar -> Text(stringResource(R.string.tapped_too_far))
+            is TappedState.Nothing -> Text(stringResource(R.string.tapped_nothing))
+            is TappedState.Found -> for (place in state.places) {
+                Surface({ onChoose(place) }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Brand.Card) {
+                    Text(
+                        listOfNotNull(place.article.title, place.sight?.kind).joinToString(" · "),
+                        Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
+            is TappedState.Failed -> if (state.problem == AiProblem.NoKey) {
+                Text(stringResource(R.string.tapped_no_key))
+                Pill(stringResource(R.string.hours_add_key), onOpenSettings)
+            } else {
+                Text(stringResource(R.string.tapped_failed) + " " + problemText(state.problem, state.detail, AiService.Geoapify))
+            }
+        }
+    }
+}
+
+/** What the user can do on the card of a place. Listen and Ask are the big buttons next to it. */
+class PlaceActions(
+    val onOpenArticle: (Article) -> Unit,
+    val onOpenLink: (String) -> Unit,
+    val onOpenMaps: () -> Unit,
+    /** Reads the summary from the internet. */
+    val onListen: (Article) -> Unit,
+    /** Null when the internet search is on. */
+    val onSwitchOnSearch: (() -> Unit)?,
+    val onOpenSettings: (SettingsRow) -> Unit,
+    val onBack: () -> Unit,
+)
+
+/** The chosen place: picture, name, distance, bubbles, and below them the text. */
+@Composable
+fun PlaceSection(
+    state: CardState,
+    /** With the distance of now. */
+    place: Place,
+    /** Null when nothing was searched. */
+    facts: FactsState?,
+    link: WebLink,
+    actions: PlaceActions,
+    /** In place of everything below the picture, while the user asks something. */
+    talk: (@Composable () -> Unit)?,
+    /** What went wrong with its story. */
+    notices: @Composable () -> Unit,
+    /** Takes the place of the introduction while it is told. */
+    story: (@Composable () -> Unit)?,
+) {
+    val article = place.article
+    PlaceHeader(
+        image = state.image,
+        name = article.title,
+        isWithoutImage = state.isWithoutImage,
+        isLow = talk != null,
+        onBack = actions.onBack,
+        onOpenMaps = actions.onOpenMaps,
+        link = link,
+        onOpenLink = actions.onOpenLink,
+    )
+    Texts {
+        if (talk != null) {
+            talk()
+            return@Texts
+        }
+        Column {
+            Text(article.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            SmallText(listOfNotNull(whereabouts(place), place.sight?.kind).joinToString(" · "))
+        }
+        notices()
+        Bubbles(article.key, state.hours, facts, actions.onOpenSettings) {
+            if (story != null) story() else Introduction(state, article, facts, actions)
+        }
+    }
+}
+
+@Composable
+private fun Introduction(state: CardState, article: Article, facts: FactsState?, actions: PlaceActions) {
+    val card = state.card
+    if (article.facts != null) {
+        if (state.isTappedPoint) {
+            Summary(facts, actions.onSwitchOnSearch) { actions.onListen(article) }
+        } else {
+            // A small sight, with the little that OpenStreetMap knows about it.
+            card?.introduction?.let { Text(it) }
+            Pill(stringResource(R.string.listen), { actions.onListen(article) }, color = Brand.Yellow)
+        }
+        Text(stringResource(R.string.guide_text))
+        if (state.isTappedPoint) SmallText(stringResource(R.string.tapped_source))
+    } else {
+        when {
+            state.isFailed -> Text(stringResource(R.string.map_no_card))
+            card == null -> SmallText(stringResource(R.string.nearby_searching))
+            else -> Text(card.introduction ?: stringResource(R.string.map_no_card))
+        }
+    }
+    Row(
+        Modifier.heightIn(min = 40.dp).clickable(role = Role.Button) { actions.onOpenArticle(article) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(if (article.facts == null) R.string.read else R.string.read_map),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleSmall,
+        )
+    }
+    if (state.image != null && card != null) {
+        SmallText(stringResource(R.string.map_image_source, listOfNotNull(card.author, card.licence).joinToString()))
+    }
+}
+
+/** Listen, Pause, Guide or Ask. */
+@Composable
+fun ActionButton(
+    text: String,
+    onClick: () -> Unit,
+    @DrawableRes icon: Int?,
+    color: Color,
+    modifier: Modifier = Modifier,
+    /** In place of the icon, the friendly guide. */
+    isGuide: Boolean = false,
+) = CompositionLocalProvider(
+    // The button can't grow, so its word can't become as large as the rest.
+    LocalDensity provides LocalDensity.current.let { Density(it.density, it.fontScale.coerceAtMost(1.2f)) },
+) {
+    Surface(onClick, modifier.softShadow(8.dp).size(72.dp), shape = CircleShape, color = color, contentColor = Brand.Navy, border = BorderStroke(4.dp, Color.White)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            when {
+                isGuide -> Image(painterResource(GuideFace.Calm.picture), contentDescription = null, Modifier.size(36.dp))
+                icon != null -> Icon(painterResource(icon), contentDescription = null, Modifier.size(26.dp))
+                else -> CircularProgressIndicator(Modifier.size(24.dp), color = Brand.Navy, strokeWidth = 3.dp)
+            }
+            Text(text, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}

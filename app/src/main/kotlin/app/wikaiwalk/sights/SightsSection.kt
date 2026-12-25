@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.KeySetting
@@ -35,7 +37,6 @@ import java.time.format.FormatStyle
 @Composable
 fun SightsSetting(keys: KeysViewModel, global: GlobalSettings, onChange: (GlobalSettings) -> Unit, onOpenGuide: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.sights_title), style = MaterialTheme.typography.titleMedium)
         KeySetting(keys, profile = null)
         Row(
             Modifier.fillMaxWidth().toggleable(global.showsSmallSights, role = Role.Switch) { onChange(global.copy(showsSmallSights = it)) },

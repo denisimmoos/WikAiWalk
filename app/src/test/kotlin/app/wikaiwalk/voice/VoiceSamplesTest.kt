@@ -30,9 +30,9 @@ class VoiceSamplesTest {
     private val voice = SilentVoice()
     private var sounds = 0
 
-    private fun play(): Boolean {
-        val samples = VoiceSamples(app, voice, File(folder.root, "new/sample.wav"))
-        val heard = CoroutineScope(Dispatchers.Main.immediate).async { samples.play("en", "Ann", VoiceSound(1.5f, pitch = -2)) { sounds++ } }
+    private fun play(name: String = "Ann"): Boolean {
+        val samples = VoiceSamples(app, voice, File(folder.root, "new"))
+        val heard = CoroutineScope(Dispatchers.Main.immediate).async { samples.play("en", name, VoiceSound(1.5f, pitch = -2)) { sounds++ } }
         val end = System.nanoTime() + 20_000_000_000
         while (!heard.isCompleted) {
             check(System.nanoTime() < end)
@@ -46,6 +46,16 @@ class VoiceSamplesTest {
     fun `a sample plays to its end with the voice asked for`() {
         assertEquals(true to 1, play() to sounds)
         assertEquals(listOf<String?>("Ann"), voice.voices)
+    }
+
+    @Test
+    fun `Google is asked only once for a sample, but again after a failure`() {
+        voice.result = { if (it == 0) VoiceResult.Failed else VoiceResult.Done }
+        val kore = "en-US-Chirp3-HD-Kore"
+        assertEquals(listOf(false, true, true), List(3) { play(kore) })
+        assertEquals(2, voice.spoken.size)
+        assertEquals(true, play("en-US-Chirp3-HD-Puck"))
+        assertEquals(3, voice.spoken.size)
     }
 
     @Test

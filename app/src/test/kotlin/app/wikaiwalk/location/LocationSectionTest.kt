@@ -53,9 +53,9 @@ class LocationSectionTest {
     }
 
     @Test
-    fun `lost position still shows the last one`() {
+    fun `lost position is said`() {
         show(LocationPermission.Precise, LocationStatus.Lost(Position(43.3172, -1.9821, 8.0, 0)))
         screen.onNodeWithText("No position").assertIsDisplayed()
-        screen.onNodeWithText("43.31720 / -1.98210").assertIsDisplayed()
+        screen.onNodeWithText("43.31720 / -1.98210").assertDoesNotExist() // Only in the settings.
     }
 }

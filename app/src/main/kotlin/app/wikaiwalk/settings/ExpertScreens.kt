@@ -25,11 +25,17 @@ import app.wikaiwalk.core.ai.StoryPrompt
 import app.wikaiwalk.core.settings.AddressProblem
 import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.settings.GlobalSettings
+import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Message
+import app.wikaiwalk.ui.Pill
 
 @Composable
-fun InstructionsScreen(text: String, preview: () -> Prompt, onChange: (String) -> Unit, onSave: () -> Unit, onCancel: () -> Unit) =
-    SubScreen(stringResource(R.string.instructions_title)) {
+fun InstructionsScreen(text: String, preview: () -> Prompt, onChange: (String) -> Unit, onSave: () -> Unit, onClose: () -> Unit) =
+    SubScreen(
+        stringResource(R.string.instructions_title),
+        onClose,
+        footer = { BigButton(stringResource(R.string.instructions_save), onSave, Modifier.fillMaxWidth(), enabled = text.isNotBlank()) },
+    ) {
         var isShown by rememberSaveable { mutableStateOf(false) }
         Text(stringResource(R.string.instructions_text))
         OutlinedTextField(
@@ -39,13 +45,9 @@ fun InstructionsScreen(text: String, preview: () -> Prompt, onChange: (String) -
             label = { Text(stringResource(R.string.instructions_label)) },
             minLines = 6,
         )
-        // Only fills the field, so "Cancel" still brings the own text back.
+        // Only fills the field, so closing the page still brings the own text back.
         OutlinedButton({ onChange(StoryPrompt.GLOBAL) }, enabled = text != StoryPrompt.GLOBAL) {
             Text(stringResource(R.string.instructions_reset))
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onSave, enabled = text.isNotBlank()) { Text(stringResource(R.string.profile_save)) }
-            OutlinedButton(onCancel) { Text(stringResource(R.string.cancel)) }
         }
         TextButton({ isShown = !isShown }) {
             Text(stringResource(if (isShown) R.string.instructions_hide else R.string.instructions_show))
@@ -59,16 +61,14 @@ fun InstructionsScreen(text: String, preview: () -> Prompt, onChange: (String) -
     }
 
 @Composable
-fun SourcesScreen(
+fun SourcesSetting(
     addresses: Map<DataSource, AddressState>,
     onType: (DataSource, String) -> Unit,
     onSave: (DataSource) -> Unit,
     onReset: (DataSource) -> Unit,
-    onDone: () -> Unit,
-) = SubScreen(stringResource(R.string.sources_title)) {
+) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
     Text(stringResource(R.string.sources_text))
     for ((source, state) in addresses) SourceSetting(source, state, { onType(source, it) }, { onSave(source) }, { onReset(source) })
-    Button(onDone) { Text(stringResource(R.string.done)) }
 }
 
 @Composable
@@ -108,7 +108,7 @@ private fun SourceSetting(source: DataSource, state: AddressState, onType: (Stri
 /** Only there when the user has set another address, which may be the reason for a failure. */
 @Composable
 fun UsualAddressButton(global: GlobalSettings, source: DataSource, onReset: (DataSource) -> Unit) {
-    if (global.address(source) != source.usualAddress) OutlinedButton({ onReset(source) }) { Text(usualAddressText(source)) }
+    if (global.address(source) != source.usualAddress) Pill(usualAddressText(source), { onReset(source) })
 }
 
 @Composable

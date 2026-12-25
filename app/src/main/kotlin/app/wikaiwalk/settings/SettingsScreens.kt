@@ -1,142 +1,239 @@
 package app.wikaiwalk.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
+import app.wikaiwalk.ai.keyStatus
 import app.wikaiwalk.core.AppVersion
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.search.hostOf
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.search.ProfileSearchAddressSetting
 import app.wikaiwalk.search.ProfileSearchSetting
-
-/** The part of the start screen that leads to the profiles. */
-@Composable
-fun ProfileSection(chosen: Profile, onChange: () -> Unit) {
-    Column {
-        Text(stringResource(R.string.profile_current, chosen.name), style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(onChange) { Text(stringResource(R.string.profile_change)) }
-    }
-}
+import app.wikaiwalk.search.SearchAddressSetting
+import app.wikaiwalk.ui.BigButton
+import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.Confirmation
+import app.wikaiwalk.ui.SmallText
 
 @Composable
 fun ProfilesScreen(
     user: UserSettings,
-    onChoose: (Long) -> Unit,
+    phoneLanguage: String,
+    onChoose: (Profile) -> Unit,
     onEdit: (Profile) -> Unit,
     onCreate: () -> Unit,
-    onDone: () -> Unit,
-) = SubScreen(stringResource(R.string.profiles_title)) {
-    Text(stringResource(R.string.profiles_text))
+    onClose: () -> Unit,
+) = SubScreen(stringResource(R.string.profiles_title), onClose, R.drawable.ic_profiles, Brand.Blue, Brand.BlueSoft) {
+    SmallText(stringResource(R.string.profiles_text))
     for (profile in user.profiles) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Choice(profile.name, profile.id == user.chosen.id, Modifier.weight(1f)) { onChoose(profile.id) }
-            val description = stringResource(R.string.profile_edit_name, profile.name)
-            TextButton({ onEdit(profile) }, Modifier.semantics { contentDescription = description }) {
-                Text(stringResource(R.string.profile_edit))
+        val isChosen = profile.id == user.chosen.id
+        Surface(
+            Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            color = if (isChosen) Brand.BlueSoft else Color.White,
+            border = if (isChosen) BorderStroke(2.dp, Brand.Blue) else BorderStroke(1.dp, Brand.Line),
+        ) {
+            Row(Modifier.selectable(isChosen, role = Role.RadioButton) { onChoose(profile) }) {
+                Column(Modifier.weight(1f).padding(start = 16.dp, top = 12.dp, bottom = 14.dp), Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(profile.name, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
+                        SmallText(languageName(profile.language ?: user.global.language ?: phoneLanguage), Modifier.alignByBaseline())
+                    }
+                    if (profile.words.isNotBlank()) {
+                        Text(
+                            profile.words,
+                            color = Brand.SecondText,
+                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 3,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+                val description = stringResource(R.string.profile_edit_name, profile.name)
+                TextButton({ onEdit(profile) }, Modifier.semantics { contentDescription = description }) {
+                    Text(stringResource(R.string.profile_edit))
+                }
             }
         }
     }
-    OutlinedButton(onCreate) { Text(stringResource(R.string.profile_new)) }
-    Button(onDone) { Text(stringResource(R.string.done)) }
+    Surface(
+        onCreate,
+        Modifier.fillMaxWidth().drawBehind {
+            val line = 1.5.dp.toPx()
+            drawRoundRect(
+                Brand.Blue,
+                topLeft = Offset(line, line),
+                size = Size(size.width - 2 * line, size.height - 2 * line),
+                cornerRadius = CornerRadius(16.dp.toPx()),
+                style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
+            )
+        },
+        shape = MaterialTheme.shapes.medium,
+        color = Color.Transparent,
+        contentColor = Brand.BlueText,
+    ) {
+        Text(stringResource(R.string.profile_new), Modifier.padding(16.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+    }
 }
+
+/** The settings that a profile can have for itself. */
+class ProfileParts(
+    /** What the voice is called, or null when nobody knows. */
+    val voiceName: @Composable (language: String) -> String?,
+    val voice: @Composable (language: String) -> Unit,
+    val keyStatus: @Composable () -> String,
+    val key: @Composable () -> Unit,
+)
 
 @Composable
 fun ProfileScreen(
     draft: Profile,
     global: GlobalSettings,
     phoneLanguage: String,
+    /** The profile of now, and not another one from the list. */
+    isCurrent: Boolean,
     canDelete: Boolean,
     onChange: (Profile) -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
-    onCancel: () -> Unit,
-    voice: @Composable (language: String) -> Unit,
-    key: @Composable () -> Unit,
-) = SubScreen(stringResource(if (draft.id == Profile.NEW) R.string.profile_new else R.string.profile_title)) {
+    onClose: () -> Unit,
+    parts: ProfileParts,
+) = SubScreen(
+    title = stringResource(
+        when {
+            draft.id == Profile.NEW -> R.string.profile_new
+            isCurrent -> R.string.profile_title
+            else -> R.string.profile_other
+        },
+    ),
+    onClose = onClose,
+    icon = R.drawable.ic_current_profile,
+    color = Brand.Green,
+    softColor = Brand.GreenSoft,
+    footer = { BigButton(stringResource(R.string.profile_save), onSave, Modifier.fillMaxWidth(), enabled = draft.name.isNotBlank()) },
+) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
-    OutlinedTextField(
-        value = draft.name,
-        onValueChange = { onChange(draft.copy(name = it)) },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.profile_name)) },
-        singleLine = true,
-    )
-    OutlinedTextField(
-        value = draft.words,
-        onValueChange = { onChange(draft.copy(words = it)) },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.profile_words)) },
-        supportingText = { Text(stringResource(R.string.profile_words_later)) },
-        minLines = 3,
-    )
-    Text(stringResource(R.string.profile_own_title), style = MaterialTheme.typography.titleMedium)
-    Text(stringResource(R.string.profile_own_text))
-    LanguageSetting(
-        own = draft.language,
-        elsewhere = stringResource(R.string.setting_global, languageName(global.language ?: phoneLanguage)),
-        onChange = { onChange(draft.copy(language = it, voice = null)) }, // A voice speaks only one language.
-    )
-    voice(draft.language ?: global.language ?: phoneLanguage)
-    Column {
-        val speed = draft.speakingSpeed ?: global.speakingSpeed
-        val text = stringResource(R.string.setting_speed, speed)
-        Text(if (draft.speakingSpeed == null) stringResource(R.string.setting_global, text) else text)
-        SpeedButtons(speed) { onChange(draft.copy(speakingSpeed = it)) }
-        if (draft.speakingSpeed != null) {
-            TextButton({ onChange(draft.copy(speakingSpeed = null)) }) { Text(stringResource(R.string.setting_use_global)) }
+    var open by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    @Composable
+    fun row(@StringRes title: Int, value: String?, isInherited: Boolean, content: @Composable ColumnScope.() -> Unit) =
+        SettingRow(stringResource(title), value, open == title, { open = title.takeIf { it != open } }, isInherited, content)
+
+    @Composable
+    fun inherited(value: String, own: Any?) = if (own == null) stringResource(R.string.setting_global, value) else value
+
+    // Side by side, unless the letters are large.
+    val name: @Composable (Modifier) -> Unit = { NamedField(stringResource(R.string.profile_name), draft.name, { onChange(draft.copy(name = it)) }, it) }
+    val language: @Composable (Modifier) -> Unit = { modifier ->
+        LanguageField(
+            own = draft.language,
+            elsewhere = stringResource(R.string.setting_global, languageName(global.language ?: phoneLanguage)),
+            onChange = { onChange(draft.copy(language = it, voice = null)) }, // A voice speaks only one language.
+            modifier = modifier,
+        )
+    }
+    if (LocalDensity.current.fontScale > 1.3f) {
+        name(Modifier)
+        language(Modifier)
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            name(Modifier.weight(1f))
+            language(Modifier.weight(1f))
         }
     }
-    LengthSetting(draft.storySeconds, global.storySeconds, onChange = { onChange(draft.copy(storySeconds = it)) }) {
-        onChange(draft.copy(storySeconds = null))
+    if (draft.name.isBlank()) SmallText(stringResource(R.string.profile_name_missing))
+    NamedField(stringResource(R.string.profile_words), draft.words, { onChange(draft.copy(words = it)) }, minLines = 4)
+
+    Surface(shape = MaterialTheme.shapes.medium, color = Brand.Card) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(stringResource(R.string.profile_own_title), style = MaterialTheme.typography.titleMedium)
+            SmallText(stringResource(R.string.profile_own_text), Modifier.padding(bottom = 8.dp))
+            val spoken = draft.language ?: global.language ?: phoneLanguage
+            row(R.string.row_voice, parts.voiceName(spoken), draft.voice == null && draft.voiceGender == null) { parts.voice(spoken) }
+            val speed = draft.speakingSpeed ?: global.speakingSpeed
+            row(R.string.row_speed, inherited(stringResource(R.string.row_speed_value, speed), draft.speakingSpeed), draft.speakingSpeed == null) {
+                SpeedButtons(speed) { onChange(draft.copy(speakingSpeed = it)) }
+                if (draft.speakingSpeed != null) {
+                    TextButton({ onChange(draft.copy(speakingSpeed = null)) }) { Text(stringResource(R.string.setting_use_global)) }
+                }
+            }
+            row(R.string.row_length, inherited(lengthText(draft.storySeconds ?: global.storySeconds), draft.storySeconds), draft.storySeconds == null) {
+                LengthSetting(draft.storySeconds, global.storySeconds, onChange = { onChange(draft.copy(storySeconds = it)) }) {
+                    onChange(draft.copy(storySeconds = null))
+                }
+            }
+            // The key belongs to the number that a profile gets when it is saved.
+            row(R.string.row_key, if (draft.id == Profile.NEW) null else parts.keyStatus(), isInherited = true) {
+                if (draft.id == Profile.NEW) SmallText(stringResource(R.string.key_save_first)) else parts.key()
+            }
+            val address = draft.searchAddress ?: global.searchAddress
+            row(R.string.link_title, inherited(hostOf(address) ?: address, draft.searchAddress), draft.searchAddress == null) {
+                ProfileSearchAddressSetting(draft.searchAddress, global.searchAddress) { onChange(draft.copy(searchAddress = it)) }
+            }
+            val searches = stringResource(if (draft.searchesInternet ?: global.searchesInternet) R.string.value_on else R.string.value_off)
+            row(R.string.search_title, inherited(searches, draft.searchesInternet), draft.searchesInternet == null) {
+                ProfileSearchSetting(draft.searchesInternet, global.searchesInternet) { onChange(draft.copy(searchesInternet = it)) }
+            }
+        }
     }
-    ProfileSearchAddressSetting(draft.searchAddress, global.searchAddress) { onChange(draft.copy(searchAddress = it)) }
-    ProfileSearchSetting(draft.searchesInternet, global.searchesInternet) { onChange(draft.copy(searchesInternet = it)) }
-    OutlinedButton({ onChange(draft.withoutOwnValues()) }, enabled = draft.hasOwnValues) {
-        Text(stringResource(R.string.profile_reset))
-    }
-    // The key belongs to the number that a profile gets when it is saved.
-    if (draft.id == Profile.NEW) Text(stringResource(R.string.key_save_first)) else key()
-    if (draft.name.isBlank()) Text(stringResource(R.string.profile_name_missing))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onSave, enabled = draft.name.isNotBlank()) { Text(stringResource(R.string.profile_save)) }
-        OutlinedButton(onCancel) { Text(stringResource(R.string.cancel)) }
+    if (draft.hasOwnValues) {
+        TextButton({ onChange(draft.withoutOwnValues()) }) { Text(stringResource(R.string.profile_reset)) }
     }
     if (draft.id != Profile.NEW) {
-        TextButton({ isAsking = true }, enabled = canDelete) { Text(stringResource(R.string.profile_delete)) }
-        if (!canDelete) Text(stringResource(R.string.profile_last))
+        BigButton(
+            stringResource(R.string.profile_delete),
+            { isAsking = true },
+            Modifier.fillMaxWidth(),
+            color = Brand.RedSoft,
+            textColor = Brand.RedText,
+            enabled = canDelete,
+        )
+        if (!canDelete) SmallText(stringResource(R.string.profile_last))
     }
     if (isAsking) {
         Confirmation(
@@ -152,43 +249,107 @@ fun ProfileScreen(
     }
 }
 
-/** What stands in the list of the global settings, in this order. */
-private val TOPICS = listOf(
-    Topic(Page.AiSettings, R.string.topic_ai, R.string.topic_ai_text),
-    Topic(Page.VoiceSettings, R.string.topic_voice, R.string.topic_voice_text),
-    Topic(Page.StorySettings, R.string.topic_story, R.string.topic_story_text),
-    Topic(Page.PlacesSettings, R.string.topic_places, R.string.topic_places_text),
-    Topic(Page.SearchSettings, R.string.topic_search, R.string.topic_search_text),
-    Topic(Page.Sources, R.string.sources_title, R.string.topic_sources_text),
-)
+/** For a text that is also used in the middle of a sentence. */
+private fun String.capital() = replaceFirstChar { it.titlecase() }
 
-private class Topic(val page: Page, @param:StringRes val title: Int, @param:StringRes val text: Int)
+/** What the rows of the global settings contain, and what they say about it. */
+class SettingsParts(
+    val usageBars: @Composable () -> Unit,
+    val usage: @Composable () -> Unit,
+    val service: @Composable () -> Unit,
+    val keyStatus: @Composable (AiService) -> String,
+    val key: @Composable () -> Unit,
+    val voiceName: @Composable (language: String) -> String?,
+    val voice: @Composable () -> Unit,
+    val pitch: @Composable () -> Unit,
+    val google: @Composable () -> Unit,
+    /** Null while it is not known. */
+    val position: String?,
+    val positionDetails: @Composable () -> Unit,
+    val sights: @Composable () -> Unit,
+    val aiSearch: @Composable () -> Unit,
+    val sources: @Composable () -> Unit,
+)
 
 @Composable
 fun SettingsScreen(
     version: AppVersion,
-    onOpen: (Page) -> Unit,
+    global: GlobalSettings,
+    phoneLanguage: String,
+    openTopic: Page,
+    openRow: SettingsRow?,
+    onTopic: (Page) -> Unit,
+    onRow: (SettingsRow) -> Unit,
+    onChange: (GlobalSettings) -> Unit,
+    onInstructions: () -> Unit,
     onReset: () -> Unit,
-    onDone: () -> Unit,
-    usage: @Composable () -> Unit,
-) = SubScreen(stringResource(R.string.settings_title)) {
+    onClose: () -> Unit,
+    parts: SettingsParts,
+) = SubScreen(stringResource(R.string.settings_title), onClose) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
-    Text(stringResource(R.string.version, version.label), style = MaterialTheme.typography.bodySmall)
-    usage()
-    Column {
-        Text(stringResource(R.string.settings_topics), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.settings_text))
-        for (topic in TOPICS) {
-            HorizontalDivider()
-            ListItem(
-                modifier = Modifier.clickable(role = Role.Button) { onOpen(topic.page) },
-                supportingContent = { Text(stringResource(topic.text)) },
-            ) { Text(stringResource(topic.title)) }
+
+    @Composable
+    fun topic(page: Page, @StringRes title: Int, @StringRes text: Int, summary: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
+        TopicCard(stringResource(title), stringResource(text), openTopic == page, { onTopic(page) }, summary, content)
+
+    @Composable
+    fun row(row: SettingsRow, @StringRes title: Int, value: String?, content: @Composable ColumnScope.() -> Unit) =
+        SettingRow(stringResource(title), value, openRow == row, { onRow(row) }, content = content)
+
+    SmallText(stringResource(R.string.settings_text))
+    topic(Page.Usage, R.string.usage_title, R.string.topic_usage_text, summary = { if (openTopic != Page.Usage) parts.usageBars() }) { parts.usage() }
+    topic(Page.StorySettings, R.string.topic_story, R.string.topic_story_text) {
+        val service = if (global.aiService == AiService.Own) stringResource(R.string.service_own) else global.aiService.title
+        row(SettingsRow.Service, R.string.row_service, service) { parts.service() }
+        row(SettingsRow.Key, R.string.row_key, parts.keyStatus(global.aiService).capital()) { parts.key() }
+        row(SettingsRow.Length, R.string.row_length, lengthText(global.storySeconds)) {
+            LengthSetting(global.storySeconds, onChange = { onChange(global.copy(storySeconds = it)) })
+        }
+        row(SettingsRow.Network, R.string.data_title, stringResource(if (global.usesMobileData) R.string.data_all else R.string.data_wifi)) {
+            NetworkSetting(global, onChange)
+        }
+        row(SettingsRow.Fallback, R.string.setting_no_ai, stringResource(if (global.readsPlainArticle) R.string.row_plain else R.string.row_silent)) {
+            Column {
+                Choice(stringResource(R.string.setting_no_ai_plain), global.readsPlainArticle) { onChange(global.copy(readsPlainArticle = true)) }
+                Choice(stringResource(R.string.setting_no_ai_silent), !global.readsPlainArticle) { onChange(global.copy(readsPlainArticle = false)) }
+            }
         }
         HorizontalDivider()
+        ValueLine(
+            stringResource(R.string.instructions_title),
+            stringResource(if (global.instructions == null) R.string.value_usual else R.string.value_own),
+            Modifier.clickable(role = Role.Button, onClick = onInstructions),
+        )
     }
-    OutlinedButton({ isAsking = true }) { Text(stringResource(R.string.settings_reset)) }
-    Button(onDone) { Text(stringResource(R.string.done)) }
+    topic(Page.VoiceSettings, R.string.topic_voice, R.string.topic_voice_text) {
+        row(SettingsRow.Voice, R.string.row_voice, parts.voiceName(global.language ?: phoneLanguage)?.capital()) { parts.voice() }
+        row(SettingsRow.Speed, R.string.row_speed, stringResource(R.string.row_speed_value, global.speakingSpeed)) {
+            SpeedButtons(global.speakingSpeed) { onChange(global.copy(speakingSpeed = it)) }
+        }
+        row(SettingsRow.Pitch, R.string.row_pitch, if (global.voicePitch == 0) stringResource(R.string.value_normal) else "%+d".format(global.voicePitch)) { parts.pitch() }
+        row(SettingsRow.Google, R.string.key_name_google, parts.keyStatus(AiService.GoogleVoice).capital()) { parts.google() }
+    }
+    topic(Page.LanguageSettings, R.string.topic_languages, R.string.topic_languages_text) {
+        LanguageRow(
+            own = global.language,
+            elsewhere = stringResource(R.string.setting_language_phone, languageName(phoneLanguage)),
+            onChange = { onChange(global.copy(language = it)) },
+        )
+        row(SettingsRow.Wikis, R.string.wikis_title, stringResource(if (global.wikis == null) R.string.value_automatic else R.string.value_own)) {
+            WikisSetting(global, onChange)
+        }
+    }
+    topic(Page.PlacesSettings, R.string.topic_places, R.string.topic_places_text) {
+        row(SettingsRow.Position, R.string.location_position, parts.position ?: stringResource(R.string.value_unknown)) { parts.positionDetails() }
+        row(SettingsRow.Sights, R.string.sights_title, parts.keyStatus(AiService.Geoapify).capital()) { parts.sights() }
+        row(SettingsRow.WebSearch, R.string.link_title, hostOf(global.searchAddress)) {
+            SearchAddressSetting(global.searchAddress) { onChange(global.copy(searchAddress = it)) }
+        }
+        row(SettingsRow.AiSearch, R.string.search_title, stringResource(if (global.searchesInternet) R.string.value_on else R.string.value_off)) { parts.aiSearch() }
+    }
+    topic(Page.Sources, R.string.sources_title, R.string.topic_sources_text) { parts.sources() }
+    BigButton(stringResource(R.string.settings_reset), { isAsking = true }, Modifier.fillMaxWidth(), color = Brand.RedSoft, textColor = Brand.RedText)
+    SmallText(stringResource(R.string.app_name) + " · " + stringResource(R.string.version, version.label))
     if (isAsking) {
         Confirmation(
             stringResource(R.string.settings_reset_title),
@@ -200,23 +361,5 @@ fun SettingsScreen(
             },
             onNo = { isAsking = false },
         )
-    }
-}
-
-@Composable
-fun SubScreen(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Scaffold { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.headlineMedium)
-            content()
-        }
     }
 }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -25,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,19 +46,23 @@ import app.wikaiwalk.core.search.searchAddressOf
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.sights.HoursState
+import app.wikaiwalk.core.voice.usual
 import app.wikaiwalk.settings.Choice
-import app.wikaiwalk.settings.Page
+import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.sights.HoursSection
+import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.Pill
+import app.wikaiwalk.ui.SmallText
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.min
 
 /** Where the button on the card searches when a place has no website. */
 @Composable
 fun SearchAddressSetting(address: String, onChange: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.link_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.link_text), style = MaterialTheme.typography.bodySmall)
         SearchAddressField(address, onChange)
         if (address != Settings.DEFAULT_SEARCH_ADDRESS) {
@@ -69,7 +75,6 @@ fun SearchAddressSetting(address: String, onChange: (String) -> Unit) {
 @Composable
 fun ProfileSearchAddressSetting(own: String?, global: String, onChange: (String?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.link_title), style = MaterialTheme.typography.titleMedium)
         if (own == null) Text(stringResource(R.string.setting_global, hostOf(global) ?: global))
         SearchAddressField(own ?: global, onChange)
         if (own != null) TextButton({ onChange(null) }) { Text(stringResource(R.string.setting_use_global)) }
@@ -104,7 +109,6 @@ private fun SearchAddressField(address: String, onChange: (String) -> Unit) {
 @Composable
 fun SearchSetting(keys: KeysViewModel, global: GlobalSettings, onChange: (GlobalSettings) -> Unit, onOpenGuide: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.search_title), style = MaterialTheme.typography.titleMedium)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(global.searchesInternet, role = Role.Switch) {
                 onChange(global.copy(searchesInternet = it))
@@ -129,7 +133,6 @@ fun ProfileSearchSetting(own: Boolean?, global: Boolean, onChange: (Boolean?) ->
     val yes = stringResource(R.string.search_yes)
     val no = stringResource(R.string.search_no)
     Column {
-        Text(stringResource(R.string.search_title), style = MaterialTheme.typography.titleMedium)
         Choice(stringResource(R.string.setting_global, if (global) yes else no), own == null) { onChange(null) }
         Choice(yes, own == true) { onChange(true) }
         Choice(no, own == false) { onChange(false) }
@@ -137,11 +140,11 @@ fun ProfileSearchSetting(own: Boolean?, global: Boolean, onChange: (Boolean?) ->
 }
 
 /**
- * Up to three bubbles under the buttons of a place, and the text of the one that was tapped. A bubble
- * is only there when it has something to say. A line says why there is nothing.
+ * Up to three bubbles under the name of a place. The text of the one that was tapped takes the place of
+ * the [usual] one. A bubble is only there when it has something to say. A line says why there is nothing.
  */
 @Composable
-fun Bubbles(place: String, hours: HoursState?, facts: FactsState?, onOpenSettings: (Page) -> Unit) {
+fun Bubbles(place: String, hours: HoursState?, facts: FactsState?, onOpenSettings: (SettingsRow) -> Unit, usual: @Composable () -> Unit) {
     var open by rememberSaveable(place) { mutableStateOf<FactKind?>(null) }
     val found = facts as? FactsState.Found
     val byKind = found?.facts?.facts.orEmpty().groupBy { it.kind }
@@ -150,28 +153,33 @@ fun Bubbles(place: String, hours: HoursState?, facts: FactsState?, onOpenSetting
     if (kinds.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (kind in kinds) {
-                FilterChip(selected = open == kind, onClick = { open = kind.takeIf { it != open } }, label = { Text(stringResource(titleOf(kind))) })
+                val isOpen = open == kind
+                Pill(
+                    stringResource(titleOf(kind)),
+                    { open = kind.takeIf { !isOpen } },
+                    Modifier.semantics { selected = isOpen },
+                    color = if (isOpen) Brand.Yellow else Brand.Bubble,
+                )
             }
         }
     }
-    open?.takeIf { it in kinds }?.let { kind ->
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // The place's own page is usually newer than the map.
-            byKind[kind].orEmpty().forEach { FactText(it, checkNotNull(found).foundAtMillis) }
-            if (kind == FactKind.Hours) {
-                if (hours is HoursState.Known) HoursSection(hours) { onOpenSettings(Page.PlacesSettings) }
-                Text(stringResource(R.string.search_check), style = MaterialTheme.typography.bodySmall)
-            }
+    val kind = open?.takeIf { it in kinds }
+    if (kind == null) usual() else {
+        // The place's own page is usually newer than the map.
+        byKind[kind].orEmpty().forEach { FactText(it, checkNotNull(found).foundAtMillis) }
+        if (kind == FactKind.Hours) {
+            if (hours is HoursState.Known) HoursSection(hours) { onOpenSettings(SettingsRow.Sights) }
+            SmallText(stringResource(R.string.search_check))
         }
     }
     // The reason is only interesting while there are no hours at all.
-    if (hours != null && !isMapped && FactKind.Hours !in byKind) HoursSection(hours) { onOpenSettings(Page.PlacesSettings) }
-    SearchLine(facts) { onOpenSettings(Page.SearchSettings) }
+    if (hours != null && !isMapped && FactKind.Hours !in byKind) HoursSection(hours) { onOpenSettings(SettingsRow.Sights) }
+    SearchLine(facts) { onOpenSettings(SettingsRow.AiSearch) }
 }
 
 /** What the internet says about a place that has no article, and where. */
 @Composable
-fun Summary(facts: FactsState?, onSwitchOn: (() -> Unit)?) {
+fun Summary(facts: FactsState?, onSwitchOn: (() -> Unit)?, onListen: () -> Unit) {
     if (onSwitchOn != null) {
         Column {
             Text(stringResource(R.string.summary_off), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -183,6 +191,7 @@ fun Summary(facts: FactsState?, onSwitchOn: (() -> Unit)?) {
     Column {
         Text(summary)
         for (url in found.facts.summaryUrls) Source(url, found.foundAtMillis)
+        Pill(stringResource(R.string.listen), onListen, color = Brand.Yellow)
     }
 }
 

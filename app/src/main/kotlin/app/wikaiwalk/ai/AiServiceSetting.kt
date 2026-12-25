@@ -24,7 +24,6 @@ import app.wikaiwalk.settings.Choice
 @Composable
 fun AiServiceSetting(global: GlobalSettings, modelName: String, onChange: (GlobalSettings) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.service_title), style = MaterialTheme.typography.titleMedium)
         Column {
             for (service in AiService.FOR_STORIES) {
                 val name = if (service == AiService.Own) stringResource(R.string.service_own) else service.title

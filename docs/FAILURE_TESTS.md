@@ -27,7 +27,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | The country is unknown | `where the app doesn't know the country, it asks for it once` | |
 | Error 429 | `error 429 waits as long as asked`, `error 429 without a time waits 5 seconds`, `a very long wait is handed to the caller` | |
 | An answer the app can't read | `broken answers are reported and not repeated`, `without internet the saved places stay, and the app tries again after a pause` | |
-| GPS weak or off | `without any position the search is called lost after a minute`, `lost position still shows the last one`, `switched off location shows a message and recovers` | |
+| GPS weak or off | `without any position the search is called lost after a minute`, `lost position is said`, `switched off location shows a message and recovers` | |
 | Phone call or other audio | `a call pauses the story, and it goes on afterwards` | A real call |
 | Headphones removed | `removed headphones pause the story` | Real headphones |
 | The chosen voice fails | `when the chosen voice stops working, the phone's own one goes on` | |

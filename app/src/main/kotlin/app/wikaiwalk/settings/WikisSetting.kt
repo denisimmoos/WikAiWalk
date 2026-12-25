@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,12 +25,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.wiki.languageOfWiki
 import app.wikaiwalk.core.wiki.offeredWikis
 import java.util.Locale
+import kotlin.math.min
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.map
 
 /** Which Wikipedias are searched, and the country for a point where the app doesn't know it. */
 @Composable
@@ -37,7 +42,6 @@ fun WikisSetting(global: GlobalSettings, onChange: (GlobalSettings) -> Unit) {
     val chosen = global.wikis
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     Column {
-        Text(stringResource(R.string.wikis_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.wikis_text), style = MaterialTheme.typography.bodySmall)
         Choice(stringResource(R.string.wikis_automatic), chosen == null) { onChange(global.copy(wikis = null)) }
         Choice(stringResource(R.string.wikis_own), chosen != null) {

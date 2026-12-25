@@ -4,7 +4,7 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 
 ## Rules
 
-- Functions first. Use plain Material 3 components with no custom colours, fonts, pictures or animation until the "Design" stage starts. The mockup in `docs/mockup` shows which functions and texts exist, not how the first version looks.
+- The design is light and modern, as in `docs/mockup-2`. Colours, font and shapes come from `ui/Theme.kt`, buttons and pills from `ui/Controls.kt`. A new look needs a word from Denis. Use the skill `app-screens`.
 - Stable before more. Don't start an issue while a bug labelled `stability` is open, unless Denis says so.
 - Work on one issue at a time, in the order of `docs/PLAN.md`. Use the skill `implement-issue`.
 - All decisions that can run without Android belong in the `core` module, with unit tests.

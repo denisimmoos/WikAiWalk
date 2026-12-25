@@ -21,21 +21,24 @@
 17. **AI services.** Claude at first. The user can change to ChatGPT, Gemini or an own AI, for which they enter address, key and model.
 18. **Voice.** Google Chirp 3 HD reads, with the user's own key. Without a key, without internet or when Google fails, the voice of the phone reads.
 19. **Contact for Wikipedia:** the address of this public repository.
-20. **Functions first.** The first version is conceptual: the functions work and are rock stable. The design follows later.
+20. **Functions first.** The functions work and are rock stable. The design came after them.
 21. **More sources.** Opening hours and small sights come from OpenStreetMap through Geoapify, with the user's own free key. Hours are asked only after a tap on a place, small sights only when the user switches them on. More sources can follow.
 22. **Website or web search.** A button on the card opens the place's own website, or a ready-made search for it. The address of the search is a setting, Google at first, and a profile can have its own.
 23. **AI internet search.** If the user switches it on, the app searches the internet after "Listen", or after a tap on a place without a pin, for what is current: opening hours, prices, events. It never takes such facts from Wikipedia. It uses a free service, and shows page and date with every fact. Off by default, and a profile can overrule it.
 24. **Bubbles** on the card of a place: opening hours, additional info, nice to know. Each one is only there when something was found.
 25. **Tap anything on the map.** A tap on a restaurant, a shop or anything else with a name, also without a pin, shows what it is. The app takes the name under the finger. If the AI internet search is on and finds something, the card has a short summary with its sources, and "Listen" reads it aloud. A button on every card, also of places with a pin, opens Google Maps, next to the one for the website or web search.
-26. **AI guide.** The card of every place without a Wikipedia article has a button that asks the AI to find out more about it. The guide tells it aloud in the style of the profile. It asks only after a tap on this button. The search uses Tavily. Without it, the AI tells only what it knows, and says when it doesn't know the place.
+26. **AI guide.** The card of every place without a Wikipedia article has the button "Guide" in place of "Listen". It asks the AI to find out more about the place. The guide tells it aloud in the style of the profile. It asks only after a tap on this button. The search uses Tavily. Without it, the AI tells only what it knows, and says when it doesn't know the place.
 
-Points 10 (image) and 20 belong to the first version. The look of point 16 belongs to the design stage; the warnings themselves come earlier, as plain dialogs.
+27. **Design.** Light and modern, as in the [second mockup](mockup-2/README.md), with all its elements and icons. Three small round buttons lie at the upper right of the map: red for the global settings, blue for the profiles, green for the current profile. The lower half has only the image and the text of a place, with bigger buttons "Listen" and "Ask" at the right, which reach up into the map. The name of the current profile stands small and slightly transparent at the lower edge of the map.
+28. **Own position in numbers.** Coordinates, accuracy and age are in the global settings. The main screen has only the red pin, and a message when something is wrong with the position.
+29. **Whole picture.** The picture of a place fills its frame. A tap shows all of it, still inside the lower half.
 
 ## Proposed by Claude, not confirmed point by point
 
 - A story goes on with the screen off, and headphone buttons work.
 - Every story links its Wikipedia article. The AI uses only facts from the article and says so when it does not know.
 - When the AI fails, the app reads the plain article, or stays silent if the user prefers.
+- The app is always light, also on a phone in dark mode. A symbol on each pin says what the place is. The spoken sentence is dark, the rest of the story grey; which one it is, is an estimate from the time.
 - Settings for speaking speed, budgets for each service and mobile data.
 
 ## Changed after the first try, 23 December 2026
@@ -45,7 +48,7 @@ Denis tried version 0.7.1. The list showed towns and a district instead of the s
 ## Changed after the first AI stories, 25 December 2026
 
 - A slider sets the longest AI story, from 30 seconds to 5 minutes. It starts at 2:30. A profile can have its own.
-- The user can listen to the voices on the phone and choose one for each language. A profile can have its own.
+- The user can choose a voice for each language. A tap on a voice chooses it and plays a sample at once. A profile can have its own.
 - Denis chose Google Chirp 3 HD as the voice. The app counts the characters and changes to the phone's voice before Google's free million of the month is used up.
 - The user can choose a woman or a man as the Google voice, and the pitch of every voice. A profile can have its own.
 - A budget for each service in a currency of the user's choice, 5 of that currency a month at first for each AI and only what is free for the others. A page shows what each service has used, with a bar, a budget and a stop switch, and a message says when a service starts to cost money. A choice between Wi-Fi only and mobile data comes from the mockup.

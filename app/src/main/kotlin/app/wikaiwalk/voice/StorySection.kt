@@ -1,18 +1,40 @@
 package app.wikaiwalk.voice
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.aiMessage
 import app.wikaiwalk.ai.problemText
+import app.wikaiwalk.ai.reason
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.GuideSources
@@ -20,71 +42,136 @@ import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.StoryProblem
 import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.core.voice.spokenSentence
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.search.Source
-import app.wikaiwalk.settings.SpeedButtons
+import app.wikaiwalk.settings.SpeedPills
+import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
+import app.wikaiwalk.ui.Pill
+import app.wikaiwalk.ui.RoundButton
+import app.wikaiwalk.ui.SmallText
 import java.util.Locale
+import kotlin.math.min
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
+/** What the user can do with a story. */
+class StoryActions(
+    val onPause: () -> Unit,
+    val onResume: () -> Unit,
+    val onRepeat: () -> Unit,
+    val onStop: () -> Unit,
+    val onSpeed: (Float) -> Unit,
+    val onTellAgain: (Article) -> Unit,
+    val onOpenKey: () -> Unit,
+    val onOpenSettings: () -> Unit,
+    val onOpenUsage: () -> Unit,
+    val onInstallVoice: () -> Unit,
+)
+
+/** The text of the story, with the sentence that is spoken now. */
+class StoryWords(
+    val parts: List<String>,
+    /** The number of the part that is spoken. */
+    val part: Int,
+    /** How much of the part is spoken, from 0 to 1. */
+    val progress: () -> Float,
+)
+
+/** Why there is no story, or another one than expected. */
 @Composable
-fun StorySection(
-    state: StoryState,
-    ai: AiState,
-    chosen: Profile,
-    speed: Float,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
-    onRepeat: () -> Unit,
-    onStop: () -> Unit,
-    onSpeed: (Float) -> Unit,
-    onTellAgain: (Article) -> Unit,
-    onOpenKey: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenUsage: () -> Unit,
-    onInstallVoice: () -> Unit,
-) {
-    ai.problem?.takeIf { ai.isNews }?.let {
-        AiMessage(it, ai, readsPlainArticle = (state as? StoryState.Failed)?.problem != StoryProblem.NoAi, onOpenKey, onOpenSettings, onOpenUsage)
+fun StoryNotices(state: StoryState, ai: AiState, actions: StoryActions) {
+    ai.problem?.takeIf { ai.isNews }?.let { AiMessage(it, ai, readsPlainArticle = (state as? StoryState.Failed)?.problem != StoryProblem.NoAi, actions) }
+    if (state is StoryState.Failed) Failure(state, actions.onInstallVoice)
+}
+
+/** While the user looks at something else, the story can be stopped from here. */
+@Composable
+fun StoryBar(state: StoryState.About, actions: StoryActions, onOpen: (Article) -> Unit) {
+    if (state is StoryState.Finished || state is StoryState.Failed) return
+    val title = when (state) {
+        is StoryState.Speaking -> R.string.story_speaking
+        is StoryState.Paused -> R.string.story_paused
+        else -> R.string.story_preparing
     }
-    when (state) {
-        StoryState.Idle -> Unit
-        is StoryState.Finished -> ai.sources?.let { GuideSourcesText(it) }
-        is StoryState.Failed -> Failure(state, onInstallVoice)
-        is StoryState.About -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val title = when (state) {
-                is StoryState.Speaking -> R.string.story_speaking
-                is StoryState.Paused -> R.string.story_paused
-                else -> R.string.story_preparing
+    Surface(shape = MaterialTheme.shapes.medium, color = Brand.Bubble) {
+        Row(Modifier.fillMaxWidth().padding(6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            when (state) {
+                is StoryState.Speaking -> RoundButton(R.drawable.ic_pause, stringResource(R.string.story_pause), actions.onPause, color = Brand.Yellow, iconColor = Brand.Navy)
+                is StoryState.Paused -> RoundButton(R.drawable.ic_listen, stringResource(R.string.story_resume), actions.onResume, color = Brand.Yellow, iconColor = Brand.Navy)
+                else -> CircularProgressIndicator(Modifier.padding(10.dp).size(24.dp), color = Brand.Navy, strokeWidth = 3.dp)
             }
-            Text(stringResource(title, state.article.title), style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                when (state) {
-                    is StoryState.Speaking -> Button(onPause) { Text(stringResource(R.string.story_pause)) }
-                    is StoryState.Paused -> Button(onResume) { Text(stringResource(R.string.story_resume)) }
-                    else -> Unit
-                }
-                if (state !is StoryState.Preparing) {
-                    OutlinedButton(onRepeat) { Text(stringResource(R.string.story_repeat)) }
-                }
-                OutlinedButton(onStop) { Text(stringResource(R.string.story_stop)) }
-            }
-            if (ai.isRetold) {
-                Text(retoldText(ai, state.article))
-                ai.sources?.let { GuideSourcesText(it) }
-                if (chosen.id != ai.profile?.id) {
-                    OutlinedButton({ onTellAgain(state.article) }) { Text(stringResource(R.string.story_tell_for, chosen.name)) }
-                }
-            } else {
-                ai.problem?.takeIf { !ai.isNews }?.let {
-                    Text(stringResource(R.string.ai_still_plain) + " " + problemText(it, ai.detail, ai.service))
-                }
-            }
-            Text(stringResource(R.string.story_speed, speed))
-            SpeedButtons(speed, onSpeed)
+            Text(
+                stringResource(title, state.article.title),
+                Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpen(state.article) }.wrapContentHeight(),
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
+                style = MaterialTheme.typography.titleSmall,
+            )
+            RoundButton(R.drawable.ic_close, stringResource(R.string.story_stop), actions.onStop, iconColor = Brand.Navy)
         }
     }
 }
+
+/** On the card of the place that the story is about. */
+@Composable
+fun StorySection(state: StoryState.About, ai: AiState, chosen: Profile, speed: Float, words: StoryWords, actions: StoryActions) {
+    if (state is StoryState.Failed) return // The notices have its text.
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (words.parts.isEmpty()) {
+            Text(stringResource(R.string.story_preparing, state.article.title), color = Brand.SecondText)
+        } else {
+            SpokenText(words, isTelling = state is StoryState.Speaking || state is StoryState.Paused)
+        }
+        if (ai.isRetold) {
+            SmallText(retoldText(ai, state.article))
+            ai.sources?.let { GuideSourcesText(it) }
+            if (chosen.id != ai.profile?.id) {
+                Pill(stringResource(R.string.story_tell_for, chosen.name), { actions.onTellAgain(state.article) }, color = Brand.Yellow)
+            }
+        } else {
+            ai.problem?.takeIf { !ai.isNews }?.let {
+                SmallText(stringResource(R.string.ai_still_plain) + " " + problemText(it, ai.detail, ai.service))
+            }
+        }
+        if (state is StoryState.Preparing) return@Column
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(stringResource(R.string.story_repeat), actions.onRepeat)
+            Pill(stringResource(R.string.story_stop), actions.onStop)
+            SpeedPills(speed, actions.onSpeed)
+        }
+        SmallText(stringResource(R.string.story_speed, speed))
+    }
+}
+
+/** The spoken sentence is dark and bold, the rest is grey. */
+@Composable
+private fun SpokenText(words: StoryWords, isTelling: Boolean) {
+    var spoken by remember { mutableStateOf(IntRange.EMPTY) }
+    val part = words.parts.getOrNull(words.part).orEmpty()
+    // The player doesn't say where it is, so it is asked. This ends with the screen.
+    LaunchedEffect(part, isTelling) {
+        while (isTelling) {
+            spoken = spokenSentence(part, words.progress())
+            delay(LOOK_MILLIS)
+        }
+    }
+    val text = buildAnnotatedString {
+        words.parts.forEachIndexed { index, text ->
+            if (index > 0) append(' ')
+            val start = length
+            append(text)
+            if (isTelling && index == words.part && !spoken.isEmpty() && spoken.last < text.length) {
+                addStyle(SpanStyle(Brand.Text, fontWeight = FontWeight.SemiBold), start + spoken.first, start + spoken.last + 1)
+            }
+        }
+    }
+    Text(text, color = if (isTelling) Brand.SecondText else Brand.Text)
+}
+
+private const val LOOK_MILLIS = 300L
 
 /** The numbers are for testing: how soon the voice starts, and what a story costs. */
 @Composable
@@ -114,13 +201,13 @@ private fun GuideSourcesText(sources: GuideSources) {
             sources.urls.isEmpty() -> stringResource(R.string.search_nothing) + " " + stringResource(R.string.guide_only_ai)
             else -> stringResource(R.string.guide_read)
         }
-        Text(text, style = MaterialTheme.typography.bodySmall)
+        SmallText(text)
         for (url in sources.urls) Source(url, sources.foundAtMillis)
     }
 }
 
 @Composable
-private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean, onOpenKey: () -> Unit, onOpenSettings: () -> Unit, onOpenUsage: () -> Unit) {
+private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean, actions: StoryActions) {
     val reason = problemText(problem, ai.detail, ai.service)
     val texts = aiMessage(ai.isRetold, readsPlainArticle, ai.isGuide)
     val isAboutKey = problem in setOf(AiProblem.NoKey, AiProblem.KeyLost, AiProblem.Refused, AiProblem.NotAllowed)
@@ -129,10 +216,10 @@ private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolea
         stringResource(texts.title),
         reason + " " + stringResource(texts.text),
         when {
-            isAboutKey -> MessageAction(stringResource(R.string.ai_open_key), onOpenKey)
+            isAboutKey -> MessageAction(stringResource(R.string.ai_open_key), actions.onOpenKey)
             problem == AiProblem.LimitReached || problem == AiProblem.SwitchedOff ->
-                MessageAction(stringResource(R.string.usage_title), onOpenUsage)
-            isAboutSettings -> MessageAction(stringResource(R.string.ai_open_costs), onOpenSettings)
+                MessageAction(stringResource(R.string.usage_title), actions.onOpenUsage)
+            isAboutSettings -> MessageAction(stringResource(R.string.ai_open_costs), actions.onOpenSettings)
             else -> null
         },
     )

@@ -44,6 +44,12 @@ data class VoiceSound(val speed: Float = 1f, val pitch: Int = 0) {
 interface Narrator {
     val state: StateFlow<NarratorState>
 
+    /** The number of the part of the story that is spoken, from 0. */
+    val part: StateFlow<Int>
+
+    /** How much of this part is already spoken, from 0 to 1. */
+    fun progress(): Float
+
     fun play(story: Story)
     fun pause()
     fun resume()

@@ -22,6 +22,7 @@ import kotlin.math.roundToInt
 
 /** The real app with all its services, in a world with a sight every 110 metres. */
 class WorldApplication : WikAiWalkApplication() {
+    override val showsOpening = false
     val world = MadeUpWorld()
     override val http get() = world
     override val files = object : FileSource {

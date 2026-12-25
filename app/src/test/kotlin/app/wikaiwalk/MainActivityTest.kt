@@ -15,10 +15,10 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -37,6 +37,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.map.Download
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.WebFiles
+import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
@@ -102,18 +103,39 @@ class MainActivityTest {
         }
     }
 
+    private fun waitForStory(title: String, isPaused: Boolean = false) = screen.waitUntil(15_000) {
+        shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+        val state = app.storyTeller.state.value
+        (if (isPaused) state as? StoryState.Paused else state as? StoryState.Speaking)?.article?.title == title
+    }
+
     @After
     fun close() {
         scenario?.close()
     }
 
     @Test
-    fun `app opens, shows its version and explains why it needs the location`() {
+    fun `app opens, explains why it needs the location, and shows its version in the settings`() {
         open()
-        screen.onNodeWithText("WikAiWalk").assertExists()
-        screen.onNodeWithText("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertExists()
         screen.onNodeWithText("WikAiWalk needs your location").assertIsDisplayed()
         screen.onNodeWithText("Allow location").performClick()
+        screen.onNodeWithContentDescription("Global settings").performClick()
+        screen.onNodeWithText("WikAiWalk · Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertExists()
+    }
+
+    @Test
+    fun `the logo opens the app, once, and a tap skips it`() {
+        val logo = "WikAiWalk. Your travel guide, al gusto"
+        app.showsOpening = true
+        screen.mainClock.autoAdvance = false
+        open()
+        screen.onNodeWithContentDescription(logo).assertExists()
+        screen.onNodeWithContentDescription(logo).performClick()
+        screen.mainClock.autoAdvance = true
+        screen.waitForIdle()
+        screen.onNodeWithContentDescription(logo).assertDoesNotExist()
+        scenario!!.recreate()
+        screen.onNodeWithContentDescription(logo).assertDoesNotExist()
     }
 
     @Test
@@ -135,8 +157,6 @@ class MainActivityTest {
         assertEquals(places.sorted(), places)
         waitFor("77 m, south-east")
         // Only small images, and only of the places on the screen.
-        assertEquals("", images())
-        screen.onNodeWithText("San Sebastián Cathedral").performScrollTo()
         screen.waitUntil(15_000) {
             shadowOf(app.mainLooper).idle()
             "250px" in images()
@@ -170,10 +190,10 @@ class MainActivityTest {
         simulatePosition()
         waitFor("Giverny")
         listenTo("Giverny")
-        waitFor("Now playing: Giverny")
+        waitForStory("Giverny")
         assertEquals(StoryService::class.java.name, shadowOf(app).nextStartedService.component?.className)
-        screen.onNodeWithText("Pause").performScrollTo().performClick()
-        waitFor("Paused: Giverny")
+        screen.onNodeWithText("Pause").performClick()
+        waitForStory("Giverny", isPaused = true)
         app.storyTeller.stop()
     }
 
@@ -198,12 +218,12 @@ class MainActivityTest {
         screen.onNodeWithText(title).performScrollTo().performClick()
         waitFor("There is no introduction right now. You can still listen.")
         assertEquals(emptyList(), app.phoneVoice.spoken)
-        screen.onNodeWithText("Listen").performScrollTo().performClick()
+        screen.onNodeWithText("Listen").performClick()
     }
 
-    private fun waitForMap() = screen.waitUntil(15_000) {
+    private fun waitForMap(places: Int = 1) = screen.waitUntil(15_000) {
         shadowOf(app.mainLooper).idle()
-        screen.onAllNodes(hasContentDescription("Map. Places on it: 1. The list shows the same places.")).fetchSemanticsNodes().isNotEmpty()
+        screen.onAllNodes(hasContentDescription("Map. Places on it: $places. The list shows the same places.")).fetchSemanticsNodes().isNotEmpty()
     }
 
     private val map get() = screen.onNodeWithContentDescription("Map. Places on it: 1. The list shows the same places.")
@@ -216,19 +236,29 @@ class MainActivityTest {
         map.performTouchInput { click(center) }
         waitFor("Image: generalpoteito, CC BY-SA 2.5")
         screen.onNode(hasText("The Kursaal Congress Centre", substring = true)).assertExists()
+        // A tap shows the whole picture, and the buttons don't lie on it any more.
+        fun picture() = screen.onNodeWithContentDescription("Old mill").performScrollTo()
+        fun isCovered() = screen.onNodeWithText("Google Maps").fetchSemanticsNode().boundsInRoot.top < picture().fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue(isCovered())
+        picture().performClick()
+        screen.waitForIdle()
+        assertTrue(!isCovered())
+        picture().performClick()
+        screen.waitForIdle()
+        assertTrue(isCovered())
         screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
-        screen.onNodeWithText("Ask the AI guide").assertDoesNotExist()
+        screen.onNodeWithText("Guide").assertDoesNotExist()
         screen.onNodeWithText("Opening hours need a free key from Geoapify.").assertExists()
         screen.onNodeWithText("Add the key in the global settings").performScrollTo().performClick()
-        screen.onNodeWithText("Places and Wikipedias").assertExists()
+        screen.onNodeWithText("Your position").assertExists()
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         assertEquals(emptyList(), app.phoneVoice.spoken)
         // The middle of the map has moved, but the tiles are those around the position.
         val tiles = app.files.requests.map { it.first }.filter { "openstreetmap" in it }
         assertTrue(tiles.isNotEmpty() && tiles.all { Regex("https://tile.openstreetmap.org/16/3240[67]/2400[12].png").matches(it) }, "$tiles")
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
-        screen.onNodeWithText("Listen").performScrollTo().performClick()
-        waitFor("Now playing: Old mill")
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
         assertEquals(setOf("en:9"), app.heard.keys.value)
         app.storyTeller.stop()
     }
@@ -243,19 +273,19 @@ class MainActivityTest {
         )
         app.http.otherwise = { HttpAnswer(404, "") }
         map.performTouchInput { click(center) }
-        waitFor("Search the web")
+        waitFor("Web search")
         screen.onNode(hasText("Tavily", substring = true)).assertDoesNotExist()
-        screen.onNodeWithText("Search the web").performScrollTo().performClick()
+        screen.onNodeWithText("Web search").performClick()
         assertEquals("https://www.google.com/search?q=Old%20mill%20opening%20hours", opened())
         app.settings.change { save(chosen.copy(searchAddress = "https://search.example/?q={search}", language = "de")) }
         screen.waitForIdle()
-        screen.onNodeWithText("Search the web").performScrollTo().performClick()
+        screen.onNodeWithText("Web search").performClick()
         assertEquals("https://search.example/?q=Old%20mill%20%C3%96ffnungszeiten", opened())
         assertEquals(emptyList(), app.phoneVoice.spoken)
     }
 
-    /** Far enough from the pin in the middle. */
-    private fun tapRestaurant() = map.performTouchInput { click(Offset(centerX, height * 0.8f)) }
+    /** Far enough from the pin in the middle and from the buttons. */
+    private fun tapRestaurant() = map.performTouchInput { click(Offset(centerX, height * 0.15f)) }
 
     @Test
     fun `a tap on a restaurant sums it up from the internet, and Listen reads the summary`() {
@@ -275,11 +305,11 @@ class MainActivityTest {
         waitFor("An Italian restaurant with a garden.")
         screen.onNodeWithText("Golden Fork").assertExists()
         screen.onNode(hasText("From fork.example, found on", substring = true)).assertExists()
-        screen.onNodeWithText("Google Maps").performScrollTo().performClick()
+        screen.onNodeWithText("Google Maps").performClick()
         assertEquals("geo:43.31780,-1.98210?z=18&q=Golden%20Fork%2C%20Example%20Street%205%2C%20Example%20Town", opened())
         assertEquals(emptyList(), app.phoneVoice.spoken)
         screen.onNodeWithText("Listen").performScrollTo().performClick()
-        waitFor("Now playing: Golden Fork")
+        waitForStory("Golden Fork")
         assertEquals("Golden Fork. An Italian restaurant with a garden.", app.storyTeller.text)
         assertTrue(app.storyModel.prompts.isEmpty(), "no second cost")
         app.storyTeller.stop()
@@ -291,7 +321,7 @@ class MainActivityTest {
         app.http.otherwise = { url -> if ("geoapify" in url) FakeHttpClient.restaurant(withBar = true) else HttpAnswer(404, "") }
         tapRestaurant()
         waitFor("To find out what is here, the app needs a free key from Geoapify. Google Maps works without a key.")
-        screen.onNodeWithText("Google Maps").performScrollTo().performClick()
+        screen.onNodeWithText("Google Maps").performClick()
         assertTrue(opened()!!.startsWith("geo:0,0?q=43.31"))
         app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
         tapRestaurant()
@@ -299,13 +329,13 @@ class MainActivityTest {
         screen.onNodeWithText("Golden Fork · italian restaurant").performScrollTo().performClick()
         waitFor("With the AI internet search, you get a short summary of this place here.")
         screen.onNodeWithText("Listen").assertDoesNotExist()
-        screen.onNodeWithText("Ask the AI guide").assertExists()
-        screen.onNodeWithText("Search the web").assertExists()
+        screen.onNodeWithText("Guide").assertExists()
+        screen.onNodeWithText("Web search").assertExists()
         screen.onNodeWithText("Switch it on in the global settings").performScrollTo().performClick()
-        screen.onNodeWithText("Address of the search").assertExists()
-        // "Done" leads back to the place, not to the list of the settings.
-        screen.onNodeWithText("Done").performScrollTo().performClick()
-        screen.onNodeWithText("Search the web").assertExists()
+        screen.onNodeWithText("Search the internet for current facts").assertExists()
+        // The place is still there.
+        screen.close()
+        screen.onNodeWithText("Web search").assertExists()
     }
 
     @Test
@@ -322,16 +352,20 @@ class MainActivityTest {
         }
         tapRestaurant()
         waitFor("Golden Fork")
-        waitFor("Ask the AI guide")
+        waitFor("Guide")
         assertTrue(app.http.requests.none { "tavily" in it } && app.storyModel.prompts.isEmpty())
-        screen.onNodeWithText("Ask the AI guide").performScrollTo().performClick()
+        screen.onNodeWithText("Guide").performClick()
         waitFor("The AI guide can't answer")
         assertTrue(app.http.requests.none { "tavily" in it }, "without the AI, a search is wasted")
+        screen.onNodeWithContentDescription("Back").performScrollTo().performClick()
+        screen.onNodeWithText("The AI guide can't answer").assertDoesNotExist()
+        tapRestaurant()
+        waitFor("Guide")
 
         app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.storyModel.answer("Pasta since 1890, dude.")
-        screen.onNodeWithText("Ask the AI guide").performScrollTo().performClick()
-        waitFor("Now playing: Golden Fork")
+        screen.onNodeWithText("Guide").performClick()
+        waitForStory("Golden Fork")
         assertEquals("Pasta since 1890, dude.", app.storyTeller.text)
         waitFor("The guide has read these pages:")
         screen.onNode(hasText("From fork.example, found on", substring = true)).assertExists()
@@ -348,7 +382,7 @@ class MainActivityTest {
         screen.onNodeWithText("Country, if the app can't find it out: Not chosen").assertExists()
         app.settings.change { copy(global = global.copy(country = "US")) }
         app.http.add(HttpAnswer(200, """{"query":{"pages":[]}}"""))
-        screen.onNodeWithText("Done").performScrollTo().performClick()
+        screen.close()
         simulatePosition()
         screen.waitUntil(15_000) {
             shadowOf(app.mainLooper).idle()
@@ -370,7 +404,7 @@ class MainActivityTest {
         tapRestaurant()
         waitFor("New Shop")
         waitFor("Opening hours need a free key from Geoapify.")
-        screen.onNodeWithText("Google Maps").performScrollTo().performClick()
+        screen.onNodeWithText("Google Maps").performClick()
         assertTrue(Regex("geo:43\\.31\\d+,-1\\.98\\d+\\?z=18&q=New%20Shop").matches(opened()!!))
         app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.http.otherwise = { url ->
@@ -382,7 +416,7 @@ class MainActivityTest {
         }
         tapRestaurant()
         waitFor("Geoapify doesn't find this place in OpenStreetMap, so there are no opening hours.")
-        screen.onNodeWithText("Search the web").performScrollTo().performClick()
+        screen.onNodeWithText("Web search").performClick()
         assertEquals("https://www.google.com/search?q=New%20Shop%20Example%20Town%20opening%20hours", opened())
         app.nameOnMap = "Golden Fork"
         tapRestaurant()
@@ -401,7 +435,7 @@ class MainActivityTest {
         )
         map.performTouchInput { click(center) }
         waitFor("Google Maps")
-        screen.onNodeWithText("Google Maps").performScrollTo().performClick()
+        screen.onNodeWithText("Google Maps").performClick()
         assertEquals("https://www.google.com/maps/search/?api=1&query=43.31720%2C-1.98210", opened())
     }
 
@@ -415,8 +449,8 @@ class MainActivityTest {
         )
         app.http.otherwise = { HttpAnswer(404, "") }
         map.performTouchInput { click(center) }
-        waitFor("Open website")
-        screen.onNodeWithText("Open website").performScrollTo().performClick()
+        waitFor("Website")
+        screen.onNodeWithText("Website").performClick()
         assertEquals("https://www.mill.example/", opened())
     }
 
@@ -430,8 +464,8 @@ class MainActivityTest {
         waitFor("There is no introduction right now. You can still listen.")
         screen.onNodeWithText("No image of this place").assertExists()
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
-        screen.onNodeWithText("Listen").performScrollTo().performClick()
-        waitFor("Now playing: Old mill")
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
         // The real clock tells when the server may be asked again.
         app.files.answer = Download(200, FakeFileSource.PICTURE)
         Thread.sleep(WebFiles.SHORT_PAUSE_MILLIS)
@@ -448,32 +482,34 @@ class MainActivityTest {
         return longitude
     }
 
-    private fun walk(east: Double, to: String) {
+    private fun walk(east: Double) {
         shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(3))
         simulatePosition(east)
-        waitFor(to)
+        screen.waitForIdle()
     }
+
+    private val backToMe get() = screen.onNodeWithText("Back to me")
 
     @Test
     fun `the map follows the position until it is moved, and again after a tap`() {
         openMap()
         assertEquals(-1.9821, middle(), 1e-6)
-        screen.onNodeWithText("Follow").assertIsSelected()
-        walk(east = 0.0002, to = "43.31720 / -1.98190")
+        backToMe.assertDoesNotExist()
+        walk(east = 0.0002)
         assertEquals(-1.9819, middle(), 1e-6)
         map.performTouchInput { swipeLeft() }
-        screen.onNodeWithText("Look around").assertIsSelected()
+        backToMe.assertExists()
         val moved = middle()
         assertTrue(moved > -1.9815)
-        walk(east = 0.0004, to = "43.31720 / -1.98170")
+        walk(east = 0.0004)
         assertEquals(moved, middle(), 1e-6)
-        screen.onNodeWithText("Follow").performClick()
+        backToMe.performClick()
         screen.waitForIdle()
         assertEquals(-1.9817, middle(), 1e-6)
     }
 
     @Test
-    fun `looking around finds places far away, and Follow brings back those around the user`() {
+    fun `looking around finds places far away, and one tap brings back those around the user`() {
         openMap()
         app.http.otherwise = { url ->
             if ("ggscoord" in url) {
@@ -483,7 +519,6 @@ class MainActivityTest {
             }
         }
         val before = app.http.requests.size
-        screen.onNodeWithText("Look around").performClick()
         repeat(3) { map.performTouchInput { swipeLeft() } }
         waitFor("Far tower")
         screen.onNodeWithText("Places where you look").assertExists()
@@ -492,9 +527,9 @@ class MainActivityTest {
         screen.onNodeWithText("Far tower").performScrollTo().performClick()
         waitFor("There is no introduction right now. You can still listen.")
         assertEquals(-1.8, middle(), 1e-6)
-        screen.onNodeWithText("Follow").performClick()
+        backToMe.performClick()
+        screen.onNodeWithContentDescription("Back").performScrollTo().performClick()
         waitFor("Places around you")
-        // It is still on the card, but no longer in the list.
         screen.onNode(hasText("Far tower") and hasClickAction()).assertDoesNotExist()
         screen.onNode(hasText("Old mill") and hasClickAction()).assertExists()
     }
@@ -507,7 +542,7 @@ class MainActivityTest {
         screen.onNodeWithText("Listen").assertDoesNotExist()
         screen.onNodeWithContentDescription("Zoom in").performClick()
         scenario!!.recreate()
-        screen.onNodeWithText("Follow").performClick()
+        backToMe.performClick()
         app.http.add(HttpAnswer(404, ""))
         map.performTouchInput { click(center) }
         waitFor("Listen")
@@ -528,7 +563,7 @@ class MainActivityTest {
         simulatePosition()
         waitFor("Giverny")
         listenTo("Giverny")
-        waitFor("Now playing: Giverny")
+        waitForStory("Giverny")
         screen.onNode(hasText("Retold by AI", substring = true)).assertExists()
         assertEquals("Schaut mal, ein Garten!", app.phoneVoice.spoken.first())
         app.storyTeller.stop()
@@ -555,20 +590,24 @@ class MainActivityTest {
         map.performTouchInput { click(center) }
         waitFor("Listen")
         assertTrue(app.http.requests.none { "tavily" in it }, "opening a card is free")
-        screen.onNodeWithText("⏳ Opening hours").assertDoesNotExist()
-        screen.onNodeWithText("Listen").performScrollTo().performClick()
-        waitFor("⏳ Opening hours")
-        screen.onNodeWithText("Additional info").assertDoesNotExist()
-        screen.onNodeWithText("Nice to know").performScrollTo().performClick()
+        screen.onNodeWithText("⏳ Hours").assertDoesNotExist()
+        val button = screen.onNodeWithText("Listen").fetchSemanticsNode().positionInRoot.y
+        screen.onNodeWithText("Listen").performClick()
+        waitFor("⏳ Hours")
+        screen.onNodeWithText("More info").assertDoesNotExist()
+        screen.onNodeWithText("Good to know").performScrollTo().performClick()
         waitFor("The miller sells bread.")
         screen.onNode(hasText("From mill.example, found on", substring = true)).assertExists()
-        screen.onNodeWithText("⏳ Opening hours").performScrollTo().performClick()
+        screen.onNodeWithText("⏳ Hours").performScrollTo().performClick()
         waitFor("Daily until 18.")
         screen.onNodeWithText("The miller sells bread.").assertDoesNotExist()
         assertEquals("An old mill stands here. It is open until six.", app.storyTeller.text)
-        // Everything that came later is below the button.
-        val button = screen.onNodeWithText("Listen").fetchSemanticsNode().positionInRoot.y
-        assertTrue(screen.onNodeWithText("⏳ Opening hours").fetchSemanticsNode().positionInRoot.y > button)
+        // On a slow computer, the voice may still be busy, or the story over by now.
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            screen.onAllNodes(hasText("Pause") or hasText("Listen")).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(button, screen.onNode(hasText("Pause") or hasText("Listen")).fetchSemanticsNode().positionInRoot.y)
         app.storyTeller.stop()
     }
 
@@ -581,11 +620,43 @@ class MainActivityTest {
         waitFor("There is no introduction right now. You can still listen.")
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         app.http.add(null)
-        screen.onNodeWithText("Listen").performScrollTo().performClick()
-        waitFor("Now playing: Old mill")
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
         screen.onNode(hasText("Your phone's voice reads now, not Google's. The app can't reach Google.", substring = true)).assertExists()
         // Only the first part was tried, so nobody waits again and again.
         assertEquals(1, app.http.requests.count { "texttospeech" in it })
+        app.storyTeller.stop()
+    }
+
+    @Test
+    fun `another voice for the profile is heard when the story goes on`() {
+        app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        openMap(millisPerPart = 15_000)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        assertEquals(setOf<String?>(null), app.phoneVoice.voices.toSet())
+        screen.onNodeWithContentDescription("Profiles").performClick()
+        screen.onNodeWithContentDescription("Edit Surfer dude").performClick()
+        screen.onNodeWithText("Voice").performScrollTo().performClick()
+        waitFor("Choose voice for English")
+        screen.onNodeWithText("Choose voice for English").performScrollTo().performClick()
+        screen.onNodeWithText("Voice 1, United States, high quality, on the phone").performScrollTo().performClick()
+        // The sample is heard, and the story waits.
+        waitForStory("Old mill", isPaused = true)
+        screen.onNodeWithText("Save profile").performClick()
+        // Back over the list of profiles to the card.
+        screen.onNodeWithContentDescription("Close").performClick()
+        screen.onNodeWithText(app.getString(R.string.story_resume)).performClick()
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            app.phoneVoice.voices.last() == "en-us-1" && app.phoneVoice.spoken.last() == "This is an old mill."
+        }
+        waitForStory("Old mill")
         app.storyTeller.stop()
     }
 
@@ -599,8 +670,8 @@ class MainActivityTest {
         map.performTouchInput { click(center) }
         waitFor("There is no introduction right now. You can still listen.")
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
-        screen.onNodeWithText("Listen").performScrollTo().performClick()
-        waitFor("Now playing: Old mill")
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
         screen.onNode(hasText("your settings allow the AI only on Wi-Fi", substring = true)).assertExists()
         assertTrue(app.storyModel.prompts.isEmpty())
         screen.onNodeWithText("Open settings").performScrollTo().performClick()
@@ -619,24 +690,24 @@ class MainActivityTest {
         map.performTouchInput { click(center) }
         waitFor("There is no introduction right now. You can still listen.")
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
-        screen.onNodeWithText("Listen").performScrollTo().performClick()
-        waitFor("Now playing: Old mill")
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
         app.phoneVoice.shortTexts += "A miller."
         app.storyModel.answer("A miller.")
-        screen.onNodeWithText("Ask a question").performScrollTo().performClick()
-        waitFor("Paused: Old mill")
-        screen.onNodeWithText("Cancel").performScrollTo().performClick()
-        waitFor("Now playing: Old mill")
-        screen.onNodeWithText("Ask a question").performScrollTo().performClick()
+        screen.onNodeWithText("Ask").performClick()
+        waitForStory("Old mill", isPaused = true)
+        screen.onNodeWithText("Ask").performClick()
+        waitForStory("Old mill")
+        screen.onNodeWithText("Ask").performClick()
         // This phone has no app for speech.
         shadowOf(app).checkActivities(true)
-        screen.onNodeWithText("Speak").performScrollTo().performClick()
+        screen.onNodeWithContentDescription("Speak").performClick()
         waitFor(app.getString(R.string.question_deaf))
-        screen.onNodeWithText("Your question").performScrollTo().performTextInput("Who lived here?")
-        screen.onNodeWithText("Ask").performScrollTo().performClick()
-        waitFor("You: Who lived here?")
+        screen.onNode(hasSetTextAction()).performTextInput("Who lived here?")
+        screen.onNodeWithContentDescription("Send").performClick()
+        waitFor("Who lived here?")
         waitFor("A miller.")
-        waitFor("Now playing: Old mill")
+        waitForStory("Old mill")
         assertTrue("A miller." in app.phoneVoice.spoken)
         app.storyTeller.stop()
     }
@@ -649,6 +720,7 @@ class MainActivityTest {
         waitFor("Looking for your position…")
         simulatePosition()
         waitFor("No news from Wikipedia")
+        screen.openSettings("Places and internet", "Your position")
         waitFor("Accurate to 8 m")
     }
 
@@ -669,16 +741,18 @@ class MainActivityTest {
     }
 
     @Test
-    fun `position from Android is shown, also after the phone is turned`() {
+    fun `position from Android is shown in the settings, also after the phone is turned`() {
         app.http.add(FakeHttpClient.saved("ocean-en"))
         switchLocation(on = true)
         open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         waitFor("Looking for your position…")
         simulatePosition()
-        waitFor("43.31720 / -1.98210")
+        waitForMap(places = 0)
+        screen.onNodeWithText("43.31720 / -1.98210").assertDoesNotExist()
+        screen.openSettings("Places and internet", "Your position")
         waitFor("Accurate to 8 m")
         scenario!!.recreate()
-        waitFor("43.31720 / -1.98210")
+        screen.onAllNodes(hasText("43.31720 / -1.98210")).assertCountEquals(2)
     }
 
     @Test
@@ -723,17 +797,19 @@ class MainActivityTest {
         }
         app.http.otherwise = { url -> if ("geoapify" in url) HttpAnswer(200, """{"features":[]}""") else HttpAnswer(404, "") }
         screen.onNodeWithText("San Sebastián Cathedral").performScrollTo().performClick()
-        waitFor("⏳ Opening hours")
-        screen.onNodeWithText("⏳ Opening hours").performScrollTo().performClick()
+        waitFor("⏳ Hours")
+        screen.onNodeWithText("⏳ Hours").performScrollTo().performClick()
         waitFor("Opening hours: \nMon-Fri 09:00-13:00\nPublic holidays closed")
+        screen.onNodeWithContentDescription("Back").performScrollTo().performClick()
         screen.onNodeWithText("Statue of a whale").performScrollTo().performClick()
         waitFor("Statue of a whale. This is what it is: statue. It dates from 1998.")
         waitFor("Geoapify doesn't find this place in OpenStreetMap, so there are no opening hours.")
         screen.onNodeWithText("Listen").performScrollTo().performClick()
-        waitFor("Now playing: Statue of a whale")
+        waitForStory("Statue of a whale")
         assertTrue(app.phoneVoice.spoken.first().startsWith("Statue of a whale."))
         app.storyTeller.stop()
 
+        screen.onNodeWithContentDescription("Back").performScrollTo().performClick()
         sights = HttpAnswer(401, """{"statusCode":401,"error":"Unauthorized","message":"Invalid apiKey"}""")
         app.http.otherwise = { url -> if ("geoapify" in url) sights else FakeHttpClient.saved("san-sebastian-en") }
         screen.waitUntil(15_000) {

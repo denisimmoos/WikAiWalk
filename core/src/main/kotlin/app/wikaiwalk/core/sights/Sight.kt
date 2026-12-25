@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.sights
 
+import app.wikaiwalk.core.places.symbolOf
 import app.wikaiwalk.core.wiki.Article
 import kotlinx.serialization.Serializable
 
@@ -41,6 +42,7 @@ data class Sight(
         revision = facts.hashCode().toLong(),
         wikidataId = wikidataId,
         facts = facts,
+        symbol = symbolOf("en", kind, name),
     )
 }
 

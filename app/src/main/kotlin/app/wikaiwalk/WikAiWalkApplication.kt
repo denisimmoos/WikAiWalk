@@ -72,6 +72,9 @@ import kotlinx.coroutines.withContext
 
 /** Holds the outside services. Tests replace them with fakes. */
 open class WikAiWalkApplication : Application() {
+    /** The logo at every start. Tests go on without it. */
+    open val showsOpening = true
+
     open val clock: Clock = Clock { SystemClock.elapsedRealtime() }
     open val wallClock: WallClock = WallClock { System.currentTimeMillis() }
     open val locationSource: LocationSource by lazy { AndroidLocationSource(this) }
@@ -163,10 +166,10 @@ open class WikAiWalkApplication : Application() {
     val narrator: PlayerNarrator by lazy {
         PlayerNarrator(this, voice, File(cacheDir, "voice"), scope, ::voiceFor) { article ->
             article.thumbnailUrl()?.let { images.get(it) }
-        }
+        }.also { narrator -> scope.launch { settings.effective.collect { narrator.onVoiceChanged() } } }
     }
 
-    val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample/sample.wav")) }
+    val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample")) }
 
     private val stories by lazy {
         AiStories({ modelOf(settings.effective.value.aiService) }, keys, store, settings) {
