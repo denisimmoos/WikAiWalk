@@ -287,6 +287,13 @@
     <string name="tapped_no_key">To find out what is here, the app needs a free key from Geoapify. Google Maps works without a key.</string>
     <string name="tapped_failed">The app can\'t find out what is here.</string>
     <string name="tapped_source">From © OpenStreetMap contributors. Powered by Geoapify.</string>
+    <string name="guide_ask">Ask the AI guide</string>
+    <string name="guide_told">Told by the AI guide for \"%1$s\". It can be wrong, because there is no Wikipedia article about this place.</string>
+    <string name="guide_read">The guide has read these pages:</string>
+    <string name="guide_only_ai">So the guide tells only what the AI already knows.</string>
+    <string name="guide_no_key">There is no free key for the internet search, so the guide tells only what the AI already knows. You can add the key in the global settings, under \"Internet search\".</string>
+    <string name="guide_failed_title">The AI guide can\'t answer</string>
+    <string name="guide_failed_text">Tap \"Ask the AI guide\" to try again.</string>
     <string name="summary_off">With the AI internet search, you get a short summary of this place here.</string>
     <string name="summary_switch_on">Switch it on in the global settings</string>
     <string name="link_title">Website or web search</string>

@@ -2,16 +2,20 @@
 
 package app.wikaiwalk.core.voice
 
+import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiPiece
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.FakeStoryModel
+import app.wikaiwalk.core.ai.GuideSources
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.ai.StoryPiece
 import app.wikaiwalk.core.ai.Usage
+import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
@@ -19,8 +23,14 @@ import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.WikipediaClient
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -29,10 +39,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertTrue
 
 class StoryTellerTest {
     private val http = FakeHttpClient()
@@ -75,6 +81,31 @@ class StoryTellerTest {
         }
         assertEquals(5_000L to listOf("Two cubes of glass.", "Open until six."), told(5_000))
         assertEquals(15_000L to listOf("Two cubes of glass."), told(60_000), "too late")
+    }
+
+    @Test
+    fun `the guide's story is told instead of the article, and can be told again`() = runTest {
+        ending = { error("The guide has searched itself.") }
+        val teller = teller()
+        var asked = 0
+        val guide = {
+            asked++
+            flowOf(StoryPiece.Start("de", false, Profile(2), GuideSources(listOf("https://a.example"))), StoryPiece.Text("Hallo."), StoryPiece.End(Usage(1, 2)))
+        }
+        teller.tell(kursaal, guide)
+        runCurrent()
+        assertEquals("Hallo.", teller.text)
+        assertEquals("de", narrator.played.last().language)
+        assertEquals(listOf("https://a.example"), teller.ai.value.sources?.urls)
+        teller.tellAgain()
+        runCurrent()
+        assertEquals(2, asked)
+        // There is no plain article that could be read instead.
+        teller.tell(kursaal) { flow { throw AiException(AiProblem.TooSlow) } }
+        runCurrent()
+        assertEquals(StoryState.Failed(kursaal, StoryProblem.NoAi, emptyList()), teller.state.value)
+        assertEquals(AiProblem.TooSlow, teller.ai.value.problem)
+        assertTrue(teller.ai.value.isGuide && http.requests.isEmpty())
     }
 
     private fun addKey() = keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)

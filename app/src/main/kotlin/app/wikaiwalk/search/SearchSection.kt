@@ -201,7 +201,7 @@ private fun FactText(fact: Fact, foundAtMillis: Long) {
 }
 
 @Composable
-private fun Source(url: String, foundAtMillis: Long) {
+fun Source(url: String, foundAtMillis: Long) {
     val locale = LocalConfiguration.current.locales[0]
     val date = Instant.ofEpochMilli(foundAtMillis).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))

@@ -102,6 +102,34 @@ class WebFacts(
         )
     }
 
+    /** The pages about a place without an article, and where it is. */
+    data class Pages(val near: String, val pages: List<WebPage>, val foundAtMillis: Long, val failure: AiException? = null)
+
+    /**
+     * For the guide. The tap on its button is the wish to search, so the switch doesn't matter. When
+     * nobody knows the town, [neighbours] say where the place is. [beforeSearch] can stop it.
+     */
+    suspend fun pages(place: Place, neighbours: List<String>, beforeSearch: () -> Unit): Pages = withContext(background) {
+        val key = TAPPED + place.article.key
+        val sight = place.sight
+        val where = listOfNotNull(sight?.address, sight?.town).joinToString(", ")
+        // The card may be searching for the same place right now.
+        withTimeoutOrNull(LONGEST_WAIT_MILLIS) { states.first { it[place.article.key] !is FactsState.Searching } }
+        saved(key)?.let { return@withContext Pages(it.town, it.pages, it.foundAtMillis) }
+        beforeSearch()
+        var near = where.ifEmpty { neighbours.joinToString(", ") }
+        try {
+            val found = search(key) {
+                val name = if (where.isEmpty()) place.article.wikidataId?.let { names.of(it, settings.effective.value.language) } else null
+                name?.town?.let { near = it }
+                PlaceName(near, sight?.website ?: name?.website) to listOf("${place.article.title} $near".trim())
+            }
+            Pages(near, found.pages, found.foundAtMillis)
+        } catch (e: Failure) {
+            Pages(near, emptyList(), clock.epochMillis(), e.why)
+        }
+    }
+
     /** Never throws. The words for the end of the story, or null. */
     suspend fun search(article: Article): String? {
         // Without Wikidata, nobody knows in which town it is. Any castle could be found then.

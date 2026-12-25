@@ -283,6 +283,7 @@ fun PlaceCardSection(
     facts: FactsState?,
     link: WebLink,
     onListen: (Article) -> Unit,
+    onAskGuide: () -> Unit,
     onOpenArticle: (Article) -> Unit,
     onOpenLink: (String) -> Unit,
     onOpenMaps: () -> Unit,
@@ -300,6 +301,8 @@ fun PlaceCardSection(
             if (!state.isTappedPoint || (facts as? FactsState.Found)?.facts?.summary != null) {
                 Button({ onListen(article) }) { Text(stringResource(R.string.listen)) }
             }
+            // Without a Wikipedia article, the AI looks for more. It costs something, so only a tap asks.
+            if (article.facts != null) Button(onAskGuide) { Text(stringResource(R.string.guide_ask)) }
             OutlinedButton({ onOpenArticle(article) }) { Text(stringResource(R.string.read)) }
             OutlinedButton({ onOpenLink(link.url) }) {
                 Text(stringResource(if (link.isWebsite) R.string.link_website else R.string.link_search))

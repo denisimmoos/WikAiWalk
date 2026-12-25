@@ -20,6 +20,8 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | A tap on the map finds nothing | `the name under the finger goes to Google Maps, at once and also when nobody knows the place`, `without the app of Google Maps, the browser opens it`, `when nothing is found or nobody can be asked, there is a reason`, `without the internet search, a tapped place has no Listen, but still Google Maps, and several can be chosen` | A real tap |
 | The name under the finger can't be read | `on the real map, nearly every tap finds its name`, `without the internet search, a tapped place has no Listen, but still Google Maps, and several can be chosen` | A real tap |
 | No summary for a tapped place | `a summary without a page is dropped, and without an address nothing is searched` | |
+| The AI guide without a search | `without a search the AI still answers, and the reason is known` | A real search |
+| The AI guide without the AI | `without the AI nothing is searched`, `the guide's story is told instead of the article, and can be told again`, `the AI guide tells about a place without an article, and only a tap asks` | |
 | Wikidata names no website | `a place without a website opens a search, also at another address for a profile`, `Wikidata names website and town, and says when it doesn't know them` | |
 | A wrong address for the search | `the address of the search is checked, and a missing placeholder is added where it is clear`, `the search for places without a website can be changed, also per profile` | |
 | The country is unknown | `where the app doesn't know the country, it asks for it once` | |

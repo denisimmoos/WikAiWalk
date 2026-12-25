@@ -247,6 +247,12 @@ class MapViewModel(
         }
     }
 
+    /** The places next to it, which say where it is when nobody knows its town. */
+    fun neighboursOf(place: Place): List<String> = places
+        .filter { it.article.key != place.article.key && it.article.facts == null }
+        .sortedBy { it.article.distanceFrom(place.article.latitude, place.article.longitude) }
+        .take(MAX_NEIGHBOURS).map { it.article.title }
+
     /** With the settings of now. */
     fun linkOf(card: CardState): WebLink = webLink(card.place, card.name, settings.effective.value)
 
@@ -384,6 +390,7 @@ class MapViewModel(
         private const val MAX_PICTURES = 80
 
         private const val LONGEST_READING_MILLIS = 5_000L
+        private const val MAX_NEIGHBOURS = 2
         private const val MAX_CARDS = 100
 
         /** Wikipedia names at most 50 places per language. */

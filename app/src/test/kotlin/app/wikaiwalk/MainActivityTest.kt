@@ -217,6 +217,7 @@ class MainActivityTest {
         waitFor("Image: generalpoteito, CC BY-SA 2.5")
         screen.onNode(hasText("The Kursaal Congress Centre", substring = true)).assertExists()
         screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
+        screen.onNodeWithText("Ask the AI guide").assertDoesNotExist()
         screen.onNodeWithText("Opening hours need a free key from Geoapify.").assertExists()
         screen.onNodeWithText("Add the key in the global settings").performScrollTo().performClick()
         screen.onNodeWithText("Places and Wikipedias").assertExists()
@@ -298,12 +299,44 @@ class MainActivityTest {
         screen.onNodeWithText("Golden Fork · italian restaurant").performScrollTo().performClick()
         waitFor("With the AI internet search, you get a short summary of this place here.")
         screen.onNodeWithText("Listen").assertDoesNotExist()
+        screen.onNodeWithText("Ask the AI guide").assertExists()
         screen.onNodeWithText("Search the web").assertExists()
         screen.onNodeWithText("Switch it on in the global settings").performScrollTo().performClick()
         screen.onNodeWithText("Address of the search").assertExists()
         // "Done" leads back to the place, not to the list of the settings.
         screen.onNodeWithText("Done").performScrollTo().performClick()
         screen.onNodeWithText("Search the web").assertExists()
+    }
+
+    @Test
+    fun `the AI guide tells about a place without an article, and only a tap asks`() {
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        for (service in listOf(AiService.Tavily, AiService.Geoapify)) app.keys.save(service.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        openMap()
+        app.http.otherwise = { url ->
+            when {
+                "geoapify" in url -> FakeHttpClient.restaurant()
+                "tavily" in url -> HttpAnswer(200, """{"results":[{"title":"Fork","url":"https://www.fork.example/","content":"Since 1890"}]}""")
+                else -> HttpAnswer(404, "")
+            }
+        }
+        tapRestaurant()
+        waitFor("Golden Fork")
+        waitFor("Ask the AI guide")
+        assertTrue(app.http.requests.none { "tavily" in it } && app.storyModel.prompts.isEmpty())
+        screen.onNodeWithText("Ask the AI guide").performScrollTo().performClick()
+        waitFor("The AI guide can't answer")
+        assertTrue(app.http.requests.none { "tavily" in it }, "without the AI, a search is wasted")
+
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.storyModel.answer("Pasta since 1890, dude.")
+        screen.onNodeWithText("Ask the AI guide").performScrollTo().performClick()
+        waitFor("Now playing: Golden Fork")
+        assertEquals("Pasta since 1890, dude.", app.storyTeller.text)
+        waitFor("The guide has read these pages:")
+        screen.onNode(hasText("From fork.example, found on", substring = true)).assertExists()
+        assertEquals(1, app.http.requests.count { "tavily" in it })
+        app.storyTeller.stop()
     }
 
     @Test

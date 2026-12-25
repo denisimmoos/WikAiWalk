@@ -27,6 +27,7 @@
 23. **AI internet search.** If the user switches it on, the app searches the internet after "Listen", or after a tap on a place without a pin, for what is current: opening hours, prices, events. It never takes such facts from Wikipedia. It uses a free service, and shows page and date with every fact. Off by default, and a profile can overrule it.
 24. **Bubbles** on the card of a place: opening hours, additional info, nice to know. Each one is only there when something was found.
 25. **Tap anything on the map.** A tap on a restaurant, a shop or anything else with a name, also without a pin, shows what it is. The app takes the name under the finger. If the AI internet search is on and finds something, the card has a short summary with its sources, and "Listen" reads it aloud. A button on every card, also of places with a pin, opens Google Maps, next to the one for the website or web search.
+26. **AI guide.** The card of every place without a Wikipedia article has a button that asks the AI to find out more about it. The guide tells it aloud in the style of the profile. It asks only after a tap on this button. The search uses Tavily. Without it, the AI tells only what it knows, and says when it doesn't know the place.
 
 Points 10 (image) and 20 belong to the first version. The look of point 16 belongs to the design stage; the warnings themselves come earlier, as plain dialogs.
 

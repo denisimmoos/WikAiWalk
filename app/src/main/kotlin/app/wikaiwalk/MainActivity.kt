@@ -41,6 +41,7 @@ import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationStatus
+import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.settings.GlobalSettings
@@ -253,6 +254,7 @@ class MainActivity : ComponentActivity() {
                         facts = facts[it.place.article.key],
                         link = map.linkOf(it),
                         onListen = ::tell,
+                        onAskGuide = { askGuide(map.placeOf(it)) },
                         onOpenArticle = ::read,
                         onOpenLink = ::openLink,
                         onOpenMaps = { openMaps(MapsLink.of(it.place, it.name)) },
@@ -320,7 +322,10 @@ class MainActivity : ComponentActivity() {
             onRepeat = model.teller::repeat,
             onStop = model.teller::stop,
             onSpeed = model::onSpeed,
-            onTellAgain = ::tell,
+            onTellAgain = {
+                model.teller.tellAgain()
+                StoryService.start(this)
+            },
             onOpenKey = {
                 // The key that was used is the profile's own one, if it has one.
                 if (savedKeys.status(user.chosen.id) == KeyStatus.None) options.open(Page.AiSettings) else options.edit(user.chosen)
@@ -408,13 +413,20 @@ class MainActivity : ComponentActivity() {
 
     private fun installVoice() = open(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
 
-    private fun tell(article: Article) {
+    private fun tell(article: Article) = speak { model.teller.tell(article) }
+
+    private fun askGuide(place: Place) {
+        val neighbours = map.neighboursOf(place)
+        speak { model.teller.tell(place.article) { (application as WikAiWalkApplication).placeGuide.about(place, neighbours) } }
+    }
+
+    private fun speak(start: () -> Unit) {
         // Android shows this question at most twice. The story doesn't wait for the answer.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && checkSelfPermission(POST_NOTIFICATIONS) != PERMISSION_GRANTED && !hasAskedForWarnings) {
             hasAskedForWarnings = true
             warningQuestion.launch(POST_NOTIFICATIONS)
         }
-        model.teller.tell(article)
+        start()
         StoryService.start(this)
     }
 
