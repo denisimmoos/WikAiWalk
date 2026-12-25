@@ -6,6 +6,7 @@ import app.wikaiwalk.core.settings.isSecureAddress
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLEncoder
+import java.util.Locale
 
 /** What the browser opens for a place: its own website, or a search for it. */
 data class WebLink(val url: String, val isWebsite: Boolean)
@@ -16,10 +17,36 @@ fun webLink(place: Place, name: PlaceName?, settings: Settings): WebLink {
     if (website != null) return WebLink(website, isWebsite = true)
     val title = place.article.title
     // "Basel Minster Basel" would look strange.
-    val town = name?.town?.takeIf { !title.contains(it, ignoreCase = true) }
+    val town = (name?.town ?: place.sight?.town)?.takeIf { !title.contains(it, ignoreCase = true) }
     val hours = OPENING_HOURS[settings.language.substringBefore('-')].takeIf { !place.article.isBroad }
     val words = listOfNotNull(title, town, hours).joinToString(" ")
     return WebLink(settings.searchAddress.replace(SEARCH_WORDS, encoded(words)), isWebsite = false)
+}
+
+/**
+ * How to open Google Maps. Such links need no key and cost nothing. [app] is for
+ * [its Android app](https://developer.android.com/guide/components/google-maps-intents), which searches
+ * for a name around a point. [web] is for the browser when there is no such app. It
+ * [wants a name with an address](https://developers.google.com/maps/documentation/urls/get-started),
+ * so without one it gets the point.
+ */
+data class MapsLink(val app: String, val web: String) {
+    companion object {
+        fun of(place: Place, name: PlaceName?): MapsLink {
+            val where = listOfNotNull(place.sight?.address, name?.town ?: place.sight?.town).filterNot { it == place.article.title }
+            return of(place.article.latitude, place.article.longitude, place.article.title, where)
+        }
+
+        /** [name] is null while nobody knows what is there. */
+        fun of(latitude: Double, longitude: Double, name: String?, where: List<String> = emptyList()): MapsLink {
+            val point = String.format(Locale.ROOT, "%.5f,%.5f", latitude, longitude)
+            val words = name?.let { encoded((listOf(it) + where).joinToString(", ")) }
+            return MapsLink(
+                app = if (words == null) "geo:0,0?q=$point" else "geo:$point?z=18&q=$words",
+                web = "https://www.google.com/maps/search/?api=1&query=" + if (words == null || where.isEmpty()) encoded(point) else words,
+            )
+        }
+    }
 }
 
 /** Stands in the address of a search engine for what is searched. */

@@ -41,6 +41,7 @@ import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationStatus
+import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
@@ -52,6 +53,7 @@ import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.map.MapSection
 import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.map.PlaceCardSection
+import app.wikaiwalk.map.TappedSection
 import app.wikaiwalk.settings.InstructionsScreen
 import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.ProfileScreen
@@ -193,10 +195,10 @@ class MainActivity : ComponentActivity() {
         val state by model.state.collectAsStateWithLifecycle()
         val user by options.user.collectAsStateWithLifecycle()
         LaunchedEffect(state) { map.onSurroundings(state) }
-        LaunchedEffect(Unit) { map.loadHours() }
+        LaunchedEffect(Unit) { map.onReturn() }
         val scroll = rememberScrollState()
         // The card comes above the list, so it must be scrolled into view.
-        LaunchedEffect(map.taps) { if (map.card != null) scroll.animateScrollTo(0) }
+        LaunchedEffect(map.taps) { if (map.card != null || map.tapped != null) scroll.animateScrollTo(0) }
         StartScreen(
             version,
             map = {
@@ -231,7 +233,9 @@ class MainActivity : ComponentActivity() {
             // What is missing comes first, mere numbers come last.
             if (!isFound) location()
             val facts by map.facts.collectAsStateWithLifecycle()
+            val search = user.chosen.searchesInternet ?: user.global.searchesInternet
             val card: @Composable () -> Unit = {
+                map.tapped?.let { TappedSection(it, map::choose, ::openMaps, { options.page = Page.Settings }, map::clearTapped) }
                 map.card?.let {
                     PlaceCardSection(
                         state = it,
@@ -240,7 +244,9 @@ class MainActivity : ComponentActivity() {
                         link = map.linkOf(it),
                         onListen = ::tell,
                         onOpenArticle = ::read,
-                        onOpenLink = { link -> open(Intent(Intent.ACTION_VIEW, link.url.toUri())) },
+                        onOpenLink = ::openLink,
+                        onOpenMaps = { openMaps(MapsLink.of(it.place, it.name)) },
+                        onSwitchOnSearch = { options.page = Page.Settings }.takeIf { !search },
                         onOpenSettings = { options.page = Page.Settings },
                         onClose = map::closeCard,
                     )
@@ -424,6 +430,14 @@ class MainActivity : ComponentActivity() {
         approximateGranted = checkSelfPermission(ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED,
         mayExplain = shouldShowRequestPermissionRationale(ACCESS_FINE_LOCATION),
     )
+
+    private fun openLink(url: String) = open(Intent(Intent.ACTION_VIEW, url.toUri()))
+
+    private fun openMaps(link: MapsLink) = try {
+        startActivity(Intent(Intent.ACTION_VIEW, link.app.toUri()).setPackage("com.google.android.apps.maps"))
+    } catch (_: ActivityNotFoundException) {
+        openLink(link.web)
+    }
 
     private fun open(page: Intent) {
         try {

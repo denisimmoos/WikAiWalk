@@ -23,6 +23,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -57,6 +58,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
+import app.wikaiwalk.ai.problemText
+import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.PlacedTile
@@ -64,10 +68,13 @@ import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.tapped
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.places.TappedState
 import app.wikaiwalk.core.search.FactsState
+import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.search.WebLink
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.search.Bubbles
+import app.wikaiwalk.search.Summary
 import app.wikaiwalk.wiki.whereabouts
 import kotlinx.coroutines.delay
 import kotlin.math.acos
@@ -141,6 +148,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
     val heard by model.heard.collectAsStateWithLifecycle()
     val now by rememberUpdatedState(screen)
     val reach = with(LocalDensity.current) { REACH.toPx().toDouble() }
+    val nameReach = with(LocalDensity.current) { NAME_REACH.toPx().toDouble() }
     val chosen = model.card?.place?.article?.key
     val description = stringResource(R.string.map_description, model.places.size)
     Canvas(
@@ -165,14 +173,20 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
                             it.article.key to tip.copy(y = tip.y - HEAD_HEIGHT * SIGHT_RADIUS.toPx())
                         }
                         val key = tapped(symbols, Point(at.x.toDouble(), at.y.toDouble()), reach, model.card?.place?.article?.key)
-                        model.places.firstOrNull { it.article.key == key }?.let(model::select)
+                        val place = model.places.firstOrNull { it.article.key == key }
+                        if (place != null) model.select(place) else {
+                            val tap = Point(at.x.toDouble(), at.y.toDouble())
+                            val seen = shown.tiles(now).mapNotNull { tile -> (pictures[tile.id] ?: model.picture(tile.id))?.let { tile to it } }
+                            model.tapAt(tap, nameReach, now, TapPicture(seen, tap))
+                        }
                     },
                 )
             },
     ) {
         for (tile in tiles) drawTile(tile, pictures[tile.id], model::picture)
         // The chosen one comes last, on top of the others.
-        for (place in model.places.sortedBy { it.article.key == chosen }) {
+        val pins = model.places + listOfNotNull(model.card?.place?.takeIf { it.article.key !in model.places.map { place -> place.article.key } })
+        for (place in pins.sortedBy { it.article.key == chosen }) {
             val key = place.article.key
             val at = view.onScreen(place.article.latitude, place.article.longitude, screen).offset()
             // Heard places are hollow, so that the difference isn't only a colour.
@@ -227,6 +241,37 @@ private fun DrawScope.drawTile(tile: PlacedTile, own: ImageBitmap?, saved: (Tile
     )
 }
 
+/** What a tap on the map has found where there is no pin. */
+@Composable
+fun TappedSection(state: TappedState, onChoose: (Place) -> Unit, onOpenMaps: (MapsLink) -> Unit, onOpenSettings: () -> Unit, onClose: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(state.point.name ?: stringResource(R.string.tapped_title), style = MaterialTheme.typography.titleMedium)
+        when (state) {
+            is TappedState.Asking -> Text(stringResource(R.string.tapped_asking))
+            is TappedState.TooFar -> Text(stringResource(R.string.tapped_too_far))
+            is TappedState.Nothing -> Text(stringResource(R.string.tapped_nothing))
+            is TappedState.Found -> for (place in state.places) {
+                OutlinedButton({ onChoose(place) }, Modifier.fillMaxWidth()) {
+                    Text(listOfNotNull(place.article.title, place.sight?.kind).joinToString(" · "))
+                }
+            }
+            is TappedState.Failed -> if (state.problem == AiProblem.NoKey) {
+                Text(stringResource(R.string.tapped_no_key))
+                TextButton(onOpenSettings) { Text(stringResource(R.string.hours_add_key)) }
+            } else {
+                Text(stringResource(R.string.tapped_failed) + " " + problemText(state.problem, state.detail, AiService.Geoapify))
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // It works at once, also when nobody knows what is there.
+            Button({ onOpenMaps(MapsLink.of(state.point.latitude, state.point.longitude, state.point.name)) }) {
+                Text(stringResource(R.string.link_google_maps))
+            }
+            OutlinedButton(onClose) { Text(stringResource(R.string.map_close)) }
+        }
+    }
+}
+
 /** The place that was tapped on the map. */
 @Composable
 fun PlaceCardSection(
@@ -238,7 +283,10 @@ fun PlaceCardSection(
     link: WebLink,
     onListen: (Article) -> Unit,
     onOpenArticle: (Article) -> Unit,
-    onOpenLink: (WebLink) -> Unit,
+    onOpenLink: (String) -> Unit,
+    onOpenMaps: () -> Unit,
+    /** Null when the internet search is on. */
+    onSwitchOnSearch: (() -> Unit)?,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -247,13 +295,23 @@ fun PlaceCardSection(
         Text(article.title, style = MaterialTheme.typography.titleMedium)
         Text(whereabouts(place))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ onListen(article) }) { Text(stringResource(R.string.listen)) }
+            // A place without an article has a story only when the internet search has found something.
+            if (!state.isTappedPoint || (facts as? FactsState.Found)?.facts?.summary != null) {
+                Button({ onListen(article) }) { Text(stringResource(R.string.listen)) }
+            }
             OutlinedButton({ onOpenArticle(article) }) { Text(stringResource(R.string.read)) }
-            OutlinedButton({ onOpenLink(link) }) {
+            OutlinedButton({ onOpenLink(link.url) }) {
                 Text(stringResource(if (link.isWebsite) R.string.link_website else R.string.link_search))
+            }
+            // Google knows hours, photos and reviews of restaurants and shops.
+            if (state.isTappedPoint) {
+                Button(onOpenMaps) { Text(stringResource(R.string.link_google_maps)) }
+            } else {
+                OutlinedButton(onOpenMaps) { Text(stringResource(R.string.link_google_maps)) }
             }
             OutlinedButton(onClose) { Text(stringResource(R.string.map_close)) }
         }
+        if (state.isTappedPoint) Summary(facts, onSwitchOnSearch)
         // Below the buttons, so that bubbles that come later move none of them.
         Bubbles(article.key, state.hours, facts, onOpenSettings)
         val card = state.card
@@ -269,7 +327,8 @@ fun PlaceCardSection(
                 Text(card.introduction ?: stringResource(R.string.map_no_card))
             }
         }
-        if (state.isWithoutImage) {
+        if (state.isTappedPoint) Text(stringResource(R.string.tapped_source), style = MaterialTheme.typography.bodySmall)
+        if (state.isWithoutImage && !state.isTappedPoint) {
             Text(
                 stringResource(R.string.map_no_image),
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(24.dp),
@@ -293,4 +352,7 @@ private const val HEAD_HEIGHT = 1.7f
 
 /** A finger is not exact, so a tap next to a pin counts too. */
 private val REACH = 30.dp
+
+/** From the symbol of a restaurant to the end of its name. */
+private val NAME_REACH = 56.dp
 private const val TRY_AGAIN_MILLIS = 15_000L

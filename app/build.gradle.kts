@@ -17,8 +17,12 @@ android {
         applicationId = "app.wikaiwalk"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 30
-        versionName = "0.25.0"
+        versionCode = 32
+        versionName = "0.27.0"
+
+        // The reader for names on the map takes 5 MB for each kind of processor. Other phones do without it.
+        //noinspection ChromeOsAbiSupport
+        ndk.abiFilters += "arm64-v8a"
     }
 
     buildFeatures {
@@ -32,8 +36,9 @@ android {
     }
 
     packaging {
-        // Compresses the code in the APK, because a file of 40 MB was too large to open from the chat.
+        // Compresses the code in the APK, also that of the reader, because a file of 40 MB was too large to open from the chat.
         dex.useLegacyPackaging = true
+        jniLibs.useLegacyPackaging = true
     }
 
     testOptions {
@@ -62,6 +67,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
+    implementation(libs.mlkit.text.recognition)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

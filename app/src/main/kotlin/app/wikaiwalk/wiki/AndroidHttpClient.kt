@@ -13,12 +13,15 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class AndroidHttpClient(private val userAgent: String) : HttpClient {
-    override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer = withContext(Dispatchers.IO) {
+    override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer {
         val connection = open(url, headers)
+        // Reading blocks and can't be cancelled. So it runs on its own, and nobody has to wait for it.
+        val reading = CoroutineScope(Dispatchers.IO).async { connecting { wholeAnswer(connection) } }
         try {
-            connecting { wholeAnswer(connection) }
+            return reading.await()
         } finally {
-            connection.disconnect()
+            reading.cancel()
+            CoroutineScope(Dispatchers.IO).launch { connection.disconnect() }
         }
     }
 

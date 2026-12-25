@@ -62,6 +62,19 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
             ]}""",
         )
 
+        /** Made up in the format of Geoapify's documentation: a restaurant, and a bar next to it if [withBar]. */
+        fun restaurant(withBar: Boolean = false): HttpAnswer {
+            val bar = """,{"type":"Feature","properties":{"name":"Blue Bar","lat":43.3179,"lon":-1.9821,"categories":["catering","catering.bar"],
+                "datasource":{"raw":{"osm_id":502,"osm_type":"n"}}}}"""
+            return HttpAnswer(
+                200,
+                """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"name":"Golden Fork","lat":43.3178,"lon":-1.9821,
+                "street":"Example Street","housenumber":"5","city":"Example Town","place_id":"51ff","opening_hours":"24/7",
+                "categories":["catering","catering.restaurant","catering.restaurant.italian"],
+                "datasource":{"raw":{"osm_id":501,"osm_type":"n"}}}}${if (withBar) bar else ""}]}""",
+            )
+        }
+
         /** Made up in the format of Frankfurter's documentation. */
         fun rates(): HttpAnswer = HttpAnswer(
             200,

@@ -4,9 +4,12 @@ import app.wikaiwalk.core.ai.FakeNetworkSource
 import app.wikaiwalk.core.ai.FakeStoryModel
 import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.map.FakeFileSource
+import app.wikaiwalk.core.map.Point
+import app.wikaiwalk.core.map.ReadWord
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.FakeCountrySource
 import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.map.NameReader
 import app.wikaiwalk.voice.SilentVoice
 
 /** The real app, but without internet and voice and with an empty memory. */
@@ -20,5 +23,12 @@ class TestApplication : WikAiWalkApplication() {
     public override val quickModel = FakeStoryModel()
     override val network = FakeNetworkSource()
     override val country = FakeCountrySource()
+
+    /** What is written right under the finger. */
+    @Volatile
+    var nameOnMap: String? = null
+    override val nameReader = NameReader { picture ->
+        listOfNotNull(nameOnMap?.let { ReadWord(it, Point(picture.width / 2.0, picture.height / 2.0), 100.0, 30.0) })
+    }
     override fun phoneLanguage() = "en"
 }

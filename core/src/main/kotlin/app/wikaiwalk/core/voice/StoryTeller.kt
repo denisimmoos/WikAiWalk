@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -92,6 +93,8 @@ class StoryTeller(
     private val readsPlainArticle: () -> Boolean = { true },
     /** Starts with the story, and says something current at its end. The story never waits for it. */
     private val ending: suspend (Article) -> String? = { null },
+    /** A story that is already there, so the AI isn't asked again. */
+    private val ready: suspend (Article) -> Flow<StoryPiece>? = { null },
 ) {
     private val mutableState = MutableStateFlow<StoryState>(StoryState.Idle)
     val state: StateFlow<StoryState> = mutableState
@@ -142,7 +145,7 @@ class StoryTeller(
         }
 
         try {
-            stories.tell(article) { plain(article) }.flowOn(background).collect { piece ->
+            (ready(article) ?: stories.tell(article) { plain(article) }).flowOn(background).collect { piece ->
                 when (piece) {
                     is StoryPiece.Start -> {
                         language = piece.language

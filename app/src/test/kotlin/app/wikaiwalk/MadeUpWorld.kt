@@ -6,15 +6,18 @@ import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.map.Download
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.FileSource
+import app.wikaiwalk.core.map.Point
+import app.wikaiwalk.core.map.ReadWord
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.FakeCountrySource
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
+import app.wikaiwalk.map.NameReader
 import app.wikaiwalk.voice.SilentVoice
 import java.io.IOException
 import java.net.URLDecoder
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
 /** The real app with all its services, in a world with a sight every 110 metres. */
@@ -33,6 +36,12 @@ class WorldApplication : WikAiWalkApplication() {
     /** Goes with the simulated clock of the phone. */
     override val wallClock = WallClock { START + clock.nowMillis() }
     override fun phoneLanguage() = "en"
+
+    /** Every second tap hits a name. */
+    private val readings = AtomicInteger()
+    override val nameReader = NameReader { picture ->
+        if (readings.incrementAndGet() % 2 == 0) emptyList() else listOf(ReadWord("Other", Point(picture.width / 2.0, picture.height / 2.0), 100.0, 30.0))
+    }
 
     private companion object {
         const val START = 1_798_200_000_000 // 25 December 2026
@@ -97,10 +106,10 @@ class MadeUpWorld : HttpClient {
         }
         "tavily" in url && "search" in url ->
             """{"results":[{"title":"Sight","url":"https://sight.example/","content":"${"Open daily. ".repeat(200)}"}]}"""
-        "geoapify" in url -> """{"features":[{"properties":{"name":"Other","lat":43.3,"lon":-1.9,"place_id":"1","datasource":{"raw":{}}}}]}"""
+        "geoapify" in url -> """{"features":[{"properties":{"name":"Other","lat":43.3,"lon":-1.9,"place_id":"1","street":"Street","city":"Town","categories":["catering.cafe"],"datasource":{"raw":{}}}}]}"""
         "anthropic" in url -> claude(
             if ("sight.example" in body) {
-                "HOURS [1] Daily.\nNICE [1] Quiet in the morning.\nSAY It is open."
+                "SUMMARY [1] A quiet place.\nHOURS [1] Daily.\nNICE [1] Quiet in the morning.\nSAY It is open."
             } else {
                 "Story ${stories.incrementAndGet()}. " + "Look at this old sight, my friend. ".repeat(60)
             },
