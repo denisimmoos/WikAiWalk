@@ -226,6 +226,42 @@ class MainActivityTest {
         app.storyTeller.stop()
     }
 
+    private fun opened() = shadowOf(app).nextStartedActivity?.dataString
+
+    @Test
+    fun `a place without a website opens a search, also at another address for a profile`() {
+        app.http.placeName = { HttpAnswer(200, """{"claims":{}}""") }
+        openMap(
+            page = """{"pageid":9,"title":"Old mill","fullurl":"https://x/9","pageprops":{"wikibase_item":"Q9"},"coordinates":[{"lat":43.3172,"lon":-1.9821}]}""",
+        )
+        app.http.otherwise = { HttpAnswer(404, "") }
+        map.performTouchInput { click(center) }
+        waitFor("Search the web")
+        screen.onNode(hasText("Tavily", substring = true)).assertDoesNotExist()
+        screen.onNodeWithText("Search the web").performScrollTo().performClick()
+        assertEquals("https://www.google.com/search?q=Old%20mill%20opening%20hours", opened())
+        app.settings.change { save(chosen.copy(searchAddress = "https://search.example/?q={search}", language = "de")) }
+        screen.waitForIdle()
+        screen.onNodeWithText("Search the web").performScrollTo().performClick()
+        assertEquals("https://search.example/?q=Old%20mill%20%C3%96ffnungszeiten", opened())
+        assertEquals(emptyList(), app.phoneVoice.spoken)
+    }
+
+    @Test
+    fun `a place with a website opens it`() {
+        app.http.placeName = {
+            HttpAnswer(200, """{"claims":{"P856":[{"mainsnak":{"datavalue":{"value":"https://www.mill.example/"}},"rank":"normal"}]}}""")
+        }
+        openMap(
+            page = """{"pageid":9,"title":"Old mill","fullurl":"https://x/9","pageprops":{"wikibase_item":"Q9"},"coordinates":[{"lat":43.3172,"lon":-1.9821}]}""",
+        )
+        app.http.otherwise = { HttpAnswer(404, "") }
+        map.performTouchInput { click(center) }
+        waitFor("Open website")
+        screen.onNodeWithText("Open website").performScrollTo().performClick()
+        assertEquals("https://www.mill.example/", opened())
+    }
+
     @Test
     fun `without the map and Wikipedia, a place can still be heard from its card`() {
         app.files.answer = null
@@ -344,6 +380,8 @@ class MainActivityTest {
     fun `after Listen, bubbles show what is current, and they don't move the button`() {
         app.phoneVoice.millisPerPart = SilentVoice.LONG
         for (service in listOf(AiService.Claude, AiService.Tavily)) app.keys.save(service.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.settings.change { copy(global = global.copy(searchesInternet = true)) }
+        app.http.placeName = { HttpAnswer(200, """{"claims":{}}""") }
         app.storyModel.answer("An old mill stands here.")
         app.quickModel.answer("HOURS [1] Daily until 18.\nNICE [1] The miller sells bread.\nSAY It is open until six.")
         openMap(
@@ -352,7 +390,6 @@ class MainActivityTest {
         app.http.otherwise = { url ->
             when {
                 "tavily" in url -> HttpAnswer(200, """{"results":[{"title":"Mill","url":"https://www.mill.example/visit","content":"Open daily until 18:00"}]}""")
-                "wbgetentities" in url -> HttpAnswer(200, """{"entities":{"Q9":{"claims":{}}}}""")
                 "exintro" in url || "wbgetclaims" in url -> HttpAnswer(404, "")
                 else -> FakeHttpClient.saved("text-kursaal-en")
             }

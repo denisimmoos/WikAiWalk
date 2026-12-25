@@ -28,7 +28,11 @@ import app.wikaiwalk.core.places.LookedAt
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.nearestToMiddle
 import app.wikaiwalk.core.search.FactsState
+import app.wikaiwalk.core.search.PlaceName
+import app.wikaiwalk.core.search.PlaceNames
 import app.wikaiwalk.core.search.WebFacts
+import app.wikaiwalk.core.search.WebLink
+import app.wikaiwalk.core.search.webLink
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.sights.OpeningHours
@@ -58,6 +62,8 @@ data class CardState(
     val isWithoutImage: Boolean = false,
     /** Null for a town, which never closes. */
     val hours: HoursState? = null,
+    /** What Wikidata says about town and website. Null until it answers. */
+    val name: PlaceName? = null,
 )
 
 class MapViewModel(
@@ -69,6 +75,7 @@ class MapViewModel(
     private val lookAround: LookAround,
     heardPlaces: HeardPlaces,
     private val webFacts: WebFacts,
+    private val placeNames: PlaceNames,
 ) : ViewModel() {
     /** What the internet search knows, by the key of the article. */
     val facts: StateFlow<Map<String, FactsState>> = webFacts.states
@@ -192,6 +199,7 @@ class MapViewModel(
         loading?.cancel()
         card = CardState(place)
         loadHours()
+        loadName(place.article)
         viewModelScope.launch { webFacts.show(place.article) }
         loading = viewModelScope.launch {
             try {
@@ -208,6 +216,23 @@ class MapViewModel(
             card = card?.copy(image = image, isWithoutImage = image == null)
         }
     }
+
+    private val names = LruCache<String, PlaceName>(MAX_CARDS)
+    private var loadingName: Job? = null
+
+    /** Wikidata is free. Until it answers, and when it doesn't, the button on the card searches for the place. */
+    private fun loadName(article: Article) {
+        loadingName?.cancel()
+        val id = article.wikidataId ?: return
+        loadingName = viewModelScope.launch {
+            val name = names[id] ?: withContext(Dispatchers.Default) { placeNames.of(id, article.language) } ?: return@launch
+            names.put(id, name)
+            card = card?.copy(name = name)
+        }
+    }
+
+    /** With the settings of now. */
+    fun linkOf(card: CardState): WebLink = webLink(card.place, card.name, settings.effective.value)
 
     /** Set by the map. Null while it isn't drawn. */
     var screen: MapScreen? = null
@@ -253,6 +278,7 @@ class MapViewModel(
     fun closeCard() {
         loading?.cancel()
         loadingHours?.cancel()
+        loadingName?.cancel()
         card = null
     }
 
@@ -278,7 +304,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts)
+                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames)
             }
         }
     }

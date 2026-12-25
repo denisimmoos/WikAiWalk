@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
@@ -37,7 +40,9 @@ import app.wikaiwalk.core.search.Fact
 import app.wikaiwalk.core.search.FactKind
 import app.wikaiwalk.core.search.FactsState
 import app.wikaiwalk.core.search.hostOf
+import app.wikaiwalk.core.search.searchAddressOf
 import app.wikaiwalk.core.settings.GlobalSettings
+import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.settings.Choice
 import app.wikaiwalk.sights.HoursSection
@@ -45,6 +50,54 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+
+/** Where the button on the card searches when a place has no website. */
+@Composable
+fun SearchAddressSetting(address: String, onChange: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.link_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.link_text), style = MaterialTheme.typography.bodySmall)
+        SearchAddressField(address, onChange)
+        if (address != Settings.DEFAULT_SEARCH_ADDRESS) {
+            OutlinedButton({ onChange(Settings.DEFAULT_SEARCH_ADDRESS) }) { Text(stringResource(R.string.link_reset)) }
+        }
+    }
+}
+
+/** [own] is null when the global address counts. */
+@Composable
+fun ProfileSearchAddressSetting(own: String?, global: String, onChange: (String?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.link_title), style = MaterialTheme.typography.titleMedium)
+        if (own == null) Text(stringResource(R.string.setting_global, hostOf(global) ?: global))
+        SearchAddressField(own ?: global, onChange)
+        if (own != null) TextButton({ onChange(null) }) { Text(stringResource(R.string.setting_use_global)) }
+    }
+}
+
+/** Every address that works is saved at once. Until then, the old one counts and a line says why. */
+@Composable
+private fun SearchAddressField(address: String, onChange: (String) -> Unit) {
+    var typed by rememberSaveable { mutableStateOf(address) }
+    var isOwn by rememberSaveable { mutableStateOf(false) }
+    val usable = searchAddressOf(typed)
+    // Another address came from a reset, so it replaces what was typed.
+    val text = if (isOwn && (usable == null || usable == address)) typed else address
+    val isWrong = isOwn && usable == null
+    OutlinedTextField(
+        value = text,
+        onValueChange = {
+            typed = it
+            isOwn = true
+            searchAddressOf(it)?.let(onChange)
+        },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.link_address)) },
+        supportingText = { Text(stringResource(if (isWrong) R.string.link_wrong else R.string.link_help)) },
+        isError = isWrong,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+    )
+}
 
 /** The internet search for every profile, and the key for it. */
 @Composable
@@ -62,8 +115,10 @@ fun SearchSetting(keys: KeysViewModel, global: GlobalSettings, onChange: (Global
             Switch(global.searchesInternet, onCheckedChange = null)
         }
         Text(stringResource(R.string.search_text), style = MaterialTheme.typography.bodySmall)
-        KeySetting(keys, profile = null)
-        OutlinedButton(onOpenGuide) { Text(stringResource(R.string.search_guide)) }
+        if (global.searchesInternet) {
+            KeySetting(keys, profile = null)
+            OutlinedButton(onOpenGuide) { Text(stringResource(R.string.search_guide)) }
+        }
     }
 }
 

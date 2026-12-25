@@ -143,7 +143,7 @@ class KeySettingTest {
     }
 
     /** The key for Google's voice comes first on the page. */
-    private fun addClaudeKey() = screen.onAllNodesWithText("Add key")[3].performScrollTo().performClick()
+    private fun addClaudeKey() = screen.onAllNodesWithText("Add key")[2].performScrollTo().performClick()
 
     @Test
     fun `with a key for Google, its voice reads and can be chosen`() {
@@ -181,7 +181,7 @@ class KeySettingTest {
         screen.onNodeWithText("Name of the model").performScrollTo().performTextInput("my-model")
         tap("Save address and model")
         app.http.add(HttpAnswer(404, """{"error":{"message":"No such model"}}"""))
-        screen.onAllNodesWithText("Add key")[3].performScrollTo().performClick()
+        screen.onAllNodesWithText("Add key")[2].performScrollTo().performClick()
         paste("not-a-real-key-7777")
         waitFor("Your AI doesn't know this address or this model.")
         waitFor("Your AI key: ends in 7777")

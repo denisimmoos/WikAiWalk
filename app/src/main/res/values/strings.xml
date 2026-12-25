@@ -254,9 +254,17 @@
     <string name="key_geoapify_works">The key works. The app now looks for the opening hours of each place that you tap.</string>
     <string name="key_remove_geoapify_text">The app then shows only places from Wikipedia, without opening hours.</string>
     <string name="geoapify_used_up">Your credits of today are used up. They come back tomorrow.</string>
-    <string name="search_title">Internet search</string>
-    <string name="search_switch">Search the internet for current facts</string>
-    <string name="search_text">After \"Listen\", the app looks for opening hours, prices, events and tips, first on the place\'s own website and never on Wikipedia. The name of the place and its town go to Tavily, never your position. Your AI sums up what it finds, which costs a little.</string>
+    <string name="link_website">Open website</string>
+    <string name="link_search">Search the web</string>
+    <string name="link_title">Website or web search</string>
+    <string name="link_text">A place opens its own website, if it has one. If not, your browser searches for its name, its town and its opening hours. This needs no key and costs nothing.</string>
+    <string name="link_address">Address of the search</string>
+    <string name="link_help">{search} stands for the words. For example https://duckduckgo.com/?q={search}</string>
+    <string name="link_wrong">Not saved yet. The address must start with https:// and have {search} in it.</string>
+    <string name="link_reset">Use Google search</string>
+    <string name="search_title">AI internet search</string>
+    <string name="search_switch">Search the internet for current facts after \"Listen\"</string>
+    <string name="search_text">Switched on, the app looks for opening hours, prices, events and tips, first on the place\'s own website and never on Wikipedia. The name of the place and its town go to Tavily, never your position. Your AI sums up what it finds, which costs a little. It needs a free key from Tavily.</string>
     <string name="search_guide">How to get a free search key</string>
     <string name="search_yes">Search the internet</string>
     <string name="search_no">Don\'t search the internet</string>

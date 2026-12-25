@@ -89,9 +89,11 @@ class MadeUpWorld : HttpClient {
         "prop=imageinfo" in url -> pages(
             listOf("""{"imageinfo":[{"thumburl":"https://x/960px-S.jpg","extmetadata":{"LicenseShortName":{"value":"CC0"}}}]}"""),
         )
+        "property=P856" in url -> """{"claims":{}}"""
+        "property=P131" in url -> """{"claims":{"P131":[{"mainsnak":{"datavalue":{"value":{"id":"Q1"}}},"rank":"normal"}]}}"""
         "wbgetclaims" in url -> "{}"
         "wbgetentities" in url -> url.substringAfter("ids=").substringBefore('&').let {
-            """{"entities":{"$it":{"claims":{},"labels":{"en":{"value":"Town"}}}}}"""
+            """{"entities":{"$it":{"labels":{"en":{"value":"Town"}}}}}"""
         }
         "tavily" in url && "search" in url ->
             """{"results":[{"title":"Sight","url":"https://sight.example/","content":"${"Open daily. ".repeat(200)}"}]}"""

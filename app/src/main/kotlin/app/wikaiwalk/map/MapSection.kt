@@ -65,6 +65,7 @@ import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.tapped
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.search.FactsState
+import app.wikaiwalk.core.search.WebLink
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.search.Bubbles
 import app.wikaiwalk.wiki.whereabouts
@@ -234,8 +235,10 @@ fun PlaceCardSection(
     place: Place,
     /** Null when nothing was searched. */
     facts: FactsState?,
+    link: WebLink,
     onListen: (Article) -> Unit,
     onOpenArticle: (Article) -> Unit,
+    onOpenLink: (WebLink) -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -246,6 +249,9 @@ fun PlaceCardSection(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({ onListen(article) }) { Text(stringResource(R.string.listen)) }
             OutlinedButton({ onOpenArticle(article) }) { Text(stringResource(R.string.read)) }
+            OutlinedButton({ onOpenLink(link) }) {
+                Text(stringResource(if (link.isWebsite) R.string.link_website else R.string.link_search))
+            }
             OutlinedButton(onClose) { Text(stringResource(R.string.map_close)) }
         }
         // Below the buttons, so that bubbles that come later move none of them.

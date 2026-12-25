@@ -62,6 +62,7 @@ import app.wikaiwalk.settings.SettingsViewModel
 import app.wikaiwalk.settings.SourcesScreen
 import app.wikaiwalk.settings.UsualAddressButton
 import app.wikaiwalk.voice.GoogleVoiceProblem
+import app.wikaiwalk.search.SearchAddressSetting
 import app.wikaiwalk.search.SearchSetting
 import app.wikaiwalk.sights.SightsSetting
 import app.wikaiwalk.ui.Message
@@ -142,6 +143,7 @@ class MainActivity : ComponentActivity() {
                             // With a key there are more voices to choose from.
                             LaunchedEffect(google.statuses, user.global.switchedOff) { voices.onPhoneChanged() }
                             GoogleVoiceSetting(googleKeys) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) }
+                            SearchAddressSetting(user.global.searchAddress) { options.changeGlobal(user.global.copy(searchAddress = it)) }
                             SearchSetting(keysOf(AiService.Tavily), user.global, options::changeGlobal) {
                                 open(Intent(Intent.ACTION_VIEW, TAVILY_GUIDE.toUri()))
                             }
@@ -230,7 +232,19 @@ class MainActivity : ComponentActivity() {
             if (!isFound) location()
             val facts by map.facts.collectAsStateWithLifecycle()
             val card: @Composable () -> Unit = {
-                map.card?.let { PlaceCardSection(it, map.placeOf(it), facts[it.place.article.key], ::tell, ::read, { options.page = Page.Settings }, map::closeCard) }
+                map.card?.let {
+                    PlaceCardSection(
+                        state = it,
+                        place = map.placeOf(it),
+                        facts = facts[it.place.article.key],
+                        link = map.linkOf(it),
+                        onListen = ::tell,
+                        onOpenArticle = ::read,
+                        onOpenLink = { link -> open(Intent(Intent.ACTION_VIEW, link.url.toUri())) },
+                        onOpenSettings = { options.page = Page.Settings },
+                        onClose = map::closeCard,
+                    )
+                }
             }
             // After "Listen", the buttons for the story come first. After a tap on another place, its card does.
             val playing by model.story.collectAsStateWithLifecycle()

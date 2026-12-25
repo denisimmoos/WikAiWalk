@@ -39,9 +39,9 @@ class WebFactsTest {
     private val allowance = FakeAllowance(SearchMeter.LIMIT)
     private val museum = Article(7, "de", "Museum Beispiel", 47.123456, 8.654321, "https://x/7", 1, wikidataId = "Q7")
 
-    private var claims = """{"entities":{"Q7":{"claims":{
+    private var claims = """{"claims":{
         "P856":[{"mainsnak":{"datavalue":{"value":"https://www.museum.example/"}},"rank":"normal"}],
-        "P131":[{"mainsnak":{"datavalue":{"value":{"id":"Q1"}}},"rank":"normal"}]}}}}"""
+        "P131":[{"mainsnak":{"datavalue":{"value":{"id":"Q1"}}},"rank":"normal"}]}}"""
     private var searched: HttpAnswer? = pages(
         "https://museum.example/besuch" to "Di-So 10-17 Uhr", "https://de.wikipedia.org/wiki/Museum" to "Di-So 9-12 Uhr",
         "https://stadt.example/museum" to "Nachtführung am 28. Dezember",
@@ -53,10 +53,11 @@ class WebFactsTest {
     )
 
     init {
+        switchOn()
+        http.placeName = { HttpAnswer(200, claims) }
         http.otherwise = { url ->
             when {
                 "tavily" in url -> searched
-                "props=claims" in url -> HttpAnswer(200, claims)
                 else -> HttpAnswer(200, """{"entities":{"Q1":{"labels":{"de":{"language":"de","value":"Beispielstadt"}}}}}""")
             }
         }
@@ -68,6 +69,8 @@ class WebFactsTest {
         TavilyClient(http, SearchMeter(store, clock()), allowance), PlaceNames(http), AiStories({ model }, keys, store, settings),
         keys, store, settings, clock(), zone = { ZoneOffset.UTC },
     )
+
+    private fun switchOn() = settings.change { copy(global = global.copy(searchesInternet = true)) }
 
     private fun addKeys() {
         for (service in listOf(AiService.Tavily, AiService.Claude)) keys.save(service.name, null, ApiKey.of("not-a-real-key-1234")!!)
@@ -175,7 +178,7 @@ class WebFactsTest {
         }
         claims = "{}"
         assertEquals(AiProblem.NoConnection to AiService.Tavily, failure())
-        claims = """{"entities":{"Q7":{"claims":{}}}}"""
+        claims = """{"claims":{}}"""
         searched = pages("https://museum.example/" to "Di-So")
         model.fail(AiProblem.Unpaid)
         assertEquals(AiProblem.Unpaid to AiService.Claude, failure())

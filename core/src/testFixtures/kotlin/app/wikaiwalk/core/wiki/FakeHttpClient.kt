@@ -12,6 +12,9 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
     /** Answers when nothing is prepared. Without it, such a request is a mistake of the test. */
     var otherwise: ((url: String) -> HttpAnswer?)? = null
 
+    /** What Wikidata says about town and website. The app asks it at any time, so it doesn't use up an answer. */
+    var placeName: (url: String) -> HttpAnswer? = { null }
+
     fun add(answer: HttpAnswer?) {
         answers.addLast(answer)
     }
@@ -21,6 +24,7 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
     }
 
     override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer {
+        if ("property=P856" in url || "property=P131" in url) return placeName(url) ?: throw IOException("No connection")
         requests += url
         this.headers += headers
         val answer = if (answers.isEmpty()) checkNotNull(otherwise) { "Unexpected request $url" }(url) else answers.removeFirst()

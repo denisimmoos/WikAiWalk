@@ -9,6 +9,7 @@ import app.wikaiwalk.core.voice.VoiceGender
 import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.genderOf
 import app.wikaiwalk.core.voice.isGoogleVoice
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** The values that apply right now: those of the chosen profile, and the global ones for the rest. */
@@ -37,7 +38,8 @@ data class Settings(
     /** Of the usual voice, when Google reads. Null means any. */
     val voiceGender: VoiceGender? = null,
     val voicePitch: Int = 0,
-    val searchesInternet: Boolean = true,
+    val searchesInternet: Boolean = false,
+    val searchAddress: String = DEFAULT_SEARCH_ADDRESS,
 ) {
     val sound: VoiceSound get() = VoiceSound(speakingSpeed, voicePitch)
 
@@ -50,6 +52,9 @@ data class Settings(
 
         /** `{z}` is the zoom, `{x}` and `{y}` the number of the tile. */
         const val DEFAULT_MAP_ADDRESS = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+
+        /** `{search}` is replaced by what is searched. */
+        const val DEFAULT_SEARCH_ADDRESS = "https://www.google.com/search?q={search}"
         const val NORMAL_SPEED = 1f
         const val SHORTEST_STORY_SECONDS = 30
         const val USUAL_STORY_SECONDS = 150
@@ -88,8 +93,14 @@ data class GlobalSettings(
     val currency: String = Rates.DOLLAR,
     /** They need a search around the user while walking. Everything else at Geoapify needs a tap. */
     val showsSmallSights: Boolean = false,
-    /** For what is current, and only after "Listen". */
-    val searchesInternet: Boolean = true,
+    /**
+     * Lets Tavily search for what is current, and only after "Listen". Version 0.24 wrote down `true` as
+     * `searchesInternet` when the user had chosen nothing, so the name in the file is new.
+     */
+    @SerialName("usesTavily")
+    val searchesInternet: Boolean = false,
+    /** For the button on the card of a place that has no website. */
+    val searchAddress: String = Settings.DEFAULT_SEARCH_ADDRESS,
 ) {
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
         AiService.Claude, AiService.ChatGpt, AiService.Gemini -> when (aiLimitDollars) {
@@ -136,12 +147,16 @@ data class Profile(
     val voiceGender: VoiceGender? = null,
     val voicePitch: Int? = null,
     val searchesInternet: Boolean? = null,
+    val searchAddress: String? = null,
 ) {
     val hasOwnValues: Boolean get() = this != withoutOwnValues()
 
     /** Name and words stay. They are what the profile is. */
     fun withoutOwnValues() =
-        copy(language = null, speakingSpeed = null, storySeconds = null, voice = null, voiceGender = null, voicePitch = null, searchesInternet = null)
+        copy(
+            language = null, speakingSpeed = null, storySeconds = null, voice = null, voiceGender = null, voicePitch = null,
+            searchesInternet = null, searchAddress = null,
+        )
 
     fun withGender(gender: VoiceGender?) =
         copy(voiceGender = gender, voice = voice?.takeIf { gender == null || genderOf(it) == gender })
@@ -183,6 +198,7 @@ data class UserSettings(
             voiceGender = chosen.voiceGender ?: global.voiceGender,
             voicePitch = chosen.voicePitch ?: global.voicePitch,
             searchesInternet = chosen.searchesInternet ?: global.searchesInternet,
+            searchAddress = chosen.searchAddress ?: global.searchAddress,
         )
     }
 

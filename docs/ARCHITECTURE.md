@@ -88,7 +88,16 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - The format of the answers comes from the documentation. A real key was never used.
 - [Guide for the key](GEOAPIFY.md)
 
-## How the internet search works
+## How the link on the card works
+
+- `webLink` decides what the browser opens. The place's own website comes from Wikidata, or from OpenStreetMap for a sight that Geoapify found. Without one, it is a search with the name, the town and "opening hours" in the language of the profile.
+- The address of the search is a setting with the placeholder `{search}`. A profile can have its own. Google is the usual one. Only an address with `https://` and the placeholder is saved.
+- Wikidata is asked when a card is opened. Until it answers, and when it doesn't, the button searches without the town. The search engine gets nothing until the user taps the button.
+- It needs no key and costs nothing. Denis chose it on 25 December 2026 as the simple way to what is current.
+
+## How the AI internet search works
+
+This one is off until the user switches it on.
 
 - It starts together with a story, after "Listen", and never when a card is opened. `WebFacts` leads it. The first words of the story don't wait for it.
 - `PlaceNames` asks Wikidata for the town and the website of the place. A place that Wikidata doesn't know is not searched, because the wrong castle could be found.
@@ -154,6 +163,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 | Geoapify can't be reached, refuses the key, or its free credits are used up | Saved sights, and a line above the list with the reason. The places from Wikipedia stay, and the app tries again with growing pauses |
 | The internet search fails, is slow, has no key or no free searches left | The story is told without it, and a line on the card says why |
 | The internet search finds nothing current | The story doesn't mention it, and a line on the card says so |
+| Wikidata doesn't name the website, or doesn't answer | The button on the card opens a search for the place |
+| A wrong address for the search | It is not saved, the old one counts, and a line says why |
 | Error 429 | Wait as asked. No request in between. |
 | Wikipedia gives an answer the app can't read | The list shows saved places, and the app tries again with growing pauses |
 | GPS weak or off | The accuracy is shown. A message after 60 s without a position. |
