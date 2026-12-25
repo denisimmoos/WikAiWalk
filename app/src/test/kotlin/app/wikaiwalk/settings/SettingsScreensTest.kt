@@ -97,12 +97,12 @@ class SettingsScreensTest {
         tap("Choose voice for English")
         val british = "Voice 2, United Kingdom, very high quality, needs internet"
         val american = "Voice 1, United States, high quality, on the phone"
-        app.voice.result = { VoiceResult.Failed }
+        app.phoneVoice.result = { VoiceResult.Failed }
         screen.onNodeWithContentDescription("Listen to $british").performScrollTo().performClick()
         val failed = "This voice doesn't work right now. If it needs internet, please check your connection."
         // The sample is prepared in the background.
         screen.waitUntil(15_000) { screen.onAllNodes(hasText(failed)).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(listOf<String?>("en-gb-1"), app.voice.voices)
+        assertEquals(listOf<String?>("en-gb-1"), app.phoneVoice.voices)
         tap(british)
         assertEquals(mapOf("en" to "en-gb-1"), app.settings.effective.value.voices)
         screen.onNodeWithText("Voice for English: $british").assertExists()

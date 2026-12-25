@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.ai.KeySetting
 import app.wikaiwalk.ai.KeysViewModel
@@ -48,6 +49,8 @@ import app.wikaiwalk.settings.ProfileSection
 import app.wikaiwalk.settings.ProfilesScreen
 import app.wikaiwalk.settings.SettingsScreen
 import app.wikaiwalk.settings.SettingsViewModel
+import app.wikaiwalk.voice.GoogleVoiceProblem
+import app.wikaiwalk.voice.GoogleVoiceSetting
 import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StorySection
 import app.wikaiwalk.voice.StoryService
@@ -58,6 +61,9 @@ import app.wikaiwalk.wiki.NearbySection
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels { MainViewModel.Factory }
     private val keys: KeysViewModel by viewModels { KeysViewModel.Factory }
+    private val googleKeys: KeysViewModel by lazy {
+        ViewModelProvider(this, KeysViewModel.GoogleFactory)["google", KeysViewModel::class.java]
+    }
     private val map: MapViewModel by viewModels { MapViewModel.Factory }
     private val voices: VoicesViewModel by viewModels { VoicesViewModel.Factory }
     private val options: SettingsViewModel by viewModels { SettingsViewModel.Factory }
@@ -117,6 +123,11 @@ class MainActivity : ComponentActivity() {
                             )
                         },
                     ) {
+                        val app = application as WikAiWalkApplication
+                        val google by googleKeys.state.collectAsStateWithLifecycle()
+                        // With a key there are more voices to choose from.
+                        LaunchedEffect(google.statuses) { voices.onPhoneChanged() }
+                        GoogleVoiceSetting(googleKeys, app.characters) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) }
                         KeySetting(keys, profile = null)
                     }
                 }
@@ -198,7 +209,10 @@ class MainActivity : ComponentActivity() {
             },
             onInstallVoice = ::installVoice,
         )
-        val questions = (application as WikAiWalkApplication).questions
+        val app = application as WikAiWalkApplication
+        val googleFailure by app.googleVoice.failure.collectAsStateWithLifecycle()
+        if (story is StoryState.About) googleFailure?.let { GoogleVoiceProblem(it) }
+        val questions = app.questions
         val talk by questions.state.collectAsStateWithLifecycle()
         QuestionSection(
             story,
@@ -260,6 +274,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val GOOGLE_GUIDE = "https://github.com/denisimmoos/WikAiWalk/blob/main/docs/GOOGLE_VOICE.md"
         const val LICENCE = "https://www.openstreetmap.org/copyright"
     }
 }

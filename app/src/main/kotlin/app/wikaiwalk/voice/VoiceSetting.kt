@@ -45,9 +45,10 @@ fun VoiceSetting(
 
     @Composable
     fun name(voice: String?): String {
-        val index = options.orEmpty().indexOfFirst { it.name == voice }
+        val all = options.orEmpty()
         // Without it, for example after it was removed from the phone, the phone chooses.
-        return if (index < 0) stringResource(R.string.voice_automatic) else voiceName(index + 1, options.orEmpty()[index])
+        val option = all.firstOrNull { it.name == (voice ?: state.usual[language]) } ?: return stringResource(R.string.voice_automatic)
+        return voiceName(all, option)
     }
 
     val elsewhere = if (isProfile) stringResource(R.string.setting_global, name(global)) else name(null)
@@ -74,17 +75,23 @@ fun VoiceSetting(
             if (sample.state == SampleState.Preparing) Text(stringResource(R.string.voice_preparing))
             if (sample.state == SampleState.Failed) Text(stringResource(R.string.voice_failed))
         }
-        line(elsewhere, null, if (isProfile) global else null)
-        options?.forEachIndexed { index, option -> line(voiceName(index + 1, option), option.name, option.name) }
+        // Google's usual voice is also in the list under its name.
+        val isNamed = !isProfile && state.usual[language] != null
+        line(if (isNamed) stringResource(R.string.voice_usual, elsewhere) else elsewhere, null, if (isProfile) global else null)
+        options?.forEach { line(voiceName(options, it), it.name, it.name) }
         if (options == null) Text(stringResource(R.string.voice_loading))
         if (options?.isEmpty() == true) Text(stringResource(R.string.voice_none))
         OutlinedButton(onMore) { Text(stringResource(R.string.voice_more)) }
     }
 }
 
-/** Android gives the voices only technical names, so they get a number. */
+/** Android gives the phone's voices only technical names, so they get a number. */
 @Composable
-private fun voiceName(number: Int, option: VoiceOption): String {
+private fun voiceName(all: List<VoiceOption>, option: VoiceOption): String {
+    option.speaker?.let {
+        return stringResource(if (it.isWoman) R.string.voice_google_woman else R.string.voice_google_man, it.name)
+    }
+    val number = all.filter { it.speaker == null }.indexOf(option) + 1
     val quality = when {
         option.quality >= VERY_HIGH -> R.string.voice_quality_best
         option.quality >= HIGH -> R.string.voice_quality_high

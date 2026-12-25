@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.settings
 
+import app.wikaiwalk.core.voice.isGoogleVoice
 import kotlinx.serialization.Serializable
 
 /** The values that apply right now: those of the chosen profile, and the global ones for the rest. */
@@ -116,6 +117,12 @@ data class UserSettings(
     } else {
         copy(global = global.copy(speakingSpeed = speed))
     }
+
+    /** After a key for Google: its voice reads now, also where a voice of the phone was chosen before. */
+    fun withoutPhoneVoices() = copy(
+        global = global.copy(voices = global.voices.filterValues(::isGoogleVoice)),
+        profiles = profiles.map { it.copy(voice = it.voice?.takeIf(::isGoogleVoice)) },
+    )
 
     /** Profiles stay as they are. */
     fun withDefaultGlobals() = copy(global = GlobalSettings())

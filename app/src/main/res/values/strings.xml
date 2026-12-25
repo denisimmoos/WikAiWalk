@@ -137,7 +137,7 @@
     <string name="settings_text">For every profile, unless a profile has its own.</string>
     <string name="settings_reset">Reset settings</string>
     <string name="settings_reset_title">Reset the settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed and story length go back to how they were at the start. Your profiles and AI keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed and story length go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="setting_language">Language: %1$s</string>
     <string name="setting_language_choose">Choose language</string>
@@ -147,8 +147,11 @@
     <string name="setting_length_text">At normal speed. A short article gives a shorter story. After a change, the AI writes the story again.</string>
     <string name="voice_current">Voice for %1$s: %2$s</string>
     <string name="voice_automatic">the phone chooses</string>
+    <string name="voice_usual">Usual: %1$s</string>
     <string name="voice_choose">Choose voice for %1$s</string>
     <string name="voice_close">Close the voices</string>
+    <string name="voice_google_woman">Google %1$s, woman</string>
+    <string name="voice_google_man">Google %1$s, man</string>
     <string name="voice_number">Voice %1$d</string>
     <string name="voice_listen">Listen</string>
     <string name="voice_listen_to">Listen to %1$s</string>
@@ -167,12 +170,26 @@
     <string name="setting_global">Global: %1$s</string>
     <string name="setting_use_global">Use the global value</string>
 
-    <string name="key_current">%1$s AI key: %2$s</string>
+    <string name="key_name_claude">Claude AI key</string>
+    <string name="key_name_google">Google voice key</string>
+    <string name="key_current">%1$s: %2$s</string>
     <string name="key_none">none yet</string>
     <string name="key_ends_in">ends in %1$s</string>
     <string name="key_lost">lost</string>
     <string name="key_lost_text">Your phone can\'t read this key any more. Please paste it again.</string>
     <string name="key_text">You get a key at platform.claude.com. The service charges your account there for its use. The key stays encrypted on this phone.</string>
+    <string name="google_title">Google voice</string>
+    <string name="key_google_text">With your own key, Google Chirp 3 HD reads the stories, and your phone\'s voice takes over when there is no internet. The texts go to Google. The key stays encrypted on this phone.</string>
+    <string name="google_guide">How to get a key</string>
+    <string name="google_used">Characters used this month: %1$,d of %2$,d. After that, your phone\'s voice reads, so that you stay within Google\'s free 1 million. The app counts only what it sends itself.</string>
+    <string name="google_used_up">The free characters of this month are used up. Google\'s voice comes back next month.</string>
+    <string name="google_phone_reads">Your phone\'s voice reads now, not Google\'s.</string>
+    <string name="google_no_key">There is no Google voice key.</string>
+    <string name="google_no_answer">Google sent no sound.</string>
+    <string name="google_not_allowed">Google knows this key, but doesn\'t allow it to speak. Please enable the Cloud Text-to-Speech API in your Google project, and allow it for this key. Then wait a few minutes.</string>
+    <string name="google_unpaid">Your Google project has no billing account. Google wants one, also for the free characters.</string>
+    <string name="key_google_works">The key works. From now on, Google reads the stories.</string>
+    <string name="key_remove_google_text">Your phone\'s voice reads the stories then.</string>
     <string name="key_add">Add key</string>
     <string name="key_add_own">Add own key</string>
     <string name="key_replace">Replace key</string>
@@ -182,7 +199,7 @@
     <string name="key_remove_text">Profiles without an own key have none then.</string>
     <string name="key_remove_own_text">This profile uses the global key then.</string>
     <string name="key_remove_yes">Remove</string>
-    <string name="key_paste_title">%1$s AI key</string>
+    <string name="key_paste_title">%1$s</string>
     <string name="key_label">Key</string>
     <string name="key_paste_text">Paste your key here. The app then tests it.</string>
     <string name="key_save">Save key</string>

@@ -19,7 +19,7 @@
 15. **Reset buttons** bring settings back to their defaults.
 16. **Opening screen** with logo and slogan, fading into the main screen. The **friendly guide** appears for warnings and important messages.
 17. **AI services.** Claude first. Later also Gemini, ChatGPT and an own AI, for which the user enters address, key and model.
-18. **Voice.** The first version uses the voice of the phone.
+18. **Voice.** Google Chirp 3 HD reads, with the user's own key. Without a key, without internet or when Google fails, the voice of the phone reads.
 19. **Contact for Wikipedia:** the address of this public repository.
 20. **Functions first.** The first version is conceptual: the functions work and are rock stable. The design follows later.
 21. **More sources, later.** Places are enriched with data from other sources than Wikipedia.
@@ -41,6 +41,7 @@ Denis tried version 0.7.1. The list showed towns and a district instead of the s
 
 - A slider sets the longest AI story, from 30 seconds to 5 minutes. It starts at 2:30. A profile can have its own.
 - The user can listen to the voices on the phone and choose one for each language. A profile can have its own.
+- Denis chose Google Chirp 3 HD as the voice. The app counts the characters and changes to the phone's voice before Google's free million of the month is used up.
 - The map always fills the upper half of the main screen. It shows the own position, which moves with the user, and follows it. The own position is a red pin, the sights are blue pins.
 - The first tap on a place, on the map or in the list, shows image and short text. Only "Listen" starts the audio.
 - The map comes before the AI warnings and the follow-up questions.

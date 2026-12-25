@@ -60,7 +60,18 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - A question goes to Claude with the article, the story and the last ten answers. The story waits meanwhile and then goes on. The phone's own dialog turns speech into text, so the app needs no permission for the microphone.
 - Estimated cost, not measured yet: at $4 per million tokens in and $20 out, an article of 5,000 tokens and an answer of 1,000 tokens cost about 4 US cents. The app shows the real numbers below a story while we test.
 
+## How the voice works
+
+- `AllVoices` joins the voices of the phone and those of Google. With a key, a Google voice is the usual one. The user can choose any voice for each language.
+- `GoogleVoice` sends each part of a story to Google Chirp 3 HD and gets an Opus file back. It uses the user's own key, over plain HTTP like Claude.
+- `CharacterMeter` counts every text before it is sent, also samples and tests. At 950,000 characters in a month, by the time in California, Google is no longer asked. When the number can't be read or saved, Google isn't asked either.
+- When a Google voice fails, `PlayerNarrator` lets the phone's voice read the rest of that story. For one minute, Google isn't asked again.
+- A real key was never used in the tests. Google's answer to a wrong key was checked. That Chirp 3 HD accepts a plain API key is not in Google's documentation of the voice.
+- [Guide for the key](GOOGLE_VOICE.md)
+
 ## Limits of the outside services
+
+**Google voice.** 5,000 bytes for each text and [200 requests a minute](https://docs.cloud.google.com/text-to-speech/quotas). [Free up to 1 million characters a month, then $30 per million](https://cloud.google.com/text-to-speech/pricing), charged automatically. Google's [spend caps](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps) don't cover this service yet.
 
 **Wikipedia.** Requests that identify the app properly get 200 per minute, unidentified ones only 10 [4]. The `User-Agent` must name the app, its version and a contact. On error 429, wait as long as `Retry-After` says, or at least 5 seconds. Nearby search covers a radius of 10 to 10,000 m and returns up to 500 results [5].
 
@@ -68,7 +79,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** The position goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route.
+**Privacy.** The position goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it.
 
 ## When something fails
 
@@ -85,6 +96,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 | Phone call or other audio | Pause, and go on afterwards if the interruption was short |
 | Headphones removed | Pause |
 | The chosen voice fails, for example without internet | The phone's own voice reads the rest of the story |
+| Google's voice fails or its free characters are used up | The phone's own voice reads, and a line says why |
 | The map can't be loaded | Saved tiles, and a message. The symbols can still be tapped, and stories go on. The app tries again after 15 s. |
 | No introduction or image for a place | The card says so and still has "Listen" |
 | A question gets no answer, or only a part | The reason stands below the question, and the story goes on |
