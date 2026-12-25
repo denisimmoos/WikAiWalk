@@ -12,7 +12,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class KeysTest {
-    private val claude = AiService.Claude
+    private val claude = AiService.Claude.name
     private val store = MemoryTextStore()
     private val source = MemoryKeySource()
     private val keeper = KeyKeeper(store, KeyCipher(source))
@@ -89,13 +89,13 @@ class KeysTest {
     fun `the test asks for a real answer and passes on what the service says`() = runTest {
         val model = FakeStoryModel()
         model.answer("Hello")
-        assertNull(KeyTest(model).test(first))
+        assertNull(KeyTest { model }.test(first))
         assertEquals(first.secret, model.keys.single().secret)
         for (problem in listOf(AiProblem.Refused, AiProblem.NoConnection)) {
             model.fail(problem)
-            assertEquals(problem, KeyTest(model).test(first)?.problem)
+            assertEquals(problem, KeyTest { model }.test(first)?.problem)
         }
         model.answer { delay(60_000) }
-        assertEquals(AiProblem.TooSlow, KeyTest(model).test(first)?.problem)
+        assertEquals(AiProblem.TooSlow, KeyTest { model }.test(first)?.problem)
     }
 }

@@ -28,7 +28,7 @@ class AiStoriesTest {
     private val source = MemoryKeySource()
     private val keys = KeyKeeper(store, KeyCipher(source))
     private val settings = SettingsKeeper(store) { "en" }
-    private val stories = AiStories(model, keys, store, settings)
+    private val stories = AiStories({ model }, keys, store, settings)
     private val article = Article(1, "en", "Kursaal", 43.32, -1.98, "https://x/1", 7)
     private val global = ApiKey.of("not-a-real-key-global")!!
     private val own = ApiKey.of("not-a-real-key-own-one")!!
@@ -40,10 +40,10 @@ class AiStoriesTest {
 
     @Test
     fun `the same story is never paid for twice, and every change makes a new one`() = runTest {
-        keys.save(AiService.Claude, null, global)
+        keys.save(AiService.Claude.name, null, global)
         model.answer("Hi. ", "Look!")
         assertEquals(StoryPiece.Start("en", isSaved = false, settings.user.value.chosen), tell().first())
-        val saved = AiStories(model, keys, store, settings).tell(article) { error("Not needed") }.toList()
+        val saved = AiStories({ model }, keys, store, settings).tell(article) { error("Not needed") }.toList()
         assertEquals(
             listOf(StoryPiece.Start("en", isSaved = true, settings.user.value.chosen), StoryPiece.Text("Hi. Look!"), StoryPiece.End(Usage(1000, 500))),
             saved,
@@ -70,7 +70,7 @@ class AiStoriesTest {
 
     @Test
     fun `changed instructions count from the next story on, also for questions, and can be taken back`() = runTest {
-        keys.save(AiService.Claude, null, global)
+        keys.save(AiService.Claude.name, null, global)
         repeat(3) { model.answer("Fine.") }
         tell()
         settings.change { copy(global = global.copy(instructions = "Talk like a pirate.")) }
@@ -88,10 +88,10 @@ class AiStoriesTest {
     @Test
     fun `an own key wins over the global one`() = runTest {
         assertEquals(AiProblem.NoKey, problem())
-        keys.save(AiService.Claude, null, global)
+        keys.save(AiService.Claude.name, null, global)
         model.answer("A.")
         tell()
-        keys.save(AiService.Claude, 1, own)
+        keys.save(AiService.Claude.name, 1, own)
         model.answer("B.")
         tell(article.copy(id = 2))
         assertEquals(listOf(global.secret, own.secret), model.keys.map { it.secret })
@@ -101,7 +101,7 @@ class AiStoriesTest {
 
     @Test
     fun `one more try after a hiccup, but never with a refused key or after the first words`() = runTest {
-        keys.save(AiService.Claude, null, global)
+        keys.save(AiService.Claude.name, null, global)
         model.fail(AiProblem.Refused)
         assertEquals(AiProblem.Refused, problem())
         model.fail(AiProblem.NoConnection, "One")
@@ -116,7 +116,7 @@ class AiStoriesTest {
 
     @Test
     fun `20 seconds of silence are too long, a long story is not`() = runTest {
-        keys.save(AiService.Claude, null, global)
+        keys.save(AiService.Claude.name, null, global)
         model.answer { delay(60_000) }
         assertEquals(AiProblem.TooSlow, problem())
         assertEquals(20_000, currentTime)
@@ -132,7 +132,7 @@ class AiStoriesTest {
 
     @Test
     fun `an empty or broken story is not saved`() = runTest {
-        keys.save(AiService.Claude, null, global)
+        keys.save(AiService.Claude.name, null, global)
         model.answer(" ")
         assertEquals(AiProblem.NoAnswer, problem())
         model.fail(AiProblem.NoAnswer, "Half a")

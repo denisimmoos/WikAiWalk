@@ -24,10 +24,10 @@ class AiNotice(private val context: Context) {
 
     fun onProblem(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean) {
         if (isAppVisible) return
-        val service = KeysViewModel.SERVICE.title
-        val detail = ai.detail?.let { " " + context.getString(R.string.ai_detail, service, it) }.orEmpty()
+        val service = ai.service
+        val detail = ai.detail?.let { " " + context.getString(R.string.ai_detail, service.title, it) }.orEmpty()
         val texts = aiMessage(ai.isRetold, readsPlainArticle)
-        val text = context.getString(reason(problem), service) + detail + " " + context.getString(texts.text)
+        val text = context.getString(reason(problem), service.title, service.site) + detail + " " + context.getString(texts.text)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, context.getString(R.string.ai_channel), NotificationManager.IMPORTANCE_DEFAULT),
         )

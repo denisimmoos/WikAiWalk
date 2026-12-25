@@ -13,6 +13,7 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.KeyStatus
+import app.wikaiwalk.core.ai.KeyTest
 import app.wikaiwalk.core.ai.KeyTester
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +46,9 @@ class KeysViewModel(
     private val keeper: KeyKeeper,
     private val tester: KeyTester,
     private val background: CoroutineContext,
-    val service: AiService = SERVICE,
+    val service: AiService,
+    /** Another address of the own AI has another key. */
+    private val keyId: () -> String = { service.name },
     private val onSaved: () -> Unit = {},
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(KeysState())
@@ -60,6 +63,9 @@ class KeysViewModel(
         viewModelScope.launch { reload() }
     }
 
+    /** After the address of the own AI has changed. */
+    fun onServerChanged() = restartTest { reload() }
+
     fun save(profile: Long?) {
         val key = ApiKey.of(input.text.toString())
         input.clearText()
@@ -68,8 +74,9 @@ class KeysViewModel(
             notice(profile, KeyNotice.NotAKey)
             return
         }
+        val id = keyId()
         restartTest {
-            val isSaved = withContext(background) { keeper.save(service, profile, key) }
+            val isSaved = withContext(background) { keeper.save(id, profile, key) }
             if (isSaved) onSaved()
             reload()
             if (isSaved) test(profile, key) else notice(profile, KeyNotice.NotSaved)
@@ -77,12 +84,12 @@ class KeysViewModel(
     }
 
     fun test(profile: Long?) = restartTest {
-        val key = withContext(background) { keeper.key(service, profile) }
+        val key = withContext(background) { keeper.key(keyId(), profile) }
         if (key == null) reload() else test(profile, key)
     }
 
     fun remove(profile: Long?) = restartTest {
-        val isRemoved = withContext(background) { keeper.remove(service, profile) }
+        val isRemoved = withContext(background) { keeper.remove(keyId(), profile) }
         reload()
         if (!isRemoved) notice(profile, KeyNotice.NotSaved)
     }
@@ -99,7 +106,7 @@ class KeysViewModel(
     }
 
     private suspend fun reload() {
-        val statuses = withContext(background) { keeper.statuses(service) }
+        val statuses = withContext(background) { keeper.statuses(keyId()) }
         mutableState.update { it.copy(statuses = statuses) }
     }
 
@@ -117,21 +124,15 @@ class KeysViewModel(
     private fun notice(profile: Long?, notice: KeyNotice) = mutableState.update { it.copy(notices = mapOf(profile to notice)) }
 
     companion object {
-        /** The one that tells the stories. */
-        val SERVICE = AiService.Claude
-
-        val Factory = viewModelFactory {
+        fun factory(service: AiService) = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                KeysViewModel(app.keys, app.keyTest, app.background)
-            }
-        }
-
-        val GoogleFactory = viewModelFactory {
-            initializer {
-                val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                KeysViewModel(app.keys, app.googleVoice, app.background, AiService.GoogleVoice) {
-                    app.settings.change { withoutPhoneVoices() }
+                if (service == AiService.GoogleVoice) {
+                    KeysViewModel(app.keys, app.googleVoice, app.background, service, onSaved = {
+                        app.settings.change { withoutPhoneVoices() }
+                    })
+                } else {
+                    KeysViewModel(app.keys, KeyTest { app.modelOf(service) }, app.background, service, { app.modelOf(service).keyId })
                 }
             }
         }

@@ -13,7 +13,7 @@ class ProblemTextTest {
     @Test
     fun `every cause has its own text`() {
         val app: Application = ApplicationProvider.getApplicationContext()
-        val texts = AiProblem.entries.map { app.getString(reason(it), "Claude") }
+        val texts = AiProblem.entries.map { app.getString(reason(it), "Claude", "platform.claude.com") }
         assertEquals(texts.size, texts.toSet().size)
     }
 }

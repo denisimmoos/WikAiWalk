@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
-import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.ai.aiMessage
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.ai.AiProblem
@@ -72,7 +71,7 @@ fun StorySection(
                 }
             } else {
                 ai.problem?.takeIf { !ai.isNews }?.let {
-                    Text(stringResource(R.string.ai_still_plain) + " " + problemText(it, ai.detail, KeysViewModel.SERVICE))
+                    Text(stringResource(R.string.ai_still_plain) + " " + problemText(it, ai.detail, ai.service))
                 }
             }
             Text(stringResource(R.string.story_speed, speed))
@@ -92,10 +91,10 @@ private fun retoldText(ai: AiState): String {
 
 @Composable
 private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean, onOpenKey: () -> Unit, onOpenSettings: () -> Unit) {
-    val reason = problemText(problem, ai.detail, KeysViewModel.SERVICE)
+    val reason = problemText(problem, ai.detail, ai.service)
     val texts = aiMessage(ai.isRetold, readsPlainArticle)
     val isAboutKey = problem in setOf(AiProblem.NoKey, AiProblem.KeyLost, AiProblem.Refused, AiProblem.NotAllowed)
-    val isAboutSettings = problem == AiProblem.LimitReached || problem == AiProblem.OnlyWifi
+    val isAboutSettings = problem in setOf(AiProblem.LimitReached, AiProblem.OnlyWifi, AiProblem.NotFound, AiProblem.NotSetUp)
     Message(
         stringResource(texts.title),
         reason + " " + stringResource(texts.text),

@@ -33,9 +33,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wikaiwalk.ai.AiServiceSetting
 import app.wikaiwalk.ai.KeySetting
 import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.core.AppVersion
+import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.settings.DataSource
@@ -65,10 +67,8 @@ import app.wikaiwalk.wiki.NearbySection
 
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels { MainViewModel.Factory }
-    private val keys: KeysViewModel by viewModels { KeysViewModel.Factory }
-    private val googleKeys: KeysViewModel by lazy {
-        ViewModelProvider(this, KeysViewModel.GoogleFactory)["google", KeysViewModel::class.java]
-    }
+    private fun keysOf(service: AiService) =
+        ViewModelProvider(this, KeysViewModel.factory(service))[service.name, KeysViewModel::class.java]
     private val map: MapViewModel by viewModels { MapViewModel.Factory }
     private val voices: VoicesViewModel by viewModels { VoicesViewModel.Factory }
     private val options: SettingsViewModel by viewModels { SettingsViewModel.Factory }
@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
         val version = AppVersion(name = BuildConfig.VERSION_NAME, code = BuildConfig.VERSION_CODE)
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+                val app = application as WikAiWalkApplication
                 val user by options.user.collectAsStateWithLifecycle()
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
                 when (options.page) {
@@ -101,14 +102,14 @@ class MainActivity : ComponentActivity() {
                         onChange = { options.draft = it },
                         onSave = options::save,
                         onDelete = {
-                            keys.onProfileDeleted(options.draft.id)
+                            keysOf(user.global.aiService).onProfileDeleted(options.draft.id)
                             options.delete()
                         },
                         onCancel = options::back,
                         voice = { language, own, onChange ->
                             VoiceSetting(voices, language, own, user.global.voices[language], isProfile = true, onChange, ::installVoice)
                         },
-                    ) { KeySetting(keys, options.draft.id) }
+                    ) { KeySetting(keysOf(user.global.aiService), options.draft.id) }
                     Page.Settings -> SettingsScreen(
                         global = user.global,
                         phoneLanguage = options.phoneLanguage(),
@@ -118,7 +119,7 @@ class MainActivity : ComponentActivity() {
                         onSources = options::editSources,
                         onReset = options::resetGlobal,
                         onDone = options::back,
-                        costs = (application as WikAiWalkApplication).costs,
+                        costs = app.costs,
                         voice = { language ->
                             VoiceSetting(
                                 model = voices,
@@ -131,11 +132,14 @@ class MainActivity : ComponentActivity() {
                             )
                         },
                         key = {
-                            val app = application as WikAiWalkApplication
+                            val googleKeys = keysOf(AiService.GoogleVoice)
                             val google by googleKeys.state.collectAsStateWithLifecycle()
                             // With a key there are more voices to choose from.
                             LaunchedEffect(google.statuses) { voices.onPhoneChanged() }
                             GoogleVoiceSetting(googleKeys, app.characters) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) }
+                            AiServiceSetting(user.global, app.modelOf(user.global.aiService).name, options::changeGlobal)
+                            val keys = keysOf(user.global.aiService)
+                            LaunchedEffect(keys, user.global.ownAiAddress) { keys.onServerChanged() }
                             KeySetting(keys, profile = null)
                         },
                     )
@@ -223,7 +227,7 @@ class MainActivity : ComponentActivity() {
         val story by model.story.collectAsStateWithLifecycle()
         val speed by model.speed.collectAsStateWithLifecycle()
         val ai by model.ai.collectAsStateWithLifecycle()
-        val savedKeys by keys.state.collectAsStateWithLifecycle()
+        val savedKeys by keysOf(user.global.aiService).state.collectAsStateWithLifecycle()
         StorySection(
             state = story,
             ai = ai,

@@ -275,7 +275,7 @@ class MainActivityTest {
     @Test
     fun `with a key the AI tells the story, in the language of the profile`() {
         app.phoneVoice.millisPerPart = SilentVoice.LONG
-        app.keys.save(AiService.Claude, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.settings.change { choose(3) }
         app.storyModel.answer("Schaut mal, ", "ein Garten! Hier hat ein Maler gewohnt.")
         app.http.add(FakeHttpClient.saved("ocean-en"))
@@ -295,7 +295,7 @@ class MainActivityTest {
 
     @Test
     fun `when Google's voice fails, the phone's voice reads and the app says why`() {
-        app.keys.save(AiService.GoogleVoice, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.keys.save(AiService.GoogleVoice.name, null, ApiKey.of("not-a-real-key-1234")!!)
         openMap()
         app.http.add(HttpAnswer(404, ""))
         map.performTouchInput { click(center) }
@@ -312,7 +312,7 @@ class MainActivityTest {
 
     @Test
     fun `with the AI only on Wi-Fi, mobile data brings the plain article and the reason`() {
-        app.keys.save(AiService.Claude, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.settings.change { copy(global = global.copy(usesMobileData = false)) }
         app.network.isMobile = true
         openMap()
@@ -333,7 +333,7 @@ class MainActivityTest {
     fun `a typed question is answered, and the story goes on`() {
         // The simulated speaker takes all sound at once, a real one only half a second ahead. After a pause,
         // the player would then wait for ever if more than 50 s were ready. So there are many short parts.
-        app.keys.save(AiService.Claude, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
         openMap(millisPerPart = 15_000)
         app.http.add(HttpAnswer(404, ""))

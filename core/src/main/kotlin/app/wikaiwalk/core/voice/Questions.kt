@@ -2,6 +2,7 @@ package app.wikaiwalk.core.voice
 
 import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.Exchange
 import app.wikaiwalk.core.ai.StoryPiece
@@ -31,6 +32,7 @@ data class QuestionState(
     /** Why the last question has no answer, or only a part of one. */
     val problem: AiProblem? = null,
     val detail: String? = null,
+    val service: AiService = AiService.Claude,
 )
 
 /**
@@ -127,10 +129,10 @@ class Questions(
             }
         } catch (e: AiException) {
             speak(stream.end(isCut = true))
-            mutableState.update { it.copy(problem = e.problem, detail = e.detail) }
+            mutableState.update { it.copy(problem = e.problem, detail = e.detail, service = stories.service) }
         } catch (_: WikiException) {
             // An older story can be there without its article.
-            mutableState.update { it.copy(problem = AiProblem.NoConnection) }
+            mutableState.update { it.copy(problem = AiProblem.NoConnection, service = stories.service) }
         } finally {
             parts.close()
         }

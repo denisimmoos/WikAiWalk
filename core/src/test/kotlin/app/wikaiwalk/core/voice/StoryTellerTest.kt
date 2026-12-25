@@ -47,13 +47,13 @@ class StoryTellerTest {
 
     private fun TestScope.teller() = StoryTeller(
         ArticleTexts(WikipediaClient(http), store) { Settings() },
-        AiStories(model, keys, store, settings),
+        AiStories({ model }, keys, store, settings),
         narrator,
         { currentTime },
         backgroundScope,
     )
 
-    private fun addKey() = keys.save(AiService.Claude, null, ApiKey.of("not-a-real-key-1234")!!)
+    private fun addKey() = keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
 
     @Test
     fun `tells the whole article`() = runTest {
@@ -249,7 +249,7 @@ class StoryTellerTest {
         addKey()
         val teller = StoryTeller(
             ArticleTexts(WikipediaClient(http), store) { Settings() },
-            AiStories(model, keys, store, settings),
+            AiStories({ model }, keys, store, settings),
             narrator,
             { currentTime },
             backgroundScope,

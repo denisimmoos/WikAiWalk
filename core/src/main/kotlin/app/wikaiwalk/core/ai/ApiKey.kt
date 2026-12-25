@@ -1,11 +1,25 @@
 package app.wikaiwalk.core.ai
 
 /** A service the user can bring an own key for. More follow behind the same interfaces. */
-enum class AiService(val title: String) {
-    Claude("Claude"),
+enum class AiService(
+    val title: String,
+    /** Where the user gets a key and pays. */
+    val site: String = "",
+) {
+    Claude("Claude", "platform.claude.com"),
+    ChatGpt("ChatGPT", "platform.openai.com"),
+    Gemini("Gemini", "aistudio.google.com"),
+
+    /** Any other one that speaks OpenAI's format. The user enters its address and model. */
+    Own("Your AI"),
 
     /** Google's voice, not its AI. */
-    GoogleVoice("Google"),
+    GoogleVoice("Google", "console.cloud.google.com"),
+    ;
+
+    companion object {
+        val FOR_STORIES = listOf(Claude, ChatGpt, Gemini, Own)
+    }
 }
 
 /** A key in the clear. It prints only its end, so that it can't slip into a log or a message. */

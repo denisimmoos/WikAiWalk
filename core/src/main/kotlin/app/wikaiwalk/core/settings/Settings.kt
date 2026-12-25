@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.settings
 
+import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.voice.isGoogleVoice
 import kotlinx.serialization.Serializable
 
@@ -21,6 +22,9 @@ data class Settings(
     val aiLimitDollars: Int? = USUAL_AI_LIMIT,
     /** False when the AI may only be asked on Wi-Fi. */
     val usesMobileData: Boolean = true,
+    val aiService: AiService = AiService.Claude,
+    val ownAiAddress: String = "",
+    val ownAiModel: String = "",
 ) {
     companion object {
         const val USUAL_AI_LIMIT = 10
@@ -54,6 +58,10 @@ data class GlobalSettings(
     val instructions: String? = null,
     val aiLimitDollars: Int? = Settings.USUAL_AI_LIMIT,
     val usesMobileData: Boolean = true,
+    val aiService: AiService = AiService.Claude,
+    /** For [AiService.Own]. */
+    val ownAiAddress: String = "",
+    val ownAiModel: String = "",
 ) {
     fun address(source: DataSource) = when (source) {
         DataSource.Wiki -> wikiAddress
@@ -110,6 +118,9 @@ data class UserSettings(
             instructions = global.instructions,
             aiLimitDollars = global.aiLimitDollars,
             usesMobileData = global.usesMobileData,
+            aiService = global.aiService,
+            ownAiAddress = global.ownAiAddress,
+            ownAiModel = global.ownAiModel,
             language = language,
             speakingSpeed = chosen.speakingSpeed ?: global.speakingSpeed,
             storySeconds = chosen.storySeconds ?: global.storySeconds,

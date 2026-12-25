@@ -46,8 +46,8 @@ class QuestionsTest {
 
     /** A story about the Kursaal is playing. */
     private fun TestScope.start() {
-        keys.save(AiService.Claude, null, ApiKey.of("not-a-real-key-1234")!!)
-        val stories = AiStories(model, keys, store, settings)
+        keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        val stories = AiStories({ model }, keys, store, settings)
         teller = StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, storyNarrator, { currentTime }, backgroundScope)
         questions = Questions(teller, stories, narrator, backgroundScope)
         http.add(FakeHttpClient.saved("text-kursaal-en"))

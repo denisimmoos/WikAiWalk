@@ -30,16 +30,21 @@ data class Exchange(val question: String, val answer: String)
 
 /** Lets the AI retell articles for the chosen profile, and keeps the stories so that none is paid for twice. */
 class AiStories(
-    private val model: StoryModel,
+    /** The one the user has chosen now. */
+    private val model: () -> StoryModel,
     private val keys: KeyKeeper,
     private val store: TextStore,
     private val settings: SettingsKeeper,
 ) {
+    val service: AiService get() = model().service
+
     /**
      * Ends with an [AiException] when the AI can't help, also in the middle. [paragraphs] is only
      * called when the story isn't saved yet. Its own exceptions pass through.
      */
     fun tell(article: Article, paragraphs: suspend () -> List<String>): Flow<StoryPiece> = flow {
+        // Asked for once, so that key and service always belong together.
+        val model = model()
         val profile = settings.user.value.chosen
         val language = settings.effective.value.language
         val seconds = settings.effective.value.storySeconds
@@ -54,11 +59,11 @@ class AiStories(
             return@flow
         }
 
-        val key = key(profile.id)
+        val key = key(model, profile.id)
         val prompt = StoryPrompt.of(article, paragraphs(), profile, language, seconds, instructions)
         val text = StringBuilder()
         emit(StoryPiece.Start(language, isSaved = false, profile))
-        write(prompt, key).collect { piece ->
+        write(model, prompt, key).collect { piece ->
             when (piece) {
                 is AiPiece.Text -> {
                     text.append(piece.text)
@@ -85,16 +90,17 @@ class AiStories(
         goesOn: Boolean,
         paragraphs: suspend () -> List<String>,
     ): Flow<StoryPiece> = flow {
+        val model = model()
         val profile = settings.user.value.chosen
         val language = settings.effective.value.language
-        val key = key(profile.id)
+        val key = key(model, profile.id)
         val prompt = StoryPrompt.question(
             article, paragraphs(), profile, language, story, before.takeLast(MAX_BEFORE), question, goesOn,
             settings.effective.value.instructions,
         )
         emit(StoryPiece.Start(language, isSaved = false, profile))
         var isEmpty = true
-        write(prompt, key).collect { piece ->
+        write(model, prompt, key).collect { piece ->
             when (piece) {
                 is AiPiece.Text -> {
                     if (piece.text.isNotBlank()) isEmpty = false
@@ -108,16 +114,16 @@ class AiStories(
         }
     }
 
-    private fun key(profile: Long): ApiKey {
-        val owner = listOf(profile, null).firstOrNull { keys.has(model.service, it) }
-        if (owner == null && !keys.has(model.service, null)) throw AiException(AiProblem.NoKey)
-        return keys.key(model.service, owner) ?: throw AiException(AiProblem.KeyLost)
+    private fun key(model: StoryModel, profile: Long): ApiKey {
+        val owner = listOf(profile, null).firstOrNull { keys.has(model.keyId, it) }
+        if (owner == null && !keys.has(model.keyId, null)) throw AiException(AiProblem.NoKey)
+        return keys.key(model.keyId, owner) ?: throw AiException(AiProblem.KeyLost)
     }
 
     /** One more try after a hiccup, but only as long as nothing has been told. */
-    private fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece> = flow {
+    private fun write(model: StoryModel, prompt: Prompt, key: ApiKey): Flow<AiPiece> = flow {
         var hasStarted = false
-        suspend fun attempt() = answer(prompt, key).collect {
+        suspend fun attempt() = answer(model, prompt, key).collect {
             hasStarted = true
             emit(it)
         }
@@ -132,7 +138,7 @@ class AiStories(
 
     /** A failure travels as a value through [timeout], which would otherwise lose the words right before it. */
     @OptIn(FlowPreview::class)
-    private fun answer(prompt: Prompt, key: ApiKey): Flow<AiPiece> = model.write(prompt, key)
+    private fun answer(model: StoryModel, prompt: Prompt, key: ApiKey): Flow<AiPiece> = model.write(prompt, key)
         .map { Result.success(it) }
         .catch { emit(Result.failure(it)) }
         .timeout(LONGEST_WAIT)

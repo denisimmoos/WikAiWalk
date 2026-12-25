@@ -30,7 +30,7 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | Internet | Android's own `HttpURLConnection` behind `HttpClient`, kotlinx.serialization for the answers | One request at a time needs no networking library. The serialization works in `core` without Android. |
 | Keys | Encrypted with a key from the Android Keystore, left out of backups | Keys never leave the phone except to their own AI service |
 | Map | Own small map that draws OpenStreetMap tiles | Moving, zooming and symbols are all it needs. MapLibre would add about 5 MB of native code per processor type, which the tests here can't run. The map address stays configurable. |
-| AI | One `StoryModel` interface, first implementation Claude | Decided by Denis. Gemini, ChatGPT and an own AI (address, key, model) follow behind the same interface. |
+| AI | One `StoryModel` interface. `ClaudeStoryModel` for Claude, `ChatStoryModel` for ChatGPT, Gemini and the user's own AI | Decided by Denis. The other three understand the same format, OpenAI's Chat Completions, so one class is enough. |
 
 ## Which places are shown
 
@@ -59,7 +59,10 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - Claude is called over plain HTTP. The official Java library is 58 MB, more than three times the whole app.
 - A question goes to Claude with the article, the story and the last ten answers. The story waits meanwhile and then goes on. The phone's own dialog turns speech into text, so the app needs no permission for the microphone.
 - Estimated cost, not measured yet: at $4 per million tokens in and $20 out, an article of 5,000 tokens and an answer of 1,000 tokens cost about 4 US cents. The app shows the real numbers below a story while we test.
-- Every request goes through `GuardedStoryModel`. It asks for the user's monthly limit ($10 at first) and for "only on Wi-Fi" before anything is sent. `CostMeter` adds a guess first and replaces it with the tokens that Claude reports. When an answer is cut off, the guess stays. The prices stand in `ClaudeStoryModel`.
+- The user chooses the service for all profiles. Each has its own key, saved under the name of the service, and for the own AI also under its server. So a key never goes to another server.
+- ChatGPT uses `gpt-6.2-sol` and Gemini `gemini-3.8-flash`, both at low effort. Models, prices and the format were checked in the documentation of [OpenAI](https://developers.openai.com/api/docs/models/gpt-6.2-sol) and [Google](https://ai.google.dev/gemini-api/docs/openai) in December 2026. No real key was tried. Google's answer to a wrong key is a real one.
+- The price of an own AI is unknown, so its costs are not counted.
+- Every request goes through `GuardedStoryModel`. It asks for the user's monthly limit ($10 at first) and for "only on Wi-Fi" before anything is sent. `CostMeter` adds a guess first and replaces it with the tokens that Claude reports. When an answer is cut off, the guess stays. The prices stand next to each model.
 - The user can replace the general instructions. The app then adds that only facts from the article count, whatever the user has written. Questions get the user's instructions too. The usual instructions are not saved with the settings, so a new version can improve them.
 
 ## How the voice works
@@ -90,6 +93,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 | The phone lost the key for decrypting | The settings ask for the AI key again. The rest goes on. |
 | No AI key, wrong key, limit reached | One warning, then the plain article. While it plays, a line always says that it is the plain article, why, and what the service says. While the app is not on the screen, the warning is a notification. The user can choose silence instead of the plain article, and then the app always shows why. |
 | The user's monthly limit is reached, or the AI is only allowed on Wi-Fi | No request. The same warning as for a missing key, with a button to the settings |
+| The service doesn't know the address or the model, or an own AI is not set up | As for a missing key, with a button to the settings |
 | The AI breaks off after the first words | The whole sentences are spoken, and a message says that the story ends early. It is not saved. |
 | AI too slow (over 20 s) or no internet | The plain article if it is saved, otherwise a message |
 | Wikipedia not reachable | The list shows saved places, and the app tries again with growing pauses |

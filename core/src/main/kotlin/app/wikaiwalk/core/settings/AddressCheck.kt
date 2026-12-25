@@ -78,7 +78,7 @@ class AddressCheck(private val http: HttpClient, private val files: FileSource) 
 }
 
 /** Android refuses addresses without encryption. */
-private fun isSecureAddress(url: String): Boolean = try {
+internal fun isSecureAddress(url: String): Boolean = try {
     URI(url).let { it.scheme.equals("https", ignoreCase = true) && !it.host.isNullOrEmpty() }
 } catch (_: URISyntaxException) {
     false
