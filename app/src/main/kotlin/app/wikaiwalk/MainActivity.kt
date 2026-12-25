@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
@@ -43,6 +44,7 @@ import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
+import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.wiki.Article
@@ -61,6 +63,11 @@ import app.wikaiwalk.settings.SourcesScreen
 import app.wikaiwalk.settings.UsualAddressButton
 import app.wikaiwalk.voice.GoogleVoiceProblem
 import app.wikaiwalk.sights.SightsSetting
+import app.wikaiwalk.ui.Message
+import app.wikaiwalk.ui.MessageAction
+import app.wikaiwalk.usage.UsageScreen
+import app.wikaiwalk.usage.UsageSummary
+import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.GenderSetting
 import app.wikaiwalk.voice.GoogleVoiceSetting
 import app.wikaiwalk.voice.PitchSetting
@@ -122,20 +129,34 @@ class MainActivity : ComponentActivity() {
                         onSources = options::editSources,
                         onReset = options::resetGlobal,
                         onDone = options::back,
-                        costs = app.costs,
+                        usage = {
+                            val rates by app.exchange.rates.collectAsStateWithLifecycle()
+                            UsageSummary(app.usage, Money(rates, user.global.currency)) { options.page = Page.Usage }
+                        },
                         voice = { GlobalVoice(user.global, user.languages(options.phoneLanguage())) },
                         key = {
                             val googleKeys = keysOf(AiService.GoogleVoice)
                             val google by googleKeys.state.collectAsStateWithLifecycle()
                             // With a key there are more voices to choose from.
-                            LaunchedEffect(google.statuses) { voices.onPhoneChanged() }
-                            GoogleVoiceSetting(googleKeys, app.characters) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) }
-                            SightsSetting(keysOf(AiService.Geoapify), app.credits) { open(Intent(Intent.ACTION_VIEW, GEOAPIFY_GUIDE.toUri())) }
+                            LaunchedEffect(google.statuses, user.global.switchedOff) { voices.onPhoneChanged() }
+                            GoogleVoiceSetting(googleKeys) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) }
+                            SightsSetting(keysOf(AiService.Geoapify)) { open(Intent(Intent.ACTION_VIEW, GEOAPIFY_GUIDE.toUri())) }
                             AiServiceSetting(user.global, app.modelOf(user.global.aiService).name, options::changeGlobal)
                             val keys = keysOf(user.global.aiService)
                             LaunchedEffect(keys, user.global.ownAiAddress) { keys.onServerChanged() }
                             KeySetting(keys, profile = null)
                         },
+                    )
+                    Page.Usage -> UsageScreen(
+                        usage = app.usage,
+                        global = user.global,
+                        exchange = app.exchange,
+                        hasKey = {
+                            val keys by keysOf(it).state.collectAsStateWithLifecycle()
+                            keys.statuses.isNotEmpty()
+                        },
+                        onChange = options::changeGlobal,
+                        onDone = options::back,
                     )
                     Page.Instructions -> InstructionsScreen(
                         text = options.instructions,
@@ -172,8 +193,10 @@ class MainActivity : ComponentActivity() {
                     MapSection(map, onOpenLicence = { open(Intent(Intent.ACTION_VIEW, LICENCE.toUri())) }, it)
                 }
             },
+            onSettings = { options.page = Page.Settings },
             scroll = scroll,
         ) {
+            UsageAlertMessage(user.global)
             if (map.isMapMissing) {
                 Text(stringResource(R.string.map_missing))
                 UsualAddressButton(user.global, DataSource.Map, options::resetAddress)
@@ -207,12 +230,28 @@ class MainActivity : ComponentActivity() {
                 card()
                 Story()
             }
-            ProfileSection(user.chosen, onChange = { options.page = Page.Profiles }, onSettings = { options.page = Page.Settings })
+            ProfileSection(user.chosen, onChange = { options.page = Page.Profiles })
             if (isFound) {
                 NearbySection(state.nearby, state.sights, state.places, onSelect = map::select, thumbnail = map::thumbnail)
                 location()
             }
         }
+    }
+
+    /** One after the other, so that they never fill the screen. */
+    @Composable
+    private fun UsageAlertMessage(global: GlobalSettings) {
+        val app = application as WikAiWalkApplication
+        val alerts by app.usage.alerts.open.collectAsStateWithLifecycle()
+        val alert = alerts.firstOrNull() ?: return
+        val rates by app.exchange.rates.collectAsStateWithLifecycle()
+        val text = LocalResources.current.alertText(alert, global.budget(alert.service), Money(rates, global.currency))
+        Message(
+            text.title,
+            text.text,
+            MessageAction(stringResource(R.string.alert_ok)) { app.usage.alerts.close(alert) },
+            MessageAction(stringResource(R.string.usage_title)) { options.page = Page.Usage },
+        )
     }
 
     @Composable
@@ -238,6 +277,7 @@ class MainActivity : ComponentActivity() {
                 if (savedKeys.status(user.chosen.id) == KeyStatus.None) options.page = Page.Settings else options.edit(user.chosen)
             },
             onOpenSettings = { options.page = Page.Settings },
+            onOpenUsage = { options.page = Page.Usage },
             onInstallVoice = ::installVoice,
         )
         val app = application as WikAiWalkApplication

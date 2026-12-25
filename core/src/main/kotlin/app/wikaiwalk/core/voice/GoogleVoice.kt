@@ -5,6 +5,7 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyTester
+import app.wikaiwalk.core.usage.Allowance
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +22,7 @@ import java.io.File
 import java.io.IOException
 import java.util.Base64
 
-/** Why the phone's voice reads instead. [problem] is null when the free amount of the month is used up. */
+/** Why the phone's voice reads instead. [problem] is null when the budget of the month is used up. */
 data class GoogleVoiceFailure(val problem: AiProblem?, val detail: String? = null)
 
 /**
@@ -31,6 +32,7 @@ data class GoogleVoiceFailure(val problem: AiProblem?, val detail: String? = nul
 class GoogleVoice(
     private val http: HttpClient,
     private val meter: CharacterMeter,
+    private val allowance: Allowance,
     private val clock: Clock,
     private val background: CoroutineDispatcher = Dispatchers.IO,
     private val key: suspend () -> ApiKey?,
@@ -44,6 +46,10 @@ class GoogleVoice(
     private var quietUntil = Long.MIN_VALUE
 
     suspend fun speakToFile(text: String, file: File, voice: String): VoiceResult {
+        if (!allowance.isOn) {
+            mutableFailure.value = GoogleVoiceFailure(AiProblem.SwitchedOff)
+            return VoiceResult.Failed
+        }
         if (clock.nowMillis() < quietUntil) return VoiceResult.Failed
         val problem = try {
             val key = key() ?: throw AiException(AiProblem.NoKey)
@@ -74,9 +80,13 @@ class GoogleVoice(
         e
     }
 
-    /** Null when the free amount is used up. */
+    /** Null when the budget is used up. */
     private suspend fun ask(text: String, voice: String, key: ApiKey): ByteArray? {
-        if (!withContext(background) { meter.take(text.length) }) return null
+        if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
+        if (!withContext(background) { meter.take(text.length.toLong(), allowance.limit) }) {
+            allowance.onBudgetReached()
+            return null
+        }
         val body = buildJsonObject {
             putJsonObject("input") { put("text", text) }
             putJsonObject("voice") {
@@ -95,6 +105,7 @@ class GoogleVoice(
             throw AiException(AiProblem.NoConnection, cause = e)
         }
         if (answer.status != 200) throw problem(answer.status, answer.body, key)
+        if (meter.used.value > CharacterMeter.FREE) allowance.onCosts()
         return withContext(background) {
             try {
                 Base64.getDecoder().decode(json.decodeFromString<Sound>(lines.toString()).audioContent)

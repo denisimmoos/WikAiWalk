@@ -22,7 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-enum class Page { Start, Profiles, Profile, Settings, Instructions, Sources }
+enum class Page { Start, Profiles, Profile, Settings, Usage, Instructions, Sources }
 
 data class AddressState(
     val text: String,
@@ -75,7 +75,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     fun back() {
         page = when (page) {
             Page.Profile -> Page.Profiles
-            Page.Instructions, Page.Sources -> Page.Settings
+            Page.Usage, Page.Instructions, Page.Sources -> Page.Settings
             else -> Page.Start
         }
     }

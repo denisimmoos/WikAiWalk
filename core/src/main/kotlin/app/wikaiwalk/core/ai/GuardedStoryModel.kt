@@ -1,9 +1,10 @@
 package app.wikaiwalk.core.ai
 
 import app.wikaiwalk.core.WallClock
-import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.usage.AiMeters
+import app.wikaiwalk.core.usage.Allowance
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.time.ZoneOffset
@@ -13,11 +14,16 @@ fun interface NetworkSource {
     fun isMobileData(): Boolean
 }
 
-/** What the AI has cost this month, in millionths of a dollar. */
-class CostMeter(store: TextStore, clock: WallClock) : Meter(store, clock, FILE, ZoneOffset.UTC, whenBroken = 0) {
+/** What an AI has cost this month, in millionths of a dollar. */
+class CostMeter(store: TextStore, clock: WallClock, service: AiService) :
+    Meter(store, clock, fileOf(service), ZoneOffset.UTC, whenBroken = 0) {
     companion object {
-        const val FILE = "ai-costs.json"
         const val DOLLAR = 1_000_000L
+
+        /** Older versions counted every AI together in this one. Claude was the usual one, so it keeps the number. */
+        const val FILE = "ai-costs.json"
+
+        private fun fileOf(service: AiService) = if (service == AiService.Claude) FILE else "ai-costs-$service.json"
     }
 }
 
@@ -27,28 +33,48 @@ class CostMeter(store: TextStore, clock: WallClock) : Meter(store, clock, FILE, 
  */
 class GuardedStoryModel(
     private val model: StoryModel,
-    private val meter: CostMeter,
+    private val meters: AiMeters,
     private val network: NetworkSource,
-    private val settings: () -> Settings,
+    private val allowance: Allowance,
+    private val usesMobileData: () -> Boolean,
 ) : StoryModel by model {
     override fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece> = flow {
-        val settings = settings()
-        if (!settings.usesMobileData && network.isMobileData()) throw AiException(AiProblem.OnlyWifi)
+        if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
+        if (!usesMobileData() && network.isMobileData()) throw AiException(AiProblem.OnlyWifi)
+        val price = model.price
         // The real number comes with the end of the answer. When the answer is cut off, the guess stays,
         // because the part before is paid as well.
-        val guess = model.price?.of(guess(prompt)) ?: 0
-        val limit = settings.aiLimitDollars?.let { it * CostMeter.DOLLAR } ?: Long.MAX_VALUE
-        // Without a price there is nothing to count.
-        if (model.price != null && !meter.take(guess, limit)) throw AiException(AiProblem.LimitReached)
+        val guess = price?.of(guess(prompt)) ?: 0
+        val isAllowed = if (price != null) meters.costs.take(guess, allowance.limit) else meters.answers() < allowance.limit
+        if (!isAllowed) {
+            allowance.onBudgetReached()
+            throw AiException(AiProblem.LimitReached)
+        }
+        val answers = when (prompt.kind) {
+            PromptKind.Story -> meters.stories
+            PromptKind.Question -> meters.questions
+            PromptKind.Test -> null
+        }
+        answers?.take(1, Long.MAX_VALUE)
         var hasStarted = false
         try {
             model.write(prompt, key).collect { piece ->
+                if (!hasStarted && price != null) allowance.onCosts()
                 hasStarted = true
-                if (piece is AiPiece.Done && piece.usage.tokensIn > 0) model.price?.let { meter.correct(guess, it.of(piece.usage)) }
+                if (piece is AiPiece.Done) {
+                    if (price != null && piece.usage.tokensIn > 0) meters.costs.correct(guess, price.of(piece.usage))
+                    // Better now than when the user taps the next place.
+                    val isNextAllowed =
+                        if (price != null) meters.costs.used.value + guess <= allowance.limit else meters.answers() < allowance.limit
+                    if (!isNextAllowed) allowance.onBudgetReached()
+                }
                 emit(piece)
             }
         } catch (e: AiException) {
-            if (guess > 0 && !hasStarted && e.problem in FREE) meter.correct(guess, 0)
+            if (!hasStarted && e.problem in FREE) {
+                if (guess > 0) meters.costs.correct(guess, 0)
+                answers?.correct(1, 0)
+            }
             throw e
         }
     }

@@ -103,7 +103,7 @@
     <string name="ai_too_slow">%1$s took too long to answer.</string>
     <string name="ai_no_answer">%1$s gave no complete story for this place.</string>
     <string name="ai_unclear">%1$s didn\'t accept the request of the app.</string>
-    <string name="ai_limit_reached">Your monthly limit for the AI is reached. You can change it in the settings under \"Costs of the AI\".</string>
+    <string name="ai_limit_reached">Your budget for %1$s is reached. It starts again next month, or when you raise it.</string>
     <string name="ai_only_wifi">You use mobile data, and your settings allow the AI only on Wi-Fi.</string>
     <string name="ai_open_costs">Open settings</string>
     <string name="ai_open_key">Open key settings</string>
@@ -137,13 +137,8 @@
     <string name="profile_delete_yes">Delete</string>
     <string name="profile_last">This is your last profile, so it can\'t be deleted.</string>
 
-    <string name="settings_title">Settings</string>
+    <string name="settings_title">Global settings</string>
     <string name="settings_text">For every profile, unless a profile has its own.</string>
-    <string name="cost_title">Costs of the AI</string>
-    <string name="cost_used">This month: about $%1$.2f</string>
-    <string name="cost_limit">Stop at $%1$d a month</string>
-    <string name="cost_no_limit">No limit</string>
-    <string name="cost_text">The app works this out from what the AI service reports. It counts only its own requests on this phone. Your bill can differ a little.</string>
     <string name="data_title">When to use the AI</string>
     <string name="data_all">On Wi-Fi and mobile data</string>
     <string name="data_wifi">Only on Wi-Fi</string>
@@ -173,7 +168,7 @@
     <string name="sources_map_reset">Use the usual address of the map</string>
     <string name="settings_reset">Reset all settings</string>
     <string name="settings_reset_title">Reset all settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed, story length, the AI service, its limit, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed, story length, the AI service, budgets, switches, currency, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="setting_language">Language: %1$s</string>
     <string name="setting_language_choose">Choose language</string>
@@ -228,7 +223,7 @@
     <string name="service_own">Your own AI</string>
     <string name="service_model">Model: %1$s</string>
     <string name="service_text">Your profile\'s words and the article go to this service, never your position.</string>
-    <string name="own_text">For any service that understands the format of OpenAI (Chat Completions). Its costs are not counted, so the monthly limit does not work for it.</string>
+    <string name="own_text">For any service that understands the format of OpenAI (Chat Completions). The app doesn\'t know its costs, so its budget is a number of answers.</string>
     <string name="own_address">Address</string>
     <string name="own_address_help">For example https://ai.example.com/v1</string>
     <string name="own_model">Name of the model</string>
@@ -239,7 +234,6 @@
     <string name="key_text">You get a key at %1$s. The service charges your account there for its use. The key stays encrypted on this phone.</string>
     <string name="sights_title">Opening hours and small sights</string>
     <string name="sights_guide">How to get a free key</string>
-    <string name="sights_used">Credits used today: %1$,d of %2$,d. After that, the app shows saved sights. The app counts only what it uses itself.</string>
     <string name="sights_hours">⏳ Opening hours: %1$s</string>
     <string name="sights_hours_source">From OpenStreetMap, seen on %1$s. Hours can be out of date.</string>
     <string name="sights_source">Small sights and opening hours: © OpenStreetMap contributors. Powered by Geoapify.</string>
@@ -247,12 +241,11 @@
     <string name="key_geoapify_text">With your own free key from %1$s, the app shows opening hours and small sights that Wikipedia doesn\'t have. The place where you search goes to Geoapify, to within about 10 m. The key stays encrypted on this phone.</string>
     <string name="key_geoapify_works">The key works. The app now looks for opening hours and small sights too.</string>
     <string name="key_remove_geoapify_text">The app then shows only places from Wikipedia, without opening hours.</string>
-    <string name="geoapify_used_up">The free credits of today are used up. They come back tomorrow.</string>
+    <string name="geoapify_used_up">Your credits of today are used up. They come back tomorrow.</string>
     <string name="google_title">Google voice</string>
     <string name="key_google_text">With your own key, Google Chirp 3 HD reads the stories, and your phone\'s voice takes over when there is no internet. The texts go to Google. The key stays encrypted on this phone.</string>
     <string name="google_guide">How to get a key</string>
-    <string name="google_used">Characters used this month: %1$,d of %2$,d. After that, your phone\'s voice reads, so that you stay within Google\'s free 1 million. The app counts only what it sends itself.</string>
-    <string name="google_used_up">The free characters of this month are used up. Google\'s voice comes back next month.</string>
+    <string name="google_used_up">The free characters of this month, or your budget, are used up. Google\'s voice comes back next month, or when you raise the budget.</string>
     <string name="google_phone_reads">Your phone\'s voice reads now, not Google\'s.</string>
     <string name="google_no_key">There is no Google voice key.</string>
     <string name="google_no_answer">Google sent no sound.</string>
@@ -285,4 +278,60 @@
     <string name="key_not_saved">Your phone couldn\'t save this change. Please try again.</string>
     <string name="cancel">Cancel</string>
     <string name="done">Done</string>
+    <string name="ai_switched_off">You have switched off %1$s under \"Usage and budgets\".</string>
+    <string name="usage_title">Usage and budgets</string>
+    <string name="usage_costs">Costs</string>
+    <string name="usage_total">All services this month: about %1$s</string>
+    <string name="usage_text">Wikipedia, the map and your phone\'s voice are free. The costs are an estimate of this app, for this phone only. The bills of the services are what counts, and they are usually in dollars.</string>
+    <string name="usage_no_key">No key yet, so no costs: %1$s. You add keys in the global settings.</string>
+    <string name="usage_geoapify">Geoapify (opening hours and small sights)</string>
+    <string name="usage_month">Costs this month: %1$s</string>
+    <string name="usage_month_of">Costs this month: %1$s of %2$s</string>
+    <string name="usage_unknown">The app doesn\'t know what your own AI costs.</string>
+    <string name="usage_answers">This month: %1$s, %2$s</string>
+    <plurals name="usage_stories">
+        <item quantity="one">%1$d story</item>
+        <item quantity="other">%1$d stories</item>
+    </plurals>
+    <plurals name="usage_questions">
+        <item quantity="one">%1$d question</item>
+        <item quantity="other">%1$d questions</item>
+    </plurals>
+    <string name="usage_gemini">With a free key, Gemini really costs nothing.</string>
+    <string name="usage_characters">Characters this month: %1$,d. Free from Google: %2$,d.</string>
+    <string name="usage_stays_free">No costs. It stops at %1$,d, before Google charges anything.</string>
+    <string name="usage_credits">Credits today: %1$,d of %2$,d. No costs.</string>
+    <string name="usage_bar">Used by %1$s</string>
+    <string name="usage_switch">Use %1$s</string>
+    <string name="usage_off">Stopped. It gets no requests from this app.</string>
+    <string name="budget_none">Budget: no limit</string>
+    <string name="budget_free">Budget: only what is free</string>
+    <string name="budget_money">Budget: %1$s a month</string>
+    <string name="budget_credits">Budget, in credits a day: %1$,d</string>
+    <string name="budget_answers">Budget, in answers a month: %1$,d</string>
+    <string name="budget_change">Change budget</string>
+    <string name="budget_change_name">Change budget: %1$s</string>
+    <string name="budget_label_money">%1$s a month</string>
+    <string name="budget_label_credits">Credits a day</string>
+    <string name="budget_label_answers">Stories and questions a month</string>
+    <string name="budget_help_google">On top of the free characters. With 0, it stops before it costs anything.</string>
+    <string name="budget_help_geoapify">At most %1$,d. That is what is free.</string>
+    <string name="budget_save">Save budget</string>
+    <string name="budget_endless">No limit</string>
+    <string name="currency_current">Currency: %1$s</string>
+    <string name="currency_choose">Choose currency</string>
+    <string name="currency_rate">1 USD = %1$.4f %2$s on %3$s, from %4$s</string>
+    <string name="currency_loading">Looking up the exchange rate…</string>
+    <string name="currency_missing">There is no exchange rate yet, so everything is shown in US dollars. Please check your internet connection.</string>
+    <string name="currency_again">Try again</string>
+    <string name="alert_ok">OK</string>
+    <string name="alert_costs_title">%1$s costs money now</string>
+    <string name="alert_costs_ai">This month\'s first story or answer is written, and %1$s charges your account for each one.</string>
+    <string name="alert_costs_google">The free characters of this month are used up. From now on, Google charges for its voice.</string>
+    <string name="alert_costs_budget">It stops at your budget of %1$s.</string>
+    <string name="alert_costs_endless">You have set no limit.</string>
+    <string name="alert_budget_title">Budget reached: %1$s</string>
+    <string name="alert_budget_ai">It writes no more until next month, unless you raise the budget.</string>
+    <string name="alert_budget_google">Your phone\'s voice reads until next month, unless you raise the budget.</string>
+    <string name="alert_budget_geoapify">The app shows saved sights until tomorrow.</string>
 </resources>

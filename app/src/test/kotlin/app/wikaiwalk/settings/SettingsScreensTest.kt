@@ -36,6 +36,7 @@ class SettingsScreensTest {
 
     private val app: TestApplication = ApplicationProvider.getApplicationContext()
 
+    private fun openSettings() = screen.onNodeWithText("Global settings").performClick()
     private fun tap(text: String) = screen.onNodeWithText(text).performScrollTo().performClick()
     private fun user() = app.settings.user.value
 
@@ -82,7 +83,7 @@ class SettingsScreensTest {
     fun `the length has a slider, also per profile`() {
         fun slide(from: String, seconds: Float) = screen.onNodeWithContentDescription("Longest AI story: $from min")
             .performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(seconds)) }
-        tap("Settings")
+        openSettings()
         slide("2:30", 300f)
         assertEquals(300, user().global.storySeconds)
         tap("Done")
@@ -96,7 +97,7 @@ class SettingsScreensTest {
 
     @Test
     fun `voices can be heard and chosen, also per profile`() {
-        tap("Settings")
+        openSettings()
         tap("Choose voice for English")
         val british = "Voice 2, United Kingdom, very high quality, needs internet"
         val american = "Voice 1, United States, high quality, on the phone"
@@ -126,7 +127,7 @@ class SettingsScreensTest {
     @Test
     fun `own instructions for the AI are saved, shown and reset`() {
         fun field() = screen.onNodeWithText("Instructions for the AI").performScrollTo()
-        tap("Settings")
+        openSettings()
         tap("Story instructions")
         field().performTextReplacement("Talk like a pirate.")
         tap("Show what the AI gets")
@@ -150,7 +151,7 @@ class SettingsScreensTest {
     @Test
     fun `a wrong address is not saved, a working one is, and one tap resets it`() {
         fun save(index: Int) = screen.onAllNodes(hasText("Check and save"))[index].performScrollTo().performClick()
-        tap("Settings")
+        openSettings()
         tap("Data sources")
         screen.onNodeWithText("Address of Wikipedia").performTextReplacement("https://wrong.example/api")
         app.http.add(HttpAnswer(200, "<html>Hello</html>"))
@@ -171,16 +172,10 @@ class SettingsScreensTest {
     }
 
     @Test
-    fun `the limit for the AI and the network can be chosen, and the costs are shown`() {
-        app.costs.take(1_234_567, Long.MAX_VALUE)
-        tap("Settings")
-        screen.onNodeWithText("This month: about $1.23").assertExists()
-        screen.onNodeWithText("Stop at $10 a month").assertIsSelected()
-        tap("Stop at $5 a month")
+    fun `the AI can be limited to Wi-Fi`() {
+        openSettings()
         tap("Only on Wi-Fi")
-        assertEquals(5 to false, app.settings.effective.value.let { it.aiLimitDollars to it.usesMobileData })
-        tap("No limit")
-        assertEquals(null, SettingsKeeper(app.store) { "en" }.effective.value.aiLimitDollars)
+        assertEquals(false, app.settings.effective.value.usesMobileData)
     }
 
     @Test
@@ -199,7 +194,7 @@ class SettingsScreensTest {
 
     @Test
     fun `global settings change at once and can be reset`() {
-        tap("Settings")
+        openSettings()
         tap("Slower")
         tap("Stay silent and show why")
         assertEquals(false, app.settings.effective.value.readsPlainArticle)

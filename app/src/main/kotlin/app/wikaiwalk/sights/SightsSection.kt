@@ -6,16 +6,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.KeySetting
 import app.wikaiwalk.ai.KeysViewModel
-import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.sights.readableHours
 import java.time.Instant
@@ -23,16 +19,13 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** The key for Geoapify, and how much of the free amount is used. */
+/** The key for Geoapify. */
 @Composable
-fun SightsSetting(keys: KeysViewModel, credits: CreditMeter, onOpenGuide: () -> Unit) {
-    val used by credits.used.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { credits.refresh() }
+fun SightsSetting(keys: KeysViewModel, onOpenGuide: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.sights_title), style = MaterialTheme.typography.titleMedium)
         KeySetting(keys, profile = null)
         OutlinedButton(onOpenGuide) { Text(stringResource(R.string.sights_guide)) }
-        Text(stringResource(R.string.sights_used, used, CreditMeter.LIMIT))
     }
 }
 

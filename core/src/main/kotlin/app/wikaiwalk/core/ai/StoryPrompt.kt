@@ -45,7 +45,7 @@ object StoryPrompt {
                 "Come to a proper end within this length.\n" +
                 SPOKEN,
         )
-        return Prompt(rules.joinToString("\n\n"), material(article, paragraphs), "Tell me about this place.")
+        return Prompt(rules.joinToString("\n\n"), material(article, paragraphs), "Tell me about this place.", PromptKind.Story)
     }
 
     /** The same prompt with placeholders for the article, to show the user what the AI gets. */
@@ -90,7 +90,7 @@ object StoryPrompt {
             if (story.isEmpty()) null else "<story_so_far>\n$story\n</story_so_far>",
             if (talk.isEmpty()) null else "<talk_so_far>$talk\n</talk_so_far>",
         )
-        return Prompt(rules.joinToString("\n\n"), heard.joinToString("\n\n"), "My question: $question")
+        return Prompt(rules.joinToString("\n\n"), heard.joinToString("\n\n"), "My question: $question", PromptKind.Question)
     }
 
     private fun closing(goesOn: Boolean) = if (goesOn) {

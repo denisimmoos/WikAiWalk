@@ -87,6 +87,16 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - The format of the answers comes from the documentation. A real key was never used.
 - [Guide for the key](GEOAPIFY.md)
 
+## Usage and budgets
+
+`Usage` holds the meters of all services, and `Allowance` is what the user permits one of them. Every request of the AI, of Google's voice and of Geoapify asks its `Allowance` first, also the test of a key.
+
+- Costs are kept in millionths of a dollar, because the services charge in dollars. Each AI has its own number. The one that older versions kept for all of them belongs to Claude now.
+- A budget keeps the amount and the currency as typed, and follows the rate of the day.
+- Google's voice costs nothing up to 1 million characters a month. Without a budget it stops at 950,000.
+- Nobody knows the price of an own AI, so its budget is a number of answers.
+- Exchange rates come from [Frankfurter](https://frankfurter.dev/), which collects them from central banks. It needs no key and has no monthly limit. The app asks at most twice a day, only while the usage page is open and the currency is not the dollar. The format comes from its documentation.
+
 ## Limits of the outside services
 
 **Geoapify.** [3,000 credits a day are free](https://www.geoapify.com/pricing/), without a payment card and also for apps. A search costs 5 credits by our count: one for each 20 places. The name of Geoapify and OpenStreetMap must be shown.
@@ -107,7 +117,10 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 |---|---|
 | The phone lost the key for decrypting | The settings ask for the AI key again. The rest goes on. |
 | No AI key, wrong key, limit reached | One warning, then the plain article. While it plays, a line always says that it is the plain article, why, and what the service says. While the app is not on the screen, the warning is a notification. The user can choose silence instead of the plain article, and then the app always shows why. |
-| The user's monthly limit is reached, or the AI is only allowed on Wi-Fi | No request. The same warning as for a missing key, with a button to the settings |
+| The budget of the AI is reached, the user has stopped it, or it is only allowed on Wi-Fi | No request. The same warning as for a missing key, with a button to the usage page or the settings |
+| The budget of Google's voice or Geoapify is reached, or the user has stopped them | No request. The phone's voice reads, or saved sights are shown. A stopped Geoapify shows no sights |
+| A service starts to cost money, or its budget is reached | One message a month for each service, as a notification while the app is not on the screen. After a change of the budget, it comes again |
+| No exchange rate | The last known one, with its date. Without any, everything is shown in dollars. Budgets go on counting |
 | The service doesn't know the address or the model, or an own AI is not set up | As for a missing key, with a button to the settings |
 | The AI breaks off after the first words | The whole sentences are spoken, and a message says that the story ends early. It is not saved. |
 | AI too slow (over 20 s) or no internet | The plain article if it is saved, otherwise a message |

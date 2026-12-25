@@ -9,17 +9,24 @@ import androidx.core.app.NotificationCompat
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.usage.AlertKind
+import app.wikaiwalk.core.usage.UsageAlert
 import app.wikaiwalk.core.voice.AiState
+import app.wikaiwalk.usage.AlertText
 
-/** Tells the user about a problem with the AI while the app isn't on the screen. Without the permission, Android drops it. */
+/** Tells the user about a problem with the AI, or about costs, while the app isn't on the screen. Without the permission, Android drops it. */
 class AiNotice(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
     /** While the app is on the screen, it shows the message itself. */
+    @Volatile
     var isAppVisible = false
         set(value) {
             field = value
-            if (value) manager.cancel(NOTIFICATION)
+            if (!value) return
+            manager.cancel(NOTIFICATION)
+            for (service in AiService.entries) for (kind in AlertKind.entries) manager.cancel(idOf(service, kind))
         }
 
     fun onProblem(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean) {
@@ -28,14 +35,23 @@ class AiNotice(private val context: Context) {
         val detail = ai.detail?.let { " " + context.getString(R.string.ai_detail, service.title, it) }.orEmpty()
         val texts = aiMessage(ai.isRetold, readsPlainArticle)
         val text = context.getString(reason(problem), service.title, service.site) + detail + " " + context.getString(texts.text)
+        show(NOTIFICATION, context.getString(texts.title), text)
+    }
+
+    /** About costs and budgets. */
+    fun onUsage(alert: UsageAlert, text: AlertText) {
+        if (!isAppVisible) show(idOf(alert.service, alert.kind), text.title, text.text)
+    }
+
+    private fun show(id: Int, title: String, text: String) {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, context.getString(R.string.ai_channel), NotificationManager.IMPORTANCE_DEFAULT),
         )
         manager.notify(
-            NOTIFICATION,
+            id,
             NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_error)
-                .setContentTitle(context.getString(texts.title))
+                .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(openApp())
@@ -43,6 +59,8 @@ class AiNotice(private val context: Context) {
                 .build(),
         )
     }
+
+    private fun idOf(service: AiService, kind: AlertKind) = FIRST_USAGE_NOTIFICATION + service.ordinal * AlertKind.entries.size + kind.ordinal
 
     private fun openApp(): PendingIntent = PendingIntent.getActivity(
         context,
@@ -54,5 +72,6 @@ class AiNotice(private val context: Context) {
     private companion object {
         const val CHANNEL = "warnings"
         const val NOTIFICATION = 2
+        const val FIRST_USAGE_NOTIFICATION = 100
     }
 }

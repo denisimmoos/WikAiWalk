@@ -7,6 +7,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyTester
 import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.usage.Allowance
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.withTimeoutOrNull
@@ -32,7 +33,12 @@ class CreditMeter(store: TextStore, clock: WallClock) :
 }
 
 /** Asks Geoapify for the sights of OpenStreetMap, with the user's own key. */
-class GeoapifyClient(private val http: HttpClient, private val meter: CreditMeter, private val clock: WallClock) : KeyTester {
+class GeoapifyClient(
+    private val http: HttpClient,
+    private val meter: CreditMeter,
+    private val allowance: Allowance,
+    private val clock: WallClock,
+) : KeyTester {
     /** The nearest ones. Every number of [MOST] places costs one credit for each 20. */
     @Throws(AiException::class)
     suspend fun nearby(latitude: Double, longitude: Double, key: ApiKey): List<Sight> = ask(latitude, longitude, MOST, key)
@@ -46,7 +52,11 @@ class GeoapifyClient(private val http: HttpClient, private val meter: CreditMete
     }
 
     private suspend fun ask(latitude: Double, longitude: Double, most: Int, key: ApiKey): List<Sight> {
-        if (!meter.take((most + PLACES_PER_CREDIT - 1L) / PLACES_PER_CREDIT, CreditMeter.LIMIT)) throw AiException(AiProblem.LimitReached)
+        if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
+        if (!meter.take((most + PLACES_PER_CREDIT - 1L) / PLACES_PER_CREDIT, allowance.limit)) {
+            allowance.onBudgetReached()
+            throw AiException(AiProblem.LimitReached)
+        }
         // Four decimals are about 10 m. More is nobody's business.
         val here = String.format(Locale.ROOT, "%.4f,%.4f", longitude, latitude)
         val parameters = mapOf(

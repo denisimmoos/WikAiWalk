@@ -58,6 +58,12 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
             ]}""",
         )
 
+        /** Made up in the format of Frankfurter's documentation. */
+        fun rates(): HttpAnswer = HttpAnswer(
+            200,
+            """[{"date":"2026-12-24","base":"USD","quote":"CHF","rate":0.8},{"date":"2026-12-24","base":"USD","quote":"EUR","rate":0.9}]""",
+        )
+
         const val BREAK = "<connection lost>"
 
         /** The real answer about author and licence, to which the address of the image is added. */

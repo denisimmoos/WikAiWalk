@@ -40,6 +40,7 @@ class StorySectionTest {
             onTellAgain = { clicks += "again ${it.title}" },
             onOpenKey = { clicks += "key" },
             onOpenSettings = {},
+            onOpenUsage = {},
             onInstallVoice = { clicks += "install" },
         )
     }

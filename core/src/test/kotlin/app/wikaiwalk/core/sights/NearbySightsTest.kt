@@ -7,6 +7,7 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.usage.FakeAllowance
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,13 +24,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NearbySightsTest {
+    private val allowance = FakeAllowance(CreditMeter.LIMIT)
     private val http = FakeHttpClient()
     private val store = MemoryTextStore()
     private var key: ApiKey? = ApiKey.of("not-a-real-key-1234")
 
     private fun TestScope.time() = WallClock { 1_800_000_000_000 + currentTime }
     private fun TestScope.sights() =
-        NearbySights(GeoapifyClient(http, CreditMeter(store, time()), time()), store, { currentTime }, time()) { key }
+        NearbySights(GeoapifyClient(http, CreditMeter(store, time()), allowance, time()), store, { currentTime }, time()) { key }
 
     /** [meters] to the north of the start. */
     private suspend fun NearbySights.at(meters: Double) =
@@ -102,7 +104,7 @@ class NearbySightsTest {
     @Test
     fun `the test of a key costs one credit and never tells the position`() = runTest {
         val meter = CreditMeter(store, time())
-        val client = GeoapifyClient(http, meter, time())
+        val client = GeoapifyClient(http, meter, allowance, time())
         http.add(HttpAnswer(200, """{"type":"FeatureCollection","features":[]}"""))
         assertNull(client.test(key!!))
         assertTrue("2.2945" in http.requests.single())

@@ -43,6 +43,7 @@ class KeySettingTest {
     private val app: TestApplication = ApplicationProvider.getApplicationContext()
     private val key = "not-a-real-key-1234"
 
+    private fun openSettings() = screen.onNodeWithText("Global settings").performClick()
     private fun tap(text: String): SemanticsNodeInteraction = screen.onNodeWithText(text).performScrollTo().performClick()
 
     /** Keys are read and saved on another thread. */
@@ -59,7 +60,7 @@ class KeySettingTest {
     fun `paste, test, replace and remove, and the key shows up nowhere`() {
         ShadowLog.clear()
         app.storyModel.fail(AiProblem.Refused)
-        tap("Settings")
+        openSettings()
         addClaudeKey()
         paste(key)
         waitFor("Claude doesn't accept this key")
@@ -83,7 +84,7 @@ class KeySettingTest {
 
     @Test
     fun `a text that is no key is not saved`() {
-        tap("Settings")
+        openSettings()
         addClaudeKey()
         paste("hello")
         waitFor("doesn't look like a key")
@@ -93,7 +94,7 @@ class KeySettingTest {
     @Test
     fun `a lost Keystore entry asks for the key again`() {
         app.storyModel.answer("Hello")
-        tap("Settings")
+        openSettings()
         addClaudeKey()
         paste(key)
         waitFor("The key works, and the AI answers.")
@@ -148,7 +149,7 @@ class KeySettingTest {
     fun `with a key for Google, its voice reads and can be chosen`() {
         val key = "not-a-real-key-9999"
         app.settings.change { copy(global = global.copy(voices = mapOf("en" to "en-gb-1"))) }
-        tap("Settings")
+        openSettings()
         waitFor("Voice for English: Voice")
         app.http.add(HttpAnswer(403, """{"error":{"message":"Not used before.","details":[{"reason":"SERVICE_DISABLED"}]}}"""))
         screen.onAllNodesWithText("Add key")[0].performScrollTo().performClick()
@@ -159,7 +160,7 @@ class KeySettingTest {
         app.http.add(HttpAnswer(200, """{"audioContent":"AAAA"}"""))
         tap("Test key")
         waitFor("The key works. From now on, Google reads the stories.")
-        waitFor("Characters used this month: 12 of 950,000.")
+        assertEquals(12L, app.usage.characters.used.value)
         tap("Choose voice for English")
         tap("Google Charon, man")
         assertEquals("en-US-Chirp3-HD-Charon", app.settings.effective.value.voices["en"])
@@ -169,7 +170,7 @@ class KeySettingTest {
     @Test
     fun `another AI asks for its own key, and an own AI for address and model`() {
         app.keys.save(AiService.Claude.name, null, ApiKey.of(key)!!)
-        tap("Settings")
+        openSettings()
         waitFor("Claude key: ends in 1234")
         tap("ChatGPT")
         waitFor("ChatGPT key: none yet")
@@ -196,7 +197,7 @@ class KeySettingTest {
     fun `woman or man filters Google's voices, and a profile can differ`() {
         app.keys.save(AiService.GoogleVoice.name, null, ApiKey.of("not-a-real-key-9999")!!)
         app.http.add(HttpAnswer(500, ""))
-        tap("Settings")
+        openSettings()
         waitFor("Voice for English: Google Kore, woman")
         tap("Man")
         waitFor("Voice for English: Google Charon, man")

@@ -1,6 +1,9 @@
 package app.wikaiwalk.core.settings
 
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.sights.CreditMeter
+import app.wikaiwalk.core.usage.Budget
+import app.wikaiwalk.core.usage.Rates
 import app.wikaiwalk.core.voice.VoiceGender
 import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.genderOf
@@ -21,8 +24,10 @@ data class Settings(
     val readsPlainArticle: Boolean = true,
     /** How the AI behaves in general, in the user's words. Null means the usual instructions of the app. */
     val instructions: String? = null,
-    /** What the AI may cost in a month. Null means no limit. */
-    val aiLimitDollars: Int? = USUAL_AI_LIMIT,
+    /** One for every service. */
+    val budgets: Map<AiService, Budget> = AiService.entries.associateWith { GlobalSettings().budget(it) },
+    /** The services that the user has stopped. */
+    val switchedOff: Set<AiService> = emptySet(),
     /** False when the AI may only be asked on Wi-Fi. */
     val usesMobileData: Boolean = true,
     val aiService: AiService = AiService.Claude,
@@ -36,7 +41,6 @@ data class Settings(
 
     companion object {
         const val USUAL_AI_LIMIT = 10
-        val AI_LIMITS = listOf(5, USUAL_AI_LIMIT, 20, 50, null)
 
         /** `{language}` is replaced by the language code. */
         const val DEFAULT_WIKI_ADDRESS = "https://{language}.wikipedia.org/w/api.php"
@@ -64,6 +68,7 @@ data class GlobalSettings(
     val readsPlainArticle: Boolean = true,
     /** Null means the usual ones, which may get better with a new version. */
     val instructions: String? = null,
+    /** For an AI without an own budget. Older versions had only this one. Null means no limit. */
     val aiLimitDollars: Int? = Settings.USUAL_AI_LIMIT,
     val usesMobileData: Boolean = true,
     val aiService: AiService = AiService.Claude,
@@ -73,7 +78,19 @@ data class GlobalSettings(
     val voiceGender: VoiceGender? = null,
     /** In half tones, see [VoiceSound]. */
     val voicePitch: Int = 0,
+    /** Only those that the user has changed. */
+    val budgets: Map<AiService, Budget> = emptyMap(),
+    val switchedOff: Set<AiService> = emptySet(),
+    /** In which costs are shown. The services themselves charge in dollars. */
+    val currency: String = Rates.DOLLAR,
 ) {
+    fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
+        AiService.Claude, AiService.ChatGpt, AiService.Gemini -> aiLimitDollars?.let(Budget::dollars) ?: Budget.NONE
+        AiService.Own -> Budget.NONE
+        AiService.GoogleVoice -> Budget.dollars(0) // Only what is free.
+        AiService.Geoapify -> Budget(CreditMeter.LIMIT)
+    }
+
     /** The choice counts at once, so voices that don't fit are no longer chosen. */
     fun withGender(gender: VoiceGender?) =
         copy(voiceGender = gender, voices = voicesFor(gender))
@@ -140,7 +157,8 @@ data class UserSettings(
             mapAddress = global.mapAddress,
             readsPlainArticle = global.readsPlainArticle,
             instructions = global.instructions,
-            aiLimitDollars = global.aiLimitDollars,
+            budgets = AiService.entries.associateWith(global::budget),
+            switchedOff = global.switchedOff,
             usesMobileData = global.usesMobileData,
             aiService = global.aiService,
             ownAiAddress = global.ownAiAddress,

@@ -11,7 +11,6 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.ChatStoryModel
 import app.wikaiwalk.core.ai.ClaudeStoryModel
-import app.wikaiwalk.core.ai.CostMeter
 import app.wikaiwalk.core.ai.GuardedStoryModel
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
@@ -25,12 +24,13 @@ import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.settings.AddressCheck
 import app.wikaiwalk.core.settings.SettingsKeeper
-import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.NearbySights
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.usage.ExchangeRates
+import app.wikaiwalk.core.usage.Money
+import app.wikaiwalk.core.usage.Usage
 import app.wikaiwalk.core.voice.AllVoices
-import app.wikaiwalk.core.voice.CharacterMeter
 import app.wikaiwalk.core.voice.GoogleVoice
 import app.wikaiwalk.core.voice.Questions
 import app.wikaiwalk.core.voice.StoryState
@@ -45,6 +45,7 @@ import app.wikaiwalk.core.wiki.thumbnailUrl
 import app.wikaiwalk.location.AndroidLocationSource
 import app.wikaiwalk.map.AndroidFileSource
 import app.wikaiwalk.storage.FileTextStore
+import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.AndroidVoice
 import app.wikaiwalk.voice.PlayerNarrator
 import app.wikaiwalk.voice.VoiceSamples
@@ -71,15 +72,14 @@ open class WikAiWalkApplication : Application() {
     open val country: CountrySource by lazy { AndroidCountrySource(this) }
 
     open val phoneVoice: Voice by lazy { AndroidVoice(this) }
-    val characters: CharacterMeter by lazy { CharacterMeter(store, wallClock) }
     val googleVoice: GoogleVoice by lazy {
-        GoogleVoice(http, characters, clock) { withContext(background) { keys.key(AiService.GoogleVoice.name, null) } }
+        GoogleVoice(http, usage.characters, usage.allowance(AiService.GoogleVoice), clock) { withContext(background) { keys.key(AiService.GoogleVoice.name, null) } }
     }
     val voice: AllVoices by lazy {
         AllVoices(
             phoneVoice,
             googleVoice,
-            hasGoogleKey = { withContext(background) { keys.has(AiService.GoogleVoice.name, null) } },
+            hasGoogleKey = { isOn(AiService.GoogleVoice) && withContext(background) { keys.has(AiService.GoogleVoice.name, null) } },
             phoneCountry = { Locale.getDefault().country },
         )
     }
@@ -95,7 +95,15 @@ open class WikAiWalkApplication : Application() {
     val keys: KeyKeeper by lazy { KeyKeeper(store, KeyCipher(keySource)) }
     open val storyModel: StoryModel by lazy { ClaudeStoryModel(http) }
     open val network: NetworkSource by lazy { AndroidNetworkSource(this) }
-    val costs: CostMeter by lazy { CostMeter(store, wallClock) }
+    val exchange: ExchangeRates by lazy { ExchangeRates(http, store, wallClock) }
+    val money: Money get() = Money(exchange.rates.value, settings.user.value.global.currency)
+    val usage: Usage by lazy {
+        Usage(store, wallClock, { settings.effective.value }, { exchange.rates.value }) {
+            notice.onUsage(it, resources.alertText(it, settings.user.value.global.budget(it.service), money))
+        }
+    }
+
+    private fun isOn(service: AiService) = usage.allowance(service).isOn
 
     /** The own AI is built anew every time, because the user can change its address. */
     fun modelOf(service: AiService): StoryModel {
@@ -105,7 +113,7 @@ open class WikAiWalkApplication : Application() {
             AiService.Own -> settings.effective.value.let { ChatStoryModel.own(http, it.ownAiAddress, it.ownAiModel) }
             AiService.Claude, AiService.GoogleVoice, AiService.Geoapify -> storyModel
         }
-        return GuardedStoryModel(model, costs, network) { settings.effective.value }
+        return GuardedStoryModel(model, usage.ai(model.service), network, usage.allowance(model.service)) { settings.effective.value.usesMobileData }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -128,10 +136,11 @@ open class WikAiWalkApplication : Application() {
         NearbyArticles(wikipedia, store, clock, wallClock, country) { settings.effective.value }
     }
 
-    val credits: CreditMeter by lazy { CreditMeter(store, wallClock) }
-    val geoapify: GeoapifyClient by lazy { GeoapifyClient(http, credits, wallClock) }
+    val geoapify: GeoapifyClient by lazy { GeoapifyClient(http, usage.credits, usage.allowance(AiService.Geoapify), wallClock) }
     private val nearbySights by lazy {
-        NearbySights(geoapify, store, clock, wallClock) { withContext(background) { keys.key(AiService.Geoapify.name, null) } }
+        NearbySights(geoapify, store, clock, wallClock) {
+            if (isOn(AiService.Geoapify)) withContext(background) { keys.key(AiService.Geoapify.name, null) } else null
+        }
     }
 
     val narrator: PlayerNarrator by lazy {

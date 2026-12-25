@@ -7,6 +7,8 @@ import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.usage.AlertKind
+import app.wikaiwalk.core.usage.FakeAllowance
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import kotlinx.coroutines.test.runTest
@@ -28,9 +30,10 @@ class GoogleVoiceTest {
     private val store = MemoryTextStore()
     private var time = Instant.parse("2026-12-25T12:00:00Z")
     private val meter = CharacterMeter(store, WallClock { time.toEpochMilli() })
+    private val allowance = FakeAllowance(CharacterMeter.LIMIT)
     private var now = 0L
     private var key = ApiKey.of("not-a-real-key-1234")
-    private val google = GoogleVoice(http, meter, { now }) { key }
+    private val google = GoogleVoice(http, meter, allowance, { now }) { key }
     private val file by lazy { folder.newFile() }
     private val kore = "de-DE-Chirp3-HD-Kore"
 
@@ -100,37 +103,63 @@ class GoogleVoiceTest {
 
     @Test
     fun `stops before the free characters are used up, and starts again next month`() = runTest {
-        assertTrue(meter.take(CharacterMeter.LIMIT.toInt() - 5))
+        assertTrue(meter.take(CharacterMeter.LIMIT - 5, CharacterMeter.LIMIT))
         assertEquals(VoiceResult.Failed, google.speakToFile("Too long", file, kore))
         assertEquals(GoogleVoiceFailure(null), google.failure.value)
         assertEquals(emptyList(), http.requests)
         // It is already January in London, but not yet in California.
         time = Instant.parse("2027-01-01T07:00:00Z")
-        assertFalse(meter.take(6))
+        assertFalse(meter.take(6, CharacterMeter.LIMIT))
         time = Instant.parse("2027-01-01T09:00:00Z")
         http.add(good)
         assertEquals(VoiceResult.Done, google.speakToFile("Too long", file, kore))
         assertEquals(8L, meter.used.value)
         time = Instant.parse("2026-12-25T12:00:00Z")
-        assertTrue(meter.take(1))
+        assertTrue(meter.take(1, CharacterMeter.LIMIT))
         assertEquals(9L, meter.used.value)
     }
 
     @Test
+    fun `with a budget it goes on after the free characters, and says that it costs`() = runTest {
+        meter.take(CharacterMeter.FREE - 2, CharacterMeter.FREE)
+        allowance.limit = CharacterMeter.FREE + 5
+        http.add(good)
+        google.speakToFile("Hi", file, kore)
+        assertEquals(emptyList(), allowance.alerts)
+        http.add(good)
+        assertEquals(VoiceResult.Done, google.speakToFile("Hello", file, kore))
+        assertEquals(listOf(AlertKind.Costs), allowance.alerts)
+        assertEquals(VoiceResult.Failed, google.speakToFile("Hi", file, kore))
+        assertEquals(listOf(AlertKind.Costs, AlertKind.BudgetReached), allowance.alerts)
+    }
+
+    @Test
+    fun `switched off it gets no request, and speaks at once when it is on again`() = runTest {
+        allowance.isOn = false
+        assertEquals(VoiceResult.Failed, google.speakToFile("Hi", file, kore))
+        assertEquals(AiProblem.SwitchedOff, google.failure.value?.problem)
+        assertEquals(AiProblem.SwitchedOff, google.test(key!!)?.problem)
+        assertEquals(emptyList(), http.requests)
+        allowance.isOn = true
+        http.add(good)
+        assertEquals(VoiceResult.Done, google.speakToFile("Hi", file, kore))
+    }
+
+    @Test
     fun `the count survives a restart, and an unreadable or unsaved one means stop`() {
-        meter.take(100)
+        meter.take(100, CharacterMeter.LIMIT)
         val restarted = CharacterMeter(store, WallClock { time.toEpochMilli() })
         restarted.refresh()
         assertEquals(100L, restarted.used.value)
         store.texts[CharacterMeter.FILE] = "broken"
-        assertFalse(meter.take(1))
+        assertFalse(meter.take(1, CharacterMeter.LIMIT))
         time = Instant.parse("2027-01-15T12:00:00Z")
-        assertTrue(meter.take(1))
+        assertTrue(meter.take(1, CharacterMeter.LIMIT))
         val full = object : app.wikaiwalk.core.storage.TextStore {
             override fun read(name: String): String? = null
             override fun write(name: String, text: String) = Unit
         }
-        assertFalse(CharacterMeter(full, WallClock { 0 }).take(1))
+        assertFalse(CharacterMeter(full, WallClock { 0 }).take(1, CharacterMeter.LIMIT))
     }
 
     @Test
