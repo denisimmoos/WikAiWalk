@@ -51,12 +51,16 @@ class GeoapifyClient(
         e
     }
 
+    /** Everything about the place with the [placeId], or about what is at this point. It costs one credit. */
+    @Throws(AiException::class)
+    suspend fun details(placeId: String?, latitude: Double, longitude: Double, key: ApiKey): List<Sight> = ask(
+        DETAILS_ADDRESS,
+        if (placeId != null) mapOf("id" to placeId) else mapOf("lat" to "$latitude", "lon" to "$longitude"),
+        credits = 1,
+        key,
+    )
+
     private suspend fun ask(latitude: Double, longitude: Double, most: Int, key: ApiKey): List<Sight> {
-        if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
-        if (!meter.take((most + PLACES_PER_CREDIT - 1L) / PLACES_PER_CREDIT, allowance.limit)) {
-            allowance.onBudgetReached()
-            throw AiException(AiProblem.LimitReached)
-        }
         // Four decimals are about 10 m. More is nobody's business.
         val here = String.format(Locale.ROOT, "%.4f,%.4f", longitude, latitude)
         val parameters = mapOf(
@@ -65,9 +69,17 @@ class GeoapifyClient(
             "filter" to "circle:$here,$RADIUS_METERS",
             "bias" to "proximity:$here",
             "limit" to "$most",
-            "apiKey" to key.secret,
         )
-        val url = "$ADDRESS?" + parameters.entries.joinToString("&") { (name, value) -> "$name=${URLEncoder.encode(value, "UTF-8")}" }
+        return ask(ADDRESS, parameters, (most + PLACES_PER_CREDIT - 1L) / PLACES_PER_CREDIT, key)
+    }
+
+    private suspend fun ask(address: String, parameters: Map<String, String>, credits: Long, key: ApiKey): List<Sight> {
+        if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
+        if (!meter.take(credits, allowance.limit)) {
+            allowance.onBudgetReached()
+            throw AiException(AiProblem.LimitReached)
+        }
+        val url = "$address?" + (parameters + ("apiKey" to key.secret)).entries.joinToString("&") { (name, value) -> "$name=${URLEncoder.encode(value, "UTF-8")}" }
         val answer = try {
             withTimeoutOrNull(LONGEST_WAIT_MILLIS) { http.get(url) } ?: throw AiException(AiProblem.TooSlow)
         } catch (_: IOException) {
@@ -109,6 +121,7 @@ class GeoapifyClient(
     @Serializable
     private data class Properties(
         val name: String? = null,
+        @SerialName("place_id") val placeId: String? = null,
         val lat: Double,
         val lon: Double,
         val categories: List<String> = emptyList(),
@@ -123,13 +136,15 @@ class GeoapifyClient(
             // Small brass plates with the name of a person. In many towns there are hundreds of them.
             if (tag("memorial") == "stolperstein") return null
             val name = name?.trim()?.ifEmpty { null } ?: return null
-            val number = tag("osm_id")?.toLongOrNull() ?: return null
-            val (type, digit) = TYPES[tag("osm_type")?.take(1)?.lowercase()] ?: return null
+            val number = tag("osm_id")?.toLongOrNull()
+            val (type, digit) = TYPES[tag("osm_type")?.take(1)?.lowercase()] ?: (null to 9)
+            // The documentation doesn't promise the number of OpenStreetMap for every place.
+            val id = if (number != null && type != null) number * 10 + digit else (placeId ?: name).hashCode().toUInt().toLong() * 10 + 9
             val kind = categories.filter { it.startsWith("tourism.sights.") || it.startsWith("tourism.attraction.") || it.startsWith("entertainment.") }
                 .maxByOrNull { it.count { letter -> letter == '.' } }
                 ?.substringAfterLast('.')?.replace('_', ' ')
             return Sight(
-                id = number * 10 + digit,
+                id = id,
                 name = name,
                 latitude = lat,
                 longitude = lon,
@@ -145,8 +160,13 @@ class GeoapifyClient(
                     tag("description")?.let { "Somebody wrote about it: $it" },
                     tag("inscription")?.let { "The inscription says: $it" },
                 ),
-                url = "https://www.openstreetmap.org/$type/$number",
+                url = if (number != null && type != null) {
+                    "https://www.openstreetmap.org/$type/$number"
+                } else {
+                    "https://www.openstreetmap.org/?mlat=$lat&mlon=$lon#map=19/$lat/$lon"
+                },
                 seenAtMillis = now,
+                placeId = placeId,
             )
         }
     }
@@ -159,6 +179,7 @@ class GeoapifyClient(
 
     companion object {
         const val ADDRESS = "https://api.geoapify.com/v2/places"
+        const val DETAILS_ADDRESS = "https://api.geoapify.com/v2/place-details"
         const val RADIUS_METERS = 1000
         const val MOST = 100
         private const val PLACES_PER_CREDIT = 20

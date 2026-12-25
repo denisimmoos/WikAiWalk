@@ -60,7 +60,7 @@ import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.tapped
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.wiki.Article
-import app.wikaiwalk.sights.SightDetails
+import app.wikaiwalk.sights.HoursSection
 import app.wikaiwalk.wiki.whereabouts
 import kotlinx.coroutines.delay
 import kotlin.math.acos
@@ -219,6 +219,7 @@ fun PlaceCardSection(
     place: Place,
     onListen: (Article) -> Unit,
     onOpenArticle: (Article) -> Unit,
+    onOpenSettings: () -> Unit,
     onClose: () -> Unit,
 ) {
     val article = place.article
@@ -230,7 +231,7 @@ fun PlaceCardSection(
             OutlinedButton({ onOpenArticle(article) }) { Text(stringResource(R.string.read)) }
             OutlinedButton(onClose) { Text(stringResource(R.string.map_close)) }
         }
-        place.sight?.let { SightDetails(it) }
+        state.hours?.let { HoursSection(it, onOpenSettings) }
         val card = state.card
         when {
             state.isFailed -> Text(stringResource(R.string.map_no_card))

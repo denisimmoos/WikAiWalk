@@ -182,6 +182,7 @@ class MainActivity : ComponentActivity() {
         val state by model.state.collectAsStateWithLifecycle()
         val user by options.user.collectAsStateWithLifecycle()
         LaunchedEffect(state) { map.onSurroundings(state.location, state.places) }
+        LaunchedEffect(Unit) { map.loadHours() }
         val scroll = rememberScrollState()
         // The card comes above the list, so it must be scrolled into view.
         LaunchedEffect(map.taps) { if (map.card != null) scroll.animateScrollTo(0) }
@@ -219,7 +220,7 @@ class MainActivity : ComponentActivity() {
             // What is missing comes first, mere numbers come last.
             if (!isFound) location()
             val card: @Composable () -> Unit = {
-                map.card?.let { PlaceCardSection(it, map.placeOf(it), ::tell, ::read, map::closeCard) }
+                map.card?.let { PlaceCardSection(it, map.placeOf(it), ::tell, ::read, { options.page = Page.Settings }, map::closeCard) }
             }
             // After "Listen", the buttons for the story come first. After a tap on another place, its card does.
             val playing by model.story.collectAsStateWithLifecycle()

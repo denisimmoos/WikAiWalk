@@ -78,7 +78,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 ## How opening hours and small sights work
 
-- `GeoapifyClient` asks [Geoapify](https://apidocs.geoapify.com/docs/places/) for the 100 nearest sights of OpenStreetMap within 1000 m, with the user's own free key. Without a key, the app shows Wikipedia only and says nothing about it.
+- `GeoapifyClient` asks [Geoapify](https://apidocs.geoapify.com/docs/places/) for the 100 nearest sights of OpenStreetMap within 1000 m, with the user's own free key. Without a key, the app shows Wikipedia only and says nothing about it, except on the card of a place.
+- `OpeningHours` asks Geoapify's Place Details once more for the place that the user taps, for one credit. The search leaves out many kinds of places, and its documentation doesn't promise hours. An answer only counts if it is the same place. When there are no hours, the card says why: no key, nothing known, or a failure.
 - Geoapify was chosen by Denis on 25 December 2026. The free public Overpass server without a key answered none of about ten requests that day.
 - `NearbySights` searches again after 300 m and keeps answers for a week. It runs next to the search in Wikipedia and never holds it up. `CreditMeter` stops at 3,000 credits a day.
 - A sight and an article are the same place when their Wikidata numbers match. Without numbers, the Wikipedia link counts, or the same name within 200 m.
@@ -95,7 +96,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - A budget keeps the amount and the currency as typed, and follows the rate of the day.
 - Google's voice costs nothing up to 1 million characters a month. Without a budget it stops at 950,000.
 - Nobody knows the price of an own AI, so its budget is a number of answers.
-- Exchange rates come from [Frankfurter](https://frankfurter.dev/), which collects them from central banks. It needs no key and has no monthly limit. The app asks at most twice a day, only while the usage page is open and the currency is not the dollar. The format comes from its documentation.
+- Exchange rates come from [Frankfurter](https://frankfurter.dev/), which collects them from central banks. It needs no key and has no monthly limit. The app asks at most twice a day, only while the usage page is open and the currency is not the dollar. A real answer was read on 25 December 2026.
 
 ## Limits of the outside services
 

@@ -40,7 +40,7 @@ private fun withSights(articles: List<Article>, sights: List<Sight>): List<Pair<
         alone.map { it.toArticle() to it }
 }
 
-private fun isSame(article: Article, sight: Sight): Boolean {
+internal fun isSame(article: Article, sight: Sight): Boolean {
     if (article.wikidataId != null && sight.wikidataId != null) return article.wikidataId == sight.wikidataId
     if (sight.wikipedia == "${article.language}:${article.title}") return true
     return plain(article.title) == plain(sight.name) && article.distanceFrom(sight.latitude, sight.longitude) < SAME_NAME_METERS

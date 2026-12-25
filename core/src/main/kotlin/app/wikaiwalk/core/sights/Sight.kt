@@ -24,6 +24,8 @@ data class Sight(
     val url: String,
     /** When the app asked for it. OpenStreetMap doesn't say when somebody last checked a place. */
     val seenAtMillis: Long,
+    /** For another question to Geoapify. */
+    val placeId: String? = null,
 ) {
     /** For a place that has no article. The facts are its text. */
     fun toArticle() = Article(

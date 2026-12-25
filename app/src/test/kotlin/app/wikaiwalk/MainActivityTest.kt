@@ -204,6 +204,10 @@ class MainActivityTest {
         waitFor("Image: generalpoteito, CC BY-SA 2.5")
         screen.onNode(hasText("The Kursaal Congress Centre", substring = true)).assertExists()
         screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
+        screen.onNodeWithText("Opening hours need a free key from Geoapify.").assertExists()
+        screen.onNodeWithText("Add the key in the global settings").performScrollTo().performClick()
+        screen.onNodeWithText("Usage and budgets").assertExists()
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         assertEquals(emptyList(), app.phoneVoice.spoken)
         // The middle of the map has moved, but the tiles are those around the position.
         val tiles = app.files.requests.map { it.first }.filter { "openstreetmap" in it }
@@ -433,12 +437,12 @@ class MainActivityTest {
         simulatePosition()
         waitFor("Statue of a whale")
         screen.onNodeWithText("Beach of La Concha").assertExists()
-        app.http.otherwise = { HttpAnswer(404, "") }
+        app.http.otherwise = { url -> if ("geoapify" in url) HttpAnswer(200, """{"features":[]}""") else HttpAnswer(404, "") }
         screen.onNodeWithText("San Sebastián Cathedral").performScrollTo().performClick()
-        screen.onNode(hasText("Mon-Fri 09:00-13:00", substring = true)).assertExists()
+        waitFor("⏳ Opening hours: \nMon-Fri 09:00-13:00\nPublic holidays closed")
         screen.onNodeWithText("Statue of a whale").performScrollTo().performClick()
         waitFor("Statue of a whale. This is what it is: statue. It dates from 1998.")
-        screen.onNode(hasText("Opening hours", substring = true)).assertDoesNotExist()
+        waitFor("OpenStreetMap knows no opening hours for this place.")
         screen.onNodeWithText("Listen").performScrollTo().performClick()
         waitFor("Now playing: Statue of a whale")
         assertTrue(app.phoneVoice.spoken.first().startsWith("Statue of a whale."))
