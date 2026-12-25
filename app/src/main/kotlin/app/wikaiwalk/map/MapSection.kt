@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -59,11 +60,11 @@ import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.tapped
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.wiki.whereabouts
 import kotlinx.coroutines.delay
 import kotlin.math.acos
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.roundToInt
 
 /** The map with the own position and the places. A tap on a symbol selects its place in the [model]. */
 @Composable
@@ -170,7 +171,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
 }
 
 /** A pin whose tip stands on the place at [tip]. [radius] is that of its round head. */
-private fun DrawScope.drawPin(tip: Offset, radius: Float, color: Color, isHollow: Boolean) {
+internal fun DrawScope.drawPin(tip: Offset, radius: Float, color: Color, isHollow: Boolean) {
     val head = Offset(tip.x, tip.y - HEAD_HEIGHT * radius)
     // Where a straight line from the tip touches the head, as an angle from straight down.
     val angle = Math.toDegrees(acos(1.0 / HEAD_HEIGHT)).toFloat()
@@ -213,15 +214,16 @@ private fun DrawScope.drawTile(tile: PlacedTile, own: ImageBitmap?, saved: (Tile
 @Composable
 fun PlaceCardSection(
     state: CardState,
-    distanceMeters: Double,
+    /** With the distance of now. */
+    place: Place,
     onListen: (Article) -> Unit,
     onOpenArticle: (Article) -> Unit,
     onClose: () -> Unit,
 ) {
-    val article = state.place.article
+    val article = place.article
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(article.title, style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.nearby_distance, distanceMeters.roundToInt()))
+        Text(whereabouts(place))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({ onListen(article) }) { Text(stringResource(R.string.listen)) }
             OutlinedButton({ onOpenArticle(article) }) { Text(stringResource(R.string.read)) }
@@ -240,6 +242,13 @@ fun PlaceCardSection(
                 Text(card.introduction ?: stringResource(R.string.map_no_card))
             }
         }
+        if (state.isWithoutImage) {
+            Text(
+                stringResource(R.string.map_no_image),
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(24.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -247,7 +256,7 @@ private val TILE = 256.dp
 
 // Denis's choice: red for the own position, blue for the sights.
 private val OWN_COLOR = Color(0xFFD32F2F)
-private val SIGHT_COLOR = Color(0xFF1565C0)
+internal val SIGHT_COLOR = Color(0xFF1565C0)
 private val OWN_RADIUS = 14.dp
 private val SIGHT_RADIUS = 11.dp
 private val CHOSEN_RADIUS = 15.dp

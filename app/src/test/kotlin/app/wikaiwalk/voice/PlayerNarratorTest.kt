@@ -10,6 +10,7 @@ import app.wikaiwalk.core.voice.NarratorState
 import app.wikaiwalk.core.voice.Story
 import app.wikaiwalk.core.voice.VoiceResult
 import app.wikaiwalk.core.wiki.Article
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,7 +42,8 @@ class PlayerNarratorTest {
     private val scope = CoroutineScope(Job() + Dispatchers.Main.immediate)
     private val voice = SilentVoice()
     private var chosenVoice: String? = null
-    private val narrator by lazy { PlayerNarrator(app, voice, folder.root, scope) { chosenVoice } }
+    private val picture = CompletableDeferred<ByteArray?>()
+    private val narrator by lazy { PlayerNarrator(app, voice, folder.root, scope, { chosenVoice }) { picture.await() } }
 
     private fun story(parts: Int, id: Long = 1) =
         Story(Article(id, "en", "Kursaal", 0.0, 0.0, "https://x", 1), "en", List(parts) { "Part $it." }.asFlow())
@@ -214,5 +216,22 @@ class PlayerNarratorTest {
         buttons.pause()
         buttons.play()
         assertEquals(listOf("repeat", "stop", "pause", "play"), pressed)
+    }
+
+    @Test
+    fun `a late picture changes only the notification, not the sound`() {
+        voice.millisPerPart = 2_000
+        narrator.play(story(parts = 5))
+        waitFor<NarratorState.Speaking>()
+        assertEquals(null, narrator.player.mediaMetadata.artworkData)
+        val part = narrator.player.currentMediaItemIndex
+        news.clear()
+        picture.complete(byteArrayOf(1, 2))
+        waitUntil("the picture") { narrator.player.mediaMetadata.artworkData?.size == 2 }
+        assertEquals(part, narrator.player.currentMediaItemIndex)
+        assertEquals("Kursaal", narrator.player.mediaMetadata.title)
+        waitFor<NarratorState.Finished>()
+        assertFalse(news.any { it is NarratorState.Preparing || it is NarratorState.Paused })
+        assertEquals(2, narrator.player.mediaMetadata.artworkData?.size)
     }
 }

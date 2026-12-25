@@ -155,7 +155,7 @@ class MainActivity : ComponentActivity() {
             // What is missing comes first, mere numbers come last.
             if (!isFound) location()
             val card: @Composable () -> Unit = {
-                map.card?.let { PlaceCardSection(it, map.distance(it), ::tell, ::read, map::closeCard) }
+                map.card?.let { PlaceCardSection(it, map.placeOf(it), ::tell, ::read, map::closeCard) }
             }
             // After "Listen", the buttons for the story come first. After a tap on another place, its card does.
             val playing by model.story.collectAsStateWithLifecycle()
@@ -168,7 +168,7 @@ class MainActivity : ComponentActivity() {
             }
             ProfileSection(user.chosen, onChange = { options.page = Page.Profiles }, onSettings = { options.page = Page.Settings })
             if (isFound) {
-                NearbySection(state.nearby, state.places, onSelect = map::select)
+                NearbySection(state.nearby, state.places, onSelect = map::select, thumbnail = map::thumbnail)
                 location()
             }
         }

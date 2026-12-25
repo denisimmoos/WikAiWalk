@@ -2,6 +2,8 @@ package app.wikaiwalk.core.wiki
 
 import app.wikaiwalk.core.settings.Settings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
@@ -92,49 +94,79 @@ class WikipediaClient(private val http: HttpClient) {
             ?: throw WikiException(WikiProblem.BadAnswer)
     }
 
-    /** The first sentences and a free image. Without a licence, there is no image, because it must be named. */
+    /**
+     * The first sentences, and once more with a photo when there is one. It comes from the article, else
+     * from Wikidata. Without a licence there is no image, because it must be named.
+     */
     @Throws(WikiException::class)
-    suspend fun card(settings: Settings, language: String, articleId: Long): PlaceCard {
-        val common = mapOf("action" to "query", "format" to "json", "formatversion" to "2")
+    fun card(settings: Settings, article: Article): Flow<PlaceCard> = flow {
         val page = request(
             settings,
-            language,
-            common + mapOf(
-                "pageids" to articleId.toString(),
+            article.language,
+            COMMON + mapOf(
+                "pageids" to article.id.toString(),
                 "prop" to "extracts|pageimages",
                 "exintro" to "1",
                 "explaintext" to "1",
                 "exsentences" to "2",
-                "piprop" to "name|thumbnail",
-                "pithumbsize" to "640",
+                "piprop" to "name",
             ),
         ).query?.pages?.firstOrNull() ?: throw WikiException(WikiProblem.BadAnswer)
         val text = PlaceCard(page.extract?.trim()?.ifEmpty { null })
-        val image = page.thumbnail?.source ?: return text
-        val file = page.pageimage ?: return text
-        val details = try {
-            request(
-                settings,
-                language,
-                common + mapOf(
-                    "titles" to "File:$file",
-                    "prop" to "imageinfo",
-                    "iiprop" to "extmetadata",
-                    "iiextmetadatafilter" to "Artist|LicenseShortName",
-                ),
-            ).query?.pages?.firstOrNull()?.imageinfo?.firstOrNull()?.extmetadata.orEmpty()
+        emit(text)
+        val card = try {
+            page.pageimage?.let { withImage(text, settings, article.language, it) }
+                ?: article.wikidataId?.let { wikidataImage(it) }?.let { withImage(text, settings, article.language, it) }
         } catch (_: WikiException) {
-            return text
+            null
         }
-        fun detail(name: String) = (details[name]?.value as? JsonPrimitive)?.content?.let(::withoutHtml)?.ifEmpty { null }
-        val licence = detail("LicenseShortName") ?: return text
-        return text.copy(imageUrl = image, author = detail("Artist"), licence = licence)
+        card?.let { emit(it) }
+    }
+
+    /** Every Wikipedia also knows the files of Wikimedia Commons. */
+    private suspend fun withImage(text: PlaceCard, settings: Settings, language: String, file: String): PlaceCard? {
+        if (!isPhoto(file)) return null
+        val parameters = COMMON + mapOf(
+            "titles" to "File:$file",
+            "prop" to "imageinfo",
+            "iiprop" to "extmetadata|url",
+            "iiurlwidth" to "960",
+            "iiextmetadatafilter" to "Artist|LicenseShortName",
+        )
+        val image = askForImage(address(settings, language, parameters)).query?.pages?.firstOrNull()?.imageinfo?.firstOrNull()
+        fun detail(name: String) =
+            (image?.extmetadata?.get(name)?.value as? JsonPrimitive)?.content?.let(::withoutHtml)?.ifEmpty { null }
+        val licence = detail("LicenseShortName") ?: return null
+        return text.copy(imageUrl = image?.thumburl ?: return null, author = detail("Artist"), licence = licence)
+    }
+
+    /** The name of the file that Wikidata shows for a place. */
+    private suspend fun wikidataImage(id: String): String? {
+        val parameters = mapOf("action" to "wbgetclaims", "format" to "json", "formatversion" to "2", "entity" to id, "property" to "P18")
+        return askForImage("$WIKIDATA?${query(parameters)}").claims["P18"].orEmpty()
+            .sortedByDescending { it.rank == "preferred" }
+            .firstNotNullOfOrNull { (it.mainsnak?.datavalue?.value as? JsonPrimitive)?.content }
+    }
+
+    /**
+     * Once only and without waiting for its turn, so that an image never holds up the text of a story.
+     */
+    private suspend fun askForImage(url: String): Answer = try {
+        read(http.get(url))
+    } catch (e: IOException) {
+        throw WikiException(WikiProblem.NoConnection, cause = e)
+    }
+
+    private fun query(parameters: Map<String, String>) =
+        parameters.entries.joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
+
+    private fun address(settings: Settings, language: String, parameters: Map<String, String>): String {
+        val address = settings.wikiAddress.replace("{language}", language)
+        return address + (if ('?' in address) "&" else "?") + query(parameters)
     }
 
     private suspend fun request(settings: Settings, language: String, parameters: Map<String, String>): Answer {
-        val address = settings.wikiAddress.replace("{language}", language)
-        val url = address + (if ('?' in address) "&" else "?") +
-            parameters.entries.joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
+        val url = address(settings, language, parameters)
 
         // The lock is also held while waiting, so that nothing else asks in between.
         return oneAtATime.withLock {
@@ -177,6 +209,7 @@ class WikipediaClient(private val http: HttpClient) {
     private data class Answer(
         @SerialName("continue") val next: Map<String, JsonElement> = emptyMap(),
         val query: Query? = null,
+        val claims: Map<String, List<Claim>> = emptyMap(),
         val error: JsonElement? = null,
     )
 
@@ -233,7 +266,13 @@ class WikipediaClient(private val http: HttpClient) {
     private data class Properties(@SerialName("wikibase_item") val wikidataId: String? = null)
 
     @Serializable
-    private data class ImageInfo(val extmetadata: Map<String, Detail> = emptyMap())
+    private data class Claim(val mainsnak: Snak? = null, val rank: String = "")
+
+    @Serializable
+    private data class Snak(val datavalue: Detail? = null)
+
+    @Serializable
+    private data class ImageInfo(val thumburl: String? = null, val extmetadata: Map<String, Detail> = emptyMap())
 
     @Serializable
     private data class Detail(val value: JsonElement? = null)
@@ -243,6 +282,8 @@ class WikipediaClient(private val http: HttpClient) {
 
     companion object {
         const val SEARCH_RADIUS_METERS = 1000
+        private const val WIKIDATA = "https://www.wikidata.org/w/api.php"
+        private val COMMON = mapOf("action" to "query", "format" to "json", "formatversion" to "2")
         private const val MAX_PORTIONS = 10
         private const val ATTEMPTS = 3
         private const val FIRST_WAIT_MILLIS = 2_000L

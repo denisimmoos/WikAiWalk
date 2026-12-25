@@ -41,6 +41,16 @@
     <string name="nearby_searching">Asking Wikipedia…</string>
     <string name="nearby_empty">Wikipedia has no articles about places within %1$d m. Walk on, and the app looks again.</string>
     <string name="nearby_distance">%1$d m</string>
+    <string name="map_no_image">No image of this place</string>
+    <string name="nearby_whereabouts">%1$s, %2$s</string>
+    <string name="direction_north">north</string>
+    <string name="direction_north_east">north-east</string>
+    <string name="direction_east">east</string>
+    <string name="direction_south_east">south-east</string>
+    <string name="direction_south">south</string>
+    <string name="direction_south_west">south-west</string>
+    <string name="direction_west">west</string>
+    <string name="direction_north_west">north-west</string>
     <string name="nearby_in_language">%1$s, in %2$s</string>
     <string name="nearby_source">From Wikipedia. Tap a place to see more. Listen starts the story.</string>
     <string name="nearby_problem_title">No news from Wikipedia</string>

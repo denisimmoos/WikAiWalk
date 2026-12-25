@@ -122,9 +122,19 @@ class MainActivityTest {
         val places = listOf("San Sebastián Cathedral", "María Cristina Bridge", "Beach of La Concha", "San Sebastián")
             .map { screen.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
         assertEquals(places.sorted(), places)
-        waitFor("77 m")
+        waitFor("77 m, south-east")
+        // Only small images, and only of the places on the screen.
+        assertEquals("", images())
+        screen.onNodeWithText("San Sebastián Cathedral").performScrollTo()
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idle()
+            "250px" in images()
+        }
+        assertTrue("960px" !in images() && "Atotxa" !in images(), images())
         screen.onAllNodes(hasText("Start tour")).assertCountEquals(0)
     }
+
+    private fun images() = app.files.requests.map { it.first }.filter { "openstreetmap" !in it }.joinToString("\n")
 
     @Test
     fun `places in the language of the country name it`() {
@@ -188,7 +198,7 @@ class MainActivityTest {
     fun `a tap on a symbol shows a card, and only Listen starts the story`() {
         openMap()
         app.http.add(FakeHttpClient.saved("card-kursaal-en"))
-        app.http.add(FakeHttpClient.saved("licence-kursaal-en"))
+        app.http.add(FakeHttpClient.licence("https://x/960px-K.jpg"))
         map.performTouchInput { click(center) }
         waitFor("Image: generalpoteito, CC BY-SA 2.5")
         screen.onNode(hasText("The Kursaal Congress Centre", substring = true)).assertExists()
@@ -212,6 +222,7 @@ class MainActivityTest {
         app.http.add(HttpAnswer(404, ""))
         map.performTouchInput { click(center) }
         waitFor("There is no introduction right now. You can still listen.")
+        screen.onNodeWithText("No image of this place").assertExists()
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         screen.onNodeWithText("Listen").performScrollTo().performClick()
         waitFor("Now playing: Old mill")

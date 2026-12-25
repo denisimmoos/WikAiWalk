@@ -1,25 +1,44 @@
 package app.wikaiwalk.wiki
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
+import app.wikaiwalk.core.location.Direction
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.NearbyState
 import app.wikaiwalk.core.wiki.WikiProblem
 import app.wikaiwalk.core.wiki.WikipediaClient
+import app.wikaiwalk.map.SIGHT_COLOR
+import app.wikaiwalk.map.drawPin
 import app.wikaiwalk.ui.Message
 import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
-fun NearbySection(state: NearbyState, places: List<Place>, onSelect: (Place) -> Unit) {
+fun NearbySection(state: NearbyState, places: List<Place>, onSelect: (Place) -> Unit, thumbnail: suspend (Article) -> ImageBitmap?) {
     Column {
         Text(stringResource(R.string.nearby_title), style = MaterialTheme.typography.titleMedium)
         state.problem?.let {
@@ -39,7 +58,7 @@ fun NearbySection(state: NearbyState, places: List<Place>, onSelect: (Place) -> 
             state.articles == null -> Unit
             places.isEmpty() -> Text(stringResource(R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
             else -> {
-                for (place in places) PlaceItem(place, onSelect)
+                for (place in places) key(place.article.key) { PlaceItem(place, onSelect, thumbnail) }
                 Text(stringResource(R.string.nearby_source), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -47,11 +66,25 @@ fun NearbySection(state: NearbyState, places: List<Place>, onSelect: (Place) -> 
 }
 
 @Composable
-private fun PlaceItem(place: Place, onSelect: (Place) -> Unit) {
+private fun PlaceItem(place: Place, onSelect: (Place) -> Unit, thumbnail: suspend (Article) -> ImageBitmap?) {
     val article = place.article
-    val distance = stringResource(R.string.nearby_distance, place.distanceMeters.roundToInt())
+    val distance = whereabouts(place)
     val locale = LocalConfiguration.current.locales[0]
+    var isSeen by remember { mutableStateOf(false) }
+    var image by remember { mutableStateOf<ImageBitmap?>(null) }
+    // Only what is on the screen is loaded.
+    if (isSeen) LaunchedEffect(article.imageUrl) { image = thumbnail(article) }
     ListItem(
+        leadingContent = {
+            val picture = image
+            if (picture != null) {
+                Image(picture, contentDescription = null, Modifier.size(THUMBNAIL), contentScale = ContentScale.Crop)
+            } else {
+                Canvas(Modifier.size(THUMBNAIL).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    drawPin(Offset(size.width / 2, size.height * 0.75f), size.width / 6, SIGHT_COLOR, isHollow = false)
+                }
+            }
+        },
         supportingContent = {
             Text(
                 if (article.language == locale.language) {
@@ -62,8 +95,28 @@ private fun PlaceItem(place: Place, onSelect: (Place) -> Unit) {
                 },
             )
         },
-        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.nearby_open)) { onSelect(place) },
+        modifier = Modifier.onVisibilityChanged { if (it) isSeen = true }.clickable(onClickLabel = stringResource(R.string.nearby_open)) { onSelect(place) },
     ) {
         Text(article.title)
     }
 }
+
+/** For example "250 m, north-east". */
+@Composable
+fun whereabouts(place: Place): String {
+    val distance = stringResource(R.string.nearby_distance, place.distanceMeters.roundToInt())
+    val direction = when (place.direction) {
+        null -> return distance
+        Direction.North -> R.string.direction_north
+        Direction.NorthEast -> R.string.direction_north_east
+        Direction.East -> R.string.direction_east
+        Direction.SouthEast -> R.string.direction_south_east
+        Direction.South -> R.string.direction_south
+        Direction.SouthWest -> R.string.direction_south_west
+        Direction.West -> R.string.direction_west
+        Direction.NorthWest -> R.string.direction_north_west
+    }
+    return stringResource(R.string.nearby_whereabouts, distance, stringResource(direction))
+}
+
+private val THUMBNAIL = 56.dp

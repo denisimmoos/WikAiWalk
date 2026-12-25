@@ -41,6 +41,10 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
     companion object {
         const val BREAK = "<connection lost>"
 
+        /** The real answer about author and licence, to which the address of the image is added. */
+        fun licence(imageUrl: String): HttpAnswer = saved("licence-kursaal-en").let {
+            it.copy(body = it.body.replaceFirst("\"extmetadata\"", "\"thumburl\":\"$imageUrl\",\"extmetadata\""))
+        }
 
         /** A real answer of Wikipedia from `resources/wikipedia`. */
         fun saved(name: String): HttpAnswer {

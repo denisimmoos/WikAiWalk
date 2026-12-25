@@ -28,12 +28,15 @@ This request was run on 23 December 2026. Real answers are in `core/src/testFixt
 - Cloud addresses get error 429 most of the time, with a `Retry-After` of up to a minute, even with a proper `User-Agent`. Fetch test files slowly and one by one.
 
 - Article text: `prop=extracts&explaintext=1` for one page at a time.
-- Image author and licence: `prop=imageinfo&iiprop=extmetadata|url` with the file name.
+- Image author and licence: `prop=imageinfo&iiprop=extmetadata|url&iiurlwidth=960` with the file name. Every Wikipedia also knows the files of Commons.
+- Image of a place whose article has none: `action=wbgetclaims&property=P18&entity=<Wikidata id>` at `www.wikidata.org`. Written from the documentation, not checked with a real answer.
+- Image widths: Wikimedia keeps only some ready, for example 250, 500 and 960. An answer for 640 comes back with 960.
+- Maps, coats of arms and logos are left out by file type and name, see `Photos.kt`.
 
 ## Rules
 
 - Send a `User-Agent` with name, version and contact on every request: `WikAiWalk/<version> (https://github.com/denisimmoos/WikAiWalk)`. Denis chose the repository as the contact. Never use a private email address.
-- One request at a time. On 429 wait for `Retry-After`, or at least 5 seconds. For other errors, wait longer each time.
+- One request at a time. The one for an image may run next to it, once and without a second try, so that it never holds up the text. On 429 wait for `Retry-After`, or at least 5 seconds. For other errors, wait longer each time.
 - Search again only after 300 m of walking or 15 minutes. Save answers and use them first.
 - Search the user's language and that of the country. If both have nothing, search English.
 - Keep title, address and revision with every text, because each story must link its source. Texts are under CC BY-SA. Images have their own licences.
