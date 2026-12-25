@@ -5,16 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import app.wikaiwalk.R
 import app.wikaiwalk.core.places.Place
-import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.NearbyState
 import app.wikaiwalk.core.wiki.WikiProblem
 import app.wikaiwalk.core.wiki.WikipediaClient
@@ -23,7 +19,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
-fun NearbySection(state: NearbyState, places: List<Place>, onOpenArticle: (Article) -> Unit, onListen: (Article) -> Unit) {
+fun NearbySection(state: NearbyState, places: List<Place>, onSelect: (Place) -> Unit) {
     Column {
         Text(stringResource(R.string.nearby_title), style = MaterialTheme.typography.titleMedium)
         state.problem?.let {
@@ -43,7 +39,7 @@ fun NearbySection(state: NearbyState, places: List<Place>, onOpenArticle: (Artic
             state.articles == null -> Unit
             places.isEmpty() -> Text(stringResource(R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
             else -> {
-                for (place in places) PlaceItem(place, onOpenArticle, onListen)
+                for (place in places) PlaceItem(place, onSelect)
                 Text(stringResource(R.string.nearby_source), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -51,7 +47,7 @@ fun NearbySection(state: NearbyState, places: List<Place>, onOpenArticle: (Artic
 }
 
 @Composable
-private fun PlaceItem(place: Place, onOpenArticle: (Article) -> Unit, onListen: (Article) -> Unit) {
+private fun PlaceItem(place: Place, onSelect: (Place) -> Unit) {
     val article = place.article
     val distance = stringResource(R.string.nearby_distance, place.distanceMeters.roundToInt())
     val locale = LocalConfiguration.current.locales[0]
@@ -66,13 +62,7 @@ private fun PlaceItem(place: Place, onOpenArticle: (Article) -> Unit, onListen: 
                 },
             )
         },
-        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.listen)) { onListen(article) },
-        trailingContent = {
-            val description = stringResource(R.string.read_about, article.title)
-            TextButton(onClick = { onOpenArticle(article) }, Modifier.semantics { contentDescription = description }) {
-                Text(stringResource(R.string.read))
-            }
-        },
+        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.nearby_open)) { onSelect(place) },
     ) {
         Text(article.title)
     }

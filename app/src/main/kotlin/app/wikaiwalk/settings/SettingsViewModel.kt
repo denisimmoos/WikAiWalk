@@ -14,7 +14,7 @@ import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.UserSettings
 import kotlinx.coroutines.flow.StateFlow
 
-enum class Page { Start, Profiles, Profile, Settings, Map }
+enum class Page { Start, Profiles, Profile, Settings }
 
 /** Which page is open, and the profile that is being edited. Both survive turning the phone. */
 class SettingsViewModel(private val settings: SettingsKeeper) : ViewModel() {

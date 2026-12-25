@@ -10,6 +10,8 @@ import java.nio.ByteOrder
 /** Writes real sound files that hold only silence. The simulated phone plays them much faster than a real one. */
 class SilentVoice(var millisPerPart: Int = 200, var result: (part: Int) -> VoiceResult = { VoiceResult.Done }) : Voice {
     val spoken = mutableListOf<String>()
+    /** These take only a moment, whatever [millisPerPart] says. */
+    val shortTexts = mutableSetOf<String>()
     val voices = mutableListOf<String?>()
     var options = listOf(
         VoiceOption("en-us-1", "US", 400, needsInternet = false),
@@ -22,18 +24,18 @@ class SilentVoice(var millisPerPart: Int = 200, var result: (part: Int) -> Voice
         val answer = result(spoken.size)
         spoken += text
         voices += voice
-        if (answer == VoiceResult.Done) file.writeBytes(silence())
+        if (answer == VoiceResult.Done) file.writeBytes(silence(if (text in shortTexts) 200 else millisPerPart))
         return answer
     }
 
     companion object {
         /** Long enough that a story doesn't end by itself during a test. */
-        const val LONG = 600_000
+        const val LONG = 60_000
     }
 
-    private fun silence(): ByteArray {
+    private fun silence(millis: Int): ByteArray {
         val rate = 16_000
-        val bytes = rate * 2 * millisPerPart / 1000
+        val bytes = rate / 1000 * 2 * millis
         return ByteBuffer.allocate(44 + bytes).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray()).putInt(36 + bytes).put("WAVEfmt ".toByteArray()).putInt(16)
             putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)

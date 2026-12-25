@@ -20,6 +20,7 @@ import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.voice.Questions
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.voice.Voice
@@ -91,10 +92,18 @@ open class WikAiWalkApplication : Application() {
 
     val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample/sample.wav")) }
 
+    private val stories by lazy { AiStories(storyModel, keys, store, settings) }
+
+    val questions: Questions by lazy {
+        val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope) { settings.effective.value.voices[it] }
+        scope.launch { settings.effective.collect { answers.setSpeed(it.speakingSpeed) } }
+        Questions(storyTeller, stories, answers, scope, background)
+    }
+
     val storyTeller: StoryTeller by lazy {
         StoryTeller(
             ArticleTexts(wikipedia, store) { settings.effective.value },
-            AiStories(storyModel, keys, store, settings),
+            stories,
             narrator,
             clock,
             scope,

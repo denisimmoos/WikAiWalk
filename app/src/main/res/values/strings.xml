@@ -27,8 +27,7 @@
         <item quantity="other">Updated %1$d seconds ago</item>
     </plurals>
 
-    <string name="map_show">Show the map</string>
-    <string name="map_list">Back to the list</string>
+    <string name="map_waiting">The map appears when your position is known.</string>
     <string name="map_closer">Zoom in</string>
     <string name="map_further">Zoom out</string>
     <string name="map_position">Where I am</string>
@@ -43,7 +42,7 @@
     <string name="nearby_empty">Wikipedia has no articles about places within %1$d m. Walk on, and the app looks again.</string>
     <string name="nearby_distance">%1$d m</string>
     <string name="nearby_in_language">%1$s, in %2$s</string>
-    <string name="nearby_source">From Wikipedia. Tap a place to hear about it.</string>
+    <string name="nearby_source">From Wikipedia. Tap a place to see more. Listen starts the story.</string>
     <string name="nearby_problem_title">No news from Wikipedia</string>
     <string name="nearby_no_connection">Wikipedia can\'t be reached. The app shows saved places, if there are any, and tries again by itself.</string>
     <string name="nearby_too_many">Wikipedia asks the app to wait. It tries again by itself.</string>
@@ -51,7 +50,7 @@
 
     <string name="listen">Listen</string>
     <string name="read">Read</string>
-    <string name="read_about">Read about %1$s</string>
+    <string name="nearby_open">Show the place</string>
     <string name="story_preparing">Getting ready: %1$s</string>
     <string name="story_speaking">Now playing: %1$s</string>
     <string name="story_paused">Paused: %1$s</string>
@@ -70,6 +69,15 @@
     <string name="ai_plain_text">The app reads the Wikipedia article instead. It is the same for every profile.</string>
     <string name="ai_silent_title">The AI can\'t tell this story</string>
     <string name="ai_silent_text">The app stays silent, as you chose in the settings. Tap the place to try again.</string>
+    <string name="question_open">Ask a question</string>
+    <string name="question_label">Your question</string>
+    <string name="question_ask">Ask</string>
+    <string name="question_speak">Speak</string>
+    <string name="question_stop">Stop the answer</string>
+    <string name="question_yours">You: %1$s</string>
+    <string name="question_thinking">The AI is thinking…</string>
+    <string name="question_problem">There is no complete answer.</string>
+    <string name="question_deaf">This phone has no app that turns speech into text. Please type your question.</string>
     <string name="ai_channel">Problems with the AI</string>
     <string name="setting_no_ai">When the AI can\'t tell a story</string>
     <string name="setting_no_ai_plain">Read the plain article</string>

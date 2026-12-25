@@ -10,7 +10,7 @@
 6. **Language.** Each profile names its language, and the AI writes in it. Any language is possible.
 7. **AI story and voice.** The article goes to an AI, which rewrites it for the profile. A voice reads it aloud.
 8. **Map.** OpenStreetMap with the user's position and the spots. Comes after the profiles and AI stories.
-9. **Follow-up questions.** Below the map, by record button or keyboard.
+9. **Follow-up questions.** One button interrupts the story for a question, by record button or keyboard. The answer is short and ends with a sentence in the style of the profile. Then the story goes on where it stopped.
 10. **Image and symbol.** Every place has a symbol on the map. One tap on it shows an image, so the user recognises the place, and a short introduction. A "Listen" button on that card is our proposal.
 11. **Global settings** for AI keys, voice and more. They apply to every profile unless the profile overrides them.
 12. **Global AI prompt**, editable. The profile's words are added to it.
@@ -41,6 +41,8 @@ Denis tried version 0.7.1. The list showed towns and a district instead of the s
 
 - A slider sets the longest AI story, from 30 seconds to 5 minutes. It starts at 2:30. A profile can have its own.
 - The user can listen to the voices on the phone and choose one for each language. A profile can have its own.
+- The map always fills the upper half of the main screen. It shows the own position, which moves with the user, and follows it. The own position is a red pin, the sights are blue pins.
+- The first tap on a place, on the map or in the list, shows image and short text. Only "Listen" starts the audio.
 - The map comes before the AI warnings and the follow-up questions.
 
 ## Still open

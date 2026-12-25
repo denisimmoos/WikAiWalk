@@ -20,7 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestMultiple
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -36,16 +36,19 @@ import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationStatus
+import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.location.LocationSection
-import app.wikaiwalk.map.MapPage
+import app.wikaiwalk.map.MapSection
 import app.wikaiwalk.map.MapViewModel
+import app.wikaiwalk.map.PlaceCardSection
 import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.ProfileScreen
 import app.wikaiwalk.settings.ProfileSection
 import app.wikaiwalk.settings.ProfilesScreen
 import app.wikaiwalk.settings.SettingsScreen
 import app.wikaiwalk.settings.SettingsViewModel
+import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StorySection
 import app.wikaiwalk.voice.StoryService
 import app.wikaiwalk.voice.VoiceSetting
@@ -78,7 +81,6 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
                 when (options.page) {
                     Page.Start -> Start(version)
-                    Page.Map -> Map()
                     Page.Profiles -> ProfilesScreen(user, options::choose, options::edit, options::create, options::back)
                     Page.Profile -> ProfileScreen(
                         draft = options.draft,
@@ -126,28 +128,48 @@ class MainActivity : ComponentActivity() {
     private fun Start(version: AppVersion) {
         val state by model.state.collectAsStateWithLifecycle()
         val user by options.user.collectAsStateWithLifecycle()
-        StartScreen(version) {
-            ProfileSection(user.chosen, onChange = { options.page = Page.Profiles }, onSettings = { options.page = Page.Settings })
-            LocationSection(
-                permission = state.permission,
-                status = state.location,
-                onAskPermission = {
-                    locationQuestion.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
-                },
-                onOpenAppSettings = {
-                    open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-                },
-                onOpenLocationSettings = { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
-            )
-            Story()
-            if (state.location is LocationStatus.Found) {
-                Button({ options.page = Page.Map }) { Text(stringResource(R.string.map_show)) }
-                NearbySection(
-                    state.nearby,
-                    state.places,
-                    onOpenArticle = ::read,
-                    onListen = ::tell,
+        LaunchedEffect(state) { map.onSurroundings(state.location, state.places) }
+        val scroll = rememberScrollState()
+        // The card comes above the list, so it must be scrolled into view.
+        LaunchedEffect(map.taps) { if (map.card != null) scroll.animateScrollTo(0) }
+        StartScreen(
+            version,
+            map = { MapSection(map, onOpenLicence = { open(Intent(Intent.ACTION_VIEW, LICENCE.toUri())) }, it) },
+            scroll = scroll,
+        ) {
+            if (map.isMapMissing) Text(stringResource(R.string.map_missing))
+            val location: @Composable () -> Unit = {
+                LocationSection(
+                    permission = state.permission,
+                    status = state.location,
+                    onAskPermission = {
+                        locationQuestion.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
+                    },
+                    onOpenAppSettings = {
+                        open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                    },
+                    onOpenLocationSettings = { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                 )
+            }
+            val isFound = state.location is LocationStatus.Found
+            // What is missing comes first, mere numbers come last.
+            if (!isFound) location()
+            val card: @Composable () -> Unit = {
+                map.card?.let { PlaceCardSection(it, map.distance(it), ::tell, ::read, map::closeCard) }
+            }
+            // After "Listen", the buttons for the story come first. After a tap on another place, its card does.
+            val playing by model.story.collectAsStateWithLifecycle()
+            if ((playing as? StoryState.About)?.article?.key == map.card?.place?.article?.key) {
+                Story()
+                card()
+            } else {
+                card()
+                Story()
+            }
+            ProfileSection(user.chosen, onChange = { options.page = Page.Profiles }, onSettings = { options.page = Page.Settings })
+            if (isFound) {
+                NearbySection(state.nearby, state.places, onSelect = map::select)
+                location()
             }
         }
     }
@@ -176,19 +198,19 @@ class MainActivity : ComponentActivity() {
             },
             onInstallVoice = ::installVoice,
         )
-    }
-
-    @Composable
-    private fun Map() {
-        val state by model.state.collectAsStateWithLifecycle()
-        LaunchedEffect(state) { map.onSurroundings(state.location, state.places) }
-        MapPage(
-            model = map,
-            onListen = ::tell,
-            onOpenArticle = ::read,
-            onOpenLicence = { open(Intent(Intent.ACTION_VIEW, "https://www.openstreetmap.org/copyright".toUri())) },
-            onBack = options::back,
-        ) { Story() }
+        val questions = (application as WikAiWalkApplication).questions
+        val talk by questions.state.collectAsStateWithLifecycle()
+        QuestionSection(
+            story,
+            talk,
+            user.effective(options.phoneLanguage()).language,
+            onListen = questions::listen,
+            onCancel = questions::cancel,
+            onAsk = {
+                questions.ask(it)
+                StoryService.start(this)
+            },
+        )
     }
 
     private fun read(article: Article) = open(Intent(Intent.ACTION_VIEW, article.url.toUri()))
@@ -235,5 +257,9 @@ class MainActivity : ComponentActivity() {
         } catch (e: ActivityNotFoundException) {
             Log.w("MainActivity", "This phone has no app for this", e)
         }
+    }
+
+    private companion object {
+        const val LICENCE = "https://www.openstreetmap.org/copyright"
     }
 }

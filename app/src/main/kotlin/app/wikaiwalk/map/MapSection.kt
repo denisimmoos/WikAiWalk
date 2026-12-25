@@ -8,23 +8,16 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,8 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -64,58 +60,21 @@ import app.wikaiwalk.core.map.tapped
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.delay
+import kotlin.math.acos
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** The map, and below or beside it what is playing ([story]) and the tapped place. */
+/** The map with the own position and the places. A tap on a symbol selects its place in the [model]. */
 @Composable
-fun MapPage(
-    model: MapViewModel,
-    onListen: (Article) -> Unit,
-    onOpenArticle: (Article) -> Unit,
-    onOpenLicence: () -> Unit,
-    onBack: () -> Unit,
-    story: @Composable () -> Unit,
-) {
-    Scaffold { innerPadding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(innerPadding)) {
-            val details: @Composable ColumnScope.() -> Unit = {
-                if (model.isMapMissing) Text(stringResource(R.string.map_missing))
-                story()
-                model.card?.let { Card(it, onListen, onOpenArticle, model::closeCard) }
-                OutlinedButton(onBack) { Text(stringResource(R.string.map_list)) }
-            }
-            val gap = Arrangement.spacedBy(8.dp)
-            if (maxWidth > maxHeight) {
-                Row {
-                    Map(model, onOpenLicence, Modifier.weight(1f).fillMaxHeight())
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), gap, content = details)
-                }
-            } else {
-                val limit = maxHeight * 0.55f
-                Column {
-                    Map(model, onOpenLicence, Modifier.weight(1f).fillMaxWidth())
-                    Column(
-                        Modifier.fillMaxWidth().heightIn(max = limit).verticalScroll(rememberScrollState()).padding(16.dp),
-                        gap,
-                        content = details,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Map(model: MapViewModel, onOpenLicence: () -> Unit, modifier: Modifier) {
+fun MapSection(model: MapViewModel, onOpenLicence: () -> Unit, modifier: Modifier) {
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val screen = with(density) { MapScreen(size.width.toDouble(), size.height.toDouble(), TILE.toPx().toDouble()) }
     Box(modifier.clipToBounds().background(MaterialTheme.colorScheme.surfaceVariant).onSizeChanged { size = it }) {
         val view = model.view
         if (view == null) {
-            Text(stringResource(R.string.location_searching), Modifier.align(Alignment.Center))
+            Text(stringResource(R.string.map_waiting), Modifier.align(Alignment.Center).padding(16.dp))
             return@Box
         }
         Drawing(model, view, screen)
@@ -124,7 +83,8 @@ private fun Map(model: MapViewModel, onOpenLicence: () -> Unit, modifier: Modifi
             val further = stringResource(R.string.map_further)
             FilledTonalButton({ model.zoom { zoomed(2.0, screen) } }, Modifier.semantics { contentDescription = closer }) { Text("+") }
             FilledTonalButton({ model.zoom { zoomed(0.5, screen) } }, Modifier.semantics { contentDescription = further }) { Text("−") }
-            FilledTonalButton(model::toPosition) { Text(stringResource(R.string.map_position)) }
+            // Only there when it does something: the map follows the position by itself.
+            if (!model.isFollowing) Button(model::toPosition) { Text(stringResource(R.string.map_position)) }
         }
         // The licence wants this to be always visible on the map.
         Text(
@@ -162,10 +122,9 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
 
     val heard by model.heard.collectAsStateWithLifecycle()
     val now by rememberUpdatedState(screen)
-    val reach = with(LocalDensity.current) { 24.dp.toPx().toDouble() }
+    val reach = with(LocalDensity.current) { REACH.toPx().toDouble() }
     val chosen = model.card?.place?.article?.key
     val description = stringResource(R.string.map_description, model.places.size)
-    val colors = MaterialTheme.colorScheme
     Canvas(
         Modifier
             .fillMaxSize()
@@ -184,7 +143,8 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
                     onTap = { at ->
                         val shown = model.view ?: return@detectTapGestures
                         val symbols = model.places.map {
-                            it.article.key to shown.onScreen(it.article.latitude, it.article.longitude, now)
+                            val tip = shown.onScreen(it.article.latitude, it.article.longitude, now)
+                            it.article.key to tip.copy(y = tip.y - HEAD_HEIGHT * SIGHT_RADIUS.toPx())
                         }
                         val key = tapped(symbols, Point(at.x.toDouble(), at.y.toDouble()), reach, model.card?.place?.article?.key)
                         model.places.firstOrNull { it.article.key == key }?.let(model::select)
@@ -193,24 +153,35 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
             },
     ) {
         for (tile in tiles) drawTile(tile, pictures[tile.id], model::picture)
-        model.position?.let {
-            val at = view.onScreen(it.latitude, it.longitude, screen).offset()
-            val accuracy = view.pixels(it.accuracyMeters, it.latitude, screen).toFloat()
-            drawCircle(colors.tertiary, accuracy, at, alpha = 0.2f)
-            drawCircle(Color.White, 10.dp.toPx(), at)
-            drawCircle(colors.tertiary, 10.dp.toPx(), at, style = Stroke(3.dp.toPx()))
-            drawCircle(colors.tertiary, 4.dp.toPx(), at)
-        }
         // The chosen one comes last, on top of the others.
         for (place in model.places.sortedBy { it.article.key == chosen }) {
             val key = place.article.key
             val at = view.onScreen(place.article.latitude, place.article.longitude, screen).offset()
-            val radius = (if (key == chosen) 13.dp else 9.dp).toPx()
             // Heard places are hollow, so that the difference isn't only a colour.
-            drawCircle(if (key in heard) Color.White else colors.primary, radius, at)
-            drawCircle(if (key in heard) colors.primary else Color.White, radius, at, style = Stroke(3.dp.toPx()))
+            drawPin(at, if (key == chosen) CHOSEN_RADIUS.toPx() else SIGHT_RADIUS.toPx(), SIGHT_COLOR, isHollow = key in heard)
+        }
+        // The own position is always on top.
+        model.position?.let {
+            val at = view.onScreen(it.latitude, it.longitude, screen).offset()
+            drawCircle(OWN_COLOR, view.pixels(it.accuracyMeters, it.latitude, screen).toFloat(), at, alpha = 0.15f)
+            drawPin(at, OWN_RADIUS.toPx(), OWN_COLOR, isHollow = false)
         }
     }
+}
+
+/** A pin whose tip stands on the place at [tip]. [radius] is that of its round head. */
+private fun DrawScope.drawPin(tip: Offset, radius: Float, color: Color, isHollow: Boolean) {
+    val head = Offset(tip.x, tip.y - HEAD_HEIGHT * radius)
+    // Where a straight line from the tip touches the head, as an angle from straight down.
+    val angle = Math.toDegrees(acos(1.0 / HEAD_HEIGHT)).toFloat()
+    val pin = Path().apply {
+        moveTo(tip.x, tip.y)
+        arcTo(Rect(head, radius), 90 + angle, 360 - 2 * angle, forceMoveTo = false)
+        close()
+    }
+    drawPath(pin, Color.White, style = Stroke(4.dp.toPx(), join = StrokeJoin.Round))
+    drawPath(pin, color)
+    drawCircle(Color.White, radius * if (isHollow) 0.75f else 0.35f, head)
 }
 
 private fun Point.offset() = Offset(x.toFloat(), y.toFloat())
@@ -238,12 +209,19 @@ private fun DrawScope.drawTile(tile: PlacedTile, own: ImageBitmap?, saved: (Tile
     )
 }
 
+/** The place that was tapped on the map. */
 @Composable
-private fun Card(state: CardState, onListen: (Article) -> Unit, onOpenArticle: (Article) -> Unit, onClose: () -> Unit) {
+fun PlaceCardSection(
+    state: CardState,
+    distanceMeters: Double,
+    onListen: (Article) -> Unit,
+    onOpenArticle: (Article) -> Unit,
+    onClose: () -> Unit,
+) {
     val article = state.place.article
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(article.title, style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.nearby_distance, state.place.distanceMeters.roundToInt()))
+        Text(stringResource(R.string.nearby_distance, distanceMeters.roundToInt()))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({ onListen(article) }) { Text(stringResource(R.string.listen)) }
             OutlinedButton({ onOpenArticle(article) }) { Text(stringResource(R.string.read)) }
@@ -266,4 +244,17 @@ private fun Card(state: CardState, onListen: (Article) -> Unit, onOpenArticle: (
 }
 
 private val TILE = 256.dp
+
+// Denis's choice: red for the own position, blue for the sights.
+private val OWN_COLOR = Color(0xFFD32F2F)
+private val SIGHT_COLOR = Color(0xFF1565C0)
+private val OWN_RADIUS = 14.dp
+private val SIGHT_RADIUS = 11.dp
+private val CHOSEN_RADIUS = 15.dp
+
+/** How far the middle of the head is above the tip, in radiuses. */
+private const val HEAD_HEIGHT = 1.7f
+
+/** A finger is not exact, so a tap next to a pin counts too. */
+private val REACH = 30.dp
 private const val TRY_AGAIN_MILLIS = 15_000L

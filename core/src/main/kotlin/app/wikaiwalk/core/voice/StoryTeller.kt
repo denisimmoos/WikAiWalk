@@ -96,6 +96,10 @@ class StoryTeller(
     private val told = mutableSetOf<AiProblem>()
     private var work: Job? = null
 
+    /** What the current story says, as far as it is known. */
+    var text: String = ""
+        private set
+
     fun tell(article: Article) {
         // Straight to the new story, without a moment of Idle in which the service would end.
         silence()
@@ -121,6 +125,7 @@ class StoryTeller(
             if (new.isEmpty()) return
             val isFirst = text.value.isEmpty()
             text.value += new
+            this@StoryTeller.text = text.value.joinToString(" ")
             new.forEach(parts::trySend)
             if (!isFirst) return
             mutableAi.update { it.copy(isRetold = true) }
@@ -163,6 +168,7 @@ class StoryTeller(
     private suspend fun readPlain(article: Article, failure: AiException, tapped: Long) {
         mutableAi.value = AiState(problem = failure.problem, detail = failure.detail, isNews = told.add(failure.problem))
         val paragraphs = plain(article)
+        text = "" // The questions get the whole article anyway.
         val parts = Channel<String>(Channel.UNLIMITED)
         SpeakableText.parts(paragraphs).forEach(parts::trySend)
         parts.close()
@@ -171,7 +177,7 @@ class StoryTeller(
     }
 
     /** An empty article is the same to the user as one that can't be reached. */
-    private suspend fun plain(article: Article): List<String> =
+    internal suspend fun plain(article: Article): List<String> =
         withContext(background) { SpeakableText.article(texts.of(article)) }
             .ifEmpty { throw WikiException(WikiProblem.BadAnswer) }
 
@@ -211,6 +217,7 @@ class StoryTeller(
         work?.cancel()
         work = null
         mutableAi.value = AiState()
+        text = ""
         narrator.stop()
     }
 }

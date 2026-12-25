@@ -57,6 +57,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - Finished stories are saved with the article's revision, the profile's words, the language, the longest length, the prompt version and the model. The same story is never paid for twice.
 - The model is `claude-opus-5-6` with low effort, because a retelling needs little thought and the user is waiting. Anthropic keeps the requests to this model for 30 days.
 - Claude is called over plain HTTP. The official Java library is 58 MB, more than three times the whole app.
+- A question goes to Claude with the article, the story and the last ten answers. The story waits meanwhile and then goes on. The phone's own dialog turns speech into text, so the app needs no permission for the microphone.
 - Estimated cost, not measured yet: at $4 per million tokens in and $20 out, an article of 5,000 tokens and an answer of 1,000 tokens cost about 4 US cents. The app shows the real numbers below a story while we test.
 
 ## Limits of the outside services
@@ -86,6 +87,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 | The chosen voice fails, for example without internet | The phone's own voice reads the rest of the story |
 | The map can't be loaded | Saved tiles, and a message. The symbols can still be tapped, and stories go on. The app tries again after 15 s. |
 | No introduction or image for a place | The card says so and still has "Listen" |
+| A question gets no answer, or only a part | The reason stands below the question, and the story goes on |
+| No app for speech, or no permission for the microphone | The question can be typed |
 | No voice for the language | A message that says how to install it, with the text on screen |
 | Android ends the app | The story stops. The next start shows the list again. |
 | No image for a place | A clear placeholder with name, distance and direction |

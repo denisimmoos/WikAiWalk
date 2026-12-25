@@ -3,6 +3,7 @@ package app.wikaiwalk.settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -98,7 +99,9 @@ class SettingsScreensTest {
         val american = "Voice 1, United States, high quality, on the phone"
         app.voice.result = { VoiceResult.Failed }
         screen.onNodeWithContentDescription("Listen to $british").performScrollTo().performClick()
-        screen.onNodeWithText("This voice doesn't work right now. If it needs internet, please check your connection.").assertExists()
+        val failed = "This voice doesn't work right now. If it needs internet, please check your connection."
+        // The sample is prepared in the background.
+        screen.waitUntil(15_000) { screen.onAllNodes(hasText(failed)).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf<String?>("en-gb-1"), app.voice.voices)
         tap(british)
         assertEquals(mapOf("en" to "en-gb-1"), app.settings.effective.value.voices)

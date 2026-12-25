@@ -3,6 +3,7 @@ package app.wikaiwalk.map
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
@@ -62,11 +63,14 @@ class MapViewModel(
     var card by mutableStateOf<CardState?>(null)
         private set
 
+    /** The own position stays in the middle, until the user moves the map. */
+    var isFollowing by mutableStateOf(true)
+        private set
+
     /** The last tile could not be loaded. */
     var isMapMissing by mutableStateOf(false)
         private set
 
-    private var isFollowing = true
     private var loading: Job? = null
     private val pictures = LruCache<TileId, ImageBitmap>(MAX_PICTURES)
 
@@ -108,7 +112,12 @@ class MapViewModel(
         return picture?.also { pictures.put(tile, it) }
     }
 
+    /** Goes up with every tap on a place, also on the same one. */
+    var taps by mutableIntStateOf(0)
+        private set
+
     fun select(place: Place) {
+        taps++
         loading?.cancel()
         card = CardState(place)
         loading = viewModelScope.launch {
@@ -128,6 +137,10 @@ class MapViewModel(
 
     private suspend fun card(article: Article): PlaceCard = cards[article.key]
         ?: wikipedia.card(settings.effective.value, article.language, article.id).also { cards[article.key] = it }
+
+    /** Changes while the user walks. */
+    fun distance(card: CardState): Double =
+        (places.firstOrNull { it.article.key == card.place.article.key } ?: card.place).distanceMeters
 
     fun closeCard() {
         loading?.cancel()
