@@ -11,13 +11,17 @@ import app.wikaiwalk.core.ai.FakeStoryModel
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.ai.StoryPiece
+import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.usage.FakeAllowance
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -187,6 +191,57 @@ class WebFactsTest {
         facts.search(museum)
         assertIs<FactsState.Found>(facts.states.value["de:7"])
         assertEquals(before, searches, "the pages were kept")
+    }
+
+    private val restaurant = Sight(
+        501, "Golden Fork", 47.1, 8.6, kind = "restaurant", url = "https://x/501", seenAtMillis = 0,
+        address = "Example Street 5", town = "Example Town",
+    ).let { Place(it.toArticle(), 10.0, sight = it) }
+    private val WebFacts.found get() = assertIs<FactsState.Found>(states.value[restaurant.article.key]).facts
+
+    @Test
+    fun `a tapped restaurant is searched once and summed up, and the summary is its story`() = runTest {
+        addKeys()
+        model.answer("HOURS [1] Tue to Sun.\nSUMMARY [1, 2, 9] An Italian restaurant with a garden.\nSAY Better check first.")
+        val facts = facts()
+        assertNull(facts.story(restaurant.article))
+        facts.summarize(restaurant)
+        assertEquals("An Italian restaurant with a garden.", facts.found.summary)
+        assertEquals(listOf("https://museum.example/besuch", "https://stadt.example/museum"), facts.found.summaryUrls)
+        assertTrue("\"query\":\"Golden Fork Example Street 5, Example Town\"" in http.bodies.single(), http.bodies.single())
+        assertTrue("SUMMARY [1, 3]" in model.prompts.single().rules)
+        assertTrue("(museum.example, stadt.example, read on 2026-12-25)" in facts.lines(restaurant.article).first())
+
+        assertNull(facts.search(restaurant.article), "the story has it already")
+        val again = facts()
+        again.summarize(restaurant)
+        assertEquals(facts.found, again.found)
+        val pieces = again.story(restaurant.article)!!.toList()
+        assertEquals("Golden Fork. An Italian restaurant with a garden. Better check first.", pieces.filterIsInstance<StoryPiece.Text>().single().text)
+        assertEquals(1 to 1, searches to model.prompts.size)
+
+        settings.change { choose(2) }
+        assertNull(again.story(restaurant.article), "the summary was for another profile")
+    }
+
+    @Test
+    fun `a summary without a page is dropped, and without an address nothing is searched`() = runTest {
+        addKeys()
+        model.answer("SUMMARY The best pizza in the world.\nSUMMARY [7] Invented.")
+        val facts = facts()
+        facts.summarize(restaurant)
+        assertNull(facts.found.summary)
+        assertNull(facts.story(restaurant.article))
+        val nowhere = restaurant.copy(sight = restaurant.sight!!.copy(address = null, town = null))
+        val other = facts()
+        settings.change { copy(global = global.copy(searchesInternet = false)) }
+        other.summarize(nowhere)
+        assertTrue(other.states.value.isEmpty(), "switched off")
+        switchOn()
+        store.texts.remove(WebFacts.FILE)
+        other.summarize(nowhere)
+        assertEquals(Facts(emptyList(), null), other.found)
+        assertEquals(1, searches)
     }
 
     @Test

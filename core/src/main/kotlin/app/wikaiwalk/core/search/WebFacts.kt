@@ -6,6 +6,9 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.KeyKeeper
+import app.wikaiwalk.core.ai.StoryPiece
+import app.wikaiwalk.core.ai.Usage
+import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.wiki.Article
@@ -13,10 +16,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
@@ -56,17 +63,64 @@ class WebFacts(
     /** Shows what was found before. It never asks anybody. */
     suspend fun show(article: Article) {
         if (states.value[article.key] == FactsState.Searching) return
-        val saved = withContext(background) { if (isOn) saved(article)?.found(style()) else null }
+        val saved = withContext(background) { if (isOn) saved(article.key)?.found(style()) else null }
         mutableStates.update { if (saved == null) it - article.key else it + (article.key to saved) }
+    }
+
+    /**
+     * Searches for a place that the user has tapped on the map and that has no article. The summary says
+     * what it is. Without town and address, any restaurant with this name could be found.
+     */
+    suspend fun summarize(place: Place) {
+        val sight = place.sight ?: return
+        val where = listOfNotNull(sight.address, sight.town).joinToString(", ")
+        if (!isOn) return
+        val known = withContext(background) { saved(TAPPED + place.article.key)?.found(style()) }
+            ?: FactsState.Found(Facts(emptyList(), null), clock.epochMillis()).takeIf { where.isEmpty() }
+        if (known != null) {
+            mutableStates.update { it + (place.article.key to known) }
+            return
+        }
+        run(place.article) {
+            find(place.article, TAPPED + place.article.key, wantsSummary = true) {
+                val name = PlaceName(where, sight.website)
+                name to listOf("${place.article.title} $where")
+            }
+        }
+    }
+
+    /** The summary as a story that is ready to be read, or null. While a search is running, this waits for it. */
+    suspend fun story(article: Article): Flow<StoryPiece>? {
+        withTimeoutOrNull(LONGEST_WAIT_MILLIS) { states.first { it[article.key] !is FactsState.Searching } }
+        val found = withContext(background) { if (isOn) saved(TAPPED + article.key)?.found(style()) else null } ?: return null
+        val summary = found.facts.summary ?: return null
+        val text = listOfNotNull("${article.title}.", summary, found.facts.ending).joinToString(" ")
+        return flowOf(
+            StoryPiece.Start(settings.effective.value.language, isSaved = true, settings.user.value.chosen),
+            StoryPiece.Text(text),
+            StoryPiece.End(Usage(0, 0)),
+        )
     }
 
     /** Never throws. The words for the end of the story, or null. */
     suspend fun search(article: Article): String? {
         // Without Wikidata, nobody knows in which town it is. Any castle could be found then.
         if (!isOn || article.wikidataId == null) return null
+        // Its summary was the story, with the ending.
+        if ((states.value[article.key] as? FactsState.Found)?.facts?.summary != null) return null
+        val state = run(article) {
+            find(article, article.key, wantsSummary = false) {
+                val name = names.of(article.wikidataId, article.language) ?: throw AiException(AiProblem.NoConnection)
+                name to questions(article.language).map { "${article.title} ${name.town.orEmpty()} $it".replace("  ", " ") }
+            }
+        }
+        return (state as? FactsState.Found)?.facts?.ending
+    }
+
+    private suspend fun run(article: Article, find: suspend () -> FactsState.Found): FactsState {
         mutableStates.update { it + (article.key to FactsState.Searching) }
         val state = try {
-            withContext(background) { find(article, article.wikidataId) }
+            withContext(background) { find() }
         } catch (e: CancellationException) {
             mutableStates.update { it - article.key }
             throw e
@@ -74,49 +128,57 @@ class WebFacts(
             FactsState.Failed(e.why.problem, e.why.detail, e.service)
         }
         mutableStates.update { it + (article.key to state) }
-        return (state as? FactsState.Found)?.facts?.ending
+        return state
     }
 
     /** For the answers to questions. */
     fun lines(article: Article): List<String> {
         val found = states.value[article.key] as? FactsState.Found ?: return emptyList()
-        return found.facts.facts.map { "${it.text} (${hostOf(it.url)}, read on ${dayOf(found.foundAtMillis)})" }
+        val summary = found.facts.summary?.let { "$it (${found.facts.summaryUrls.mapNotNull(::hostOf).joinToString()}, read on ${dayOf(found.foundAtMillis)})" }
+        return listOfNotNull(summary) + found.facts.facts.map { "${it.text} (${hostOf(it.url)}, read on ${dayOf(found.foundAtMillis)})" }
     }
 
     private val isOn get() = settings.effective.value.searchesInternet
 
     private fun style() = Style(settings.effective.value.language, settings.user.value.chosen.words.trim())
 
-    private suspend fun find(article: Article, wikidataId: String): FactsState.Found {
+    /** [questions] is only asked when nothing is saved under [key]. */
+    private suspend fun find(
+        article: Article,
+        key: String,
+        wantsSummary: Boolean,
+        questions: suspend () -> Pair<PlaceName, List<String>>,
+    ): FactsState.Found {
         val style = style()
-        val saved = saved(article)
+        val saved = saved(key)
         saved?.found(style)?.let { return it }
-        val search = saved ?: search(article, wikidataId)
+        val search = saved ?: search(key, questions)
         if (search.pages.isEmpty()) return FactsState.Found(Facts(emptyList(), null), search.foundAtMillis)
         val prompt = FactsPrompt.of(
             article.title, search.town, search.website, search.pages, style.words, style.language, dayOf(clock.epochMillis()),
+            wantsSummary,
         )
         val answer = try {
             stories.sumUp(prompt)
         } catch (e: AiException) {
             throw Failure(e, stories.service)
         }
-        val summary = Summary(style, FactsPrompt.read(answer, search.pages))
+        val facts = FactsPrompt.read(answer, search.pages).let { if (wantsSummary) it else it.copy(summary = null, summaryUrls = emptyList()) }
+        val summary = Summary(style, facts)
         save(search.copy(summaries = (listOf(summary) + search.summaries).take(MAX_SUMMARIES)))
         return FactsState.Found(summary.facts, search.foundAtMillis)
     }
 
-    private suspend fun search(article: Article, wikidataId: String): Search = try {
+    private suspend fun search(place: String, questions: suspend () -> Pair<PlaceName, List<String>>): Search = try {
         val key = keys.key(AiService.Tavily.name, null)
             ?: throw AiException(if (keys.has(AiService.Tavily.name, null)) AiProblem.KeyLost else AiProblem.NoKey)
-        val name = names.of(wikidataId, article.language) ?: throw AiException(AiProblem.NoConnection)
-        val town = name.town ?: ""
+        val (name, all) = questions()
         // At most two searches. One of them is enough when the other one fails.
         val answers = coroutineScope {
-            questions(article.language).map { words ->
+            all.map { words ->
                 async {
                     try {
-                        Result.success(client.search("${article.title} $town $words".replace("  ", " "), name.website, key))
+                        Result.success(client.search(words, name.website, key))
                     } catch (e: AiException) {
                         Result.failure(e)
                     }
@@ -126,7 +188,7 @@ class WebFacts(
         if (answers.all { it.isFailure }) throw checkNotNull(answers.first().exceptionOrNull())
         val pages = answers.flatMap { it.getOrDefault(emptyList()) }.groupBy { it.url }.values
             .map { same -> same.first().copy(text = same.map { it.text }.distinct().joinToString("\n")) }
-        Search(article.key, town, name.website, pages, clock.epochMillis()).also(::save)
+        Search(place, name.town.orEmpty(), name.website, pages, clock.epochMillis()).also(::save)
     } catch (e: AiException) {
         throw Failure(e, AiService.Tavily)
     }
@@ -136,8 +198,8 @@ class WebFacts(
 
     private fun dayOf(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone()).toLocalDate()
 
-    private fun saved(article: Article) =
-        load().firstOrNull { it.article == article.key && clock.epochMillis() - it.foundAtMillis in 0 until KEEP_MILLIS }
+    private fun saved(key: String) =
+        load().firstOrNull { it.article == key && clock.epochMillis() - it.foundAtMillis in 0 until KEEP_MILLIS }
 
     private fun save(search: Search) =
         store.write(FILE, Json.encodeToString((listOf(search) + load().filterNot { it.article == search.article }).take(MAX_SAVED)))
@@ -172,6 +234,10 @@ class WebFacts(
     companion object {
         const val FILE = "web-facts.json"
         const val KEEP_MILLIS = 3 * 24 * 3_600_000L
+
+        /** A place can also be asked for after "Listen", and then other things are searched. */
+        private const val TAPPED = "tapped:"
+        private const val LONGEST_WAIT_MILLIS = 25_000L
         private const val MAX_SAVED = 50
         private const val MAX_SUMMARIES = 5
         private val QUESTIONS = mapOf(

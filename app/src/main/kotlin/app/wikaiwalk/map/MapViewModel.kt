@@ -26,7 +26,11 @@ import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.LookedAt
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.places.TappedPlaces
+import app.wikaiwalk.core.places.TappedPoint
+import app.wikaiwalk.core.places.TappedState
 import app.wikaiwalk.core.places.nearestToMiddle
+import app.wikaiwalk.core.places.seenFrom
 import app.wikaiwalk.core.search.FactsState
 import app.wikaiwalk.core.search.PlaceName
 import app.wikaiwalk.core.search.PlaceNames
@@ -44,6 +48,7 @@ import app.wikaiwalk.core.wiki.thumbnailUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -64,6 +69,8 @@ data class CardState(
     val hours: HoursState? = null,
     /** What Wikidata says about town and website. Null until it answers. */
     val name: PlaceName? = null,
+    /** It has no pin of its own. The user has tapped something that the map shows. */
+    val isTappedPoint: Boolean = false,
 )
 
 class MapViewModel(
@@ -76,6 +83,7 @@ class MapViewModel(
     heardPlaces: HeardPlaces,
     private val webFacts: WebFacts,
     private val placeNames: PlaceNames,
+    private val tappedPlaces: TappedPlaces,
 ) : ViewModel() {
     /** What the internet search knows, by the key of the article. */
     val facts: StateFlow<Map<String, FactsState>> = webFacts.states
@@ -194,13 +202,17 @@ class MapViewModel(
     var taps by mutableIntStateOf(0)
         private set
 
-    fun select(place: Place) {
+    fun select(place: Place) = select(place, isTappedPoint = false)
+
+    private fun select(place: Place, isTappedPoint: Boolean) {
         taps++
+        clearTapped()
         loading?.cancel()
-        card = CardState(place)
+        summarizing?.cancel()
+        card = CardState(place, isTappedPoint = isTappedPoint)
         loadHours()
         loadName(place.article)
-        viewModelScope.launch { webFacts.show(place.article) }
+        if (isTappedPoint) summarize() else viewModelScope.launch { webFacts.show(place.article) }
         loading = viewModelScope.launch {
             try {
                 cards[place.article.key]?.let { card = card?.copy(card = it) }
@@ -234,6 +246,59 @@ class MapViewModel(
     /** With the settings of now. */
     fun linkOf(card: CardState): WebLink = webLink(card.place, card.name, settings.effective.value)
 
+    /** What a tap without a pin has found. */
+    var tapped by mutableStateOf<TappedState?>(null)
+        private set
+    private var asking: Job? = null
+
+    /** The user has tapped something that the map shows, but that has no pin. */
+    fun tapAt(point: TappedPoint) {
+        taps++
+        closeCard()
+        clearTapped()
+        if ((view?.zoom ?: return) < TappedPlaces.LEAST_ZOOM) {
+            tapped = TappedState.TooFar(point)
+            return
+        }
+        tapped = TappedState.Asking(point)
+        val from = position
+        asking = viewModelScope.launch {
+            val state = tappedPlaces.at(point, from?.latitude ?: point.latitude, from?.longitude ?: point.longitude, places)
+            tapped = state
+            // With a single one there is nothing to choose.
+            if (state is TappedState.Found) state.places.singleOrNull()?.let(::choose)
+        }
+    }
+
+    /** One of the places that a tap has found. */
+    fun choose(place: Place) = select(place, isTappedPoint = places.none { it.article.key == place.article.key })
+
+    fun clearTapped() {
+        asking?.cancel()
+        tapped = null
+    }
+
+    private var summarizing: Job? = null
+    private var summarized: String? = null
+
+    /** Only for what the user has tapped on the map, and also after the user has switched the search on. */
+    private fun summarize() {
+        val now = card?.takeIf { it.isTappedPoint } ?: return
+        val before = summarizing
+        if (before?.isActive == true && summarized == now.place.article.key) return
+        summarized = now.place.article.key
+        summarizing = viewModelScope.launch {
+            before?.cancelAndJoin()
+            webFacts.summarize(now.place)
+        }
+    }
+
+    /** The user may have added a key or changed a switch. */
+    fun onReturn() {
+        loadHours()
+        summarize()
+    }
+
     /** Set by the map. Null while it isn't drawn. */
     var screen: MapScreen? = null
 
@@ -250,8 +315,7 @@ class MapViewModel(
 
     private var loadingHours: Job? = null
 
-    /** Also when the user comes back from the settings, where the key may have been added. */
-    fun loadHours() {
+    private fun loadHours() {
         val place = card?.let(::placeOf) ?: return
         loadingHours?.cancel()
         if (place.article.isBroad || card?.hours is HoursState.Known) return
@@ -273,12 +337,15 @@ class MapViewModel(
     }
 
     /** With the distance and direction of now, which change while the user walks. */
-    fun placeOf(card: CardState): Place = places.firstOrNull { it.article.key == card.place.article.key } ?: card.place
+    fun placeOf(card: CardState): Place = places.firstOrNull { it.article.key == card.place.article.key }
+        ?: position?.let { card.place.seenFrom(it.latitude, it.longitude) }
+        ?: card.place
 
     fun closeCard() {
         loading?.cancel()
         loadingHours?.cancel()
         loadingName?.cancel()
+        summarizing?.cancel()
         card = null
     }
 
@@ -304,7 +371,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames)
+                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces)
             }
         }
     }

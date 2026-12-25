@@ -168,6 +168,23 @@ fun Bubbles(place: String, hours: HoursState?, facts: FactsState?, onOpenSetting
     SearchLine(facts, onOpenSettings)
 }
 
+/** What the internet says about a place that has no article, and where. */
+@Composable
+fun Summary(facts: FactsState?, onSwitchOn: (() -> Unit)?) {
+    if (onSwitchOn != null) {
+        Column {
+            Text(stringResource(R.string.summary_off), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            TextButton(onSwitchOn) { Text(stringResource(R.string.summary_switch_on)) }
+        }
+    }
+    val found = facts as? FactsState.Found ?: return
+    val summary = found.facts.summary ?: return
+    Column {
+        Text(summary)
+        for (url in found.facts.summaryUrls) Source(url, found.foundAtMillis)
+    }
+}
+
 private fun titleOf(kind: FactKind) = when (kind) {
     FactKind.Hours -> R.string.bubble_hours
     FactKind.Info -> R.string.bubble_info
@@ -176,18 +193,23 @@ private fun titleOf(kind: FactKind) = when (kind) {
 
 @Composable
 private fun FactText(fact: Fact, foundAtMillis: Long) {
+    Column {
+        Text(fact.text)
+        Source(fact.url, foundAtMillis)
+    }
+}
+
+@Composable
+private fun Source(url: String, foundAtMillis: Long) {
     val locale = LocalConfiguration.current.locales[0]
     val date = Instant.ofEpochMilli(foundAtMillis).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
-    Column {
-        Text(fact.text)
-        val source = stringResource(R.string.search_source, hostOf(fact.url) ?: fact.url, date)
-        Text(
-            buildAnnotatedString { withLink(LinkAnnotation.Url(fact.url)) { append(source) } },
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
+    val source = stringResource(R.string.search_source, hostOf(url) ?: url, date)
+    Text(
+        buildAnnotatedString { withLink(LinkAnnotation.Url(url)) { append(source) } },
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable
@@ -197,7 +219,7 @@ private fun SearchLine(facts: FactsState?, onOpenSettings: () -> Unit) {
         facts is FactsState.Searching -> stringResource(R.string.search_running)
         isWithoutKey -> stringResource(R.string.search_no_key)
         facts is FactsState.Failed -> stringResource(R.string.search_failed) + " " + problemText(facts.problem, facts.detail, facts.service)
-        facts is FactsState.Found && facts.facts.facts.isEmpty() -> stringResource(R.string.search_nothing)
+        facts is FactsState.Found && facts.facts.facts.isEmpty() && facts.facts.summary == null -> stringResource(R.string.search_nothing)
         else -> return
     }
     Column {

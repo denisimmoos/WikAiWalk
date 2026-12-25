@@ -48,6 +48,14 @@ class GeoapifyClient(
     suspend fun closeTo(latitude: Double, longitude: Double, key: ApiKey): List<Sight> =
         ask(latitude, longitude, MOST_CLOSE, key, CLOSE_CATEGORIES, CLOSE_METERS)
 
+    /**
+     * Everything with a name at a point that the user has tapped on the map, the nearest first: also
+     * restaurants, shops and hotels. It costs one credit.
+     */
+    @Throws(AiException::class)
+    suspend fun at(latitude: Double, longitude: Double, radiusMeters: Int, key: ApiKey): List<Sight> =
+        ask(latitude, longitude, PLACES_PER_CREDIT, key, ALL_CATEGORIES, radiusMeters, isExact = true)
+
     /** At the Eiffel Tower, never at the position of the user. */
     override suspend fun test(key: ApiKey): AiException? = try {
         ask(48.8584, 2.2945, 1, key)
@@ -75,9 +83,10 @@ class GeoapifyClient(
         key: ApiKey,
         categories: String = CATEGORIES,
         radiusMeters: Int = RADIUS_METERS,
+        isExact: Boolean = false,
     ): List<Sight> {
-        // Four decimals are about 10 m. More is nobody's business.
-        val here = String.format(Locale.ROOT, "%.4f,%.4f", longitude, latitude)
+        // Four decimals are about 10 m. More is nobody's business, unless a finger points at something.
+        val here = String.format(Locale.ROOT, if (isExact) "%.5f,%.5f" else "%.4f,%.4f", longitude, latitude)
         val parameters = mapOf(
             "categories" to categories,
             "conditions" to "named",
@@ -142,6 +151,9 @@ class GeoapifyClient(
         val categories: List<String> = emptyList(),
         @SerialName("opening_hours") val openingHours: String? = null,
         val website: String? = null,
+        val street: String? = null,
+        val housenumber: String? = null,
+        val city: String? = null,
         val datasource: Source? = null,
         @SerialName("wiki_and_media") val wiki: Wiki? = null,
     ) {
@@ -158,6 +170,8 @@ class GeoapifyClient(
             val kind = categories.filter { it.startsWith("tourism.sights.") || it.startsWith("tourism.attraction.") || it.startsWith("entertainment.") }
                 .maxByOrNull { it.count { letter -> letter == '.' } }
                 ?.substringAfterLast('.')?.replace('_', ' ')
+                ?: usualKind()
+            val address = (street ?: tag("addr:street"))?.let { listOfNotNull(it, housenumber ?: tag("addr:housenumber")).joinToString(" ") }
             return Sight(
                 id = id,
                 name = name,
@@ -170,6 +184,7 @@ class GeoapifyClient(
                 wikipedia = tag("wikipedia") ?: wiki?.wikipedia,
                 facts = listOfNotNull(
                     if (kind == null) "$name." else "$name. This is what it is: $kind.",
+                    address?.let { "The address is $it." },
                     tag("start_date")?.let { "It dates from $it." },
                     (tag("artist_name") ?: tag("architect"))?.let { "It was made by $it." },
                     tag("description")?.let { "Somebody wrote about it: $it" },
@@ -182,7 +197,16 @@ class GeoapifyClient(
                 },
                 seenAtMillis = now,
                 placeId = placeId,
+                address = address,
+                town = city ?: tag("addr:city"),
             )
+        }
+
+        /** For example `italian restaurant` for `catering.restaurant.italian`, and `supermarket` for `commercial.supermarket`. */
+        private fun usualKind(): String? {
+            val parts = categories.map { it.split('.') }.filter { it.size > 1 && it.first() in EVERYDAY }.maxByOrNull { it.size } ?: return null
+            val words = if (parts.first() == "catering") parts.drop(1).reversed() else parts.takeLast(1)
+            return words.joinToString(" ").replace('_', ' ')
         }
     }
 
@@ -203,6 +227,13 @@ class GeoapifyClient(
         private const val CATEGORIES = "tourism.attraction,tourism.sights,heritage,entertainment.museum," +
             "entertainment.culture,entertainment.zoo,entertainment.aquarium,entertainment.planetarium"
         private const val CLOSE_CATEGORIES = "tourism,heritage,religion,entertainment,leisure,education,office"
+        private val EVERYDAY = setOf(
+            "accommodation", "activity", "airport", "commercial", "catering", "education", "childcare", "entertainment", "healthcare",
+            "leisure", "office", "pet", "production", "rental", "service", "tourism", "religion", "camping", "beach",
+        )
+
+        /** Those that the documentation names, without roads, rails and mere buildings. */
+        private val ALL_CATEGORIES = (EVERYDAY + "heritage").joinToString(",")
         private const val LONGEST_WAIT_MILLIS = 20_000L
         private const val LONGEST_DETAIL = 300
 

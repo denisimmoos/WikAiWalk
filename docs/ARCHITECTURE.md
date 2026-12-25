@@ -99,7 +99,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 This one is off until the user switches it on.
 
-- It starts together with a story, after "Listen", and never when a card is opened. `WebFacts` leads it. The first words of the story don't wait for it.
+- It starts together with a story, after "Listen", and never when the card of a pin is opened. The next section has the exception. `WebFacts` leads it. The first words of the story don't wait for it.
 - `PlaceNames` asks Wikidata for the town and the website of the place. A place that Wikidata doesn't know is not searched, because the wrong castle could be found.
 - `TavilyClient` makes two searches: one for opening hours and prices, one for events and tips. The place's own website is preferred. Wikipedia and its copies are excluded in the question, and once more when the answer is read.
 - The AI of the user picks the facts out of the pages, with the prompt in `FactsPrompt`. For Claude that is `claude-haiku-5-5`, which costs a fraction of the model for the stories. Each line must name the number of its page. Lines without one are dropped, so every fact on the screen has a source.
@@ -109,6 +109,16 @@ This one is off until the user switches it on.
 - Denis chose Tavily on 25 December 2026. Google Search with Gemini [needs billing](https://aistudio.google.com/docs/pricing), and [its terms](https://ai.google.dev/gemini-api/terms) forbid saving the results or mixing them with other text. Claude's own search costs 1 US cent each.
 - The formats come from the documentation. A real key was never used.
 - [Guide for the key](TAVILY.md)
+
+## How a tap on anything on the map works
+
+- The map is a picture, so the app can't see which name was tapped. `tappedPoint` turns the tap into a point and a radius that reaches from the end of a name to the symbol above it, 25 to 150 m. A pin of the app comes first.
+- `TappedPlaces` asks Geoapify for the named places there, for one credit. The categories are those of [its documentation](https://apidocs.geoapify.com/docs/places/), without roads, rails and mere buildings. A single place opens its card. Of several, the user chooses from a list of up to eight, the nearest first. A place that has an article is shown with it.
+- Below zoom 15.5, the map shows few names, so the app only asks the user to zoom in.
+- If the AI internet search is on, the card starts one search with name, address and town. Without address and town nothing is searched, because any restaurant with this name could be found. The AI writes a summary in the tone of the profile, and must name its pages. A summary without a page is dropped. It is kept for three days, like the other pages.
+- "Listen" is only there with a summary, and reads it as it is, so it costs nothing more.
+- [A link to Google Maps](https://developers.google.com/maps/documentation/urls/get-started) needs no key and costs nothing. It has the name with address and town, or only the point when they are unknown. Nothing comes back from Google.
+- The formats come from the documentation. No real key was used.
 
 ## The two modes of the map
 
@@ -142,7 +152,7 @@ This one is off until the user switches it on.
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point of a place that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. Wikidata gets the number of the place.
+**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. Google Maps gets a place only when the user opens it there. Wikidata gets the number of the place.
 
 ## When something fails
 
@@ -163,6 +173,8 @@ This one is off until the user switches it on.
 | Geoapify can't be reached, refuses the key, or its free credits are used up | Saved sights, and a line above the list with the reason. The places from Wikipedia stay, and the app tries again with growing pauses |
 | The internet search fails, is slow, has no key or no free searches left | The story is told without it, and a line on the card says why |
 | The internet search finds nothing current | The story doesn't mention it, and a line on the card says so |
+| A tap on the map finds nothing, or Geoapify can't be asked | A line says why, with a button for the key if it is missing. Google Maps can still be opened at this point |
+| No summary for a tapped place | The card has no "Listen". It says why, and the buttons for the web and Google Maps stay |
 | Wikidata doesn't name the website, or doesn't answer | The button on the card opens a search for the place |
 | A wrong address for the search | It is not saved, the old one counts, and a line says why |
 | Error 429 | Wait as asked. No request in between. |

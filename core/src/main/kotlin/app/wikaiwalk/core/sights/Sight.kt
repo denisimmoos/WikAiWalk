@@ -26,6 +26,9 @@ data class Sight(
     val seenAtMillis: Long,
     /** For another question to Geoapify. */
     val placeId: String? = null,
+    /** Street and number. */
+    val address: String? = null,
+    val town: String? = null,
 ) {
     /** For a place that has no article. The facts are its text. */
     fun toArticle() = Article(

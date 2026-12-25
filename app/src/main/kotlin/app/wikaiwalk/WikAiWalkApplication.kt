@@ -23,6 +23,7 @@ import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Surroundings
+import app.wikaiwalk.core.places.TappedPlaces
 import app.wikaiwalk.core.settings.AddressCheck
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.search.PlaceNames
@@ -148,6 +149,7 @@ open class WikAiWalkApplication : Application() {
     val openingHours: OpeningHours by lazy {
         OpeningHours(geoapify, store, wallClock, background) { keys.key(AiService.Geoapify.name, null) }
     }
+    val tappedPlaces: TappedPlaces by lazy { TappedPlaces(geoapify, background) { keys.key(AiService.Geoapify.name, null) } }
     private val nearbySights by lazy {
         NearbySights(geoapify, store, clock, wallClock) {
             if (settings.user.value.global.showsSmallSights && isOn(AiService.Geoapify)) withContext(background) { keys.key(AiService.Geoapify.name, null) } else null
@@ -188,6 +190,7 @@ open class WikAiWalkApplication : Application() {
             background,
             readsPlainArticle = { settings.effective.value.readsPlainArticle },
             ending = webFacts::search,
+            ready = webFacts::story,
         ).also { teller ->
             scope.launch {
                 teller.ai.distinctUntilChangedBy { it.problem to it.isNews }.collect { ai ->

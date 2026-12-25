@@ -1,11 +1,11 @@
 # A free key for the internet search
 
-With a key of your own from **Tavily**, WikAiWalk looks for what is current at a place: opening hours, prices, events and tips. It searches only after you tap "Listen", and never on Wikipedia. It is switched off at first. Without it, the button on the card of a place still opens its website or a web search, which needs no key.
+With a key of your own from **Tavily**, WikAiWalk looks for what is current at a place: opening hours, prices, events and tips. It searches after you tap "Listen", or when you tap a restaurant, a shop or another place without a pin on the map. It never searches on Wikipedia. It is switched off at first. Without it, the button on the card of a place still opens its website or a web search, which needs no key.
 
 ## What it costs
 
 - **1,000 searches a month are free**, and you need no payment card. So Tavily can't charge you anything.
-- A story needs 2 searches, so that is 500 places a month. A place is searched again after three days at the earliest.
+- A story needs 2 searches, and a tapped restaurant or shop needs 1. So you can hear at least 500 places a month. A place is searched again after three days at the earliest.
 - WikAiWalk counts the searches and stops at 1,000 a month.
 - The AI that you use for the stories sums up what was found. With Claude, the app uses a small, cheap model for this. We expect much less than 1 US cent for each place, but we have not measured it yet. It counts towards your AI budget.
 
@@ -21,7 +21,7 @@ We have not walked through these pages ourselves, so a button may have another n
 
 ## Good to know
 
-- Tavily gets the name of the place and its town, never your position. [Its terms](https://www.tavily.com/terms) allow it to use searches and results to train AI.
+- Tavily gets the name of the place, its town and for a restaurant or shop its address, never your position. [Its terms](https://www.tavily.com/terms) allow it to use searches and results to train AI.
 - Every fact shows its page and the day it was found. A page can be wrong or old, so check before you go a long way.
 - You can switch the search off, for all profiles or for one.
 - Never send the key to anybody. The app keeps it encrypted on your phone.

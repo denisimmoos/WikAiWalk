@@ -6,6 +6,7 @@ import android.content.Context
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
@@ -245,6 +246,56 @@ class MainActivityTest {
         screen.onNodeWithText("Search the web").performScrollTo().performClick()
         assertEquals("https://search.example/?q=Old%20mill%20%C3%96ffnungszeiten", opened())
         assertEquals(emptyList(), app.phoneVoice.spoken)
+    }
+
+    /** Far enough from the pin in the middle. */
+    private fun tapRestaurant() = map.performTouchInput { click(Offset(centerX, height * 0.8f)) }
+
+    @Test
+    fun `a tap on a restaurant sums it up from the internet, and Listen reads the summary`() {
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        for (service in listOf(AiService.Claude, AiService.Tavily, AiService.Geoapify)) app.keys.save(service.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.settings.change { copy(global = global.copy(searchesInternet = true)) }
+        app.quickModel.answer("SUMMARY [1] An Italian restaurant with a garden.")
+        openMap()
+        app.http.otherwise = { url ->
+            when {
+                "geoapify" in url -> FakeHttpClient.restaurant()
+                "tavily" in url -> HttpAnswer(200, """{"results":[{"title":"Fork","url":"https://www.fork.example/","content":"Italian food, garden"}]}""")
+                else -> HttpAnswer(404, "")
+            }
+        }
+        tapRestaurant()
+        waitFor("An Italian restaurant with a garden.")
+        screen.onNodeWithText("Golden Fork").assertExists()
+        screen.onNode(hasText("From fork.example, found on", substring = true)).assertExists()
+        screen.onNodeWithText("Google Maps").performScrollTo().performClick()
+        assertEquals("https://www.google.com/maps/search/?api=1&query=Golden%20Fork%2C%20Example%20Street%205%2C%20Example%20Town", opened())
+        assertEquals(emptyList(), app.phoneVoice.spoken)
+        screen.onNodeWithText("Listen").performScrollTo().performClick()
+        waitFor("Now playing: Golden Fork")
+        assertEquals("Golden Fork. An Italian restaurant with a garden.", app.storyTeller.text)
+        assertTrue(app.storyModel.prompts.isEmpty(), "no second cost")
+        app.storyTeller.stop()
+    }
+
+    @Test
+    fun `without the internet search, a tapped place has no Listen, but still Google Maps, and several can be chosen`() {
+        openMap()
+        app.http.otherwise = { url -> if ("geoapify" in url) FakeHttpClient.restaurant(withBar = true) else HttpAnswer(404, "") }
+        tapRestaurant()
+        waitFor("To find out what is here, the app needs a free key from Geoapify. Google Maps works without a key.")
+        screen.onNodeWithText("Google Maps").performScrollTo().performClick()
+        assertTrue("query=43.31" in opened()!!)
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        tapRestaurant()
+        waitFor("Blue Bar · bar")
+        screen.onNodeWithText("Golden Fork · italian restaurant").performScrollTo().performClick()
+        waitFor("With the AI internet search, you get a short summary of this place here.")
+        screen.onNodeWithText("Listen").assertDoesNotExist()
+        screen.onNodeWithText("Search the web").assertExists()
+        screen.onNodeWithText("Switch it on in the global settings").performScrollTo().performClick()
+        screen.onNodeWithText("Usage and budgets").assertExists()
     }
 
     @Test

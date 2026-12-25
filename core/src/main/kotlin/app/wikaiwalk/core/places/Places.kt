@@ -14,17 +14,20 @@ data class Place(
     val sight: Sight? = null,
 )
 
+/** With distance and direction from here. */
+fun Place.seenFrom(latitude: Double, longitude: Double): Place {
+    val distance = article.distanceFrom(latitude, longitude)
+    val direction = direction(latitude, longitude, article.latitude, article.longitude)
+    return copy(distanceMeters = distance, direction = direction.takeIf { distance >= SHORTEST_DIRECTION_METERS })
+}
+
 /**
  * The places around a point, the nearest first. Towns, regions and battles come at the end, because
  * nobody can stand in front of them. Equal distances are sorted by id, so the order never jumps.
  */
 fun nearestFirst(articles: List<Article>, latitude: Double, longitude: Double, sights: List<Sight> = emptyList()): List<Place> =
     withSights(withoutTownPoints(articles), sights)
-        .map { (it, sight) ->
-            val distance = it.distanceFrom(latitude, longitude)
-            val direction = direction(latitude, longitude, it.latitude, it.longitude)
-            Place(it, distance, direction.takeIf { distance >= SHORTEST_DIRECTION_METERS }, sight)
-        }
+        .map { (article, sight) -> Place(article, 0.0, sight = sight).seenFrom(latitude, longitude) }
         .sortedWith(compareBy<Place> { it.article.isBroad }.thenBy { it.distanceMeters }.thenBy { it.article.id })
 
 /** A sight that has an article is added to it. The others become places of their own, each only once. */
