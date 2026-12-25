@@ -15,8 +15,11 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.TestApplication
+import app.wikaiwalk.core.settings.GlobalSettings
+import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.voice.VoiceResult
+import app.wikaiwalk.core.wiki.HttpAnswer
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -117,6 +120,56 @@ class SettingsScreensTest {
         assertEquals("en-gb-1", user().global.voices["en"])
     }
 
+    private fun waitFor(text: String) =
+        screen.waitUntil(15_000) { screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test
+    fun `own instructions for the AI are saved, shown and reset`() {
+        fun field() = screen.onNodeWithText("Instructions for the AI").performScrollTo()
+        tap("Settings")
+        tap("Story instructions")
+        field().performTextReplacement("Talk like a pirate.")
+        tap("Show what the AI gets")
+        screen.onNodeWithText("Laid back.", substring = true).assertExists()
+        assertEquals(2, screen.onAllNodes(hasText("Talk like a pirate.", substring = true)).fetchSemanticsNodes().size)
+        assertEquals(null, user().global.instructions)
+        screen.activityRule.scenario.recreate()
+        tap("Save")
+        assertEquals("Talk like a pirate.", app.settings.effective.value.instructions)
+        tap("Story instructions")
+        tap("Use the usual instructions")
+        tap("Cancel")
+        assertEquals("Talk like a pirate.", user().global.instructions)
+        tap("Story instructions")
+        tap("Use the usual instructions")
+        screen.onNodeWithText("Use the usual instructions").assertIsNotEnabled()
+        tap("Save")
+        assertEquals(null, user().global.instructions)
+    }
+
+    @Test
+    fun `a wrong address is not saved, a working one is, and one tap resets it`() {
+        fun save(index: Int) = screen.onAllNodes(hasText("Check and save"))[index].performScrollTo().performClick()
+        tap("Settings")
+        tap("Data sources")
+        screen.onNodeWithText("Address of Wikipedia").performTextReplacement("https://wrong.example/api")
+        app.http.add(HttpAnswer(200, "<html>Hello</html>"))
+        save(0)
+        waitFor("Something answers at this address, but not what the app needs.")
+        assertEquals(Settings.DEFAULT_WIKI_ADDRESS, app.settings.effective.value.wikiAddress)
+        tap("Use the usual address of Wikipedia")
+        screen.onNodeWithText("Not saved").assertDoesNotExist()
+        screen.onNodeWithText(Settings.DEFAULT_WIKI_ADDRESS).assertExists()
+
+        val own = "https://map.example/{z}/{x}/{y}.png"
+        screen.onNodeWithText("Address of the map").performScrollTo().performTextReplacement(own)
+        save(1)
+        waitFor("The address works and is saved.")
+        assertEquals(own, app.settings.effective.value.mapAddress)
+        tap("Use the usual address of the map")
+        assertEquals(Settings.DEFAULT_MAP_ADDRESS, app.settings.effective.value.mapAddress)
+    }
+
     @Test
     fun `profiles are deleted after a question, but not the last one`() {
         tap("Change profile")
@@ -140,9 +193,14 @@ class SettingsScreensTest {
         tap("Choose language")
         tap("French")
         assertEquals("fr" to 0.875f, app.settings.effective.value.let { it.language to it.speakingSpeed })
-        tap("Reset settings")
+        app.settings.change {
+            copy(global = global.copy(instructions = "Own", wikiAddress = "https://a.example", mapAddress = "https://b.example"))
+        }
+        tap("Reset all settings")
         screen.onNodeWithText("Reset").performClick()
         assertEquals("en" to 1f, app.settings.effective.value.let { it.language to it.speakingSpeed })
+        assertEquals(GlobalSettings(), user().global)
+        assertEquals(3, user().profiles.size)
         screen.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         screen.onNodeWithText("Profile: Surfer dude").assertExists()
     }

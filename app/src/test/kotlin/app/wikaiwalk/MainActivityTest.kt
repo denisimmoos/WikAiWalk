@@ -351,6 +351,22 @@ class MainActivityTest {
     }
 
     @Test
+    fun `when an own address stops working, one tap on the start screen resets it`() {
+        app.settings.change { copy(global = global.copy(wikiAddress = "https://gone.example/api")) }
+        repeat(3) { app.http.add(null) }
+        switchLocation(on = true)
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitFor("Looking for your position…")
+        simulatePosition()
+        waitFor("No news from Wikipedia")
+        app.http.add(FakeHttpClient.saved("san-sebastian-en"))
+        screen.onNodeWithText("Use the usual address of Wikipedia").performScrollTo().performClick()
+        simulatePosition()
+        waitFor("From Wikipedia. Tap a place to see more. Listen starts the story.")
+        screen.onNodeWithText("Use the usual address of Wikipedia").assertDoesNotExist()
+    }
+
+    @Test
     fun `position from Android is shown, also after the phone is turned`() {
         app.http.add(FakeHttpClient.saved("ocean-en"))
         switchLocation(on = true)

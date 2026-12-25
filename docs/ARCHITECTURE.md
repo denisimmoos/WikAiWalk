@@ -59,6 +59,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - Claude is called over plain HTTP. The official Java library is 58 MB, more than three times the whole app.
 - A question goes to Claude with the article, the story and the last ten answers. The story waits meanwhile and then goes on. The phone's own dialog turns speech into text, so the app needs no permission for the microphone.
 - Estimated cost, not measured yet: at $4 per million tokens in and $20 out, an article of 5,000 tokens and an answer of 1,000 tokens cost about 4 US cents. The app shows the real numbers below a story while we test.
+- The user can replace the general instructions. The app then adds that only facts from the article count, whatever the user has written. Questions get the user's instructions too. The usual instructions are not saved with the settings, so a new version can improve them.
 
 ## How the voice works
 
@@ -97,6 +98,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 | Headphones removed | Pause |
 | The chosen voice fails, for example without internet | The phone's own voice reads the rest of the story |
 | Google's voice fails or its free characters are used up | The phone's own voice reads, and a line says why |
+| A new address for Wikipedia or the map doesn't work | It is tried once before it is saved. If it fails, the old one stays, and a message says why |
+| An own address stops working later | The usual message, with a button that brings the usual address back. The app then asks the new server at once |
 | The map can't be loaded | Saved tiles, and a message. The symbols can still be tapped, and stories go on. The app tries again after 15 s. |
 | No introduction or image for a place | The card says so and still has "Listen" |
 | A question gets no answer, or only a part | The reason stands below the question, and the story goes on |

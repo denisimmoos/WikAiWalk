@@ -43,8 +43,9 @@ class AiStories(
         val profile = settings.user.value.chosen
         val language = settings.effective.value.language
         val seconds = settings.effective.value.storySeconds
+        val instructions = settings.effective.value.instructions
         val question = Question(
-            article.key, article.revision, profile.words.trim(), language, StoryPrompt.VERSION, model.name, seconds,
+            article.key, article.revision, profile.words.trim(), language, StoryPrompt.VERSION, model.name, seconds, instructions,
         )
         load().firstOrNull { it.question == question }?.let {
             emit(StoryPiece.Start(language, isSaved = true, profile))
@@ -54,7 +55,7 @@ class AiStories(
         }
 
         val key = key(profile.id)
-        val prompt = StoryPrompt.of(article, paragraphs(), profile, language, seconds)
+        val prompt = StoryPrompt.of(article, paragraphs(), profile, language, seconds, instructions)
         val text = StringBuilder()
         emit(StoryPiece.Start(language, isSaved = false, profile))
         write(prompt, key).collect { piece ->
@@ -87,7 +88,10 @@ class AiStories(
         val profile = settings.user.value.chosen
         val language = settings.effective.value.language
         val key = key(profile.id)
-        val prompt = StoryPrompt.question(article, paragraphs(), profile, language, story, before.takeLast(MAX_BEFORE), question, goesOn)
+        val prompt = StoryPrompt.question(
+            article, paragraphs(), profile, language, story, before.takeLast(MAX_BEFORE), question, goesOn,
+            settings.effective.value.instructions,
+        )
         emit(StoryPiece.Start(language, isSaved = false, profile))
         var isEmpty = true
         write(prompt, key).collect { piece ->
@@ -156,6 +160,7 @@ class AiStories(
         val model: String,
         /** Stories from before this setting have none. */
         val seconds: Int = 0,
+        val instructions: String? = null,
     )
 
     @Serializable

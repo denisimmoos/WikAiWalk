@@ -28,6 +28,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
@@ -37,18 +38,22 @@ import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationStatus
+import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.map.MapSection
 import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.map.PlaceCardSection
+import app.wikaiwalk.settings.InstructionsScreen
 import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.ProfileScreen
 import app.wikaiwalk.settings.ProfileSection
 import app.wikaiwalk.settings.ProfilesScreen
 import app.wikaiwalk.settings.SettingsScreen
 import app.wikaiwalk.settings.SettingsViewModel
+import app.wikaiwalk.settings.SourcesScreen
+import app.wikaiwalk.settings.UsualAddressButton
 import app.wikaiwalk.voice.GoogleVoiceProblem
 import app.wikaiwalk.voice.GoogleVoiceSetting
 import app.wikaiwalk.voice.QuestionSection
@@ -109,6 +114,8 @@ class MainActivity : ComponentActivity() {
                         phoneLanguage = options.phoneLanguage(),
                         languages = user.languages(options.phoneLanguage()),
                         onChange = options::changeGlobal,
+                        onInstructions = options::editInstructions,
+                        onSources = options::editSources,
                         onReset = options::resetGlobal,
                         onDone = options::back,
                         voice = { language ->
@@ -130,6 +137,20 @@ class MainActivity : ComponentActivity() {
                         GoogleVoiceSetting(googleKeys, app.characters) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) }
                         KeySetting(keys, profile = null)
                     }
+                    Page.Instructions -> InstructionsScreen(
+                        text = options.instructions,
+                        preview = options::preview,
+                        onChange = { options.instructions = it },
+                        onSave = options::saveInstructions,
+                        onCancel = options::back,
+                    )
+                    Page.Sources -> SourcesScreen(
+                        addresses = options.addresses,
+                        onType = options::typeAddress,
+                        onSave = options::saveAddress,
+                        onReset = options::resetAddress,
+                        onDone = options::back,
+                    )
                 }
             }
         }
@@ -145,10 +166,19 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(map.taps) { if (map.card != null) scroll.animateScrollTo(0) }
         StartScreen(
             version,
-            map = { MapSection(map, onOpenLicence = { open(Intent(Intent.ACTION_VIEW, LICENCE.toUri())) }, it) },
+            map = {
+                // With another address, every part of the map is loaded anew.
+                key(user.global.mapAddress) {
+                    MapSection(map, onOpenLicence = { open(Intent(Intent.ACTION_VIEW, LICENCE.toUri())) }, it)
+                }
+            },
             scroll = scroll,
         ) {
-            if (map.isMapMissing) Text(stringResource(R.string.map_missing))
+            if (map.isMapMissing) {
+                Text(stringResource(R.string.map_missing))
+                UsualAddressButton(user.global, DataSource.Map, options::resetAddress)
+            }
+            if (state.nearby.problem != null) UsualAddressButton(user.global, DataSource.Wiki, options::resetAddress)
             val location: @Composable () -> Unit = {
                 LocationSection(
                     permission = state.permission,

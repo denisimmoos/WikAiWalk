@@ -133,7 +133,7 @@ class WikipediaClient(private val http: HttpClient) {
             "iiurlwidth" to "960",
             "iiextmetadatafilter" to "Artist|LicenseShortName",
         )
-        val image = askForImage(address(settings, language, parameters)).query?.pages?.firstOrNull()?.imageinfo?.firstOrNull()
+        val image = askForImage(wikiUrl(settings.wikiAddress, language, parameters)).query?.pages?.firstOrNull()?.imageinfo?.firstOrNull()
         fun detail(name: String) =
             (image?.extmetadata?.get(name)?.value as? JsonPrimitive)?.content?.let(::withoutHtml)?.ifEmpty { null }
         val licence = detail("LicenseShortName") ?: return null
@@ -157,16 +157,8 @@ class WikipediaClient(private val http: HttpClient) {
         throw WikiException(WikiProblem.NoConnection, cause = e)
     }
 
-    private fun query(parameters: Map<String, String>) =
-        parameters.entries.joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
-
-    private fun address(settings: Settings, language: String, parameters: Map<String, String>): String {
-        val address = settings.wikiAddress.replace("{language}", language)
-        return address + (if ('?' in address) "&" else "?") + query(parameters)
-    }
-
     private suspend fun request(settings: Settings, language: String, parameters: Map<String, String>): Answer {
-        val url = address(settings, language, parameters)
+        val url = wikiUrl(settings.wikiAddress, language, parameters)
 
         // The lock is also held while waiting, so that nothing else asks in between.
         return oneAtATime.withLock {
@@ -291,6 +283,14 @@ class WikipediaClient(private val http: HttpClient) {
         private const val LONGEST_WAIT_MILLIS = 60_000L
         private val json = Json { ignoreUnknownKeys = true }
     }
+}
+
+private fun query(parameters: Map<String, String>) =
+    parameters.entries.joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
+
+internal fun wikiUrl(pattern: String, language: String, parameters: Map<String, String>): String {
+    val address = pattern.replace("{language}", language)
+    return address + (if ('?' in address) "&" else "?") + query(parameters)
 }
 
 /** Authors are often given as a link. */
