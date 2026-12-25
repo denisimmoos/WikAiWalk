@@ -49,6 +49,8 @@ import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.core.wiki.thumbnailUrl
 import app.wikaiwalk.location.AndroidLocationSource
+import app.wikaiwalk.map.MlKitNameReader
+import app.wikaiwalk.map.NameReader
 import app.wikaiwalk.map.AndroidFileSource
 import app.wikaiwalk.storage.FileTextStore
 import app.wikaiwalk.usage.alertText
@@ -149,6 +151,7 @@ open class WikAiWalkApplication : Application() {
     val openingHours: OpeningHours by lazy {
         OpeningHours(geoapify, store, wallClock, background) { keys.key(AiService.Geoapify.name, null) }
     }
+    open val nameReader: NameReader by lazy { MlKitNameReader() }
     val tappedPlaces: TappedPlaces by lazy { TappedPlaces(geoapify, background) { keys.key(AiService.Geoapify.name, null) } }
     private val nearbySights by lazy {
         NearbySights(geoapify, store, clock, wallClock) {

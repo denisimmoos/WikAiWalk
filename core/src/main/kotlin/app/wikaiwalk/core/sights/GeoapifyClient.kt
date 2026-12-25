@@ -56,6 +56,11 @@ class GeoapifyClient(
     suspend fun at(latitude: Double, longitude: Double, radiusMeters: Int, key: ApiKey): List<Sight> =
         ask(latitude, longitude, PLACES_PER_CREDIT, key, ALL_CATEGORIES, radiusMeters, isExact = true)
 
+    /** The town at this point, or null. It costs one credit. */
+    @Throws(AiException::class)
+    suspend fun townAt(latitude: Double, longitude: Double, key: ApiKey): String? =
+        properties(REVERSE_ADDRESS, mapOf("lat" to "$latitude", "lon" to "$longitude"), credits = 1, key).firstOrNull()?.city
+
     /** At the Eiffel Tower, never at the position of the user. */
     override suspend fun test(key: ApiKey): AiException? = try {
         ask(48.8584, 2.2945, 1, key)
@@ -97,7 +102,10 @@ class GeoapifyClient(
         return ask(ADDRESS, parameters, (most + PLACES_PER_CREDIT - 1L) / PLACES_PER_CREDIT, key)
     }
 
-    private suspend fun ask(address: String, parameters: Map<String, String>, credits: Long, key: ApiKey): List<Sight> {
+    private suspend fun ask(address: String, parameters: Map<String, String>, credits: Long, key: ApiKey): List<Sight> =
+        properties(address, parameters, credits, key).mapNotNull { it.toSight(clock.epochMillis()) }
+
+    private suspend fun properties(address: String, parameters: Map<String, String>, credits: Long, key: ApiKey): List<Properties> {
         if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
         if (!meter.take(credits, allowance.limit)) {
             allowance.onBudgetReached()
@@ -111,7 +119,7 @@ class GeoapifyClient(
         }
         if (answer.status != 200) throw problem(answer, key)
         return try {
-            json.decodeFromString<Answer>(answer.body).features.mapNotNull { it.properties.toSight(clock.epochMillis()) }
+            json.decodeFromString<Answer>(answer.body).features.map { it.properties }
         } catch (_: IllegalArgumentException) {
             throw AiException(AiProblem.Unclear)
         }
@@ -219,6 +227,7 @@ class GeoapifyClient(
     companion object {
         const val ADDRESS = "https://api.geoapify.com/v2/places"
         const val DETAILS_ADDRESS = "https://api.geoapify.com/v2/place-details"
+        const val REVERSE_ADDRESS = "https://api.geoapify.com/v1/geocode/reverse"
         const val RADIUS_METERS = 1000
         const val MOST = 100
         private const val MOST_CLOSE = 40

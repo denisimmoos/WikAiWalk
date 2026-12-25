@@ -112,12 +112,14 @@ This one is off until the user switches it on.
 
 ## How a tap on anything on the map works
 
-- The map is a picture, so the app can't see which name was tapped. `tappedPoint` turns the tap into a point and a radius that reaches from the end of a name to the symbol above it, 25 to 150 m. A pin of the app comes first.
-- `TappedPlaces` asks Geoapify for the named places there, for one credit. The categories are those of [its documentation](https://apidocs.geoapify.com/docs/places/), without roads, rails and mere buildings. A single place opens its card. Of several, the user chooses from a list of up to eight, the nearest first. A place that has an article is shown with it.
-- Below zoom 15.5, the map shows few names, so the app only asks the user to zoom in.
+- The map is a picture, so the app reads the name under the finger from it. `TapPicture` cuts out the map around the tap, three times as large as on the tiles, and `MlKitNameReader` finds the words. `nameAt` puts the words of one name together and takes the one under the finger, or the one below a symbol. A pin of the app comes first.
+- The reader is [ML Kit](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) with its model in the app, so it needs no internet and costs nothing. Only names in Latin letters can be read. It is only built in for 64-bit phones, to keep the APK small. Without it, the app asks for all places near the tap.
+- `TappedPlaces` then looks for this name: first among the places on the map, then with one question to Geoapify around the tap. Names may differ in a few letters, because the reader makes mistakes. If Geoapify doesn't know the name, it is asked for the town, and the card shows the name alone.
+- Without a name, everything that Geoapify knows near the tap is offered, up to eight places. The categories are those of [its documentation](https://apidocs.geoapify.com/docs/places/), without roads, rails and mere buildings. Below zoom 15.5, the app only asks the user to zoom in.
+- Tested on 25 December 2026 on a simulated phone with real map pictures: 50 of 52 taps in a crowded old town found the right name. `MapNamesTest` keeps what the reader saw. Speed on a real phone was not measured.
 - If the AI internet search is on, the card starts one search with name, address and town. Without address and town nothing is searched, because any restaurant with this name could be found. The AI writes a summary in the tone of the profile, and must name its pages. A summary without a page is dropped. It is kept for three days, like the other pages.
 - "Listen" is only there with a summary, and reads it as it is, so it costs nothing more.
-- [A link to Google Maps](https://developers.google.com/maps/documentation/urls/get-started) needs no key and costs nothing. It has the name with address and town, or only the point when they are unknown. Nothing comes back from Google.
+- The button for Google Maps is on every card, from the first moment. `MapsLink` opens [its app](https://developer.android.com/guide/components/google-maps-intents) with the name around the point, or with the point alone. Without the app, [a web address](https://developers.google.com/maps/documentation/urls/get-started) opens in the browser. Neither needs a key or costs anything, and nothing comes back from Google.
 - The formats come from the documentation. No real key was used.
 
 ## The two modes of the map
@@ -152,7 +154,7 @@ This one is off until the user switches it on.
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. Google Maps gets a place only when the user opens it there. Wikidata gets the number of the place.
+**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone and the reading, such as model, speed and errors. Wikidata gets the number of the place.
 
 ## When something fails
 
@@ -173,7 +175,8 @@ This one is off until the user switches it on.
 | Geoapify can't be reached, refuses the key, or its free credits are used up | Saved sights, and a line above the list with the reason. The places from Wikipedia stay, and the app tries again with growing pauses |
 | The internet search fails, is slow, has no key or no free searches left | The story is told without it, and a line on the card says why |
 | The internet search finds nothing current | The story doesn't mention it, and a line on the card says so |
-| A tap on the map finds nothing, or Geoapify can't be asked | A line says why, with a button for the key if it is missing. Google Maps can still be opened at this point |
+| A tap on the map finds nothing, or Geoapify can't be asked | The card shows the name that was read. A line says why there is nothing more, with a button for the key if it is missing. Google Maps opens with the name, or with the point |
+| The name under the finger can't be read | All places near the tap are offered |
 | No summary for a tapped place | The card has no "Listen". It says why, and the buttons for the web and Google Maps stay |
 | Wikidata doesn't name the website, or doesn't answer | The button on the card opens a search for the place |
 | A wrong address for the search | It is not saved, the old one counts, and a line says why |

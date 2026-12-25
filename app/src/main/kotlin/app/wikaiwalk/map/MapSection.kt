@@ -69,10 +69,9 @@ import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.tapped
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.TappedState
-import app.wikaiwalk.core.places.tappedPoint
 import app.wikaiwalk.core.search.FactsState
+import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.search.WebLink
-import app.wikaiwalk.core.search.googleMapsLink
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.search.Bubbles
 import app.wikaiwalk.search.Summary
@@ -175,7 +174,11 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
                         }
                         val key = tapped(symbols, Point(at.x.toDouble(), at.y.toDouble()), reach, model.card?.place?.article?.key)
                         val place = model.places.firstOrNull { it.article.key == key }
-                        if (place != null) model.select(place) else model.tapAt(shown.tappedPoint(Point(at.x.toDouble(), at.y.toDouble()), nameReach, now))
+                        if (place != null) model.select(place) else {
+                            val tap = Point(at.x.toDouble(), at.y.toDouble())
+                            val seen = shown.tiles(now).mapNotNull { tile -> (pictures[tile.id] ?: model.picture(tile.id))?.let { tile to it } }
+                            model.tapAt(tap, nameReach, now, TapPicture(seen, tap))
+                        }
                     },
                 )
             },
@@ -240,9 +243,9 @@ private fun DrawScope.drawTile(tile: PlacedTile, own: ImageBitmap?, saved: (Tile
 
 /** What a tap on the map has found where there is no pin. */
 @Composable
-fun TappedSection(state: TappedState, onChoose: (Place) -> Unit, onOpenLink: (String) -> Unit, onOpenSettings: () -> Unit, onClose: () -> Unit) {
+fun TappedSection(state: TappedState, onChoose: (Place) -> Unit, onOpenMaps: (MapsLink) -> Unit, onOpenSettings: () -> Unit, onClose: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.tapped_title), style = MaterialTheme.typography.titleMedium)
+        Text(state.point.name ?: stringResource(R.string.tapped_title), style = MaterialTheme.typography.titleMedium)
         when (state) {
             is TappedState.Asking -> Text(stringResource(R.string.tapped_asking))
             is TappedState.TooFar -> Text(stringResource(R.string.tapped_too_far))
@@ -260,10 +263,9 @@ fun TappedSection(state: TappedState, onChoose: (Place) -> Unit, onOpenLink: (St
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (state !is TappedState.Asking) {
-                OutlinedButton({ onOpenLink(googleMapsLink(state.point.latitude, state.point.longitude)) }) {
-                    Text(stringResource(R.string.link_google_maps))
-                }
+            // It works at once, also when nobody knows what is there.
+            Button({ onOpenMaps(MapsLink.of(state.point.latitude, state.point.longitude, state.point.name)) }) {
+                Text(stringResource(R.string.link_google_maps))
             }
             OutlinedButton(onClose) { Text(stringResource(R.string.map_close)) }
         }
@@ -282,7 +284,7 @@ fun PlaceCardSection(
     onListen: (Article) -> Unit,
     onOpenArticle: (Article) -> Unit,
     onOpenLink: (String) -> Unit,
-    googleMaps: String,
+    onOpenMaps: () -> Unit,
     /** Null when the internet search is on. */
     onSwitchOnSearch: (() -> Unit)?,
     onOpenSettings: () -> Unit,
@@ -303,9 +305,9 @@ fun PlaceCardSection(
             }
             // Google knows hours, photos and reviews of restaurants and shops.
             if (state.isTappedPoint) {
-                Button({ onOpenLink(googleMaps) }) { Text(stringResource(R.string.link_google_maps)) }
+                Button(onOpenMaps) { Text(stringResource(R.string.link_google_maps)) }
             } else {
-                OutlinedButton({ onOpenLink(googleMaps) }) { Text(stringResource(R.string.link_google_maps)) }
+                OutlinedButton(onOpenMaps) { Text(stringResource(R.string.link_google_maps)) }
             }
             OutlinedButton(onClose) { Text(stringResource(R.string.map_close)) }
         }

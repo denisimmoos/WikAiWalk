@@ -3,6 +3,9 @@ package app.wikaiwalk
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.ResolveInfo
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -38,6 +42,9 @@ import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.voice.SilentVoice
 import app.wikaiwalk.voice.StoryService
+import java.time.Duration
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -45,9 +52,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.time.Duration
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /** Opens the real app on the oldest and the newest supported Android version. */
 @RunWith(RobolectricTestRunner::class)
@@ -270,7 +274,7 @@ class MainActivityTest {
         screen.onNodeWithText("Golden Fork").assertExists()
         screen.onNode(hasText("From fork.example, found on", substring = true)).assertExists()
         screen.onNodeWithText("Google Maps").performScrollTo().performClick()
-        assertEquals("https://www.google.com/maps/search/?api=1&query=Golden%20Fork%2C%20Example%20Street%205%2C%20Example%20Town", opened())
+        assertEquals("geo:43.31780,-1.98210?z=18&q=Golden%20Fork%2C%20Example%20Street%205%2C%20Example%20Town", opened())
         assertEquals(emptyList(), app.phoneVoice.spoken)
         screen.onNodeWithText("Listen").performScrollTo().performClick()
         waitFor("Now playing: Golden Fork")
@@ -286,7 +290,7 @@ class MainActivityTest {
         tapRestaurant()
         waitFor("To find out what is here, the app needs a free key from Geoapify. Google Maps works without a key.")
         screen.onNodeWithText("Google Maps").performScrollTo().performClick()
-        assertTrue("query=43.31" in opened()!!)
+        assertTrue(opened()!!.startsWith("geo:0,0?q=43.31"))
         app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
         tapRestaurant()
         waitFor("Blue Bar · bar")
@@ -296,6 +300,49 @@ class MainActivityTest {
         screen.onNodeWithText("Search the web").assertExists()
         screen.onNodeWithText("Switch it on in the global settings").performScrollTo().performClick()
         screen.onNodeWithText("Usage and budgets").assertExists()
+    }
+
+    @Test
+    fun `the name under the finger goes to Google Maps, at once and also when nobody knows the place`() {
+        openMap()
+        app.nameOnMap = "New Shop"
+        app.http.otherwise = { HttpAnswer(404, "") }
+        tapRestaurant()
+        waitFor("New Shop")
+        waitFor("Opening hours need a free key from Geoapify.")
+        screen.onNodeWithText("Google Maps").performScrollTo().performClick()
+        assertTrue(Regex("geo:43\\.31\\d+,-1\\.98\\d+\\?z=18&q=New%20Shop").matches(opened()!!))
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.http.otherwise = { url ->
+            when {
+                "geocode/reverse" in url -> HttpAnswer(200, """{"features":[{"properties":{"lat":43.3,"lon":-1.9,"city":"Example Town"}}]}""")
+                "geoapify" in url -> FakeHttpClient.restaurant()
+                else -> HttpAnswer(404, "")
+            }
+        }
+        tapRestaurant()
+        waitFor("Geoapify doesn't find this place in OpenStreetMap, so there are no opening hours.")
+        screen.onNodeWithText("Search the web").performScrollTo().performClick()
+        assertEquals("https://www.google.com/search?q=New%20Shop%20Example%20Town%20opening%20hours", opened())
+        app.nameOnMap = "Golden Fork"
+        tapRestaurant()
+        waitFor("Golden Fork")
+        screen.onNodeWithText("New Shop").assertDoesNotExist()
+    }
+
+    @Test
+    fun `without the app of Google Maps, the browser opens it`() {
+        openMap()
+        app.http.otherwise = { HttpAnswer(404, "") }
+        shadowOf(app).checkActivities(true)
+        shadowOf(app.packageManager).addResolveInfoForIntent(
+            Intent(Intent.ACTION_VIEW, "https://www.google.com/maps/search/?api=1&query=43.31720%2C-1.98210".toUri()),
+            ResolveInfo().apply { activityInfo = ActivityInfo().apply { packageName = "browser"; name = "Browser" } },
+        )
+        map.performTouchInput { click(center) }
+        waitFor("Google Maps")
+        screen.onNodeWithText("Google Maps").performScrollTo().performClick()
+        assertEquals("https://www.google.com/maps/search/?api=1&query=43.31720%2C-1.98210", opened())
     }
 
     @Test

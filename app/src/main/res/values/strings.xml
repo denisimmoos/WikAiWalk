@@ -258,9 +258,9 @@
     <string name="link_search">Search the web</string>
     <string name="link_google_maps">Google Maps</string>
     <string name="tapped_title">What you tapped on the map</string>
-    <string name="tapped_asking">Looking what is here…</string>
-    <string name="tapped_nothing">OpenStreetMap knows no place with a name here. Zoom in and tap its symbol, or look in Google Maps.</string>
-    <string name="tapped_too_far">Zoom in until you see the name of the place, and tap it again.</string>
+    <string name="tapped_asking">Looking for more about this place…</string>
+    <string name="tapped_nothing">The app can\'t read a name here, and OpenStreetMap knows no place. Zoom in and tap the name again, or look in Google Maps.</string>
+    <string name="tapped_too_far">The app can\'t read a name here. Zoom in until you see the name of the place, and tap it again.</string>
     <string name="tapped_no_key">To find out what is here, the app needs a free key from Geoapify. Google Maps works without a key.</string>
     <string name="tapped_failed">The app can\'t find out what is here.</string>
     <string name="tapped_source">From © OpenStreetMap contributors. Powered by Geoapify.</string>

@@ -26,7 +26,7 @@
 22. **Website or web search.** A button on the card opens the place's own website, or a ready-made search for it. The address of the search is a setting, Google at first, and a profile can have its own.
 23. **AI internet search.** If the user switches it on, the app searches the internet after "Listen", or after a tap on a place without a pin, for what is current: opening hours, prices, events. It never takes such facts from Wikipedia. It uses a free service, and shows page and date with every fact. Off by default, and a profile can overrule it.
 24. **Bubbles** on the card of a place: opening hours, additional info, nice to know. Each one is only there when something was found.
-25. **Tap anything on the map.** A tap on a restaurant, a shop or anything else with a name, also without a pin, shows what it is. If the AI internet search is on and finds something, the card has a short summary with its sources, and "Listen" reads it aloud. A button opens the place in Google Maps, next to the one for the website or web search.
+25. **Tap anything on the map.** A tap on a restaurant, a shop or anything else with a name, also without a pin, shows what it is. The app takes the name under the finger. If the AI internet search is on and finds something, the card has a short summary with its sources, and "Listen" reads it aloud. A button on every card, also of places with a pin, opens Google Maps, next to the one for the website or web search.
 
 Points 10 (image) and 20 belong to the first version. The look of point 16 belongs to the design stage; the warnings themselves come earlier, as plain dialogs.
 

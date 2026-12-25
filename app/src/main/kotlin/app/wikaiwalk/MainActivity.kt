@@ -41,7 +41,7 @@ import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationStatus
-import app.wikaiwalk.core.search.googleMapsLink
+import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
@@ -235,7 +235,7 @@ class MainActivity : ComponentActivity() {
             val facts by map.facts.collectAsStateWithLifecycle()
             val search = user.chosen.searchesInternet ?: user.global.searchesInternet
             val card: @Composable () -> Unit = {
-                map.tapped?.let { TappedSection(it, map::choose, ::openLink, { options.page = Page.Settings }, map::clearTapped) }
+                map.tapped?.let { TappedSection(it, map::choose, ::openMaps, { options.page = Page.Settings }, map::clearTapped) }
                 map.card?.let {
                     PlaceCardSection(
                         state = it,
@@ -245,7 +245,7 @@ class MainActivity : ComponentActivity() {
                         onListen = ::tell,
                         onOpenArticle = ::read,
                         onOpenLink = ::openLink,
-                        googleMaps = googleMapsLink(it.place, it.name),
+                        onOpenMaps = { openMaps(MapsLink.of(it.place, it.name)) },
                         onSwitchOnSearch = { options.page = Page.Settings }.takeIf { !search },
                         onOpenSettings = { options.page = Page.Settings },
                         onClose = map::closeCard,
@@ -432,6 +432,12 @@ class MainActivity : ComponentActivity() {
     )
 
     private fun openLink(url: String) = open(Intent(Intent.ACTION_VIEW, url.toUri()))
+
+    private fun openMaps(link: MapsLink) = try {
+        startActivity(Intent(Intent.ACTION_VIEW, link.app.toUri()).setPackage("com.google.android.apps.maps"))
+    } catch (_: ActivityNotFoundException) {
+        openLink(link.web)
+    }
 
     private fun open(page: Intent) {
         try {

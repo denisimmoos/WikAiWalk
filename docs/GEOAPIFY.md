@@ -5,7 +5,7 @@ With a key of your own from **Geoapify**, WikAiWalk shows opening hours, and if 
 ## What it costs
 
 - **3,000 credits a day are free**, and you need no payment card.
-- The app asks Geoapify only when you tap a place. That costs 1 to 5 credits by our count, so at least 600 taps a day are free. It keeps opening hours for a week. A tap on a restaurant or shop on the map costs 1 credit more.
+- The app asks Geoapify only when you tap a place. That costs 1 to 5 credits by our count, so at least 600 taps a day are free. It keeps opening hours for a week. A tap on a restaurant or shop on the map costs 1 or 2 credits.
 - **Small sights** are switched off at first. If you switch them on, the app also searches around you, once every 300 m of walking, for 5 credits each time.
 - WikAiWalk counts what it uses and stops at 3,000 credits a day.
 

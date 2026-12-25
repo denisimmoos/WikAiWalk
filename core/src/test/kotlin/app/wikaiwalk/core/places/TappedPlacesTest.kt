@@ -6,7 +6,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.Point
-import app.wikaiwalk.core.search.googleMapsLink
+import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.search.webLink
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.sights.CreditMeter
@@ -77,12 +77,40 @@ class TappedPlacesTest {
     }
 
     @Test
-    fun `Google Maps gets name and address, or the point when there is none`() = runTest {
+    fun `Google Maps searches for the name around the point, and the browser needs an address for that`() = runTest {
         http.add(FakeHttpClient.restaurant(withBar = true))
         val (fork, bar) = assertIs<TappedState.Found>(tap()).places
         val maps = "https://www.google.com/maps/search/?api=1&query="
-        assertEquals("${maps}Golden%20Fork%2C%20Example%20Street%205%2C%20Example%20Town", googleMapsLink(fork, null))
-        assertEquals("${maps}43.31790%2C-1.98210", googleMapsLink(bar, null))
+        val words = "Golden%20Fork%2C%20Example%20Street%205%2C%20Example%20Town"
+        assertEquals(MapsLink("geo:43.31780,-1.98210?z=18&q=$words", maps + words), MapsLink.of(fork, null))
+        assertEquals(MapsLink("geo:43.31790,-1.98210?z=18&q=Blue%20Bar", "${maps}43.31790%2C-1.98210"), MapsLink.of(bar, null))
+        assertEquals(MapsLink("geo:0,0?q=43.31790,-1.98210", "${maps}43.31790%2C-1.98210"), MapsLink.of(43.3179, -1.9821, null))
         assertEquals("https://www.google.com/search?q=Golden%20Fork%20Example%20Town%20opening%20hours", webLink(fork, null, Settings()).url)
+    }
+
+    @Test
+    fun `the name on the map decides, also with a mistake in it`() = runTest {
+        http.add(FakeHttpClient.restaurant(withBar = true))
+        val place = assertIs<TappedState.Found>(tapped.at(point.copy(name = "Blue Bat"), 43.3172, -1.9821, emptyList())).places.single()
+        assertEquals("Blue Bar", place.article.title)
+        assertTrue("%2C60&" in http.requests.single(), "twice as far: ${http.requests}")
+        val known = Place(Article(7, "en", "Golden Fork (restaurant)", 43.3178, -1.9821, "https://x/7", 1), 66.0)
+        assertEquals("en:7", assertIs<TappedState.Found>(tapped.at(point.copy(name = "Golden Fork"), 43.3172, -1.9821, listOf(known))).places.single().article.key)
+        assertEquals(1, http.requests.size, "an article nearby needs no question")
+    }
+
+    @Test
+    fun `a name that Geoapify doesn't know is still a place, with its town`() = runTest {
+        http.add(FakeHttpClient.restaurant())
+        http.add(HttpAnswer(200, """{"type":"FeatureCollection","features":[{"properties":{"lat":43.3,"lon":-1.9,"street":"Example Street","city":"Example Town"}}]}"""))
+        val found = assertIs<TappedState.Found>(tapped.at(point.copy(name = "New Shop"), 43.3172, -1.9821, emptyList()))
+        val shop = found.places.single()
+        assertEquals(listOf("New Shop", "Example Town", null, null), shop.sight!!.let { listOf(it.name, it.town, it.address, it.kind) })
+        assertTrue("/v1/geocode/reverse?lat=43.317812&lon=-1.982134&" in http.requests.last())
+        assertEquals(null, found.problem)
+        key = null
+        val alone = assertIs<TappedState.Found>(tapped.at(point.copy(name = "New Shop"), 43.3172, -1.9821, emptyList()))
+        assertEquals("New Shop" to AiProblem.NoKey, alone.places.single().article.title to alone.problem?.problem)
+        assertEquals(shop.article.key, alone.places.single().article.key)
     }
 }
