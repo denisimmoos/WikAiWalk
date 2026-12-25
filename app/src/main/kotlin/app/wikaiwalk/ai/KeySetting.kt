@@ -23,7 +23,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
-import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.settings.Confirmation
 
@@ -118,17 +117,6 @@ private fun noticeText(notice: KeyNotice, service: String) = when (notice) {
     KeyNotice.Testing -> stringResource(R.string.key_testing)
     KeyNotice.NotAKey -> stringResource(R.string.key_not_a_key)
     KeyNotice.NotSaved -> stringResource(R.string.key_not_saved)
-    is KeyNotice.Tested -> stringResource(
-        when (notice.problem) {
-            null -> R.string.key_works
-            AiProblem.Refused -> R.string.key_refused
-            AiProblem.NotAllowed -> R.string.key_not_allowed
-            AiProblem.Unpaid -> R.string.key_unpaid
-            AiProblem.TooManyRequests -> R.string.key_too_many
-            AiProblem.ServiceDown -> R.string.key_service_down
-            AiProblem.NoConnection -> R.string.key_no_connection
-            else -> R.string.key_unclear
-        },
-        service,
-    )
+    is KeyNotice.Tested ->
+        if (notice.problem == null) stringResource(R.string.key_works) else problemText(notice.problem, notice.detail, service)
 }

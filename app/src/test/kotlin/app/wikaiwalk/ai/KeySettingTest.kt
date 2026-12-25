@@ -13,7 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.TestApplication
-import app.wikaiwalk.core.wiki.HttpAnswer
+import app.wikaiwalk.core.ai.AiProblem
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,19 +49,19 @@ class KeySettingTest {
     @Test
     fun `paste, test, replace and remove, and the key shows up nowhere`() {
         ShadowLog.clear()
-        app.http.add(HttpAnswer(401, "{}"))
+        app.storyModel.fail(AiProblem.Refused)
         tap("Settings")
         tap("Add key")
         paste(key)
         waitFor("Claude doesn't accept this key")
         screen.onNodeWithText("Claude AI key: ends in 1234").assertExists()
-        app.http.add(null)
+        app.storyModel.fail(AiProblem.NoConnection)
         tap("Test key")
-        waitFor("Can't reach Claude")
-        app.http.add(HttpAnswer(200, "{}"))
+        waitFor("The app can't reach Claude")
+        app.storyModel.answer("Hello")
         tap("Replace key")
         paste("not-a-real-key-5678")
-        waitFor("The key works.")
+        waitFor("The key works, and the AI answers.")
         screen.onNodeWithText("Claude AI key: ends in 5678").assertExists()
 
         val places = app.store.texts.values + ShadowLog.getLogs().map { "${it.msg} ${it.throwable?.stackTraceToString()}" }
@@ -78,34 +78,34 @@ class KeySettingTest {
         tap("Add key")
         paste("hello")
         waitFor("doesn't look like a key")
-        assertTrue(app.http.requests.isEmpty())
+        assertTrue(app.storyModel.prompts.isEmpty())
     }
 
     @Test
     fun `a lost Keystore entry asks for the key again`() {
-        app.http.add(HttpAnswer(200, "{}"))
+        app.storyModel.answer("Hello")
         tap("Settings")
         tap("Add key")
         paste(key)
-        waitFor("The key works.")
+        waitFor("The key works, and the AI answers.")
         app.keySource.key = null
         tap("Test key")
         waitFor("Please paste it again.")
-        app.http.add(HttpAnswer(200, "{}"))
+        app.storyModel.answer("Hello")
         tap("Replace key")
         paste(key)
-        waitFor("The key works.")
+        waitFor("The key works, and the AI answers.")
     }
 
     @Test
     fun `an own key belongs to its profile and goes with it`() {
-        app.http.add(HttpAnswer(200, "{}"))
+        app.storyModel.answer("Hello")
         tap("Change profile")
         screen.onNodeWithContentDescription("Edit History fan").performClick()
         screen.onNodeWithText("Claude AI key: Global: none yet").assertExists()
         tap("Add own key")
         paste(key)
-        waitFor("The key works.")
+        waitFor("The key works, and the AI answers.")
         screen.onNodeWithText("Claude AI key: ends in 1234").assertExists()
         tap("Delete this profile")
         screen.onNodeWithText("Delete").performClick()

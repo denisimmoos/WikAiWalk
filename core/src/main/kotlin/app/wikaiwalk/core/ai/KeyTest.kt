@@ -1,19 +1,22 @@
 package app.wikaiwalk.core.ai
 
-import app.wikaiwalk.core.wiki.HttpClient
-import java.io.IOException
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** Finds out if a service accepts a key. Null means that it works. */
-fun interface KeyTest {
-    suspend fun test(key: ApiKey): AiProblem?
-}
+/**
+ * Finds out if stories will work with a key, by asking the same AI for one word. A list of models
+ * would cost nothing, but it also comes for an account without credit.
+ */
+class KeyTest(private val model: StoryModel) {
+    /** Null means that the key works. */
+    suspend fun test(key: ApiKey): AiException? = try {
+        val answer = withTimeoutOrNull(AiStories.LONGEST_WAIT) { model.write(PROMPT, key).toList() }
+        if (answer == null) AiException(AiProblem.TooSlow) else null
+    } catch (e: AiException) {
+        e
+    }
 
-/** Asks for the list of models. That needs a valid key, but no AI has to write anything. */
-class ClaudeKeyTest(private val http: HttpClient) : KeyTest {
-    override suspend fun test(key: ApiKey): AiProblem? = try {
-        val status = http.get("${Claude.ADDRESS}/models?limit=1", Claude.headers(key)).status
-        if (status == 200) null else Claude.problem(status)
-    } catch (_: IOException) {
-        AiProblem.NoConnection
+    private companion object {
+        val PROMPT = Prompt("Answer with one word.", "This is a test.", "Say hello.")
     }
 }

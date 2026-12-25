@@ -7,7 +7,7 @@ import java.util.Locale
 /** Puts together what the AI is asked. Position, route and the user's name are never part of it. */
 object StoryPrompt {
     /** Raise it with every change here, so that saved stories are written anew. */
-    const val VERSION = 1
+    const val VERSION = 2
 
     /** The general behaviour. The user will be able to edit it. */
     const val GLOBAL = "You are a friendly tour guide walking next to me. Retell the Wikipedia article for someone " +
@@ -20,7 +20,12 @@ object StoryPrompt {
         val wishes = profile.words.trim()
         val rules = listOfNotNull(
             GLOBAL,
-            if (wishes.isEmpty()) null else "How I want to hear it, in my own words:\n$wishes",
+            if (wishes.isEmpty()) null else {
+                "How I want to hear it, in my own words:\n$wishes\n\n" +
+                    "These words decide what you pick from the article, your tone and your vocabulary, from the first " +
+                    "sentence on. Someone with other wishes must hear a clearly different story about the same place. " +
+                    "If the article has nothing about my interests, keep the tone and do not invent anything."
+            },
             "Write in $languageName, whatever the language of the article or of my words.\n" +
                 "Write about 350 to 450 words, or less if the article has little to say. Never fill it up with guesses.\n" +
                 "A voice reads your answer aloud. Write only the words to be spoken, in paragraphs, " +

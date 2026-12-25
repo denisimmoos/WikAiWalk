@@ -29,6 +29,7 @@ import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationStatus
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.ProfileScreen
@@ -106,12 +107,14 @@ class MainActivity : ComponentActivity() {
             StorySection(
                 state = story,
                 ai = ai,
+                chosen = user.chosen,
                 speed = speed,
                 onPause = model.teller::pause,
                 onResume = model.teller::resume,
                 onRepeat = model.teller::repeat,
                 onStop = model.teller::stop,
                 onSpeed = model::onSpeed,
+                onTellAgain = ::tell,
                 onOpenKey = {
                     // The key that was used is the profile's own one, if it has one.
                     if (savedKeys.status(user.chosen.id) == KeyStatus.None) options.page = Page.Settings else options.edit(user.chosen)
@@ -123,13 +126,15 @@ class MainActivity : ComponentActivity() {
                     state.nearby,
                     state.places,
                     onOpenArticle = { open(Intent(Intent.ACTION_VIEW, it.url.toUri())) },
-                    onListen = {
-                        model.teller.tell(it)
-                        StoryService.start(this@MainActivity)
-                    },
+                    onListen = ::tell,
                 )
             }
         }
+    }
+
+    private fun tell(article: Article) {
+        model.teller.tell(article)
+        StoryService.start(this)
     }
 
     override fun onResume() {

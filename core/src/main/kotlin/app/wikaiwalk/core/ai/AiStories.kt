@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.ai
 
+import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.wiki.Article
@@ -16,7 +17,7 @@ import kotlin.time.Duration.Companion.seconds
 
 sealed interface StoryPiece {
     /** Always first. [isSaved] means that nothing has to be paid. */
-    data class Start(val language: String, val isSaved: Boolean) : StoryPiece
+    data class Start(val language: String, val isSaved: Boolean, val profile: Profile) : StoryPiece
 
     data class Text(val text: String) : StoryPiece
 
@@ -42,7 +43,7 @@ class AiStories(
             article.key, article.revision, profile.words.trim(), language, StoryPrompt.VERSION, model.name,
         )
         load().firstOrNull { it.question == question }?.let {
-            emit(StoryPiece.Start(language, isSaved = true))
+            emit(StoryPiece.Start(language, isSaved = true, profile))
             emit(StoryPiece.Text(it.text))
             emit(StoryPiece.End(Usage(it.tokensIn, it.tokensOut)))
             return@flow
@@ -51,7 +52,7 @@ class AiStories(
         val key = key(profile.id)
         val prompt = StoryPrompt.of(article, paragraphs(), profile, language)
         val text = StringBuilder()
-        emit(StoryPiece.Start(language, isSaved = false))
+        emit(StoryPiece.Start(language, isSaved = false, profile))
         write(prompt, key).collect { piece ->
             when (piece) {
                 is AiPiece.Text -> {
@@ -95,7 +96,7 @@ class AiStories(
         .map { Result.success(it) }
         .catch { emit(Result.failure(it)) }
         .timeout(LONGEST_WAIT)
-        .catch { throw if (it is TimeoutCancellationException) AiException(AiProblem.TooSlow, it) else it }
+        .catch { throw if (it is TimeoutCancellationException) AiException(AiProblem.TooSlow, cause = it) else it }
         .map { it.getOrThrow() }
 
     private fun save(story: Saved) {
