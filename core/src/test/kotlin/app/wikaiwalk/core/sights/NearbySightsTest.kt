@@ -138,14 +138,48 @@ class NearbySightsTest {
         assertEquals(1, CreditMeter(store, time()).also { it.refresh() }.used.value)
     }
 
+    private val nothing = HttpAnswer(200, """{"type":"FeatureCollection","features":[]}""")
+    private val questions get() = http.requests.map { it.substringAfter("/v2/").substringBefore("&apiKey") }
+
     @Test
-    fun `the hours of the shop next door are not taken`() = runTest {
+    fun `when something else is at the point, the place is searched around it`() = runTest {
         http.add(details("Bakery", ""","opening_hours":"24/7""""))
-        assertEquals(HoursState.Unknown, hours().of(museum))
-        assertEquals(HoursState.Unknown, hours().of(museum))
-        http.add(HttpAnswer(200, """{"type":"FeatureCollection","features":[]}"""))
-        assertEquals(HoursState.Unknown, hours().of(museum.copy(article = museum.article.copy(id = 8))))
+        http.add(details("Museum Beispiel"))
+        http.add(details("Museum Beispiel", ""","opening_hours":"Tu-Su 10:00-17:00""""))
+        assertEquals("Tu-Su 10:00-17:00", (hours().of(museum) as HoursState.Known).hours)
+        assertTrue(questions[1].startsWith("places?") && "circle%3A8.5000%2C47.5000%2C250" in questions[1], "$questions")
+        assertEquals("place-details?id=51ab", questions[2])
+        assertEquals(4, CreditMeter(store, time()).also { it.refresh() }.used.value)
+    }
+
+    @Test
+    fun `another name counts only when it leads to the same article`() = runTest {
+        for ((wikidata, state) in listOf("Q7" to HoursState.Known("24/7", 1_800_000_000_000), "Q8" to HoursState.Unknown(false))) {
+            store.texts.clear()
+            http.add(nothing)
+            http.add(details("Beispiel"))
+            http.add(details("Beispiel", ""","opening_hours":"24/7","wiki_and_media":{"wikidata":"$wikidata"}"""))
+            assertEquals(state, hours().of(museum))
+        }
+        store.texts.clear()
+        http.add(nothing)
+        http.add(details("Beispiel"))
+        http.add(details("Beispiel", ""","opening_hours":"24/7""""))
+        assertEquals(HoursState.Unknown(false), hours().of(museum), "nothing says that it is the same")
+    }
+
+    @Test
+    fun `a place without hours is asked again after a day, and the hours of a shop next door are not taken`() = runTest {
+        http.add(details("Museum Beispiel"))
+        http.add(nothing)
+        assertEquals(HoursState.Unknown(true), hours().of(museum))
+        assertEquals(HoursState.Unknown(true), hours().of(museum))
         assertEquals(2, http.requests.size)
+        advanceTimeBy(24 * 3_600_000L)
+        http.add(details("Bakery", ""","opening_hours":"24/7""""))
+        http.add(details("Bakery", ""","opening_hours":"24/7""""))
+        assertEquals(HoursState.Unknown(false), hours().of(museum))
+        assertEquals(4, http.requests.size)
     }
 
     @Test

@@ -25,6 +25,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -83,6 +84,7 @@ fun MapSection(model: MapViewModel, onOpenLicence: () -> Unit, modifier: Modifie
             Text(stringResource(R.string.map_waiting), Modifier.align(Alignment.Center).padding(16.dp))
             return@Box
         }
+        SideEffect { model.screen = screen }
         Drawing(model, view, screen)
         Column(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalAlignment = Alignment.End) {
             val closer = stringResource(R.string.map_closer)
@@ -274,7 +276,7 @@ private val OWN_COLOR = Color(0xFFD32F2F)
 internal val SIGHT_COLOR = Color(0xFF1565C0)
 private val OWN_RADIUS = 14.dp
 private val SIGHT_RADIUS = 11.dp
-private val CHOSEN_RADIUS = 15.dp
+private val CHOSEN_RADIUS = 19.dp
 
 /** How far the middle of the head is above the tip, in radiuses. */
 private const val HEAD_HEIGHT = 1.7f

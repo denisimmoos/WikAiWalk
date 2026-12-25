@@ -6,6 +6,7 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.isSame
+import app.wikaiwalk.core.places.isSimilar
 import app.wikaiwalk.core.storage.TextStore
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -21,13 +22,13 @@ sealed interface HoursState {
     data class Known(val hours: String, val seenAtMillis: Long) : HoursState
 
     /** OpenStreetMap knows the place without hours, or not at all. */
-    data object Unknown : HoursState
+    data class Unknown(val isPlaceFound: Boolean) : HoursState
     data class Failed(val problem: AiProblem, val detail: String? = null) : HoursState
 }
 
 /**
- * Asks once more for the one place the user is looking at, because the search for all sights around
- * leaves many out: it has only some kinds of places, and not every detail. Answers are saved for a week.
+ * Asks for the one place that the user has tapped, and never without a tap. Hours are saved for a
+ * week. That there are none is saved for a day.
  */
 class OpeningHours(
     private val client: GeoapifyClient,
@@ -40,19 +41,41 @@ class OpeningHours(
         place.sight?.let { sight -> sight.openingHours?.let { return@withContext HoursState.Known(it, sight.seenAtMillis) } }
         val now = clock.epochMillis()
         val saved = load()
-        saved.firstOrNull { it.place == place.article.key && now - it.askedAtMillis in 0 until ASK_AGAIN_MILLIS }?.let { return@withContext it.state() }
+        saved.firstOrNull { it.place == place.article.key && it.isFresh(now) }?.let { return@withContext it.state() }
         try {
             val key = key() ?: throw AiException(AiProblem.NoKey)
-            val placeId = place.sight?.placeId
-            val found = client.details(placeId, place.article.latitude, place.article.longitude, key)
-            // At a point there can also be a shop in the same house.
-            val hours = found.firstOrNull { placeId != null || isSame(place.article, it) }?.openingHours
-            val new = Saved(place.article.key, hours, now)
+            val found = find(place, key)
+            val new = Saved(place.article.key, found?.openingHours, now, isPlaceFound = found != null)
             store.write(FILE, Json.encodeToString((listOf(new) + load().filterNot { it.place == new.place }).take(MAX_SAVED)))
             new.state()
         } catch (e: AiException) {
             HoursState.Failed(e.problem, e.detail)
         }
+    }
+
+    /**
+     * Wikipedia's point is often some steps away from the place on the map, and then Geoapify answers
+     * with something else that is there. So the second question is what stands around it. At most five credits.
+     */
+    private suspend fun find(place: Place, key: ApiKey): Sight? {
+        val article = place.article
+        place.sight?.placeId?.let { return client.details(it, article.latitude, article.longitude, key).firstOrNull() }
+        val atPoint = client.details(null, article.latitude, article.longitude, key).firstOrNull { isSame(article, it) }
+        if (atPoint?.openingHours != null) return atPoint
+        val around = client.closeTo(article.latitude, article.longitude, key)
+        val same = around.filter { isSame(article, it) }
+        same.firstOrNull { it.openingHours != null }?.let { return it }
+        if (same.isNotEmpty()) {
+            // The search doesn't promise hours. The details do.
+            val id = same.firstNotNullOfOrNull { it.placeId }
+            return id?.let { client.details(it, article.latitude, article.longitude, key).firstOrNull() } ?: same.first()
+        }
+        if (atPoint != null) return atPoint
+        // Another name counts only when the details lead to the same article.
+        for (id in around.filter { isSimilar(article, it) }.mapNotNull { it.placeId }.take(MOST_SIMILAR)) {
+            client.details(id, article.latitude, article.longitude, key).firstOrNull { isSame(article, it) }?.let { return it }
+        }
+        return null
     }
 
     private fun load(): List<Saved> = try {
@@ -62,13 +85,17 @@ class OpeningHours(
     }
 
     @Serializable
-    private data class Saved(val place: String, val hours: String?, val askedAtMillis: Long) {
-        fun state() = if (hours == null) HoursState.Unknown else HoursState.Known(hours, askedAtMillis)
+    private data class Saved(val place: String, val hours: String?, val askedAtMillis: Long, val isPlaceFound: Boolean) {
+        fun isFresh(now: Long) = now - askedAtMillis in 0 until if (hours == null) ASK_AGAIN_FOR_NONE_MILLIS else ASK_AGAIN_MILLIS
+
+        fun state() = if (hours == null) HoursState.Unknown(isPlaceFound) else HoursState.Known(hours, askedAtMillis)
     }
 
     companion object {
-        const val FILE = "opening-hours.json"
+        const val FILE = "opening-hours-2.json" // The first one has many places without hours that have some.
         private const val ASK_AGAIN_MILLIS = 7 * 24 * 3_600_000L
+        private const val ASK_AGAIN_FOR_NONE_MILLIS = 24 * 3_600_000L
+        private const val MOST_SIMILAR = 2
         private const val MAX_SAVED = 200
     }
 }

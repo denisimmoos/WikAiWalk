@@ -144,7 +144,7 @@ open class WikAiWalkApplication : Application() {
     }
     private val nearbySights by lazy {
         NearbySights(geoapify, store, clock, wallClock) {
-            if (isOn(AiService.Geoapify)) withContext(background) { keys.key(AiService.Geoapify.name, null) } else null
+            if (settings.user.value.global.showsSmallSights && isOn(AiService.Geoapify)) withContext(background) { keys.key(AiService.Geoapify.name, null) } else null
         }
     }
 

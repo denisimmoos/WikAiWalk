@@ -43,6 +43,11 @@ class GeoapifyClient(
     @Throws(AiException::class)
     suspend fun nearby(latitude: Double, longitude: Double, key: ApiKey): List<Sight> = ask(latitude, longitude, MOST, key)
 
+    /** What stands right around this point, of more kinds than [nearby]. It costs two credits. */
+    @Throws(AiException::class)
+    suspend fun closeTo(latitude: Double, longitude: Double, key: ApiKey): List<Sight> =
+        ask(latitude, longitude, MOST_CLOSE, key, CLOSE_CATEGORIES, CLOSE_METERS)
+
     /** At the Eiffel Tower, never at the position of the user. */
     override suspend fun test(key: ApiKey): AiException? = try {
         ask(48.8584, 2.2945, 1, key)
@@ -51,7 +56,10 @@ class GeoapifyClient(
         e
     }
 
-    /** Everything about the place with the [placeId], or about what is at this point. It costs one credit. */
+    /**
+     * Everything about the place with the [placeId], or about the smallest thing at this point, which
+     * can also be a shop in the house or a part of the town. It costs one credit.
+     */
     @Throws(AiException::class)
     suspend fun details(placeId: String?, latitude: Double, longitude: Double, key: ApiKey): List<Sight> = ask(
         DETAILS_ADDRESS,
@@ -60,13 +68,20 @@ class GeoapifyClient(
         key,
     )
 
-    private suspend fun ask(latitude: Double, longitude: Double, most: Int, key: ApiKey): List<Sight> {
+    private suspend fun ask(
+        latitude: Double,
+        longitude: Double,
+        most: Int,
+        key: ApiKey,
+        categories: String = CATEGORIES,
+        radiusMeters: Int = RADIUS_METERS,
+    ): List<Sight> {
         // Four decimals are about 10 m. More is nobody's business.
         val here = String.format(Locale.ROOT, "%.4f,%.4f", longitude, latitude)
         val parameters = mapOf(
-            "categories" to CATEGORIES,
+            "categories" to categories,
             "conditions" to "named",
-            "filter" to "circle:$here,$RADIUS_METERS",
+            "filter" to "circle:$here,$radiusMeters",
             "bias" to "proximity:$here",
             "limit" to "$most",
         )
@@ -182,9 +197,12 @@ class GeoapifyClient(
         const val DETAILS_ADDRESS = "https://api.geoapify.com/v2/place-details"
         const val RADIUS_METERS = 1000
         const val MOST = 100
+        private const val MOST_CLOSE = 40
+        private const val CLOSE_METERS = 250
         private const val PLACES_PER_CREDIT = 20
         private const val CATEGORIES = "tourism.attraction,tourism.sights,heritage,entertainment.museum," +
             "entertainment.culture,entertainment.zoo,entertainment.aquarium,entertainment.planetarium"
+        private const val CLOSE_CATEGORIES = "tourism,heritage,religion,entertainment,leisure,education,office"
         private const val LONGEST_WAIT_MILLIS = 20_000L
         private const val LONGEST_DETAIL = 300
 

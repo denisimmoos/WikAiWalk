@@ -65,6 +65,17 @@ data class MapView(val x: Double, val y: Double, val zoom: Double = START_ZOOM) 
 
     fun zoomed(factor: Double, screen: MapScreen) = zoomed(factor, Point(screen.width / 2, screen.height / 2), screen)
 
+    /** Zooms out until this point is on the screen too. The middle stays. */
+    fun showing(latitude: Double, longitude: Double, screen: MapScreen): MapView {
+        var view = this
+        while (view.zoom > MIN_ZOOM) {
+            val at = view.onScreen(latitude, longitude, screen)
+            if (at.x in screen.width * EDGE..screen.width * (1 - EDGE) && at.y in screen.height * EDGE..screen.height * (1 - EDGE)) break
+            view = view.copy(zoom = (view.zoom - 0.5).coerceAtLeast(MIN_ZOOM))
+        }
+        return view
+    }
+
     fun pixels(meters: Double, latitude: Double, screen: MapScreen): Double =
         meters / (EARTH_METERS * cos(Math.toRadians(latitude))) * worldSize(screen)
 
@@ -89,6 +100,9 @@ data class MapView(val x: Double, val y: Double, val zoom: Double = START_ZOOM) 
         const val START_ZOOM = 16.0
         const val MIN_ZOOM = 3.0
         const val MAX_ZOOM = 19.0
+
+        /** The buttons are at the edges. */
+        private const val EDGE = 0.15
         private const val EARTH_METERS = 40_075_016.686
 
         /** The projection has no poles. */

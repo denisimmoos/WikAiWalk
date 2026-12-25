@@ -78,8 +78,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 ## How opening hours and small sights work
 
-- `GeoapifyClient` asks [Geoapify](https://apidocs.geoapify.com/docs/places/) for the 100 nearest sights of OpenStreetMap within 1000 m, with the user's own free key. Without a key, the app shows Wikipedia only and says nothing about it, except on the card of a place.
-- `OpeningHours` asks Geoapify's Place Details once more for the place that the user taps, for one credit. The search leaves out many kinds of places, and its documentation doesn't promise hours. An answer only counts if it is the same place. When there are no hours, the card says why: no key, nothing known, or a failure.
+- `GeoapifyClient` asks [Geoapify](https://apidocs.geoapify.com/docs/places/), with the user's own free key, and only when the user taps a place. The switch "small sights" is off at first. With it, the app also searches for the 100 nearest sights of OpenStreetMap within 1000 m while the user walks or looks around.
+- `OpeningHours` asks Geoapify's Place Details for the point of the place that the user taps. [It answers with the smallest thing at that point](https://apidocs.geoapify.com/how-to/place-discovery/place-details-by-id-or-coordinates/), which is often not the place. Then the app searches 250 m around it and asks for the details of what it finds, together for at most five credits. An answer only counts if it is the same article of Wikipedia or Wikidata, or the same name nearby. When there are no hours, the card says why: no key, nothing known, or a failure.
 - Geoapify was chosen by Denis on 25 December 2026. The free public Overpass server without a key answered none of about ten requests that day.
 - `NearbySights` searches again after 300 m and keeps answers for a week. It runs next to the search in Wikipedia and never holds it up. `CreditMeter` stops at 3,000 credits a day.
 - A sight and an article are the same place when their Wikidata numbers match. Without numbers, the Wikipedia link counts, or the same name within 200 m.
@@ -91,7 +91,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 ## The two modes of the map
 
 - **Follow** is the start: the own position stays in the middle, and map and list show the places around the user.
-- **Look around:** only the user moves the map. A finger on the map switches to it. `LookAround` asks Wikipedia and Geoapify for the middle of the map, once it has stood still for a second and no saved search covers it. What was found on the way stays, up to 300 places. The list starts with the places next to the middle, and the distance is always the one from the user.
+- **Look around:** only the user moves the map. A finger on the map switches to it. `LookAround` asks Wikipedia and Geoapify for the middle of the map, once it has stood still for a second and no saved search covers it. What was found on the way stays, up to 300 places. The list starts with the places next to the middle, and the distance is always the one from the user. A tap on a place in the list moves the map there. While the map follows, it zooms out instead until both are visible.
 - Both modes share `NearbyArticles` and `NearbySights`, so they also share the saved answers and the pauses after a failure.
 
 ## Usage and budgets
@@ -118,7 +118,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the same place to within about 10 m, and the point of a place that the user taps, if the user has added its key.
+**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point of a place that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m.
 
 ## When something fails
 

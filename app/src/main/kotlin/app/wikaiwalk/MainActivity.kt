@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
                             // With a key there are more voices to choose from.
                             LaunchedEffect(google.statuses, user.global.switchedOff) { voices.onPhoneChanged() }
                             GoogleVoiceSetting(googleKeys) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) }
-                            SightsSetting(keysOf(AiService.Geoapify)) { open(Intent(Intent.ACTION_VIEW, GEOAPIFY_GUIDE.toUri())) }
+                            SightsSetting(keysOf(AiService.Geoapify), user.global, options::changeGlobal) { open(Intent(Intent.ACTION_VIEW, GEOAPIFY_GUIDE.toUri())) }
                             AiServiceSetting(user.global, app.modelOf(user.global.aiService).name, options::changeGlobal)
                             val keys = keysOf(user.global.aiService)
                             LaunchedEffect(keys, user.global.ownAiAddress) { keys.onServerChanged() }
@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity() {
                     map.looked?.sightsState ?: state.sights,
                     if (map.looked == null) state.places else map.places,
                     isLooking = map.looked != null,
-                    onSelect = map::select,
+                    onSelect = map::selectFromList,
                     thumbnail = map::thumbnail,
                 )
                 location()

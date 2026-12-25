@@ -46,6 +46,12 @@ internal fun isSame(article: Article, sight: Sight): Boolean {
     return plain(article.title) == plain(sight.name) && article.distanceFrom(sight.latitude, sight.longitude) < SAME_NAME_METERS
 }
 
+/** `Rathaus` and `Rathaus Beispielstadt` can be the same place, or not. */
+internal fun isSimilar(article: Article, sight: Sight): Boolean {
+    val (short, long) = listOf(plain(article.title), plain(sight.name)).sortedBy { it.length }
+    return short.length >= SHORTEST_NAME && short in long
+}
+
 /** `St. Martin (Rheintal)` and `St Martin` are the same name. */
 private fun plain(name: String) = name.substringBefore(" (").lowercase().filter(Char::isLetterOrDigit)
 
@@ -60,5 +66,6 @@ private fun withoutTownPoints(articles: List<Article>): List<Article> = articles
     }
 
 private const val SAME_NAME_METERS = 200
+private const val SHORTEST_NAME = 4
 private const val SHORTEST_DIRECTION_METERS = 20
 private val SIGHT_TYPES = setOf("landmark", "building")

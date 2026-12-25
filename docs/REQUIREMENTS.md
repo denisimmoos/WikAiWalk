@@ -22,7 +22,7 @@
 18. **Voice.** Google Chirp 3 HD reads, with the user's own key. Without a key, without internet or when Google fails, the voice of the phone reads.
 19. **Contact for Wikipedia:** the address of this public repository.
 20. **Functions first.** The first version is conceptual: the functions work and are rock stable. The design follows later.
-21. **More sources.** Opening hours and small sights come from OpenStreetMap through Geoapify, with the user's own free key. More sources can follow.
+21. **More sources.** Opening hours and small sights come from OpenStreetMap through Geoapify, with the user's own free key. Hours are asked only after a tap on a place, small sights only when the user switches them on. More sources can follow.
 
 Points 10 (image) and 20 belong to the first version. The look of point 16 belongs to the design stage; the warnings themselves come earlier, as plain dialogs.
 
