@@ -137,6 +137,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 ## When something fails
 
+[FAILURE_TESTS.md](FAILURE_TESTS.md) names the tests for each row.
+
 | Failure | What the user gets |
 |---|---|
 | The phone lost the key for decrypting | The settings ask for the AI key again. The rest goes on. |
