@@ -25,7 +25,7 @@ class FakeNarrator : Narrator {
         state.value = NarratorState.Idle
     }
 
-    override fun setSpeed(speed: Float) = Unit
+    override fun setSound(sound: VoiceSound) = Unit
 
     fun finish() = change { NarratorState.Finished(it) }
 

@@ -3,6 +3,7 @@ package app.wikaiwalk.core.voice
 import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.pow
 
 /**
  * What is read aloud, in [language]. The [parts] are spoken one after the other. They may still
@@ -26,6 +27,19 @@ sealed interface NarratorState {
     data class Failed(override val story: Story, val reason: VoiceResult) : WithStory
 }
 
+/**
+ * What the player does with every voice. It costs nothing, while Google would count the marks for
+ * the pitch as characters. [pitch] is in half tones, and 0 is the voice as it is.
+ */
+data class VoiceSound(val speed: Float = 1f, val pitch: Int = 0) {
+    val pitchFactor: Float get() = 2f.pow(pitch.coerceIn(-MOST_PITCH, MOST_PITCH) / 12f)
+
+    companion object {
+        /** Further away, a voice sounds like a cartoon. */
+        const val MOST_PITCH = 5
+    }
+}
+
 /** Reads one story at a time. Every new story replaces the one before. */
 interface Narrator {
     val state: StateFlow<NarratorState>
@@ -37,5 +51,5 @@ interface Narrator {
     /** Starts the current story again. */
     fun repeat()
     fun stop()
-    fun setSpeed(speed: Float)
+    fun setSound(sound: VoiceSound)
 }

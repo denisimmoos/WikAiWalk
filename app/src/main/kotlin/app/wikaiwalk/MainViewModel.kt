@@ -71,7 +71,7 @@ class MainViewModel(
         .stateIn(viewModelScope, whileShown, settings.effective.value.speakingSpeed)
 
     init {
-        viewModelScope.launch { settings.effective.collect { narrator.setSpeed(it.speakingSpeed) } }
+        viewModelScope.launch { settings.effective.collect { narrator.setSound(it.sound) } }
     }
 
     fun onSpeed(speed: Float) = settings.change { withSpeed(speed) }

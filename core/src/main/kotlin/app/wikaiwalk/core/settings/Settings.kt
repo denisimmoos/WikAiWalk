@@ -1,6 +1,9 @@
 package app.wikaiwalk.core.settings
 
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.voice.VoiceGender
+import app.wikaiwalk.core.voice.VoiceSound
+import app.wikaiwalk.core.voice.genderOf
 import app.wikaiwalk.core.voice.isGoogleVoice
 import kotlinx.serialization.Serializable
 
@@ -25,7 +28,12 @@ data class Settings(
     val aiService: AiService = AiService.Claude,
     val ownAiAddress: String = "",
     val ownAiModel: String = "",
+    /** Of the usual voice, when Google reads. Null means any. */
+    val voiceGender: VoiceGender? = null,
+    val voicePitch: Int = 0,
 ) {
+    val sound: VoiceSound get() = VoiceSound(speakingSpeed, voicePitch)
+
     companion object {
         const val USUAL_AI_LIMIT = 10
         val AI_LIMITS = listOf(5, USUAL_AI_LIMIT, 20, 50, null)
@@ -62,7 +70,17 @@ data class GlobalSettings(
     /** For [AiService.Own]. */
     val ownAiAddress: String = "",
     val ownAiModel: String = "",
+    val voiceGender: VoiceGender? = null,
+    /** In half tones, see [VoiceSound]. */
+    val voicePitch: Int = 0,
 ) {
+    /** The choice counts at once, so voices that don't fit are no longer chosen. */
+    fun withGender(gender: VoiceGender?) =
+        copy(voiceGender = gender, voices = voicesFor(gender))
+
+    /** The voices that also count for a profile with its own [gender]. */
+    fun voicesFor(gender: VoiceGender?) = if (gender == null) voices else voices.filterValues { genderOf(it) == gender }
+
     fun address(source: DataSource) = when (source) {
         DataSource.Wiki -> wikiAddress
         DataSource.Map -> mapAddress
@@ -86,11 +104,17 @@ data class Profile(
     val storySeconds: Int? = null,
     /** For the language of this profile. */
     val voice: String? = null,
+    val voiceGender: VoiceGender? = null,
+    val voicePitch: Int? = null,
 ) {
     val hasOwnValues: Boolean get() = this != withoutOwnValues()
 
     /** Name and words stay. They are what the profile is. */
-    fun withoutOwnValues() = copy(language = null, speakingSpeed = null, storySeconds = null, voice = null)
+    fun withoutOwnValues() =
+        copy(language = null, speakingSpeed = null, storySeconds = null, voice = null, voiceGender = null, voicePitch = null)
+
+    fun withGender(gender: VoiceGender?) =
+        copy(voiceGender = gender, voice = voice?.takeIf { gender == null || genderOf(it) == gender })
 
     companion object {
         const val NEW = 0L
@@ -124,7 +148,9 @@ data class UserSettings(
             language = language,
             speakingSpeed = chosen.speakingSpeed ?: global.speakingSpeed,
             storySeconds = chosen.storySeconds ?: global.storySeconds,
-            voices = global.voices + listOfNotNull(chosen.voice?.let { language to it }),
+            voices = global.voicesFor(chosen.voiceGender) + listOfNotNull(chosen.voice?.let { language to it }),
+            voiceGender = chosen.voiceGender ?: global.voiceGender,
+            voicePitch = chosen.voicePitch ?: global.voicePitch,
         )
     }
 

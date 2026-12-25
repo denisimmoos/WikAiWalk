@@ -17,8 +17,8 @@ android {
         applicationId = "app.wikaiwalk"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 21
-        versionName = "0.19.0"
+        versionCode = 22
+        versionName = "0.20.0"
     }
 
     buildFeatures {

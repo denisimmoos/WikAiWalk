@@ -41,7 +41,10 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.settings.DataSource
+import app.wikaiwalk.core.settings.GlobalSettings
+import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.map.MapSection
@@ -57,7 +60,9 @@ import app.wikaiwalk.settings.SettingsViewModel
 import app.wikaiwalk.settings.SourcesScreen
 import app.wikaiwalk.settings.UsualAddressButton
 import app.wikaiwalk.voice.GoogleVoiceProblem
+import app.wikaiwalk.voice.GenderSetting
 import app.wikaiwalk.voice.GoogleVoiceSetting
+import app.wikaiwalk.voice.PitchSetting
 import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StorySection
 import app.wikaiwalk.voice.StoryService
@@ -106,31 +111,18 @@ class MainActivity : ComponentActivity() {
                             options.delete()
                         },
                         onCancel = options::back,
-                        voice = { language, own, onChange ->
-                            VoiceSetting(voices, language, own, user.global.voices[language], isProfile = true, onChange, ::installVoice)
-                        },
+                        voice = { ProfileVoice(options.draft, user.global, it) },
                     ) { KeySetting(keysOf(user.global.aiService), options.draft.id) }
                     Page.Settings -> SettingsScreen(
                         global = user.global,
                         phoneLanguage = options.phoneLanguage(),
-                        languages = user.languages(options.phoneLanguage()),
                         onChange = options::changeGlobal,
                         onInstructions = options::editInstructions,
                         onSources = options::editSources,
                         onReset = options::resetGlobal,
                         onDone = options::back,
                         costs = app.costs,
-                        voice = { language ->
-                            VoiceSetting(
-                                model = voices,
-                                language = language,
-                                own = user.global.voices[language],
-                                global = null,
-                                isProfile = false,
-                                onChange = { options.changeGlobalVoice(language, it) },
-                                onMore = ::installVoice,
-                            )
-                        },
+                        voice = { GlobalVoice(user.global, user.languages(options.phoneLanguage())) },
                         key = {
                             val googleKeys = keysOf(AiService.GoogleVoice)
                             val google by googleKeys.state.collectAsStateWithLifecycle()
@@ -265,6 +257,63 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun read(article: Article) = open(Intent(Intent.ACTION_VIEW, article.url.toUri()))
+
+    @Composable
+    private fun GlobalVoice(global: GlobalSettings, languages: List<String>) {
+        val sound = VoiceSound(global.speakingSpeed, global.voicePitch)
+        GenderSetting(voices, global.voiceGender, global = null, isProfile = false) { options.changeGlobal(global.withGender(it)) }
+        for (language in languages) {
+            VoiceSetting(
+                model = voices,
+                language = language,
+                own = global.voices[language],
+                global = null,
+                isInherited = false,
+                gender = global.voiceGender,
+                sound = sound,
+                onChange = { options.changeGlobalVoice(language, it) },
+                onMore = ::installVoice,
+            )
+        }
+        val language = languages.first()
+        PitchSetting(
+            voices,
+            language,
+            voice = global.voices[language] ?: voices.usual(language, global.voiceGender),
+            speed = global.speakingSpeed,
+            own = global.voicePitch,
+            onChange = { options.changeGlobal(global.copy(voicePitch = it)) },
+        )
+    }
+
+    /** What is heard and shown is the [draft], also before it is saved. */
+    @Composable
+    private fun ProfileVoice(draft: Profile, global: GlobalSettings, language: String) {
+        val gender = draft.voiceGender ?: global.voiceGender
+        val globalVoice = global.voicesFor(draft.voiceGender)[language]
+        val speed = draft.speakingSpeed ?: global.speakingSpeed
+        GenderSetting(voices, draft.voiceGender, global.voiceGender, isProfile = true) { options.draft = draft.withGender(it) }
+        VoiceSetting(
+            model = voices,
+            language = language,
+            own = draft.voice,
+            global = globalVoice,
+            isInherited = draft.voiceGender == null || globalVoice != null,
+            gender = gender,
+            sound = VoiceSound(speed, draft.voicePitch ?: global.voicePitch),
+            onChange = { options.draft = draft.copy(voice = it) },
+            onMore = ::installVoice,
+        )
+        PitchSetting(
+            voices,
+            language,
+            voice = draft.voice ?: globalVoice ?: voices.usual(language, gender),
+            speed = speed,
+            own = draft.voicePitch,
+            global = global.voicePitch,
+            onChange = { options.draft = draft.copy(voicePitch = it) },
+        ) { options.draft = draft.copy(voicePitch = null) }
+    }
 
     private fun installVoice() = open(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
 

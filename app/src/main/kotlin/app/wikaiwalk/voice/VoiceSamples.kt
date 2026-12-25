@@ -6,10 +6,12 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.VoiceResult
+import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.sampleText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +21,7 @@ import java.io.File
 /** Lets the user hear a voice. Use it on the main thread only. */
 class VoiceSamples(private val context: Context, private val voice: Voice, private val file: File) {
     /** Returns when the sample has ended, and says if it could be heard. Cancelling it silences it. */
-    suspend fun play(language: String, name: String?, speed: Float, onSound: () -> Unit): Boolean {
+    suspend fun play(language: String, name: String?, sound: VoiceSound, onSound: () -> Unit): Boolean {
         withContext(Dispatchers.IO) {
             file.parentFile?.mkdirs()
             file.delete()
@@ -49,7 +51,7 @@ class VoiceSamples(private val context: Context, private val voice: Voice, priva
                 }
             })
             player.setMediaItem(MediaItem.fromUri(file.toUri()))
-            player.setPlaybackSpeed(speed)
+            player.playbackParameters = PlaybackParameters(sound.speed, sound.pitchFactor)
             player.prepare()
             player.play()
             onSound()

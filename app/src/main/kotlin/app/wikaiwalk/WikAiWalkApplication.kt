@@ -81,7 +81,8 @@ open class WikAiWalkApplication : Application() {
         )
     }
 
-    private suspend fun voiceFor(language: String): String? = settings.effective.value.voices[language] ?: voice.usual(language)
+    private suspend fun voiceFor(language: String): String? =
+        settings.effective.value.let { it.voices[language] ?: voice.usual(language, it.voiceGender) }
 
     val settings: SettingsKeeper by lazy { SettingsKeeper(store, ::phoneLanguage) }
 
@@ -136,7 +137,7 @@ open class WikAiWalkApplication : Application() {
 
     val questions: Questions by lazy {
         val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)
-        scope.launch { settings.effective.collect { answers.setSpeed(it.speakingSpeed) } }
+        scope.launch { settings.effective.collect { answers.setSound(it.sound) } }
         Questions(storyTeller, stories, answers, scope, background)
     }
 

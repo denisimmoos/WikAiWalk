@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import app.wikaiwalk.core.voice.Narrator
@@ -15,6 +16,7 @@ import app.wikaiwalk.core.voice.NarratorState
 import app.wikaiwalk.core.voice.Story
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.VoiceResult
+import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -160,7 +162,9 @@ class PlayerNarrator(
         mutableState.value = NarratorState.Idle
     }
 
-    override fun setSpeed(speed: Float) = player.setPlaybackSpeed(speed)
+    override fun setSound(sound: VoiceSound) {
+        player.playbackParameters = PlaybackParameters(sound.speed, sound.pitchFactor)
+    }
 
     private fun fail(reason: VoiceResult) {
         val failed = story ?: return

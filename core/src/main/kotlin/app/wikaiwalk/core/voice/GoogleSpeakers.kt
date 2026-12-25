@@ -1,18 +1,20 @@
 package app.wikaiwalk.core.voice
 
+enum class VoiceGender { Woman, Man }
+
 /** One of the speakers of Google Chirp 3 HD. All of them speak every language. */
-data class GoogleSpeaker(val name: String, val isWoman: Boolean)
+data class GoogleSpeaker(val name: String, val gender: VoiceGender)
 
 /** The list of Google's documentation of December 2026. */
 val GOOGLE_SPEAKERS: List<GoogleSpeaker> =
     listOf(
         "Kore", "Achernar", "Aoede", "Autonoe", "Callirrhoe", "Despina", "Erinome", "Gacrux", "Laomedeia", "Leda",
         "Pulcherrima", "Sulafat", "Vindemiatrix", "Zephyr",
-    ).map { GoogleSpeaker(it, isWoman = true) } +
+    ).map { GoogleSpeaker(it, VoiceGender.Woman) } +
         listOf(
             "Charon", "Achird", "Algenib", "Algieba", "Alnilam", "Enceladus", "Fenrir", "Iapetus", "Orus", "Puck",
             "Rasalgethi", "Sadachbia", "Sadaltager", "Schedar", "Umbriel", "Zubenelgenubi",
-        ).map { GoogleSpeaker(it, isWoman = false) }
+        ).map { GoogleSpeaker(it, VoiceGender.Man) }
 
 /** The voices for a [language], or none when Google doesn't speak it. */
 fun googleOptions(language: String, phoneCountry: String): List<VoiceOption> {
@@ -24,6 +26,17 @@ fun googleOptions(language: String, phoneCountry: String): List<VoiceOption> {
 }
 
 fun isGoogleVoice(name: String): Boolean = MARK in name
+
+/** Null for the voices of the phone, because Android doesn't say it. */
+fun genderOf(voice: String): VoiceGender? =
+    if (isGoogleVoice(voice)) GOOGLE_SPEAKERS.firstOrNull { it.name == voice.substringAfter(MARK) }?.gender else null
+
+/** What there is to choose from after the user has chosen a [gender]. The voices of the phone stay. */
+fun List<VoiceOption>.of(gender: VoiceGender?): List<VoiceOption> =
+    filter { gender == null || it.speaker == null || it.speaker.gender == gender }
+
+/** The voice for somebody who has not chosen one. Null means that the phone chooses. */
+fun List<VoiceOption>.usual(gender: VoiceGender?): String? = of(gender).firstOrNull { it.speaker != null }?.name
 
 private const val MARK = "-Chirp3-HD-"
 private const val BEST = 500

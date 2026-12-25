@@ -1,6 +1,7 @@
 package app.wikaiwalk.ai
 
 import android.content.pm.ApplicationInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
@@ -18,6 +20,8 @@ import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.voice.VoiceGender
+import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.wiki.HttpAnswer
 import org.junit.Rule
 import org.junit.Test
@@ -186,5 +190,35 @@ class KeySettingTest {
         waitFor("Your AI key: none yet")
         tap("Claude")
         waitFor("Claude key: ends in 1234")
+    }
+
+    @Test
+    fun `woman or man filters Google's voices, and a profile can differ`() {
+        app.keys.save(AiService.GoogleVoice.name, null, ApiKey.of("not-a-real-key-9999")!!)
+        app.http.add(HttpAnswer(500, ""))
+        tap("Settings")
+        waitFor("Voice for English: Google Kore, woman")
+        tap("Man")
+        waitFor("Voice for English: Google Charon, man")
+        tap("Hear this pitch")
+        waitFor("This voice doesn't work right now. If it needs internet, please check your connection.")
+        assertTrue("en-US-Chirp3-HD-Charon" in app.http.bodies.single())
+        tap("Choose voice for English")
+        screen.onNodeWithText("Google Puck, man").assertExists()
+        screen.onNodeWithText("Google Leda, woman").assertDoesNotExist()
+        tap("Done")
+        tap("Change profile")
+        screen.onNodeWithContentDescription("Edit Surfer dude").performClick()
+        screen.onNodeWithText("Global: Man").assertExists()
+        screen.onNodeWithText("Voice for English: Global: Google Charon, man").assertExists()
+        tap("Woman")
+        waitFor("Voice for English: Google Kore, woman")
+        screen.onNodeWithContentDescription("Pitch of the voice: normal").performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(-2f) }
+        waitFor("Pitch of the voice: lower by 2")
+        tap("Save")
+        assertEquals(VoiceGender.Woman to -2, app.settings.effective.value.let { it.voiceGender to it.voicePitch })
+        assertEquals(VoiceGender.Man to 0, app.settings.user.value.global.let { it.voiceGender to it.voicePitch })
+        assertEquals(VoiceSound(1f, -2).pitchFactor, app.narrator.player.playbackParameters.pitch)
     }
 }

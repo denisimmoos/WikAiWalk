@@ -164,6 +164,6 @@ class AllVoices(
         (if (hasGoogleKey()) googleOptions(language, phoneCountry()) else emptyList()) + phone.options(language)
 
     /** The voice for somebody who has not chosen one. Null means that the phone chooses. */
-    suspend fun usual(language: String): String? =
-        if (hasGoogleKey()) googleOptions(language, phoneCountry()).firstOrNull()?.name else null
+    suspend fun usual(language: String, gender: VoiceGender? = null): String? =
+        if (hasGoogleKey()) googleOptions(language, phoneCountry()).usual(gender) else null
 }
