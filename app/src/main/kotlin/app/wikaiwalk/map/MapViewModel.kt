@@ -19,6 +19,7 @@ import app.wikaiwalk.WikAiWalkApplication
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.map.HeardPlaces
+import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.WebFiles
@@ -198,6 +199,20 @@ class MapViewModel(
             }
             val image = card?.card?.imageUrl?.let { images.get(it) }?.let { decode(it) }
             card = card?.copy(image = image, isWithoutImage = image == null)
+        }
+    }
+
+    /** Set by the map. Null while it isn't drawn. */
+    var screen: MapScreen? = null
+
+    /** From the list, where the user doesn't see which pin it is. So the map shows it. */
+    fun selectFromList(place: Place) {
+        select(place)
+        val at = place.article
+        view = if (isFollowing) {
+            screen?.let { view?.showing(at.latitude, at.longitude, it) } ?: view
+        } else {
+            view?.centredOn(at.latitude, at.longitude)
         }
     }
 

@@ -1,11 +1,12 @@
 # A free key for opening hours and small sights
 
-With a key of your own from **Geoapify**, WikAiWalk shows opening hours, and small sights that have no article in Wikipedia. The data comes from OpenStreetMap, a map that volunteers make. Without a key, the app works as before.
+With a key of your own from **Geoapify**, WikAiWalk shows opening hours, and if you like also small sights that have no article in Wikipedia. The data comes from OpenStreetMap, a map that volunteers make. Without a key, the app works as before.
 
 ## What it costs
 
 - **3,000 credits a day are free**, and you need no payment card.
-- One search costs 5 credits by our count, so that is about 600 searches a day. A tap on a place costs one more, if its hours are not known yet. The app searches once every 300 m of walking and keeps the answers for a week.
+- The app asks Geoapify only when you tap a place. That costs 1 to 5 credits by our count, so at least 600 taps a day are free. It keeps opening hours for a week.
+- **Small sights** are switched off at first. If you switch them on, the app also searches around you, once every 300 m of walking, for 5 credits each time.
 - WikAiWalk counts what it uses and stops at 3,000 credits a day.
 
 Prices: [Geoapify's price list](https://www.geoapify.com/pricing/), read on 25 December 2026.
@@ -22,5 +23,5 @@ We have not walked through these pages ourselves, so a button may have another n
 ## Good to know
 
 - Opening hours are only as good as OpenStreetMap. The app shows when it asked, but not when somebody last checked them. Look at the door or the website before you go a long way.
-- Geoapify gets the place where you search, to within about 10 m.
+- Geoapify gets the point of the place that you tap. With small sights switched on, it also gets your position, to within about 10 m.
 - Never send the key to anybody. The app keeps it encrypted on your phone.

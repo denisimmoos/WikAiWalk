@@ -284,6 +284,7 @@ class MainActivityTest {
         assertEquals(1, app.http.requests.size - before)
         screen.onNodeWithText("Far tower").performScrollTo().performClick()
         waitFor("There is no introduction right now. You can still listen.")
+        assertEquals(-1.8, middle(), 1e-6)
         screen.onNodeWithText("Follow").performClick()
         waitFor("Places around you")
         // It is still on the card, but no longer in the list.
@@ -463,14 +464,20 @@ class MainActivityTest {
         open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         waitFor("Looking for your position…")
         simulatePosition()
-        waitFor("Statue of a whale")
-        screen.onNodeWithText("Beach of La Concha").assertExists()
+        waitFor("Beach of La Concha")
+        assertEquals(emptyList(), app.http.requests.filter { "geoapify" in it }, "nobody has tapped a place")
+        app.settings.change { copy(global = global.copy(showsSmallSights = true)) }
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(100))
+            simulatePosition(east = 0.0001)
+            screen.onAllNodes(hasText("Statue of a whale")).fetchSemanticsNodes().isNotEmpty()
+        }
         app.http.otherwise = { url -> if ("geoapify" in url) HttpAnswer(200, """{"features":[]}""") else HttpAnswer(404, "") }
         screen.onNodeWithText("San Sebastián Cathedral").performScrollTo().performClick()
         waitFor("⏳ Opening hours: \nMon-Fri 09:00-13:00\nPublic holidays closed")
         screen.onNodeWithText("Statue of a whale").performScrollTo().performClick()
         waitFor("Statue of a whale. This is what it is: statue. It dates from 1998.")
-        waitFor("OpenStreetMap knows no opening hours for this place.")
+        waitFor("Geoapify doesn't find this place in OpenStreetMap, so there are no opening hours.")
         screen.onNodeWithText("Listen").performScrollTo().performClick()
         waitFor("Now playing: Statue of a whale")
         assertTrue(app.phoneVoice.spoken.first().startsWith("Statue of a whale."))

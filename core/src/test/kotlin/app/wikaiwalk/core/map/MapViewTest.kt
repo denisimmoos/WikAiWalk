@@ -58,6 +58,15 @@ class MapViewTest {
     }
 
     @Test
+    fun `zooms out only as far as needed to show a place`() {
+        assertEquals(view, view.showing(43.3173, -1.9822, screen))
+        val showing = view.showing(43.3172, -1.8, screen)
+        val at = showing.onScreen(43.3172, -1.8, screen)
+        assertTrue(showing.zoom in 9.0..12.0 && at.x in 540.0..918.0, "$showing $at")
+        assertEquals(MapView.MIN_ZOOM, view.showing(-43.0, 178.0, screen).zoom)
+    }
+
+    @Test
     fun `metres have the right length`() {
         val a = view.onScreen(43.3172, -1.9821, screen)
         val b = view.onScreen(43.3172, -1.9771, screen)

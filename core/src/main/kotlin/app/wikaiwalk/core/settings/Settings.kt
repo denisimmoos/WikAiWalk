@@ -84,6 +84,8 @@ data class GlobalSettings(
     val switchedOff: Set<AiService> = emptySet(),
     /** In which costs are shown. The services themselves charge in dollars. */
     val currency: String = Rates.DOLLAR,
+    /** They need a search around the user while walking. Everything else at Geoapify needs a tap. */
+    val showsSmallSights: Boolean = false,
 ) {
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
         AiService.Claude, AiService.ChatGpt, AiService.Gemini -> when (aiLimitDollars) {
