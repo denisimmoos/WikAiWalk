@@ -42,6 +42,8 @@ import app.wikaiwalk.core.search.webLink
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.sights.OpeningHours
+import app.wikaiwalk.core.translate.Translation
+import app.wikaiwalk.core.translate.Translations
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.PlaceCard
 import app.wikaiwalk.core.wiki.WikiException
@@ -53,6 +55,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -74,6 +77,10 @@ data class CardState(
     val name: PlaceName? = null,
     /** It has no pin of its own. The user has tapped something that the map shows. */
     val isTappedPoint: Boolean = false,
+    /** Of the introduction. Null when it is in the user's language already. */
+    val translation: Translation? = null,
+    /** The user wants the text as it was written. */
+    val wantsOriginal: Boolean = false,
 )
 
 class MapViewModel(
@@ -88,7 +95,12 @@ class MapViewModel(
     private val placeNames: PlaceNames,
     private val tappedPlaces: TappedPlaces,
     private val nameReader: NameReader,
+    private val translations: Translations,
 ) : ViewModel() {
+    init {
+        viewModelScope.launch { settings.effective.map { it.language }.distinctUntilChanged().drop(1).collect { translate() } }
+    }
+
     /** What the internet search knows, by the key of the article. */
     val facts: StateFlow<Map<String, FactsState>> = webFacts.states
 
@@ -212,6 +224,7 @@ class MapViewModel(
         taps++
         clearTapped()
         loading?.cancel()
+        translating?.cancel()
         summarizing?.cancel()
         card = CardState(place, isTappedPoint = isTappedPoint)
         shown.put(place.article.key, place to isTappedPoint)
@@ -220,9 +233,9 @@ class MapViewModel(
         if (isTappedPoint) summarize() else viewModelScope.launch { webFacts.show(place.article) }
         loading = viewModelScope.launch {
             try {
-                cards[place.article.key]?.let { card = card?.copy(card = it) }
+                cards[place.article.key]?.let { show(it) }
                     ?: wikipedia.card(settings.effective.value, place.article).collect {
-                        card = card?.copy(card = it)
+                        show(it)
                         if (it.imageUrl != null) cards.put(place.article.key, it)
                     }
             } catch (_: WikiException) {
@@ -232,6 +245,40 @@ class MapViewModel(
             val image = card?.card?.imageUrl?.let { images.get(it) }?.let { decode(it) }
             card = card?.copy(image = image, isWithoutImage = image == null)
         }
+    }
+
+    private fun show(text: PlaceCard) {
+        val isNew = card?.card?.introduction != text.introduction
+        card = card?.copy(card = text)
+        if (isNew) translate()
+    }
+
+    private var translating: Job? = null
+    private val translated = LruCache<String, Translation.Done>(MAX_CARDS)
+
+    /** Also again after a failure. Only a tap of the user may load a language with mobile data. */
+    fun translate(mayUseMobileData: Boolean = false) {
+        translating?.cancel()
+        val now = card ?: return
+        card = now.copy(translation = null)
+        val text = now.card?.introduction?.takeUnless { now.isTappedPoint } ?: return
+        val article = now.place.article
+        val key = "${settings.effective.value.language} ${article.key}"
+        translated[key]?.let {
+            card = now.copy(translation = it)
+            return
+        }
+        translating = viewModelScope.launch {
+            translations.translate(text, article.language, mayUseMobileData) { step ->
+                card = card?.copy(translation = step)
+                if (step is Translation.Done) translated.put(key, step)
+            }
+        }
+    }
+
+    fun showOriginal(isWanted: Boolean) {
+        card = card?.copy(wantsOriginal = isWanted)
+        if (!isWanted && card?.translation is Translation.Failed) translate()
     }
 
     private val names = LruCache<String, PlaceName>(MAX_CARDS)
@@ -378,6 +425,7 @@ class MapViewModel(
 
     fun closeCard() {
         loading?.cancel()
+        translating?.cancel()
         loadingHours?.cancel()
         loadingName?.cancel()
         summarizing?.cancel()
@@ -408,7 +456,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader)
+                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations)
             }
         }
     }

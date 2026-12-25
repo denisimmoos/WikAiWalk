@@ -82,6 +82,21 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - A real key was never used in the tests. Google's answer to a wrong key was checked. That Chirp 3 HD accepts a plain API key is not in Google's documentation of the voice.
 - [Guide for the key](GOOGLE_VOICE.md)
 
+## How the translation works
+
+- `Translations` decides, `MlKitTranslator` translates with [ML Kit](https://developers.google.com/ml-kit/language/translation/android) on the phone. It costs nothing, and the text stays there. AI stories need no translation, because the AI is asked for the language of the profile.
+- Each language is one download of about 35 MB. English is built in, and everything goes through it, so German to Spanish needs two downloads. On Wi-Fi this starts by itself. On mobile data the card says how much it is and has a button.
+- ML Kit waits for ever without internet. So the app looks for a connection first and gives up after 5 minutes. A story waits at most 60 seconds for the translator.
+- `StoryTeller` translates the plain article part by part. A part that fails is read as it is.
+- The switch on the card tells the story again from the start in the other language.
+- Names in the text can be translated by mistake. The title of the card is never translated.
+- Google [asks for its name](https://docs.cloud.google.com/translate/attribution) next to every translation. The line on the card says so and links to Google Translate. The settings say that translations can be wrong. The official badge is still missing.
+- Tested on 25 December 2026 on a simulated phone with the real translator from German to English: understandable, but sometimes clumsy. The download by the app itself and the speed on a real phone were not tested.
+
+## The size of the app
+
+Every APK for trying is a debug build. `app/shrink.pro` lets R8 remove what the app never uses from the libraries, without renaming anything. The unit tests don't see this step. After a new library or a change to that file, start the APK on a phone or an emulator, open a place and translate it.
+
 ## How opening hours and small sights work
 
 - `GeoapifyClient` asks [Geoapify](https://apidocs.geoapify.com/docs/places/), with the user's own free key, and only when the user taps a place. The switch "small sights" is off at first. With it, the app also searches for the 100 nearest sights of OpenStreetMap within 1000 m while the user walks or looks around.
@@ -179,7 +194,7 @@ This one is off until the user switches it on.
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. After a tap on "Guide", Tavily and the AI get name, address and town of that place, or the names of two places next to it. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone and the reading, such as model, speed and errors. Wikidata gets the number of the place.
+**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. After a tap on "Guide", Tavily and the AI get name, address and town of that place, or the names of two places next to it. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. Translating also happens on the phone. Google only learns which languages are loaded. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone, the reading and the translating, such as model, speed and errors. Wikidata gets the number of the place.
 
 ## When something fails
 
@@ -221,6 +236,8 @@ This one is off until the user switches it on.
 | No introduction or image for a place | The card says so and still has "Listen" |
 | A question gets no answer, or only a part | The reason stands below the question, and the story goes on |
 | No app for speech, or no permission for the microphone | The question can be typed |
+| The translator can't load a language or fails | The original is shown and read, and a line says why, with a button to try again |
+| The translator doesn't know a language, for example Basque | The original is shown and read, and a line says so |
 | No voice for the language | A message that says how to install it, with the text on screen |
 | Android ends the app | The story stops. The next start shows the list again. |
 | No image for a place | Wikidata is asked once. Then a clear placeholder, with name, distance and direction next to it |

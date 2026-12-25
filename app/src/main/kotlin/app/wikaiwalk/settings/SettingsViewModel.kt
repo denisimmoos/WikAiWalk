@@ -36,7 +36,7 @@ enum class Page {
 enum class SettingsRow(val page: Page) {
     Service(Page.StorySettings), Key(Page.StorySettings), Length(Page.StorySettings), Network(Page.StorySettings), Fallback(Page.StorySettings),
     Voice(Page.VoiceSettings), Speed(Page.VoiceSettings), Pitch(Page.VoiceSettings), Google(Page.VoiceSettings),
-    Wikis(Page.LanguageSettings),
+    Wikis(Page.LanguageSettings), Translation(Page.LanguageSettings),
     Position(Page.PlacesSettings), Sights(Page.PlacesSettings), WebSearch(Page.PlacesSettings), AiSearch(Page.PlacesSettings),
 }
 

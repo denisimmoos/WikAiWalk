@@ -17,10 +17,10 @@ android {
         applicationId = "app.wikaiwalk"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 38
-        versionName = "0.30.3"
+        versionCode = 39
+        versionName = "0.31.0"
 
-        // The reader for names on the map takes 5 MB for each kind of processor. Other phones do without it.
+        // The reader for names on the map and the translator take 11 MB for each kind of processor. Other phones do without it.
         //noinspection ChromeOsAbiSupport
         ndk.abiFilters += "arm64-v8a"
     }
@@ -33,6 +33,16 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
+    }
+
+    buildTypes {
+        debug {
+            // Every version that is sent is a debug build. This keeps it small enough to open from the chat.
+            // The images stay as they are: they take little room.
+            //noinspection NotShrinkingResources
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "shrink.pro")
+        }
     }
 
     packaging {
@@ -69,6 +79,7 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.translate)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

@@ -39,6 +39,7 @@ class StorySectionTest {
         onOpenSettings = {},
         onOpenUsage = {},
         onInstallVoice = { clicks += "install" },
+        onOpenGoogleTranslate = { clicks += "google" },
     )
 
     private fun show(state: StoryState.About, speed: Float = 1f, ai: AiState = AiState()) = screen.setContent {

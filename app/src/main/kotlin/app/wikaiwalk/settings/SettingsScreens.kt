@@ -338,6 +338,10 @@ fun SettingsScreen(
         row(SettingsRow.Wikis, R.string.wikis_title, stringResource(if (global.wikis == null) R.string.value_automatic else R.string.value_own)) {
             WikisSetting(global, onChange)
         }
+        row(SettingsRow.Translation, R.string.translation_title, null) {
+            Text(stringResource(R.string.translation_about))
+            SmallText(stringResource(R.string.translation_disclaimer))
+        }
     }
     topic(Page.PlacesSettings, R.string.topic_places, R.string.topic_places_text) {
         row(SettingsRow.Position, R.string.location_position, parts.position ?: stringResource(R.string.value_unknown)) { parts.positionDetails() }

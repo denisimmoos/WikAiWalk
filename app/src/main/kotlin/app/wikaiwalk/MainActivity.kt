@@ -430,7 +430,12 @@ class MainActivity : ComponentActivity() {
                 onSwitchOnSearch = { options.open(SettingsRow.AiSearch) }.takeIf { !(user.chosen.searchesInternet ?: user.global.searchesInternet) },
                 onOpenSettings = options::open,
                 onBack = onBack,
+                onOriginal = map::showOriginal,
+                onTranslate = { map.translate(mayUseMobileData = true) },
             ),
+            language = user.effective(options.phoneLanguage()).language,
+            original = model.teller.originals.collectAsStateWithLifecycle().value,
+            isToldInOriginal = story != null && story !is StoryState.Preparing && story !is StoryState.Failed && !ai.isRetold && ai.translatedFrom == null,
             talk = if (!isAsking) null else {
                 { QuestionSection(article.title, talk, ::ask, app.questions::cancel) }
             },
@@ -478,6 +483,7 @@ class MainActivity : ComponentActivity() {
             },
             onOpenUsage = { options.open(Page.Usage) },
             onInstallVoice = ::installVoice,
+            onOpenGoogleTranslate = { openLink("https://translate.google.com") },
         )
     }
 

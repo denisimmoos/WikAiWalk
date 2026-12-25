@@ -9,6 +9,7 @@ import app.wikaiwalk.core.ai.GuideSources
 import app.wikaiwalk.core.ai.StoryPiece
 import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.settings.Profile
+import app.wikaiwalk.core.translate.ArticleTranslation
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.WikiException
@@ -22,6 +23,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -81,6 +83,8 @@ data class AiState(
     /** The guide tells about a place without an article, so there is no plain article either. */
     val isGuide: Boolean = false,
     val sources: GuideSources? = null,
+    /** The language of the plain article, when it is translated for the user. */
+    val translatedFrom: String? = null,
 )
 
 /**
@@ -99,6 +103,8 @@ class StoryTeller(
     private val ending: suspend (Article) -> String? = { null },
     /** A story that is already there, so the AI isn't asked again. */
     private val ready: suspend (Article) -> Flow<StoryPiece>? = { null },
+    /** For an article in another language than the user's. Null when it is read as it is. */
+    private val translation: suspend (Article) -> ArticleTranslation? = { null },
 ) {
     private val mutableState = MutableStateFlow<StoryState>(StoryState.Idle)
     val state: StateFlow<StoryState> = mutableState
@@ -119,6 +125,11 @@ class StoryTeller(
 
     /** What is read aloud, also when it is the plain article. It grows while the story is written. */
     val parts: StateFlow<List<String>> = mutableParts
+
+    private val mutableOriginals = MutableStateFlow(emptyList<String>())
+
+    /** The same [parts] before they were translated. Empty when they were not. */
+    val originals: StateFlow<List<String>> = mutableOriginals
 
     /** The number of the one of the [parts] that is spoken now. */
     val part: StateFlow<Int> get() = narrator.part
@@ -204,16 +215,34 @@ class StoryTeller(
         }
     }
 
-    private suspend fun readPlain(article: Article, failure: AiException, tapped: Long) {
+    private suspend fun CoroutineScope.readPlain(article: Article, failure: AiException, tapped: Long) {
         mutableAi.value = AiState(problem = failure.problem, detail = failure.detail, service = stories.service, isNews = told.add(failure.problem))
         val paragraphs = plain(article)
         text = "" // The questions get the whole article anyway.
+        val originals = SpeakableText.parts(paragraphs)
+        val translation = translation(article)
+        val first = translation?.of(originals.first())
+        if (translation == null || first == null) return play(article, article.language, originals, tapped)
+        mutableAi.update { it.copy(translatedFrom = translation.from) }
+        mutableOriginals.value = originals
         val parts = Channel<String>(Channel.UNLIMITED)
-        mutableParts.value = SpeakableText.parts(paragraphs)
-        mutableParts.value.forEach(parts::trySend)
+        mutableParts.value = listOf(first)
+        parts.trySend(first)
+        narrator.play(Story(article, translation.to, parts.receiveAsFlow()))
+        launch { follow(article, translation.to, mutableParts, tapped) }
+        // The voice is slower than the translator. A part that fails is read as it is, so nothing is left out.
+        for (original in originals.drop(1)) {
+            val part = translation.of(original) ?: original
+            mutableParts.value += part
+            parts.trySend(part)
+        }
         parts.close()
-        narrator.play(Story(article, article.language, parts.receiveAsFlow()))
-        follow(article, article.language, MutableStateFlow(paragraphs), tapped)
+    }
+
+    private suspend fun play(article: Article, language: String, parts: List<String>, tapped: Long) {
+        mutableParts.value = parts
+        narrator.play(Story(article, language, parts.asFlow()))
+        follow(article, language, mutableParts, tapped)
     }
 
     /** An empty article is the same to the user as one that can't be reached. */
@@ -259,6 +288,7 @@ class StoryTeller(
         mutableAi.value = AiState()
         text = ""
         mutableParts.value = emptyList()
+        mutableOriginals.value = emptyList()
         narrator.stop()
     }
 
