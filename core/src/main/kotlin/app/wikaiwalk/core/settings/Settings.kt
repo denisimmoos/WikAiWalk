@@ -40,6 +40,10 @@ data class Settings(
     val voicePitch: Int = 0,
     val searchesInternet: Boolean = false,
     val searchAddress: String = DEFAULT_SEARCH_ADDRESS,
+    /** The Wikipedias to search besides that of [language], by their codes. Null means the best one of the country. */
+    val wikis: List<String>? = null,
+    /** Two letters, for a point whose country the app doesn't know. */
+    val country: String? = null,
 ) {
     val sound: VoiceSound get() = VoiceSound(speakingSpeed, voicePitch)
 
@@ -101,6 +105,9 @@ data class GlobalSettings(
     val searchesInternet: Boolean = false,
     /** For the button on the card of a place that has no website. */
     val searchAddress: String = Settings.DEFAULT_SEARCH_ADDRESS,
+    /** Null means automatic. See [Settings.wikis]. */
+    val wikis: List<String>? = null,
+    val country: String? = null,
 ) {
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
         AiService.Claude, AiService.ChatGpt, AiService.Gemini -> when (aiLimitDollars) {
@@ -199,6 +206,8 @@ data class UserSettings(
             voicePitch = chosen.voicePitch ?: global.voicePitch,
             searchesInternet = chosen.searchesInternet ?: global.searchesInternet,
             searchAddress = chosen.searchAddress ?: global.searchAddress,
+            wikis = global.wikis,
+            country = global.country,
         )
     }
 

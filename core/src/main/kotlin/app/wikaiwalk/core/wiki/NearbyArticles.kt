@@ -20,7 +20,20 @@ data class NearbyState(
     val searching: Boolean = false,
     /** Why the last search failed. The articles are saved ones then. */
     val problem: WikiProblem? = null,
+    /** Nobody knows which Wikipedia is the local one, so the user should say so. */
+    val isCountryUnknown: Boolean = false,
 )
+
+/** Which Wikipedias are searched at a point, besides that of the user's own language. */
+private data class Wikis(
+    val languages: List<String>,
+    /** All of them, or only the one that knows the place best. */
+    val areAllWanted: Boolean,
+    val isCountryUnknown: Boolean = false,
+) {
+    /** A saved search with others is not up to date. */
+    val key = (if (areAllWanted) "+" else "") + languages.joinToString(",")
+}
 
 /**
  * Adds the articles of another language. A place that both know stays in the language of [first].
@@ -35,8 +48,8 @@ internal fun joined(first: List<Article>, second: List<Article>): List<Article> 
 }
 
 /**
- * Finds the articles around the user, in the user's language and in that of the country. Uses saved answers first, and asks Wikipedia
- * only after [SEARCH_AGAIN_METERS] of walking or [SEARCH_AGAIN_MILLIS].
+ * Finds the articles around a point, in the user's language and in that of the country, or in the
+ * Wikipedias that the user has chosen. Uses saved answers first, and asks Wikipedia only after [SEARCH_AGAIN_METERS] of walking or [SEARCH_AGAIN_MILLIS].
  */
 class NearbyArticles(
     private val client: WikipediaClient,
@@ -63,22 +76,29 @@ class NearbyArticles(
                 notBeforeMillis = Long.MIN_VALUE
                 lastProblem = null
             }
-            val saved = saved(settings, position)
-            if (saved != null && isFresh(saved, position)) {
-                emit(NearbyState(saved.articles))
+            val wikis = wikis(settings, position)
+            val saved = saved(settings, position, wikis)
+            if (saved != null && isFresh(saved, position, wikis)) {
+                emit(NearbyState(saved.articles, isCountryUnknown = wikis.isCountryUnknown))
             } else {
-                val state = NearbyState(saved?.articles, problem = lastProblem)
+                val state = NearbyState(saved?.articles, problem = lastProblem, isCountryUnknown = wikis.isCountryUnknown)
                 if (clock.nowMillis() < notBeforeMillis) {
                     emit(state)
                 } else {
                     emit(state.copy(searching = true))
-                    emit(search(settings, position))
+                    emit(search(settings, position, wikis).copy(isCountryUnknown = wikis.isCountryUnknown))
                 }
             }
         }
     }.distinctUntilChanged()
 
-    private suspend fun search(settings: Settings, position: Position): NearbyState {
+    private fun wikis(settings: Settings, position: Position): Wikis {
+        settings.wikis?.let { return Wikis(it, areAllWanted = true) }
+        val countries = country.at(position.latitude, position.longitude).ifEmpty { listOfNotNull(settings.country) }
+        return Wikis(countries.flatMap(::languagesOf).distinct(), areAllWanted = false, isCountryUnknown = countries.isEmpty())
+    }
+
+    private suspend fun search(settings: Settings, position: Position, wikis: Wikis): NearbyState {
         val answers = LinkedHashMap<String, NearbyAnswer>()
         var failure: WikiException? = null
 
@@ -93,22 +113,23 @@ class NearbyArticles(
         }
 
         val own = settings.language
-        val known = knownLocalLanguage(settings, position)
-        val candidates = if (known != null) listOf(known) else languagesOf(country.country())
+        val known = if (wikis.areAllWanted) null else knownLocalLanguage(settings, position, wikis)
+        val candidates = if (known != null) listOf(known) else wikis.languages
         ask(own)
         candidates.forEach { ask(it) }
         // The language with the most articles knows the place best.
         val local = candidates.filter { it in answers }.maxByOrNull { answers.getValue(it).articles.size }
-        if (answers.values.all { it.articles.isEmpty() }) ask(FALLBACK_LANGUAGE)
+        val wanted = if (wikis.areAllWanted) candidates else listOfNotNull(local)
+        if (!wikis.areAllWanted && answers.values.all { it.articles.isEmpty() }) ask(FALLBACK_LANGUAGE)
 
         failure?.let {
             lastProblem = it.problem
             waitLonger(it.waitMillis)
         }
-        val articles = listOfNotNull(own, local, FALLBACK_LANGUAGE).distinct()
+        val articles = (listOf(own) + wanted + listOfNotNull(FALLBACK_LANGUAGE.takeUnless { wikis.areAllWanted || it in candidates })).distinct()
             .mapNotNull { answers[it]?.articles }
             .fold(emptyList(), ::joined)
-        val saved = saved(settings, position)
+        val saved = saved(settings, position, wikis)
         if (failure != null && (articles.isEmpty() || saved != null && saved.articles.size > articles.size)) {
             return NearbyState(saved?.articles, problem = lastProblem)
         }
@@ -122,7 +143,8 @@ class NearbyArticles(
                 wallClock.epochMillis(),
                 isComplete,
                 articles,
-                localLanguage = if (failure == null) local else known,
+                localLanguage = if (wikis.areAllWanted) null else if (failure == null) local else known,
+                wikis = wikis.key,
             ),
         )
         if (isComplete) {
@@ -134,9 +156,12 @@ class NearbyArticles(
         return NearbyState(articles, problem = lastProblem)
     }
 
-    /** Which language knows a region best is compared only once, because every comparison costs requests. */
-    private fun knownLocalLanguage(settings: Settings, position: Position): String? = load()
-        .filter { it.address == settings.wikiAddress && it.localLanguage != null && it.distanceTo(position) < SAME_REGION_METERS }
+    /**
+     * Which language knows a region best is compared only once, because every comparison costs requests.
+     * Next to a border and behind it, there are others to compare.
+     */
+    private fun knownLocalLanguage(settings: Settings, position: Position, wikis: Wikis): String? = load()
+        .filter { it.address == settings.wikiAddress && it.localLanguage != null && it.wikis == wikis.key && it.distanceTo(position) < SAME_REGION_METERS }
         .minByOrNull { it.distanceTo(position) }
         ?.localLanguage
 
@@ -146,16 +171,16 @@ class NearbyArticles(
         notBeforeMillis = clock.nowMillis() + maxOf(askedMillis, pause)
     }
 
-    private fun isFresh(search: Search, position: Position): Boolean =
-        search.complete &&
+    private fun isFresh(search: Search, position: Position, wikis: Wikis): Boolean =
+        search.complete && search.wikis == wikis.key &&
             wallClock.epochMillis() - search.savedAtMillis in 0 until SEARCH_AGAIN_MILLIS &&
             search.distanceTo(position) < SEARCH_AGAIN_METERS
 
     /** The closest saved search that still covers the position, however old it is. */
-    private fun saved(settings: Settings, position: Position): Search? = load()
+    private fun saved(settings: Settings, position: Position, wikis: Wikis): Search? = load()
         .filter { it.address == settings.wikiAddress && it.language == settings.language }
         .filter { it.distanceTo(position) < WikipediaClient.SEARCH_RADIUS_METERS }
-        .minWithOrNull(compareBy({ !isFresh(it, position) }, { it.distanceTo(position) }))
+        .minWithOrNull(compareBy({ !isFresh(it, position, wikis) }, { it.distanceTo(position) }))
 
     private fun load(): List<Search> = searches ?: run {
         val read = try {
@@ -188,6 +213,8 @@ class NearbyArticles(
         val articles: List<Article>,
         /** Null when only the user's own language was asked. */
         val localLanguage: String?,
+        /** Null in searches of older versions, which are only used until there is a new one. */
+        val wikis: String? = null,
     ) {
         fun distanceTo(position: Position) =
             distanceMeters(latitude, longitude, position.latitude, position.longitude)
@@ -197,7 +224,7 @@ class NearbyArticles(
         const val SEARCH_AGAIN_METERS = 300.0
         const val SEARCH_AGAIN_MILLIS = 15 * 60_000L
         private const val FALLBACK_LANGUAGE = "en"
-        private const val SAME_REGION_METERS = 20_000.0
+        private const val SAME_REGION_METERS = 5_000.0
         private const val FIRST_PAUSE_MILLIS = 10_000L
         private const val LONGEST_PAUSE_MILLIS = 5 * 60_000L
         private const val MAX_SAVED = 50

@@ -45,6 +45,7 @@ import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.settings.Choice
+import app.wikaiwalk.settings.Page
 import app.wikaiwalk.sights.HoursSection
 import java.time.Instant
 import java.time.ZoneId
@@ -140,7 +141,7 @@ fun ProfileSearchSetting(own: Boolean?, global: Boolean, onChange: (Boolean?) ->
  * is only there when it has something to say. A line says why there is nothing.
  */
 @Composable
-fun Bubbles(place: String, hours: HoursState?, facts: FactsState?, onOpenSettings: () -> Unit) {
+fun Bubbles(place: String, hours: HoursState?, facts: FactsState?, onOpenSettings: (Page) -> Unit) {
     var open by rememberSaveable(place) { mutableStateOf<FactKind?>(null) }
     val found = facts as? FactsState.Found
     val byKind = found?.facts?.facts.orEmpty().groupBy { it.kind }
@@ -158,14 +159,14 @@ fun Bubbles(place: String, hours: HoursState?, facts: FactsState?, onOpenSetting
             // The place's own page is usually newer than the map.
             byKind[kind].orEmpty().forEach { FactText(it, checkNotNull(found).foundAtMillis) }
             if (kind == FactKind.Hours) {
-                if (hours is HoursState.Known) HoursSection(hours, onOpenSettings)
+                if (hours is HoursState.Known) HoursSection(hours) { onOpenSettings(Page.PlacesSettings) }
                 Text(stringResource(R.string.search_check), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
     // The reason is only interesting while there are no hours at all.
-    if (hours != null && !isMapped && FactKind.Hours !in byKind) HoursSection(hours, onOpenSettings)
-    SearchLine(facts, onOpenSettings)
+    if (hours != null && !isMapped && FactKind.Hours !in byKind) HoursSection(hours) { onOpenSettings(Page.PlacesSettings) }
+    SearchLine(facts) { onOpenSettings(Page.SearchSettings) }
 }
 
 /** What the internet says about a place that has no article, and where. */
@@ -200,7 +201,7 @@ private fun FactText(fact: Fact, foundAtMillis: Long) {
 }
 
 @Composable
-private fun Source(url: String, foundAtMillis: Long) {
+fun Source(url: String, foundAtMillis: Long) {
     val locale = LocalConfiguration.current.locales[0]
     val date = Instant.ofEpochMilli(foundAtMillis).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))

@@ -31,8 +31,9 @@ fun reason(problem: AiProblem): Int = when (problem) {
 class AiMessageTexts(@param:StringRes val title: Int, @param:StringRes val text: Int)
 
 /** What the problem means for the story. [isCut] is true when a part of it was already told. */
-fun aiMessage(isCut: Boolean, readsPlainArticle: Boolean) = when {
+fun aiMessage(isCut: Boolean, readsPlainArticle: Boolean, isGuide: Boolean) = when {
     isCut -> AiMessageTexts(R.string.ai_cut_title, R.string.ai_cut_text)
+    isGuide -> AiMessageTexts(R.string.guide_failed_title, R.string.guide_failed_text)
     readsPlainArticle -> AiMessageTexts(R.string.ai_plain_title, R.string.ai_plain_text)
     else -> AiMessageTexts(R.string.ai_silent_title, R.string.ai_silent_text)
 }

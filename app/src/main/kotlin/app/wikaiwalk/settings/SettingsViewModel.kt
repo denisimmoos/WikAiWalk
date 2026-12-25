@@ -22,7 +22,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-enum class Page { Start, Profiles, Profile, Settings, Usage, Instructions, Sources }
+enum class Page {
+    Start, Profiles, Profile, Settings,
+
+    /** The topics of the global settings. */
+    AiSettings, VoiceSettings, StorySettings, PlacesSettings, SearchSettings, Sources, Usage,
+
+    /** Belongs to the topic AI. */
+    Instructions,
+}
 
 data class AddressState(
     val text: String,
@@ -36,9 +44,19 @@ data class AddressState(
 class SettingsViewModel(private val settings: SettingsKeeper, private val addressCheck: AddressCheck) : ViewModel() {
     val user: StateFlow<UserSettings> = settings.user
     var page by mutableStateOf(Page.Start)
+        private set
+
+    /** A message on the start screen leads right to a topic. "Done" then leads back to the start screen. */
+    private var isTopicFromStart = false
 
     /** Not saved until the user says so. */
     var draft by mutableStateOf(Profile())
+
+    fun open(target: Page) {
+        isTopicFromStart = page == Page.Start
+        if (target == Page.Sources) prepareSources()
+        page = target
+    }
 
     fun choose(id: Long) = settings.change { choose(id) }
 
@@ -75,8 +93,9 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     fun back() {
         page = when (page) {
             Page.Profile -> Page.Profiles
-            Page.Usage, Page.Instructions, Page.Sources -> Page.Settings
-            else -> Page.Start
+            Page.Instructions -> Page.AiSettings
+            Page.Start, Page.Profiles, Page.Settings -> Page.Start
+            else -> if (isTopicFromStart) Page.Start else Page.Settings
         }
     }
 
@@ -91,7 +110,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     fun saveInstructions() {
         val own = instructions.trim().takeIf { it.isNotEmpty() && it != StoryPrompt.GLOBAL }
         settings.change { copy(global = global.copy(instructions = own)) }
-        page = Page.Settings
+        page = Page.AiSettings
     }
 
     /** What the AI would get for the chosen profile, with the text as it is now. */
@@ -104,10 +123,9 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
         private set
     private val checks = mutableMapOf<DataSource, Job>()
 
-    fun editSources() {
+    private fun prepareSources() {
         checks.values.forEach { it.cancel() }
         addresses = DataSource.entries.associateWith { AddressState(settings.user.value.global.address(it)) }
-        page = Page.Sources
     }
 
     fun typeAddress(source: DataSource, text: String) {

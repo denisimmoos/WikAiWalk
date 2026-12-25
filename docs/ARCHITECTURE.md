@@ -34,8 +34,12 @@ Two modules are enough. Split further only when one becomes hard to work in.
 
 ## Which places are shown
 
-- The app searches 1 km around the user, in the user's language and in that of the country. The mobile network names the country, so no extra permission or service is needed.
-- Where a country speaks several languages, the app compares them once and keeps the one with the most articles for the next 20 km.
+- The app searches 1 km around the user, in the user's language and in that of the country.
+- `Countries` finds the country of the point itself, of the user or of the middle of the map, in a file with all borders. So it works everywhere, without a network, a permission or a service. The borders are those of [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain. `tools/make_countries.py` makes the file from them, simplified. Up to 25 km off a coast still counts as the country.
+- Within 3 km of a border, the languages of both sides are compared.
+- Where the file has no country, for example on the open sea, the country from the global settings counts. Without one, a message asks for it.
+- The user can choose the Wikipedias instead. Then all of them are searched, and nothing is guessed.
+- Where a country speaks several languages, the app compares them once and keeps the one with the most articles for the next 5 km, but not across a border.
 - A place that both languages know has the same number in Wikidata. It appears once, in the user's language.
 - The nearest place comes first. Towns, districts, regions and battles come last, because their point is only somewhere in the middle. The short description of the article decides that, in English, German, French, Italian and Spanish. In other languages the type of the coordinates does.
 - Articles that share the exact point of a town are left out, unless they are marked as a building or landmark. They are mostly events and clubs.
@@ -110,6 +114,16 @@ This one is off until the user switches it on.
 - The formats come from the documentation. A real key was never used.
 - [Guide for the key](TAVILY.md)
 
+## How the AI guide works
+
+- Every card of a place without a Wikipedia article has the button "Ask the AI guide". Only a tap on it asks, never the map, a walk or an opened card.
+- `PlaceGuide` first checks that the AI has a key, so that no search is wasted. Then `WebFacts.pages` makes one search with Tavily, with name, address and town. The tap is the wish to search, so the switch for the AI internet search doesn't matter. Pages are kept for three days and shared with the summary.
+- If nobody knows address and town, the names of the two nearest places from Wikipedia say where it is.
+- The AI for the stories tells it for the profile, with the prompt `StoryPrompt.guide`. It may use its own knowledge here, because there is no article. It must be sure of it, and say honestly when it doesn't know the place. Hours, prices and events come only from the pages.
+- The screen shows the pages that the guide has read, and says that it can be wrong. Without a Tavily key, or when the search fails, it says so, and the guide tells only what the AI knows.
+- The story is saved like all others. Another profile costs a new story, but no new search.
+- No real key was used, so nobody has checked yet how often the AI knows small places.
+
 ## How a tap on anything on the map works
 
 - The map is a picture, so the app reads the name under the finger from it. `TapPicture` cuts out the map around the tap, three times as large as on the tiles, and `MlKitNameReader` finds the words. `nameAt` puts the words of one name together and takes the one under the finger, or the one below a symbol. A pin of the app comes first.
@@ -154,7 +168,7 @@ This one is off until the user switches it on.
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone and the reading, such as model, speed and errors. Wikidata gets the number of the place.
+**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. After a tap on "Ask the AI guide", Tavily and the AI get name, address and town of that place, or the names of two places next to it. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone and the reading, such as model, speed and errors. Wikidata gets the number of the place.
 
 ## When something fails
 
@@ -178,8 +192,11 @@ This one is off until the user switches it on.
 | A tap on the map finds nothing, or Geoapify can't be asked | The card shows the name that was read. A line says why there is nothing more, with a button for the key if it is missing. Google Maps opens with the name, or with the point |
 | The name under the finger can't be read | All places near the tap are offered |
 | No summary for a tapped place | The card has no "Listen". It says why, and the buttons for the web and Google Maps stay |
+| The AI guide has no search key, or the search fails or finds nothing | The AI tells what it surely knows, or says that it doesn't know the place. A line says why there are no pages |
+| The AI guide can't ask the AI | A message says why. There is no plain article to read, so it stays silent |
 | Wikidata doesn't name the website, or doesn't answer | The button on the card opens a search for the place |
 | A wrong address for the search | It is not saved, the old one counts, and a line says why |
+| The country of the point is unknown | The own language and English are searched. A message leads to the setting for the country |
 | Error 429 | Wait as asked. No request in between. |
 | Wikipedia gives an answer the app can't read | The list shows saved places, and the app tries again with growing pauses |
 | GPS weak or off | The accuracy is shown. A message after 60 s without a position. |

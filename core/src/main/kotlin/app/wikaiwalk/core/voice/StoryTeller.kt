@@ -5,6 +5,7 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
+import app.wikaiwalk.core.ai.GuideSources
 import app.wikaiwalk.core.ai.StoryPiece
 import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.settings.Profile
@@ -12,6 +13,8 @@ import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.WikiProblem
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -26,8 +29,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.EmptyCoroutineContext
 
 enum class StoryProblem {
     NoText,
@@ -77,6 +78,9 @@ data class AiState(
     val isSaved: Boolean = false,
     val firstWordsMillis: Long? = null,
     val usage: Usage? = null,
+    /** The guide tells about a place without an article, so there is no plain article either. */
+    val isGuide: Boolean = false,
+    val sources: GuideSources? = null,
 )
 
 /**
@@ -105,14 +109,18 @@ class StoryTeller(
     /** A cause that stays the same is told once, and again after a story that worked. */
     private val told = mutableSetOf<AiProblem>()
     private var work: Job? = null
+    private var guide: (() -> Flow<StoryPiece>)? = null
 
     /** What the current story says, as far as it is known. */
     var text: String = ""
         private set
 
-    fun tell(article: Article) {
+    /** With a [guide], its story is told instead of the article. */
+    fun tell(article: Article, guide: (() -> Flow<StoryPiece>)? = null) {
         // Straight to the new story, without a moment of Idle in which the service would end.
         silence()
+        this.guide = guide
+        mutableAi.value = AiState(isGuide = guide != null)
         mutableState.value = StoryState.Preparing(article)
         val tapped = clock.nowMillis()
         work = scope.launch {
@@ -124,13 +132,20 @@ class StoryTeller(
         }
     }
 
+    /** The same once more, for the profile of now. */
+    fun tellAgain() {
+        (state.value as? StoryState.About)?.let { tell(it.article, guide) }
+    }
+
     /** The AI writes faster than the voice speaks, so the parts wait in [parts] and the request ends soon. */
     private suspend fun CoroutineScope.retell(article: Article, tapped: Long) {
         val stream = SpeakableStream()
         val parts = Channel<String>(Channel.UNLIMITED)
         val text = MutableStateFlow(emptyList<String>())
         var language = article.language
-        val last = async { ending(article) }
+        val guide = guide
+        // The guide has searched itself.
+        val last = async { if (guide == null) ending(article) else null }
 
         fun speak(new: List<String>) {
             if (new.isEmpty()) return
@@ -145,11 +160,11 @@ class StoryTeller(
         }
 
         try {
-            (ready(article) ?: stories.tell(article) { plain(article) }).flowOn(background).collect { piece ->
+            (guide?.invoke() ?: ready(article) ?: stories.tell(article) { plain(article) }).flowOn(background).collect { piece ->
                 when (piece) {
                     is StoryPiece.Start -> {
                         language = piece.language
-                        mutableAi.update { it.copy(isSaved = piece.isSaved, profile = piece.profile) }
+                        mutableAi.update { it.copy(isSaved = piece.isSaved, profile = piece.profile, sources = piece.sources) }
                     }
                     is StoryPiece.Text -> speak(stream.add(piece.text))
                     is StoryPiece.End -> {
@@ -164,9 +179,9 @@ class StoryTeller(
             withTimeoutOrNull(LONGEST_ENDING_WAIT_MILLIS) { last.await() }?.let { speak(SpeakableText.parts(listOf(it))) }
         } catch (e: AiException) {
             if (text.value.isEmpty()) {
-                if (readsPlainArticle()) return readPlain(article, e, tapped)
+                if (guide == null && readsPlainArticle()) return readPlain(article, e, tapped)
                 // Silence always says why, or it would look like a broken app.
-                mutableAi.value = AiState(problem = e.problem, detail = e.detail, service = stories.service, isNews = true)
+                mutableAi.value = AiState(problem = e.problem, detail = e.detail, service = stories.service, isNews = true, isGuide = guide != null)
                 mutableState.value = StoryState.Failed(article, StoryProblem.NoAi, emptyList())
                 return
             }

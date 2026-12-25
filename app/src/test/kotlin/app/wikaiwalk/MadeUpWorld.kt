@@ -31,7 +31,7 @@ class WorldApplication : WikAiWalkApplication() {
     override val store = MemoryTextStore()
     override val keySource = MemoryKeySource()
     override val network = FakeNetworkSource()
-    override val country = FakeCountrySource()
+    override val country = FakeCountrySource("US")
 
     /** Goes with the simulated clock of the phone. */
     override val wallClock = WallClock { START + clock.nowMillis() }

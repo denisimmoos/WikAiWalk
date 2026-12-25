@@ -14,11 +14,14 @@ import app.wikaiwalk.R
 import app.wikaiwalk.ai.aiMessage
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.GuideSources
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.StoryProblem
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.search.Source
 import app.wikaiwalk.settings.SpeedButtons
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
@@ -45,7 +48,8 @@ fun StorySection(
         AiMessage(it, ai, readsPlainArticle = (state as? StoryState.Failed)?.problem != StoryProblem.NoAi, onOpenKey, onOpenSettings, onOpenUsage)
     }
     when (state) {
-        StoryState.Idle, is StoryState.Finished -> Unit
+        StoryState.Idle -> Unit
+        is StoryState.Finished -> ai.sources?.let { GuideSourcesText(it) }
         is StoryState.Failed -> Failure(state, onInstallVoice)
         is StoryState.About -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val title = when (state) {
@@ -67,6 +71,7 @@ fun StorySection(
             }
             if (ai.isRetold) {
                 Text(retoldText(ai, state.article))
+                ai.sources?.let { GuideSourcesText(it) }
                 if (chosen.id != ai.profile?.id) {
                     OutlinedButton({ onTellAgain(state.article) }) { Text(stringResource(R.string.story_tell_for, chosen.name)) }
                 }
@@ -84,16 +89,40 @@ fun StorySection(
 /** The numbers are for testing: how soon the voice starts, and what a story costs. */
 @Composable
 private fun retoldText(ai: AiState, article: Article): String {
-    val source = stringResource(if (article.facts == null) R.string.story_retold else R.string.story_retold_facts, ai.profile?.name.orEmpty())
+    val source = stringResource(
+        when {
+            ai.isGuide -> R.string.guide_told
+            article.facts == null -> R.string.story_retold
+            else -> R.string.story_retold_facts
+        },
+        ai.profile?.name.orEmpty(),
+    )
     val usage = ai.usage ?: return source
     if (ai.isSaved) return source + " " + stringResource(R.string.story_saved)
     return source + " " + stringResource(R.string.story_numbers, (ai.firstWordsMillis ?: 0) / 1000f, usage.tokensIn, usage.tokensOut)
 }
 
+/** Where the guide has looked, or why it hasn't. */
+@Composable
+private fun GuideSourcesText(sources: GuideSources) {
+    Column {
+        val problem = sources.problem
+        val text = when {
+            problem == AiProblem.NoKey -> stringResource(R.string.guide_no_key)
+            problem != null -> stringResource(R.string.search_failed) + " " + problemText(problem, sources.detail, AiService.Tavily) + " " +
+                stringResource(R.string.guide_only_ai)
+            sources.urls.isEmpty() -> stringResource(R.string.search_nothing) + " " + stringResource(R.string.guide_only_ai)
+            else -> stringResource(R.string.guide_read)
+        }
+        Text(text, style = MaterialTheme.typography.bodySmall)
+        for (url in sources.urls) Source(url, sources.foundAtMillis)
+    }
+}
+
 @Composable
 private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean, onOpenKey: () -> Unit, onOpenSettings: () -> Unit, onOpenUsage: () -> Unit) {
     val reason = problemText(problem, ai.detail, ai.service)
-    val texts = aiMessage(ai.isRetold, readsPlainArticle)
+    val texts = aiMessage(ai.isRetold, readsPlainArticle, ai.isGuide)
     val isAboutKey = problem in setOf(AiProblem.NoKey, AiProblem.KeyLost, AiProblem.Refused, AiProblem.NotAllowed)
     val isAboutSettings = problem in setOf(AiProblem.OnlyWifi, AiProblem.NotFound, AiProblem.NotSetUp)
     Message(

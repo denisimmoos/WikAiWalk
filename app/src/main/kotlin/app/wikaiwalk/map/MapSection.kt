@@ -75,11 +75,12 @@ import app.wikaiwalk.core.search.WebLink
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.search.Bubbles
 import app.wikaiwalk.search.Summary
+import app.wikaiwalk.settings.Page
 import app.wikaiwalk.wiki.whereabouts
-import kotlinx.coroutines.delay
 import kotlin.math.acos
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlinx.coroutines.delay
 
 /** The map with the own position and the places. A tap on a symbol selects its place in the [model]. */
 @Composable
@@ -282,12 +283,13 @@ fun PlaceCardSection(
     facts: FactsState?,
     link: WebLink,
     onListen: (Article) -> Unit,
+    onAskGuide: () -> Unit,
     onOpenArticle: (Article) -> Unit,
     onOpenLink: (String) -> Unit,
     onOpenMaps: () -> Unit,
     /** Null when the internet search is on. */
     onSwitchOnSearch: (() -> Unit)?,
-    onOpenSettings: () -> Unit,
+    onOpenSettings: (Page) -> Unit,
     onClose: () -> Unit,
 ) {
     val article = place.article
@@ -299,6 +301,8 @@ fun PlaceCardSection(
             if (!state.isTappedPoint || (facts as? FactsState.Found)?.facts?.summary != null) {
                 Button({ onListen(article) }) { Text(stringResource(R.string.listen)) }
             }
+            // Without a Wikipedia article, the AI looks for more. It costs something, so only a tap asks.
+            if (article.facts != null) Button(onAskGuide) { Text(stringResource(R.string.guide_ask)) }
             OutlinedButton({ onOpenArticle(article) }) { Text(stringResource(R.string.read)) }
             OutlinedButton({ onOpenLink(link.url) }) {
                 Text(stringResource(if (link.isWebsite) R.string.link_website else R.string.link_search))

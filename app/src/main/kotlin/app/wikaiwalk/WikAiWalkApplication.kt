@@ -24,11 +24,12 @@ import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.places.TappedPlaces
-import app.wikaiwalk.core.settings.AddressCheck
-import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.search.PlaceGuide
 import app.wikaiwalk.core.search.PlaceNames
 import app.wikaiwalk.core.search.TavilyClient
 import app.wikaiwalk.core.search.WebFacts
+import app.wikaiwalk.core.settings.AddressCheck
+import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.NearbySights
 import app.wikaiwalk.core.sights.OpeningHours
@@ -43,31 +44,31 @@ import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.wiki.ArticleTexts
+import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.CountrySource
 import app.wikaiwalk.core.wiki.HttpClient
 import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.core.wiki.thumbnailUrl
 import app.wikaiwalk.location.AndroidLocationSource
+import app.wikaiwalk.map.AndroidFileSource
 import app.wikaiwalk.map.MlKitNameReader
 import app.wikaiwalk.map.NameReader
-import app.wikaiwalk.map.AndroidFileSource
 import app.wikaiwalk.storage.FileTextStore
 import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.AndroidVoice
 import app.wikaiwalk.voice.PlayerNarrator
 import app.wikaiwalk.voice.VoiceSamples
-import app.wikaiwalk.wiki.AndroidCountrySource
 import app.wikaiwalk.wiki.AndroidHttpClient
+import java.io.File
+import java.util.Locale
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Locale
-import kotlin.coroutines.CoroutineContext
 
 /** Holds the outside services. Tests replace them with fakes. */
 open class WikAiWalkApplication : Application() {
@@ -77,7 +78,7 @@ open class WikAiWalkApplication : Application() {
     open val http: HttpClient by lazy { AndroidHttpClient(USER_AGENT) }
     open val store: TextStore by lazy { FileTextStore(filesDir) }
 
-    open val country: CountrySource by lazy { AndroidCountrySource(this) }
+    open val country: CountrySource by lazy { Countries() }
 
     open val phoneVoice: Voice by lazy { AndroidVoice(this) }
     val googleVoice: GoogleVoice by lazy {
@@ -177,10 +178,12 @@ open class WikAiWalkApplication : Application() {
     val placeNames: PlaceNames by lazy { PlaceNames(http) }
     val webFacts: WebFacts by lazy { WebFacts(tavily, placeNames, stories, keys, store, settings, wallClock, background) }
 
+    val placeGuide: PlaceGuide by lazy { PlaceGuide(webFacts, stories) }
+
     val questions: Questions by lazy {
         val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)
         scope.launch { settings.effective.collect { answers.setSound(it.sound) } }
-        Questions(storyTeller, stories, answers, scope, background, webFacts::lines)
+        Questions(storyTeller, stories, answers, scope, background) { webFacts.lines(it) + placeGuide.lines(it) }
     }
 
     val storyTeller: StoryTeller by lazy {

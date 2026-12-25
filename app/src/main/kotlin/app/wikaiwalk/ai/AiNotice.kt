@@ -33,7 +33,7 @@ class AiNotice(private val context: Context) {
         if (isAppVisible) return
         val service = ai.service
         val detail = ai.detail?.let { " " + context.getString(R.string.ai_detail, service.title, it) }.orEmpty()
-        val texts = aiMessage(ai.isRetold, readsPlainArticle)
+        val texts = aiMessage(ai.isRetold, readsPlainArticle, ai.isGuide)
         val text = context.getString(reason(problem), service.title, service.site) + detail + " " + context.getString(texts.text)
         show(NOTIFICATION, context.getString(texts.title), text)
     }

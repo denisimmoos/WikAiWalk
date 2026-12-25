@@ -16,12 +16,14 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class NearbyArticlesTest {
     private val http = FakeHttpClient()
     private val store = MemoryTextStore()
-    private val country = FakeCountrySource()
+    private val country = FakeCountrySource("US")
     private var settings = Settings()
 
     private fun TestScope.nearby() =
@@ -104,6 +106,7 @@ class NearbyArticlesTest {
 
     @Test
     fun `another address or language doesn't use the saved places`() = runTest {
+        country.code = null
         repeat(3) { http.add(city()) }
         val nearby = nearby()
         nearby.at(0.0)
@@ -190,9 +193,57 @@ class NearbyArticlesTest {
     }
 
     @Test
+    fun `behind a border the languages are compared again, and saved places of the other side don't count`() = runTest {
+        country.code = "AT"
+        http.add(places("Q1 Bridge"))
+        http.add(places("Q2 Turm"))
+        val nearby = nearby()
+        nearby.at(0.0)
+        country.code = "SI"
+        http.add(places("Q1 Bridge"))
+        http.add(places("Q3 Stolp"))
+        assertEquals(listOf("en Bridge", "sl Stolp"), nearby.at(100.0).titles())
+        assertEquals(listOf("en", "de", "en", "sl"), asked())
+    }
+
+    @Test
+    fun `without a country the user is asked, and the choice counts at once`() = runTest {
+        country.code = null
+        http.add(places("Q1 Bridge"))
+        val nearby = nearby()
+        assertTrue(nearby.at(0.0).isCountryUnknown)
+        assertTrue(nearby.at(0.0).isCountryUnknown, "also with saved places")
+        settings = Settings(country = "DE")
+        http.add(places("Q1 Bridge"))
+        http.add(places("Q3 Brunnen"))
+        val known = nearby.at(0.0)
+        assertEquals(listOf("en Bridge", "de Brunnen"), known.titles())
+        assertFalse(known.isCountryUnknown)
+        country.code = "FR"
+        http.add(places("Q1 Bridge"))
+        http.add(places("Q4 Tour"))
+        assertEquals(listOf("en Bridge", "fr Tour"), nearby.at(0.0).titles(), "what the app knows wins")
+    }
+
+    @Test
+    fun `chosen Wikipedias are all searched, and nothing else`() = runTest {
+        country.code = "ES"
+        settings = Settings(wikis = listOf("als", "fr"))
+        http.add(places())
+        http.add(places("Q1 Brugg"))
+        http.add(places("Q1 Pont", "Q2 Tour"))
+        val nearby = nearby()
+        assertEquals(listOf("als Brugg", "fr Tour"), nearby.at(0.0).titles())
+        assertEquals(listOf("en", "als", "fr"), asked())
+        settings = Settings(language = "de", wikis = emptyList())
+        http.add(places())
+        assertEquals(emptyList(), nearby.at(0.0).titles())
+        assertEquals("de", asked().last(), "no English, because it was not chosen")
+    }
+
+    @Test
     fun `every country code is known by its two letters`() {
         assertEquals(listOf("de", "fr", "it"), languagesOf("ch"))
-        assertEquals(emptyList(), languagesOf(null))
-        assertEquals(emptyList(), languagesOf("US"))
+        assertEquals(listOf("en"), languagesOf("US"))
     }
 }

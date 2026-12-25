@@ -4,26 +4,43 @@ import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.wiki.Article
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.timeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlin.time.Duration.Companion.seconds
 
 sealed interface StoryPiece {
     /** Always first. [isSaved] means that nothing has to be paid. */
-    data class Start(val language: String, val isSaved: Boolean, val profile: Profile) : StoryPiece
+    data class Start(
+        val language: String,
+        val isSaved: Boolean,
+        val profile: Profile,
+        /** Only for a story of the guide. */
+        val sources: GuideSources? = null,
+    ) : StoryPiece
 
     data class Text(val text: String) : StoryPiece
 
     /** The story is complete. */
     data class End(val usage: Usage) : StoryPiece
 }
+
+/** What the guide has read before it tells about a place that has no article. */
+data class GuideSources(
+    /** Addresses of pages. Without any, the guide tells what the AI knows by itself. */
+    val urls: List<String> = emptyList(),
+    val foundAtMillis: Long = 0,
+    /** Why nothing was searched, or why the search has failed. */
+    val problem: AiProblem? = null,
+    val detail: String? = null,
+)
 
 /** One question of the user and its answer. */
 data class Exchange(val question: String, val answer: String)
@@ -54,18 +71,52 @@ class AiStories(
         val question = Question(
             article.key, article.revision, profile.words.trim(), language, StoryPrompt.VERSION, model.name, seconds, instructions,
         )
+        tell(model, profile, question) { StoryPrompt.of(article, paragraphs(), profile, language, seconds, instructions) }
+    }
+
+    /** Ends with an [AiException] before anything is searched or paid. */
+    fun requireKey() {
+        key(model(), settings.user.value.chosen.id)
+    }
+
+    /**
+     * Tells about a place that has no article, from [pages] and from what the AI surely knows itself.
+     * [near] says where it is. Ends like [tell].
+     */
+    fun guide(article: Article, near: String, pages: List<String>, sources: GuideSources): Flow<StoryPiece> = flow {
+        val model = model()
+        val profile = settings.user.value.chosen
+        val now = settings.effective.value
+        val question = Question(
+            // Newly found pages are a new story.
+            "guide:${article.key}", pages.hashCode().toLong(), profile.words.trim(), now.language, StoryPrompt.VERSION, model.name,
+            now.storySeconds, now.instructions,
+        )
+        tell(model, profile, question, sources) {
+            StoryPrompt.guide(article, near, pages, profile, now.language, now.storySeconds, now.instructions)
+        }
+    }
+
+    /** From the saved stories, or from the AI. */
+    private suspend fun FlowCollector<StoryPiece>.tell(
+        model: StoryModel,
+        profile: Profile,
+        question: Question,
+        sources: GuideSources? = null,
+        prompt: suspend () -> Prompt,
+    ) {
         load().firstOrNull { it.question == question }?.let {
-            emit(StoryPiece.Start(language, isSaved = true, profile))
+            emit(StoryPiece.Start(question.language, isSaved = true, profile, sources))
             emit(StoryPiece.Text(it.text))
             emit(StoryPiece.End(Usage(it.tokensIn, it.tokensOut)))
-            return@flow
+            return
         }
 
         val key = key(model, profile.id)
-        val prompt = StoryPrompt.of(article, paragraphs(), profile, language, seconds, instructions)
+        val asked = prompt()
         val text = StringBuilder()
-        emit(StoryPiece.Start(language, isSaved = false, profile))
-        write(model, prompt, key).collect { piece ->
+        emit(StoryPiece.Start(question.language, isSaved = false, profile, sources))
+        write(model, asked, key).collect { piece ->
             when (piece) {
                 is AiPiece.Text -> {
                     text.append(piece.text)

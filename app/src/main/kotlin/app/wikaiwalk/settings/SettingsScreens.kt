@@ -1,5 +1,7 @@
 package app.wikaiwalk.settings
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -26,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -147,48 +152,40 @@ fun ProfileScreen(
     }
 }
 
+/** What stands in the list of the global settings, in this order. */
+private val TOPICS = listOf(
+    Topic(Page.AiSettings, R.string.topic_ai, R.string.topic_ai_text),
+    Topic(Page.VoiceSettings, R.string.topic_voice, R.string.topic_voice_text),
+    Topic(Page.StorySettings, R.string.topic_story, R.string.topic_story_text),
+    Topic(Page.PlacesSettings, R.string.topic_places, R.string.topic_places_text),
+    Topic(Page.SearchSettings, R.string.topic_search, R.string.topic_search_text),
+    Topic(Page.Sources, R.string.sources_title, R.string.topic_sources_text),
+)
+
+private class Topic(val page: Page, @param:StringRes val title: Int, @param:StringRes val text: Int)
+
 @Composable
 fun SettingsScreen(
     version: AppVersion,
-    global: GlobalSettings,
-    phoneLanguage: String,
-    onChange: (GlobalSettings) -> Unit,
-    onInstructions: () -> Unit,
-    onSources: () -> Unit,
+    onOpen: (Page) -> Unit,
     onReset: () -> Unit,
     onDone: () -> Unit,
-    voice: @Composable () -> Unit,
-    key: @Composable () -> Unit,
     usage: @Composable () -> Unit,
 ) = SubScreen(stringResource(R.string.settings_title)) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
     Text(stringResource(R.string.version, version.label), style = MaterialTheme.typography.bodySmall)
-    Text(stringResource(R.string.settings_text))
     usage()
-    key()
-    NetworkSetting(global, onChange)
-    LanguageSetting(
-        own = global.language,
-        elsewhere = stringResource(R.string.setting_language_phone, languageName(phoneLanguage)),
-        onChange = { onChange(global.copy(language = it)) },
-    )
     Column {
-        Text(stringResource(R.string.setting_speed, global.speakingSpeed))
-        SpeedButtons(global.speakingSpeed) { onChange(global.copy(speakingSpeed = it)) }
-    }
-    LengthSetting(global.storySeconds, onChange = { onChange(global.copy(storySeconds = it)) })
-    voice()
-    Column {
-        Text(stringResource(R.string.setting_no_ai), style = MaterialTheme.typography.titleMedium)
-        Choice(stringResource(R.string.setting_no_ai_plain), global.readsPlainArticle) { onChange(global.copy(readsPlainArticle = true)) }
-        Choice(stringResource(R.string.setting_no_ai_silent), !global.readsPlainArticle) { onChange(global.copy(readsPlainArticle = false)) }
-    }
-    Column {
-        Text(stringResource(R.string.settings_more), style = MaterialTheme.typography.titleMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onInstructions) { Text(stringResource(R.string.instructions_title)) }
-            OutlinedButton(onSources) { Text(stringResource(R.string.sources_title)) }
+        Text(stringResource(R.string.settings_topics), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_text))
+        for (topic in TOPICS) {
+            HorizontalDivider()
+            ListItem(
+                modifier = Modifier.clickable(role = Role.Button) { onOpen(topic.page) },
+                supportingContent = { Text(stringResource(topic.text)) },
+            ) { Text(stringResource(topic.title)) }
         }
+        HorizontalDivider()
     }
     OutlinedButton({ isAsking = true }) { Text(stringResource(R.string.settings_reset)) }
     Button(onDone) { Text(stringResource(R.string.done)) }
