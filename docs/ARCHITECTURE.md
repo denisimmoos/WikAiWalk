@@ -73,7 +73,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 | Failure | What the user gets |
 |---|---|
 | The phone lost the key for decrypting | The settings ask for the AI key again. The rest goes on. |
-| No AI key, wrong key, limit reached | One warning, then the plain article. Silence as a choice comes with step 11. |
+| No AI key, wrong key, limit reached | One warning, then the plain article. While it plays, a line always says that it is the plain article, why, and what the service says. Silence as a choice comes with step 11. |
 | The AI breaks off after the first words | The whole sentences are spoken, and a message says that the story ends early. It is not saved. |
 | AI too slow (over 20 s) or no internet | The plain article if it is saved, otherwise a message |
 | Wikipedia not reachable | The list shows saved places, and the app tries again with growing pauses |

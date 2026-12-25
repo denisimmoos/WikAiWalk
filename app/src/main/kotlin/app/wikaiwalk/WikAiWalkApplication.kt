@@ -6,7 +6,6 @@ import app.wikaiwalk.ai.AndroidKeySource
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiStories
-import app.wikaiwalk.core.ai.ClaudeKeyTest
 import app.wikaiwalk.core.ai.ClaudeStoryModel
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
@@ -55,7 +54,7 @@ open class WikAiWalkApplication : Application() {
 
     open val keySource: SecretKeySource by lazy { AndroidKeySource() }
     val keys: KeyKeeper by lazy { KeyKeeper(store, KeyCipher(keySource)) }
-    val keyTest: KeyTest by lazy { ClaudeKeyTest(http) }
+    val keyTest: KeyTest by lazy { KeyTest(storyModel) }
     open val storyModel: StoryModel by lazy { ClaudeStoryModel(http) }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

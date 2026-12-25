@@ -6,6 +6,7 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.StoryPiece
 import app.wikaiwalk.core.ai.Usage
+import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.WikiException
@@ -52,8 +53,14 @@ sealed interface StoryState {
 data class AiState(
     /** False for the plain article. */
     val isRetold: Boolean = false,
+    /** For whom it is retold. */
+    val profile: Profile? = null,
     /** Why the plain article is read, or why the story ends early. */
     val problem: AiProblem? = null,
+    /** What the AI service says about the [problem]. */
+    val detail: String? = null,
+    /** False when the same problem was already there for the story before. A short line is enough then. */
+    val isNews: Boolean = false,
     val isSaved: Boolean = false,
     val firstWordsMillis: Long? = null,
     val usage: Usage? = null,
@@ -118,7 +125,7 @@ class StoryTeller(
                 when (piece) {
                     is StoryPiece.Start -> {
                         language = piece.language
-                        mutableAi.update { it.copy(isSaved = piece.isSaved) }
+                        mutableAi.update { it.copy(isSaved = piece.isSaved, profile = piece.profile) }
                     }
                     is StoryPiece.Text -> speak(stream.add(piece.text))
                     is StoryPiece.End -> {
@@ -130,17 +137,17 @@ class StoryTeller(
                 }
             }
         } catch (e: AiException) {
-            if (text.value.isEmpty()) return readPlain(article, e.problem, tapped)
+            if (text.value.isEmpty()) return readPlain(article, e, tapped)
             // Too late for the plain article. The good sentences are still spoken.
             speak(stream.end(isCut = true))
-            mutableAi.update { it.copy(problem = e.problem) }
+            mutableAi.update { it.copy(problem = e.problem, detail = e.detail, isNews = true) }
         } finally {
             parts.close()
         }
     }
 
-    private suspend fun readPlain(article: Article, problem: AiProblem, tapped: Long) {
-        mutableAi.value = AiState(problem = problem.takeIf(told::add))
+    private suspend fun readPlain(article: Article, failure: AiException, tapped: Long) {
+        mutableAi.value = AiState(problem = failure.problem, detail = failure.detail, isNews = told.add(failure.problem))
         val paragraphs = plain(article)
         val parts = Channel<String>(Channel.UNLIMITED)
         SpeakableText.parts(paragraphs).forEach(parts::trySend)

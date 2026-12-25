@@ -67,14 +67,14 @@ class ClaudeStoryModel(private val http: HttpClient) : StoryModel {
                         }
                     }
                     "message_stop" -> hasEnded = true
-                    "error" -> throw AiException(Claude.problem(event.error?.type))
+                    "error" -> throw AiException(Claude.problem(event.error?.type), detail(event, key))
                 }
             }
         } catch (e: IOException) {
-            throw AiException(AiProblem.NoConnection, e)
+            throw AiException(AiProblem.NoConnection, cause = e)
         }
         when {
-            answer.status != 200 -> throw AiException(Claude.problem(answer.status))
+            answer.status != 200 -> throw AiException(Claude.problem(answer.status), detail(answer.body, key))
             !hasEnded -> throw AiException(AiProblem.NoConnection)
             // Any other reason, for example "refusal" or "max_tokens", means that the end is missing.
             stopReason != "end_turn" -> throw AiException(AiProblem.NoAnswer)
@@ -99,13 +99,23 @@ class ClaudeStoryModel(private val http: HttpClient) : StoryModel {
         }
     }.toString()
 
+    private fun detail(body: String, key: ApiKey): String? = try {
+        detail(json.decodeFromString<Event>(body), key)
+    } catch (_: IllegalArgumentException) {
+        null // Not from Claude itself, for example a page of the network in between.
+    }
+
+    /** Claude doesn't repeat the key, but nothing may depend on that. */
+    private fun detail(event: Event, key: ApiKey): String? =
+        event.error?.message?.replace(key.secret, key.toString())?.take(LONGEST_DETAIL)
+
     /** The answer comes as lines like `data: {...}`. Others only repeat the type or are empty. */
     private fun read(line: String): Event? {
         if (!line.startsWith(DATA)) return null
         return try {
             json.decodeFromString<Event>(line.removePrefix(DATA))
         } catch (e: IllegalArgumentException) {
-            throw AiException(AiProblem.Unclear, e)
+            throw AiException(AiProblem.Unclear, cause = e)
         }
     }
 
@@ -135,10 +145,11 @@ class ClaudeStoryModel(private val http: HttpClient) : StoryModel {
     )
 
     @Serializable
-    private data class Error(val type: String? = null)
+    private data class Error(val type: String? = null, val message: String? = null)
 
     private companion object {
         const val DATA = "data:"
+        const val LONGEST_DETAIL = 300
 
         /** Far more than a story needs, because Claude's own thinking counts too. */
         const val MAX_TOKENS = 8000

@@ -12,10 +12,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.KeysViewModel
+import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.StoryProblem
 import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.settings.SpeedButtons
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
@@ -25,16 +28,18 @@ import java.util.Locale
 fun StorySection(
     state: StoryState,
     ai: AiState,
+    chosen: Profile,
     speed: Float,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRepeat: () -> Unit,
     onStop: () -> Unit,
     onSpeed: (Float) -> Unit,
+    onTellAgain: (Article) -> Unit,
     onOpenKey: () -> Unit,
     onInstallVoice: () -> Unit,
 ) {
-    ai.problem?.let { AiMessage(it, isCut = ai.isRetold, onOpenKey) }
+    ai.problem?.takeIf { ai.isNews }?.let { AiMessage(it, ai, onOpenKey) }
     when (state) {
         StoryState.Idle, is StoryState.Finished -> Unit
         is StoryState.Failed -> Failure(state, onInstallVoice)
@@ -56,7 +61,16 @@ fun StorySection(
                 }
                 OutlinedButton(onStop) { Text(stringResource(R.string.story_stop)) }
             }
-            if (ai.isRetold) Text(retoldText(ai))
+            if (ai.isRetold) {
+                Text(retoldText(ai))
+                if (chosen.id != ai.profile?.id) {
+                    OutlinedButton({ onTellAgain(state.article) }) { Text(stringResource(R.string.story_tell_for, chosen.name)) }
+                }
+            } else {
+                ai.problem?.takeIf { !ai.isNews }?.let {
+                    Text(stringResource(R.string.ai_still_plain) + " " + problemText(it, ai.detail, KeysViewModel.SERVICE.title))
+                }
+            }
             Text(stringResource(R.string.story_speed, speed))
             SpeedButtons(speed, onSpeed)
         }
@@ -66,31 +80,16 @@ fun StorySection(
 /** The numbers are for testing: how soon the voice starts, and what a story costs. */
 @Composable
 private fun retoldText(ai: AiState): String {
-    val source = stringResource(R.string.story_retold)
+    val source = stringResource(R.string.story_retold, ai.profile?.name.orEmpty())
     val usage = ai.usage ?: return source
     if (ai.isSaved) return source + " " + stringResource(R.string.story_saved)
     return source + " " + stringResource(R.string.story_numbers, (ai.firstWordsMillis ?: 0) / 1000f, usage.tokensIn, usage.tokensOut)
 }
 
 @Composable
-private fun AiMessage(problem: AiProblem, isCut: Boolean, onOpenKey: () -> Unit) {
-    val service = KeysViewModel.SERVICE.title
-    val reason = stringResource(
-        when (problem) {
-            AiProblem.NoKey -> R.string.ai_no_key
-            AiProblem.KeyLost -> R.string.key_lost_text
-            AiProblem.Refused -> R.string.key_refused
-            AiProblem.NotAllowed -> R.string.key_not_allowed
-            AiProblem.Unpaid -> R.string.key_unpaid
-            AiProblem.TooManyRequests -> R.string.key_too_many
-            AiProblem.ServiceDown -> R.string.key_service_down
-            AiProblem.NoConnection -> R.string.ai_no_connection
-            AiProblem.TooSlow -> R.string.ai_too_slow
-            AiProblem.NoAnswer -> R.string.ai_no_answer
-            AiProblem.Unclear -> R.string.ai_unclear
-        },
-        service,
-    )
+private fun AiMessage(problem: AiProblem, ai: AiState, onOpenKey: () -> Unit) {
+    val reason = problemText(problem, ai.detail, KeysViewModel.SERVICE.title)
+    val isCut = ai.isRetold
     val isAboutKey = problem in setOf(AiProblem.NoKey, AiProblem.KeyLost, AiProblem.Refused, AiProblem.NotAllowed)
     Message(
         stringResource(if (isCut) R.string.ai_cut_title else R.string.ai_plain_title),

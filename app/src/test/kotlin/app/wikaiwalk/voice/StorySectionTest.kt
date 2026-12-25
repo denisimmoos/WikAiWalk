@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.Usage
+import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.StoryProblem
 import app.wikaiwalk.core.voice.StoryState
@@ -29,12 +30,14 @@ class StorySectionTest {
         StorySection(
             state,
             ai,
+            UserSettings.EXAMPLES[2],
             speed,
             onPause = { clicks += "pause" },
             onResume = { clicks += "resume" },
             onRepeat = { clicks += "repeat" },
             onStop = { clicks += "stop" },
             onSpeed = { clicks += "speed $it" },
+            onTellAgain = { clicks += "again ${it.title}" },
             onOpenKey = { clicks += "key" },
             onInstallVoice = { clicks += "install" },
         )
@@ -51,15 +54,15 @@ class StorySectionTest {
 
     @Test
     fun `says that an AI has retold the article`() {
-        show(StoryState.Speaking(article), ai = AiState(isRetold = true, firstWordsMillis = 4230, usage = Usage(5210, 812)))
+        show(StoryState.Speaking(article), ai = AiState(isRetold = true, profile = UserSettings.EXAMPLES[2], firstWordsMillis = 4230, usage = Usage(5210, 812)))
         screen.onNodeWithText(
-            "Retold by AI from the Wikipedia article. For testing: first words after 4.2 s, tokens in: 5210, tokens out: 812.",
+            "Retold by AI for \"Mit Kindern\" from the Wikipedia article. For testing: first words after 4.2 s, tokens in: 5210, tokens out: 812.",
         ).assertIsDisplayed()
     }
 
     @Test
     fun `a missing key leads to the settings`() {
-        show(StoryState.Speaking(article), ai = AiState(problem = AiProblem.NoKey))
+        show(StoryState.Speaking(article), ai = AiState(problem = AiProblem.NoKey, isNews = true))
         screen.onNodeWithText("You hear the plain article").assertIsDisplayed()
         screen.onNodeWithText("Open key settings").performClick()
         assertEquals(listOf("key"), clicks)
@@ -67,9 +70,23 @@ class StorySectionTest {
 
     @Test
     fun `a story that ends early says why, also when it is over`() {
-        show(StoryState.Finished(article), ai = AiState(isRetold = true, problem = AiProblem.NoConnection))
+        show(StoryState.Finished(article), ai = AiState(isRetold = true, problem = AiProblem.NoConnection, isNews = true))
         screen.onNodeWithText("This story ends early").assertIsDisplayed()
         screen.onNodeWithText("internet", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the plain article always says that it is one, and why`() {
+        show(StoryState.Speaking(article), ai = AiState(problem = AiProblem.Unclear, detail = "Your credit is too low."))
+        screen.onNodeWithText("still the plain article", substring = true).assertIsDisplayed()
+        screen.onNodeWithText("Claude says: \"Your credit is too low.\"", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `after another profile is chosen, the story can be told again for it`() {
+        show(StoryState.Speaking(article), ai = AiState(isRetold = true, profile = UserSettings.EXAMPLES[0]))
+        screen.onNodeWithText("Tell it for \"Mit Kindern\"").performClick()
+        assertEquals(listOf("again Hallstatt"), clicks)
     }
 
     @Test

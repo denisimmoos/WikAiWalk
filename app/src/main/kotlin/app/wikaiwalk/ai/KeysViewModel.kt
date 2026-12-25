@@ -30,7 +30,7 @@ sealed interface KeyNotice {
     data object NotSaved : KeyNotice
 
     /** No problem means that the key works. */
-    data class Tested(val problem: AiProblem?) : KeyNotice
+    data class Tested(val problem: AiProblem?, val detail: String?) : KeyNotice
 }
 
 data class KeysState(
@@ -91,7 +91,8 @@ class KeysViewModel(
 
     private suspend fun test(profile: Long?, key: ApiKey) {
         notice(profile, KeyNotice.Testing)
-        notice(profile, KeyNotice.Tested(tester.test(key)))
+        val failure = tester.test(key)
+        notice(profile, KeyNotice.Tested(failure?.problem, failure?.detail))
     }
 
     private suspend fun reload() {

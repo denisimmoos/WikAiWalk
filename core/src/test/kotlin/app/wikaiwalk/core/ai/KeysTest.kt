@@ -2,8 +2,7 @@ package app.wikaiwalk.core.ai
 
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.storage.TextStore
-import app.wikaiwalk.core.wiki.FakeHttpClient
-import app.wikaiwalk.core.wiki.HttpAnswer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -87,17 +86,16 @@ class KeysTest {
     }
 
     @Test
-    fun `the test tells a wrong key from missing internet`() = runTest {
-        val expected = mapOf(
-            200 to null, 401 to AiProblem.Refused, 402 to AiProblem.Unpaid, 403 to AiProblem.NotAllowed,
-            429 to AiProblem.TooManyRequests, 500 to AiProblem.ServiceDown, 529 to AiProblem.ServiceDown,
-            302 to AiProblem.Unclear, 404 to AiProblem.Unclear, null to AiProblem.NoConnection,
-        )
-        for ((status, result) in expected) {
-            val http = FakeHttpClient(status?.let { HttpAnswer(it, "") })
-            assertEquals(result, ClaudeKeyTest(http).test(first))
-            assertEquals(first.secret, http.headers.single()["x-api-key"])
-            assertFalse(first.secret in http.requests.single())
+    fun `the test asks for a real answer and passes on what the service says`() = runTest {
+        val model = FakeStoryModel()
+        model.answer("Hello")
+        assertNull(KeyTest(model).test(first))
+        assertEquals(first.secret, model.keys.single().secret)
+        for (problem in listOf(AiProblem.Refused, AiProblem.NoConnection)) {
+            model.fail(problem)
+            assertEquals(problem, KeyTest(model).test(first)?.problem)
         }
+        model.answer { delay(60_000) }
+        assertEquals(AiProblem.TooSlow, KeyTest(model).test(first)?.problem)
     }
 }

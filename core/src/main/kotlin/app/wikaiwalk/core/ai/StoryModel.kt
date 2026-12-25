@@ -23,7 +23,8 @@ enum class AiProblem {
     Unclear,
 }
 
-class AiException(val problem: AiProblem, cause: Throwable? = null) : Exception(problem.name, cause)
+/** [detail] is what the service itself says about it, for the user to read. */
+class AiException(val problem: AiProblem, val detail: String? = null, cause: Throwable? = null) : Exception(problem.name, cause)
 
 data class Usage(val tokensIn: Int, val tokensOut: Int)
 

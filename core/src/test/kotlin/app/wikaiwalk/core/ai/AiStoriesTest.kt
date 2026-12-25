@@ -42,10 +42,10 @@ class AiStoriesTest {
     fun `the same story is never paid for twice, and every change makes a new one`() = runTest {
         keys.save(AiService.Claude, null, global)
         model.answer("Hi. ", "Look!")
-        assertEquals(StoryPiece.Start("en", isSaved = false), tell().first())
+        assertEquals(StoryPiece.Start("en", isSaved = false, settings.user.value.chosen), tell().first())
         val saved = AiStories(model, keys, store, settings).tell(article) { error("Not needed") }.toList()
         assertEquals(
-            listOf(StoryPiece.Start("en", isSaved = true), StoryPiece.Text("Hi. Look!"), StoryPiece.End(Usage(1000, 500))),
+            listOf(StoryPiece.Start("en", isSaved = true, settings.user.value.chosen), StoryPiece.Text("Hi. Look!"), StoryPiece.End(Usage(1000, 500))),
             saved,
         )
         assertEquals(1, model.prompts.size)
@@ -201,5 +201,16 @@ class AiStoriesTest {
             val failure = assertFailsWith<AiException> { ClaudeStoryModel(FakeHttpClient(answer)).write(prompt, global).toList() }
             assertEquals(problem, failure.problem, "$answer")
         }
+    }
+
+    @Test
+    fun `an account without credit says so, without the key`() = runTest {
+        val body = """{"type":"error","error":{"type":"invalid_request_error","message":"Your credit is too low, ${global.secret}"}}"""
+        val failure = assertFailsWith<AiException> {
+            ClaudeStoryModel(FakeHttpClient(HttpAnswer(400, body))).write(prompt, global).toList()
+        }
+        assertEquals("Your credit is too low, …obal", failure.detail)
+        val page = FakeHttpClient(HttpAnswer(502, "<html>"))
+        assertEquals(null, assertFailsWith<AiException> { ClaudeStoryModel(page).write(prompt, global).toList() }.detail)
     }
 }

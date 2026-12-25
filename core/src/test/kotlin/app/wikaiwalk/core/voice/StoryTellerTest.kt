@@ -142,19 +142,20 @@ class StoryTellerTest {
         assertEquals("de", narrator.played.single().language)
         advanceTimeBy(1000)
         assertEquals(listOf("Schaut mal!", "Zwei große Würfel.", "Und das Meer."), narrator.played.single().parts.toList())
-        assertEquals(AiState(isRetold = true, firstWordsMillis = 2000, usage = Usage(5000, 700)), teller.ai.value)
+        assertEquals(AiState(isRetold = true, profile = settings.user.value.chosen, firstWordsMillis = 2000, usage = Usage(5000, 700)), teller.ai.value)
     }
 
     @Test
-    fun `every problem before the first word leads to the plain article, and is told once`() = runTest {
+    fun `every problem before the first word leads to the plain article, and is news only once`() = runTest {
         http.add(FakeHttpClient.saved("text-kursaal-en"))
         val teller = teller()
         teller.tell(kursaal)
         runCurrent()
         assertEquals(AiProblem.NoKey, teller.ai.value.problem)
+        assertTrue(teller.ai.value.isNews)
         teller.tell(kursaal)
         runCurrent()
-        assertEquals(AiState(firstWordsMillis = 0), teller.ai.value)
+        assertEquals(AiState(problem = AiProblem.NoKey, isNews = false, firstWordsMillis = 0), teller.ai.value)
         addKey()
         for (problem in AiProblem.entries - setOf(AiProblem.NoKey, AiProblem.KeyLost)) {
             val tries = if (problem in setOf(AiProblem.NoConnection, AiProblem.ServiceDown)) 2 else 1
@@ -222,5 +223,24 @@ class StoryTellerTest {
         runCurrent()
         assertTrue(hasEnded)
         assertEquals(StoryState.Idle, teller.state.value)
+    }
+
+    @Test
+    fun `the same place sounds different after another profile is chosen`() = runTest {
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        addKey()
+        model.answer("Hey dude, great waves here.")
+        model.answer("Hallo Kinder, schaut mal hier.")
+        val teller = teller()
+        teller.tell(kursaal)
+        runCurrent()
+        settings.change { choose(3) }
+        teller.tell(kursaal)
+        runCurrent()
+        assertEquals(listOf("en", "de"), narrator.played.map { it.language })
+        assertEquals(listOf("Hey dude, great waves here."), narrator.played[0].parts.toList())
+        assertEquals(listOf("Hallo Kinder, schaut mal hier."), narrator.played[1].parts.toList())
+        assertEquals("Mit Kindern", teller.ai.value.profile?.name)
+        assertTrue("surfing" in model.prompts[0].rules && "Kinder" in model.prompts[1].rules)
     }
 }
