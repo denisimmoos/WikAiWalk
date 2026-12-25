@@ -103,6 +103,9 @@ fun QuestionSection(
                 } catch (e: ActivityNotFoundException) {
                     Log.w("QuestionSection", "This phone can't turn speech into text", e)
                     isDeaf = true
+                } catch (e: SecurityException) {
+                    Log.w("QuestionSection", "The app for speech refuses", e)
+                    isDeaf = true
                 }
             }) { Text(stringResource(R.string.question_speak)) }
             OutlinedButton({

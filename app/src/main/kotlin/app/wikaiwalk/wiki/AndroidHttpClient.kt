@@ -16,7 +16,7 @@ class AndroidHttpClient(private val userAgent: String) : HttpClient {
     override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer = withContext(Dispatchers.IO) {
         val connection = open(url, headers)
         try {
-            wholeAnswer(connection)
+            connecting { wholeAnswer(connection) }
         } finally {
             connection.disconnect()
         }
@@ -33,13 +33,15 @@ class AndroidHttpClient(private val userAgent: String) : HttpClient {
         // Reading blocks and can't be cancelled. So it runs on its own, and nobody has to wait for it.
         val reading = CoroutineScope(Dispatchers.IO).async {
             try {
-                connection.doOutput = true
-                connection.outputStream.use { it.write(body.encodeToByteArray()) }
-                if (connection.responseCode != 200) return@async wholeAnswer(connection)
-                connection.inputStream.bufferedReader().use { reader ->
-                    while (true) lines.send(reader.readLine() ?: break)
+                connecting {
+                    connection.doOutput = true
+                    connection.outputStream.use { it.write(body.encodeToByteArray()) }
+                    if (connection.responseCode != 200) return@async wholeAnswer(connection)
+                    connection.inputStream.bufferedReader().use { reader ->
+                        while (true) lines.send(reader.readLine() ?: break)
+                    }
+                    HttpAnswer(200, "")
                 }
-                HttpAnswer(200, "")
             } finally {
                 lines.close()
             }
@@ -55,7 +57,7 @@ class AndroidHttpClient(private val userAgent: String) : HttpClient {
         }
     }
 
-    private fun open(url: String, headers: Map<String, String>): HttpURLConnection {
+    private fun open(url: String, headers: Map<String, String>): HttpURLConnection = connecting {
         val connection = URL(url).openConnection() as? HttpURLConnection ?: throw IOException("Not a web address")
         connection.connectTimeout = 10_000
         connection.readTimeout = 20_000
@@ -63,7 +65,7 @@ class AndroidHttpClient(private val userAgent: String) : HttpClient {
         headers.forEach(connection::setRequestProperty)
         // A redirect would carry the headers, and with them a key, to another server.
         connection.instanceFollowRedirects = headers.isEmpty()
-        return connection
+        connection
     }
 
     private fun wholeAnswer(connection: HttpURLConnection): HttpAnswer {

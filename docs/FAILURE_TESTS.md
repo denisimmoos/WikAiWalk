@@ -1,0 +1,45 @@
+# Tests for every failure
+
+Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](ARCHITECTURE.md). The names are those of the tests, so a search in the repository finds them. "Phone" means that only a real phone can show the last part.
+
+| Failure | Tests | Phone |
+|---|---|---|
+| The phone lost the key | `a lost Keystore entry asks for the key again`, in `KeysTest` and `KeySettingTest` | |
+| No AI key, wrong key, limit reached | `every problem before the first word leads to the plain article, and is news only once`, `the plain article always says that it is one, and why`, `with the screen off, a problem of the AI is a notification, and the plain article plays`, `the user can prefer silence, which always says why` | |
+| Budget reached, stopped, or only on Wi-Fi | `at the limit nothing is sent until the next month, or until the user changes it`, `a service that is switched off gets no request`, `with the AI only on Wi-Fi, mobile data brings the plain article and the reason` | Real mobile data |
+| Budget of Google's voice or Geoapify | `stops before the free characters are used up, and starts again next month`, `stops at the free credits of the day` | |
+| A service starts to cost money | `a message comes once a month for each service, until the budget changes`, `the first costs bring a message, also as a notification while the app is away` | |
+| No exchange rate | `rates are loaded once in half a day, and kept without internet`, `a budget follows the rate, and still counts without one` | |
+| Wrong address or model, or no own AI | `tells the failures apart, and never shows the key`, `the own AI needs a complete address and a model`, `every cause has its own text` | |
+| The AI breaks off | `a story that breaks off ends with a whole sentence and a message`, `a story that ends early says why, also when it is over`, `an empty or broken story is not saved` | |
+| AI too slow, or no internet | `20 seconds of silence are too long, a long story is not`, `no internet and no text`, `a changed article is asked for again, but the old text helps without internet` | |
+| Wikipedia not reachable | `without internet the saved places stay, and the app tries again after a pause`, `without internet the position still works` | Flight mode on a walk |
+| Geoapify fails | `failures have a reason and growing pauses, and a new key is tried at once`, `with a key for Geoapify, small sights and opening hours are shown, and a failure hides no place` | |
+| The internet search fails or is slow | `every failure has its reason and its service, and the next try is not blocked`, `current facts come at the end, and the story never waits for them`, `stops at the free searches, and the test of a key costs none` | A real search |
+| The internet search finds nothing | `nothing found is not made up, and without its town a place is not searched` | |
+| Error 429 | `error 429 waits as long as asked`, `error 429 without a time waits 5 seconds`, `a very long wait is handed to the caller` | |
+| An answer the app can't read | `broken answers are reported and not repeated`, `without internet the saved places stay, and the app tries again after a pause` | |
+| GPS weak or off | `without any position the search is called lost after a minute`, `lost position still shows the last one`, `switched off location shows a message and recovers` | |
+| Phone call or other audio | `a call pauses the story, and it goes on afterwards` | A real call |
+| Headphones removed | `removed headphones pause the story` | Real headphones |
+| The chosen voice fails | `when the chosen voice stops working, the phone's own one goes on` | |
+| Google's voice fails | `when Google's voice fails, the phone's voice reads and the app says why`, `after a failure it is not asked for a minute, unless a key works` | |
+| A new address doesn't work | `a wrong address is not saved, a working one is, and one tap resets it` | |
+| An own address stops working | `when an own address stops working, one tap on the start screen resets it` | |
+| The map can't be loaded | `without the map and Wikipedia, a place can still be heard from its card`, `without a connection an old file is good enough, and the app doesn't ask all the time` | |
+| No introduction or image | `without the map and Wikipedia, a place can still be heard from its card` | |
+| A question gets no answer | `without an answer there is a reason, and the story goes on`, `an answer that breaks off is spoken as far as it goes` | |
+| No app for speech | `a typed question is answered, and the story goes on` | Speaking a question |
+| No voice for the language | `a language without a voice is reported`, `a missing voice offers to install one and shows the text` | |
+| Android ends the app | `when Android ends the service, the story stops too`, `everything survives a restart`, `heard places survive a restart` | Android ending the app |
+| No image for a place | `without an image in the article, Wikidata is asked`, `without a licence or an answer there is no image, but still the text` | |
+| A slow image | `a late picture changes only the notification, not the sound` | |
+
+## All at once
+
+`EnduranceTest` uses the real app in a made-up world.
+
+- **A walk of 4 hours:** 160 stories, one after the other. Memory, saved data, files and threads must stop growing.
+- **Random taps:** 1,000 steps on each of the oldest and the newest Android version. A third of all answers fail in one of eight ways, the voice fails too, the phone is turned, the location goes off, and strange texts are typed. The app must not crash, must not keep closed screens in memory, and must tell a story afterwards.
+
+The simulated phone doesn't show battery use, real sound or real networks. The skill `field-test` says how to check those on a walk.

@@ -7,9 +7,11 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.IOException
 import java.net.InetSocketAddress
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 @RunWith(RobolectricTestRunner::class)
 class AndroidFileSourceTest {
@@ -48,5 +50,11 @@ class AndroidFileSourceTest {
     @Test
     fun `an error is an answer too`() = runBlocking {
         assertEquals(404, source.get("$address/nothing", null).status)
+    }
+
+    @Test
+    fun `whatever goes wrong is a missing connection`() {
+        assertFailsWith<IOException> { runBlocking { source.get("not an address", null) } }
+        assertFailsWith<IOException> { runBlocking { source.get("$address/tile", "two\nlines") } }
     }
 }

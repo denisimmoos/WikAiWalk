@@ -29,6 +29,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.map.Download
+import app.wikaiwalk.core.map.FakeFileSource
+import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.map.MapViewModel
@@ -235,6 +238,13 @@ class MainActivityTest {
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         screen.onNodeWithText("Listen").performScrollTo().performClick()
         waitFor("Now playing: Old mill")
+        // The real clock tells when the server may be asked again.
+        app.files.answer = Download(200, FakeFileSource.PICTURE)
+        Thread.sleep(WebFiles.SHORT_PAUSE_MILLIS)
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(1))
+            screen.onAllNodes(hasText("The map can't be loaded", substring = true)).fetchSemanticsNodes().isEmpty()
+        }
         app.storyTeller.stop()
     }
 
@@ -423,6 +433,10 @@ class MainActivityTest {
         screen.onNodeWithText("Cancel").performScrollTo().performClick()
         waitFor("Now playing: Old mill")
         screen.onNodeWithText("Ask a question").performScrollTo().performClick()
+        // This phone has no app for speech.
+        shadowOf(app).checkActivities(true)
+        screen.onNodeWithText("Speak").performScrollTo().performClick()
+        waitFor(app.getString(R.string.question_deaf))
         screen.onNodeWithText("Your question").performScrollTo().performTextInput("Who lived here?")
         screen.onNodeWithText("Ask").performScrollTo().performClick()
         waitFor("You: Who lived here?")

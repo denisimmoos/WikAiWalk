@@ -108,5 +108,9 @@ class AndroidHttpClientTest {
         assertFailsWith<IOException> { runBlocking { client.get("$address/ok") } }
         assertFailsWith<IOException> { runBlocking { client.get("not an address") } }
         assertFailsWith<IOException> { runBlocking { client.get("file:///etc/hosts") } }
+        // Android itself calls this one an IllegalArgumentException.
+        val broken = mapOf("x-api-key" to "two\nlines")
+        assertFailsWith<IOException> { runBlocking { client.get("$address/ok", broken) } }
+        assertFailsWith<IOException> { runBlocking { client.post("$address/ok", broken, "") { } } }
     }
 }
