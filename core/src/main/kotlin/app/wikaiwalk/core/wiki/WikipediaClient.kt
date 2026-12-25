@@ -1,5 +1,7 @@
 package app.wikaiwalk.core.wiki
 
+import app.wikaiwalk.core.places.Symbol
+import app.wikaiwalk.core.places.symbolOf
 import app.wikaiwalk.core.settings.Settings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -246,6 +248,7 @@ class WikipediaClient(private val http: HttpClient) {
 
         fun toArticle(language: String): Article? {
             val place = coordinates.firstOrNull() ?: return null
+            val isBroad = isBroadPlace(language, place.type, description)
             return Article(
                 id = pageid,
                 language = language,
@@ -257,7 +260,8 @@ class WikipediaClient(private val http: HttpClient) {
                 imageUrl = thumbnail?.source,
                 placeType = place.type,
                 wikidataId = pageprops?.wikidataId,
-                isBroad = isBroadPlace(language, place.type, description),
+                isBroad = isBroad,
+                symbol = if (isBroad) Symbol.Place else symbolOf(language, description, title),
             )
         }
     }

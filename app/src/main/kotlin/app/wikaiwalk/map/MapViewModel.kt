@@ -214,6 +214,7 @@ class MapViewModel(
         loading?.cancel()
         summarizing?.cancel()
         card = CardState(place, isTappedPoint = isTappedPoint)
+        shown.put(place.article.key, place to isTappedPoint)
         loadHours()
         loadName(place.article)
         if (isTappedPoint) summarize() else viewModelScope.launch { webFacts.show(place.article) }
@@ -327,6 +328,14 @@ class MapViewModel(
 
     /** Set by the map. Null while it isn't drawn. */
     var screen: MapScreen? = null
+
+    private val shown = LruCache<String, Pair<Place, Boolean>>(MAX_CARDS)
+
+    /** The place that a story is about, which the user may have left. */
+    fun show(article: Article) {
+        val known = shown[article.key]
+        select(known?.first ?: places.firstOrNull { it.article.key == article.key } ?: Place(article, 0.0), known?.second ?: (article.facts != null))
+    }
 
     /** From the list, where the user doesn't see which pin it is. So the map shows it. */
     fun selectFromList(place: Place) {

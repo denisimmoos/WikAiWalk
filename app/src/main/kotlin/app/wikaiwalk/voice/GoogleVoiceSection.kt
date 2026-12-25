@@ -2,7 +2,6 @@ package app.wikaiwalk.voice
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,6 +11,7 @@ import app.wikaiwalk.R
 import app.wikaiwalk.ai.KeySetting
 import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.ai.problemText
+import app.wikaiwalk.ai.reason
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.voice.GoogleVoiceFailure
 
@@ -19,7 +19,6 @@ import app.wikaiwalk.core.voice.GoogleVoiceFailure
 @Composable
 fun GoogleVoiceSetting(keys: KeysViewModel, onOpenGuide: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.google_title), style = MaterialTheme.typography.titleMedium)
         KeySetting(keys, profile = null)
         OutlinedButton(onOpenGuide) { Text(stringResource(R.string.google_guide)) }
     }

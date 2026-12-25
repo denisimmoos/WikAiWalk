@@ -16,7 +16,7 @@ Prices: [Geoapify's price list](https://www.geoapify.com/pricing/), read on 25 D
 1. Open [Geoapify's start page for developers](https://www.geoapify.com/get-started-with-maps-api/) and sign up with an email address.
 2. Sign in at [myprojects.geoapify.com](https://myprojects.geoapify.com/). If there is no project yet, create one, for example with the name "WikAiWalk".
 3. Open the project and copy its API key.
-4. In WikAiWalk, tap **Global settings**, then **Places and Wikipedias**, go to **Opening hours and small sights**, press **Add key** and paste it. The app tests it at once.
+4. In WikAiWalk, tap the red button on the map for the **Global settings**, then **Places and internet** and **Opening hours and small sights**, press **Add key** and paste it. The app tests it at once.
 
 We have not walked through these pages ourselves, so a button may have another name.
 

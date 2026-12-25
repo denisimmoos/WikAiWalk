@@ -14,6 +14,7 @@ import app.wikaiwalk.voice.SilentVoice
 
 /** The real app, but without internet and voice and with an empty memory. */
 class TestApplication : WikAiWalkApplication() {
+    override var showsOpening = false
     override val http = FakeHttpClient()
     override val files = FakeFileSource()
     override val phoneVoice = SilentVoice()

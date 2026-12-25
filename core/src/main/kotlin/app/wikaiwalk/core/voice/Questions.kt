@@ -54,20 +54,35 @@ class Questions(
     private var work: Job? = null
     private var isStoryWaiting = false
 
+    /** What the last story was about. */
+    private var told: String? = null
+
     init {
         scope.launch {
             teller.state.collect { story ->
                 val article = (story as? StoryState.About)?.article
-                if (article?.key != state.value.article?.key) {
-                    // A talk belongs to one place.
+                if (article?.key != told) {
+                    told = article?.key
+                    // A talk belongs to one place. It may have begun before the story.
                     stop()
-                    mutableState.value = QuestionState(article)
+                    if (article?.key != state.value.article?.key) mutableState.value = QuestionState(article)
                 } else if (story is StoryState.Speaking) {
                     // The user has let the story go on, so nothing else may speak.
                     stop()
                 }
             }
         }
+    }
+
+    /** The user wants to ask about this place, also when no story is told, or one about another place. */
+    fun open(article: Article) {
+        if (article.key != state.value.article?.key) {
+            val wasWaiting = isStoryWaiting
+            stop()
+            isStoryWaiting = wasWaiting
+            mutableState.value = QuestionState(article)
+        }
+        listen()
     }
 
     /** Before the user speaks. Follow it with [ask] or [cancel]. */
@@ -107,6 +122,7 @@ class Questions(
 
     private suspend fun answer(article: Article, before: List<Exchange>, question: String) {
         val stream = SpeakableStream()
+        val isTold = (teller.state.value as? StoryState.About)?.article?.key == article.key
         val parts = Channel<String>(Channel.UNLIMITED)
         var language = article.language
 
@@ -119,7 +135,7 @@ class Questions(
         }
 
         try {
-            stories.answer(article, teller.text, before, question, goesOn = isStoryWaiting, current(article)) { teller.plain(article) }.flowOn(background).collect { piece ->
+            stories.answer(article, if (isTold) teller.text else "", before, question, goesOn = isStoryWaiting && isTold, current(article)) { teller.plain(article) }.flowOn(background).collect { piece ->
                 when (piece) {
                     is StoryPiece.Start -> language = piece.language
                     is StoryPiece.Text -> {

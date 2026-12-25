@@ -15,7 +15,7 @@ Prices: [Tavily's page about credits](https://docs.tavily.com/documentation/api-
 
 1. Open [app.tavily.com](https://app.tavily.com/) and sign up.
 2. Copy the API key. It begins with `tvly-`.
-3. In WikAiWalk, tap **Global settings**, then **Internet search**, go to **AI internet search**, switch it on, press **Add key** and paste it. The app tests it at once, and the test costs no search.
+3. In WikAiWalk, tap the red button on the map for the **Global settings**, then **Places and internet** and **AI internet search**, switch it on, press **Add key** and paste it. The app tests it at once, and the test costs no search.
 
 We have not walked through these pages ourselves, so a button may have another name.
 

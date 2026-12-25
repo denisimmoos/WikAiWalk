@@ -5,10 +5,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** Says nothing, but remembers what it was told. The test decides when a story ends. */
 class FakeNarrator : Narrator {
     override val state = MutableStateFlow<NarratorState>(NarratorState.Idle)
+    override val part = MutableStateFlow(0)
     val played = mutableListOf<Story>()
 
     /** As during a phone call, when Android gives no sound to other apps. */
     var isBlocked = false
+
+    override fun progress() = 0f
 
     override fun play(story: Story) {
         played += story

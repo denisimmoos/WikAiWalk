@@ -1,6 +1,6 @@
 # Plan
 
-Functions first and rock stable, design last. The steps are issues on GitHub, which hold the details and the current state. Overview: [Start here](https://github.com/denisimmoos/WikAiWalk/issues/1). Open questions: [Decisions needed from Denis](https://github.com/denisimmoos/WikAiWalk/issues/2).
+Functions first and rock stable, then the design. The steps are issues on GitHub, which hold the details and the current state. Overview: [Start here](https://github.com/denisimmoos/WikAiWalk/issues/1). Open questions: [Decisions needed from Denis](https://github.com/denisimmoos/WikAiWalk/issues/2).
 
 ## Why this order
 
@@ -27,7 +27,7 @@ The shortest path through the whole app: walk, see the real places around you, t
 6. Dropped: the automatic tour ([decision](https://github.com/denisimmoos/WikAiWalk/issues/8))
 7. [Keep a story playing with the screen off](https://github.com/denisimmoos/WikAiWalk/issues/9)
 
-**Changed on 25 December 2026:** Step 13, the map, comes before steps 11 and 12.
+**Changed on 25 December 2026:** Step 13, the map, comes before steps 11 and 12. Step 21, the design, comes before steps 19 and 20, so the real walks test the app as it will look.
 
 ### Stage 2 Your own guide
 
@@ -59,7 +59,7 @@ Nothing new. Failure tests, real walks, battery and a version to install.
 
 ### Stage 5 Design
 
-Logo, opening screen, friendly guide and the look of the mockup. Starts only after stage 4.
+Logo, opening screen, friendly guide and the look of the [second mockup](mockup-2/README.md). Started after step 18, as Denis wished.
 
 21. [Apply the design](https://github.com/denisimmoos/WikAiWalk/issues/23)
 

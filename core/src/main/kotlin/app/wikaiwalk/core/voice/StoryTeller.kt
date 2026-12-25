@@ -115,6 +115,16 @@ class StoryTeller(
     var text: String = ""
         private set
 
+    private val mutableParts = MutableStateFlow(emptyList<String>())
+
+    /** What is read aloud, also when it is the plain article. It grows while the story is written. */
+    val parts: StateFlow<List<String>> = mutableParts
+
+    /** The number of the one of the [parts] that is spoken now. */
+    val part: StateFlow<Int> get() = narrator.part
+
+    fun progress(): Float = narrator.progress()
+
     /** With a [guide], its story is told instead of the article. */
     fun tell(article: Article, guide: (() -> Flow<StoryPiece>)? = null) {
         // Straight to the new story, without a moment of Idle in which the service would end.
@@ -151,6 +161,7 @@ class StoryTeller(
             if (new.isEmpty()) return
             val isFirst = text.value.isEmpty()
             text.value += new
+            mutableParts.value = text.value
             this@StoryTeller.text = text.value.joinToString(" ")
             new.forEach(parts::trySend)
             if (!isFirst) return
@@ -198,7 +209,8 @@ class StoryTeller(
         val paragraphs = plain(article)
         text = "" // The questions get the whole article anyway.
         val parts = Channel<String>(Channel.UNLIMITED)
-        SpeakableText.parts(paragraphs).forEach(parts::trySend)
+        mutableParts.value = SpeakableText.parts(paragraphs)
+        mutableParts.value.forEach(parts::trySend)
         parts.close()
         narrator.play(Story(article, article.language, parts.receiveAsFlow()))
         follow(article, article.language, MutableStateFlow(paragraphs), tapped)
@@ -246,6 +258,7 @@ class StoryTeller(
         work = null
         mutableAi.value = AiState()
         text = ""
+        mutableParts.value = emptyList()
         narrator.stop()
     }
 

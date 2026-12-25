@@ -21,7 +21,7 @@ This takes about ten minutes, and a computer is easier than a phone.
 4. Open [Cloud Text-to-Speech API](https://console.cloud.google.com/apis/library/texttospeech.googleapis.com), check that your new project is chosen at the top, and press **Enable**.
 5. Open [Credentials](https://console.cloud.google.com/apis/credentials), press **Create credentials**, then **API key**.
 6. Under **API restrictions**, choose **Restrict key** and only the **Cloud Text-to-Speech API**. Then nobody can use the key for anything else. Leave "Authenticate API calls through a service account" switched off.
-7. Copy the key. In WikAiWalk, tap **Global settings**, then **Voice**, go to **Google voice**, press **Add key** and paste it. The app tests it at once.
+7. Copy the key. In WikAiWalk, tap the red button on the map for the **Global settings**, then **Voice** and **Google voice key**, press **Add key** and paste it. The app tests it at once.
 
 Also set a [budget](https://console.cloud.google.com/billing/budgets) of 1 dollar. Google then sends you an email when something costs money. It is only a warning and stops nothing.
 

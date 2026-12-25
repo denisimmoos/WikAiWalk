@@ -1,0 +1,121 @@
+package app.wikaiwalk.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** A soft one in navy, because a grey one looks dirty on white. */
+fun Modifier.softShadow(height: Dp = 6.dp): Modifier =
+    shadow(height, CircleShape, clip = false, ambientColor = Brand.Navy.copy(alpha = 0.5f), spotColor = Brand.Navy.copy(alpha = 0.5f))
+
+/** A round button that only has an icon. The [label] is for people who can't see it. */
+@Composable
+fun RoundButton(
+    @DrawableRes icon: Int,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = Color.White,
+    iconColor: Color = Color.White,
+    size: Dp = 44.dp,
+    border: Dp = 0.dp,
+    isRaised: Boolean = false,
+) = Surface(
+    onClick,
+    modifier.minimumInteractiveComponentSize().then(if (isRaised) Modifier.softShadow() else Modifier).size(size)
+        .semantics { contentDescription = label },
+    shape = CircleShape,
+    color = color,
+    border = if (border > 0.dp) BorderStroke(border, Color.White) else null,
+) {
+    Box(contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp), tint = iconColor)
+    }
+}
+
+/** A white button with an icon that floats on the map or on a picture. */
+@Composable
+fun FloatingPill(
+    @DrawableRes icon: Int,
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    textColor: Color = Brand.Navy,
+) = Surface(
+    onClick,
+    modifier.minimumInteractiveComponentSize().softShadow(),
+    shape = CircleShape,
+    color = Color.White,
+) {
+    Row(
+        Modifier.heightIn(min = 42.dp).padding(horizontal = 13.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(18.dp), tint = textColor)
+        Text(text, color = textColor, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** A quiet small button. */
+@Composable
+fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Brand.Bubble) = Surface(
+    onClick,
+    modifier.minimumInteractiveComponentSize(),
+    enabled = enabled,
+    shape = CircleShape,
+    color = color,
+    contentColor = if (enabled) Brand.Navy else Brand.FieldBorder,
+) {
+    Box(Modifier.heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** The one thing to do on a screen or in a question. */
+@Composable
+fun BigButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = Brand.Green,
+    textColor: Color = Color.White,
+    enabled: Boolean = true,
+) = Surface(
+    onClick,
+    modifier,
+    enabled = enabled,
+    shape = CircleShape,
+    color = if (enabled) color else Brand.Bubble,
+    contentColor = if (enabled) textColor else Brand.SecondText,
+) {
+    Box(Modifier.heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** Sources, distances and hints. */
+@Composable
+fun SmallText(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, color = Brand.SecondText, style = MaterialTheme.typography.bodySmall)

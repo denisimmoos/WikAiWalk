@@ -25,7 +25,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.KeyStatus
-import app.wikaiwalk.settings.Confirmation
+import app.wikaiwalk.ui.Confirmation
+import kotlinx.coroutines.cancel
 
 /** The global key when [profile] is null, otherwise the own key of that profile. Changes count at once. */
 @Composable
@@ -123,6 +124,14 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
             onNo = { isRemoving = false },
         )
     }
+}
+
+/** The end of the key that counts, for a line of the settings. */
+@Composable
+fun keyStatus(model: KeysViewModel, profile: Long?): String {
+    val state by model.state.collectAsStateWithLifecycle()
+    val own = state.status(profile)
+    return if (profile != null && own == KeyStatus.None) stringResource(R.string.setting_global, statusText(state.status(null))) else statusText(own)
 }
 
 @Composable

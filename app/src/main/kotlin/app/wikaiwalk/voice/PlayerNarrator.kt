@@ -57,6 +57,12 @@ class PlayerNarrator(
     override val state: StateFlow<NarratorState> = mutableState
 
     private val playingPart = MutableStateFlow(0)
+    override val part: StateFlow<Int> = playingPart
+
+    override fun progress(): Float {
+        val whole = player.duration
+        return if (whole > 0) (player.currentPosition.toFloat() / whole).coerceIn(0f, 1f) else 0f
+    }
     private var story: Story? = null
     private var work: Job? = null
     private var pictureWork: Job? = null

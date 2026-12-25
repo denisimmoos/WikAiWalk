@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.wiki
 
 import app.wikaiwalk.core.location.distanceMeters
+import app.wikaiwalk.core.places.Symbol
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -21,6 +22,8 @@ data class Article(
     val isBroad: Boolean = false,
     /** All that is known of a place without an article. Null means that there is an article. */
     val facts: List<String>? = null,
+    /** For its pin. */
+    val symbol: Symbol = Symbol.Place,
 ) {
     /** The same number can mean another article in another language. */
     val key: String get() = "$language:$id"

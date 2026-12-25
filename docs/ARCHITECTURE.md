@@ -116,7 +116,7 @@ This one is off until the user switches it on.
 
 ## How the AI guide works
 
-- Every card of a place without a Wikipedia article has the button "Ask the AI guide". Only a tap on it asks, never the map, a walk or an opened card.
+- Every card of a place without a Wikipedia article has the button "Guide". Only a tap on it asks, never the map, a walk or an opened card.
 - `PlaceGuide` first checks that the AI has a key, so that no search is wasted. Then `WebFacts.pages` makes one search with Tavily, with name, address and town. The tap is the wish to search, so the switch for the AI internet search doesn't matter. Pages are kept for three days and shared with the summary.
 - If nobody knows address and town, the names of the two nearest places from Wikipedia say where it is.
 - The AI for the stories tells it for the profile, with the prompt `StoryPrompt.guide`. It may use its own knowledge here, because there is no article. It must be sure of it, and say honestly when it doesn't know the place. Hours, prices and events come only from the pages.
@@ -141,6 +141,15 @@ This one is off until the user switches it on.
 - **Follow** is the start: the own position stays in the middle, and map and list show the places around the user.
 - **Look around:** only the user moves the map. A finger on the map switches to it. `LookAround` asks Wikipedia and Geoapify for the middle of the map, once it has stood still for a second and no saved search covers it. What was found on the way stays, up to 300 places. The list starts with the places next to the middle, and the distance is always the one from the user. A tap on a place in the list moves the map there. While the map follows, it zooms out instead until both are visible.
 - Both modes share `NearbyArticles` and `NearbySights`, so they also share the saved answers and the pauses after a failure.
+
+## How the screens are built
+
+- `Theme.kt` holds every colour, the shapes and the font [Figtree](https://github.com/erikdkennedy/figtree) (Open Font License, in the app, so it needs no internet). The theme is always light.
+- `StartScreen` puts a panel over the lower edge of the map, or next to it when the phone is turned. It knows nothing about places. `PlaceSection`, `StorySection` and `QuestionSection` fill it.
+- The tiles of the map are drawn paler with a colour matrix. The reader of names gets the original picture.
+- `symbolOf` finds the symbol of a pin from the short description in Wikipedia, or else the title. Without a match, the pin has a general one.
+- The player doesn't say which word it speaks. `spokenSentence` estimates the sentence from the played part of the sound.
+- The opening screen shows only at a real start, and a tap skips it. The app already works behind it.
 
 ## Usage and budgets
 
@@ -168,7 +177,7 @@ This one is off until the user switches it on.
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. After a tap on "Ask the AI guide", Tavily and the AI get name, address and town of that place, or the names of two places next to it. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone and the reading, such as model, speed and errors. Wikidata gets the number of the place.
+**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. After a tap on "Guide", Tavily and the AI get name, address and town of that place, or the names of two places next to it. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone and the reading, such as model, speed and errors. Wikidata gets the number of the place.
 
 ## When something fails
 

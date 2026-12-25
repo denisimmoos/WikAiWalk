@@ -50,12 +50,7 @@ fun VoiceSetting(
     val options = state.options[language]
 
     @Composable
-    fun name(voice: String?): String {
-        val all = options.orEmpty()
-        // Without it, for example after it was removed from the phone, the phone chooses.
-        val option = all.firstOrNull { it.name == (voice ?: all.usual(gender)) } ?: return stringResource(R.string.voice_automatic)
-        return voiceName(all, option)
-    }
+    fun name(voice: String?): String = nameOf(options, voice, gender)
 
     val elsewhere = if (isInherited) stringResource(R.string.setting_global, name(global)) else name(null)
     val languageName = languageName(language)
@@ -89,13 +84,30 @@ fun VoiceSetting(
     }
 }
 
+@Composable
+private fun nameOf(options: List<VoiceOption>?, voice: String?, gender: VoiceGender?, isShort: Boolean = false): String {
+    val all = options.orEmpty()
+    // Without it, for example after it was removed from the phone, the phone chooses.
+    val option = all.firstOrNull { it.name == (voice ?: all.usual(gender)) } ?: return stringResource(R.string.voice_automatic)
+    return voiceName(all, option, isShort)
+}
+
+/** For a line of the settings. */
+@Composable
+fun shortVoiceName(model: VoicesViewModel, language: String, voice: String?, gender: VoiceGender?): String {
+    val state by model.state.collectAsStateWithLifecycle()
+    LaunchedEffect(language) { model.load(language) }
+    return nameOf(state.options[language], voice, gender, isShort = true)
+}
+
 /** Android gives the phone's voices only technical names, so they get a number. */
 @Composable
-private fun voiceName(all: List<VoiceOption>, option: VoiceOption): String {
+private fun voiceName(all: List<VoiceOption>, option: VoiceOption, isShort: Boolean = false): String {
     option.speaker?.let {
         return stringResource(if (it.gender == VoiceGender.Woman) R.string.voice_google_woman else R.string.voice_google_man, it.name)
     }
     val number = all.filter { it.speaker == null }.indexOf(option) + 1
+    if (isShort) return stringResource(R.string.voice_number, number)
     val quality = when {
         option.quality >= VERY_HIGH -> R.string.voice_quality_best
         option.quality >= HIGH -> R.string.voice_quality_high

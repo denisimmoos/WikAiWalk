@@ -15,9 +15,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.AnnotatedString
@@ -192,13 +194,15 @@ class EnduranceTest {
     /** Walks there, taps the sight in the list and hears its story to the end. */
     private fun listenTo(east: Int) {
         val title = "Sight 43000 $east"
+        // The place of the last story is still open.
+        screen.onAllNodes(hasContentDescription("Back")).apply { if (fetchSemanticsNodes().isNotEmpty()) onFirst().performScrollTo().performClick() }
         waitUntil(title) {
             walkTo(43.0, east / 1000.0)
             isThere(title)
         }
         screen.onNode(hasText(title) and hasClickAction()).performScrollTo().performClick()
         waitUntil("the button") { isThere("Listen") }
-        screen.onNodeWithText("Listen").performScrollTo().performClick()
+        screen.onNodeWithText("Listen").performClick()
         waitUntil("the end of $title") {
             val state = app.storyTeller.state.value
             state is StoryState.Finished && state.article.title == title

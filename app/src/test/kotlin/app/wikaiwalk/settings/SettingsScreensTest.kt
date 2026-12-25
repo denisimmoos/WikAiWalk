@@ -1,6 +1,7 @@
 package app.wikaiwalk.settings
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -19,11 +20,14 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.TestApplication
+import app.wikaiwalk.close
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.voice.VoiceResult
 import app.wikaiwalk.core.wiki.HttpAnswer
+import app.wikaiwalk.openSettings
+import app.wikaiwalk.openTopic
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,51 +44,55 @@ class SettingsScreensTest {
 
     private val app: TestApplication = ApplicationProvider.getApplicationContext()
 
-    private fun openSettings(topic: String) {
-        screen.onNodeWithText("Global settings").performClick()
-        tap(topic)
-    }
+    private fun icon(name: String) = screen.onNodeWithContentDescription(name).performClick()
 
-    private fun closeSettings() = repeat(2) { tap("Done") }
+    /** From the map to a profile, and there to a row. */
+    private fun openProfile(name: String, vararg rows: String) {
+        icon("Profiles")
+        icon("Edit $name")
+        rows.forEach { tap(it) }
+    }
     private fun tap(text: String) = screen.onNodeWithText(text).performScrollTo().performClick()
+
+    /** This one doesn't scroll with the page. */
+    private fun save(button: String = "Save profile") = screen.onNodeWithText(button).performClick()
     private fun user() = app.settings.user.value
 
     @Test
     fun `a new profile with an own language is chosen and saved`() {
-        screen.onNodeWithText("Profile: Surfer dude").assertExists()
-        tap("Change profile")
+        screen.onNodeWithText("Surfer dude").assertIsDisplayed() // on the map
+        icon("Profiles")
         tap("New profile")
-        screen.onNodeWithText("Save").assertIsNotEnabled()
-        screen.onNodeWithText("Name").performTextInput("Food lover")
-        screen.onNodeWithText("Describe your guide in your own words").performTextInput("What do people eat here?")
-        screen.onNodeWithText("Language: Global: English").assertExists()
-        tap("Choose language")
+        screen.onNodeWithText("Save profile").assertIsNotEnabled()
+        screen.onNodeWithContentDescription("Name").performTextInput("Food lover")
+        screen.onNodeWithContentDescription("Describe your guide in your own words").performTextInput("What do people eat here?")
+        tap("Global: English")
         tap("Spanish")
+        tap("Speed")
         tap("Faster")
         // Turning the phone loses nothing.
         screen.activityRule.scenario.recreate()
-        screen.onNodeWithText("Language: Spanish").assertExists()
-        tap("Save")
+        screen.onNodeWithText("Spanish").assertExists()
+        save()
         screen.onNodeWithText("Food lover").assertIsSelected()
-        tap("Done")
-        screen.onNodeWithText("Profile: Food lover").assertExists()
+        screen.close()
+        screen.onNodeWithText("Food lover").assertIsDisplayed()
         assertEquals("es" to 1.125f, app.settings.effective.value.let { it.language to it.speakingSpeed })
         assertEquals("Food lover", SettingsKeeper(app.store) { "en" }.user.value.chosen.name)
     }
 
     @Test
     fun `reset in a profile brings the global values back, and cancel changes nothing`() {
-        tap("Change profile")
-        screen.onNodeWithContentDescription("Edit Mit Kindern").performClick()
-        screen.onNodeWithText("Language: German").assertExists()
-        tap("Use global language, voice, speed and length")
-        screen.onNodeWithText("Language: Global: English").assertExists()
-        tap("Cancel")
+        openProfile("Mit Kindern")
+        screen.onNodeWithText("German").assertExists()
+        tap("Use all global values")
+        screen.onNodeWithText("Global: English").assertExists()
+        screen.close()
         assertEquals("de", user().profiles.last().language)
-        screen.onNodeWithContentDescription("Edit Mit Kindern").performClick()
-        tap("Use global language, voice, speed and length")
-        screen.onNodeWithText("Mit Kindern").performTextReplacement("Family")
-        tap("Save")
+        icon("Edit Mit Kindern")
+        tap("Use all global values")
+        screen.onNodeWithContentDescription("Name").performTextReplacement("Family")
+        save()
         assertEquals(null to "Family", user().profiles.last().let { it.language to it.name })
     }
 
@@ -92,15 +100,15 @@ class SettingsScreensTest {
     fun `the length has a slider, also per profile`() {
         fun slide(from: String, seconds: Float) = screen.onNodeWithContentDescription("Longest AI story: $from min")
             .performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(seconds)) }
-        openSettings("Language and length")
+        screen.openSettings("Stories", "Longest story")
         slide("2:30", 300f)
         assertEquals(300, user().global.storySeconds)
-        closeSettings()
-        tap("Change profile")
-        screen.onNodeWithContentDescription("Edit Surfer dude").performClick()
-        screen.onNodeWithText("Global: Longest AI story: 5:00 min").assertExists()
+        screen.close()
+        openProfile("Surfer dude")
+        screen.onNodeWithText("Global: 5:00 min").assertExists()
+        tap("Longest story")
         slide("5:00", 60f)
-        tap("Save")
+        save()
         assertEquals(60, app.settings.effective.value.storySeconds)
     }
 
@@ -108,7 +116,7 @@ class SettingsScreensTest {
     fun `the search for places without a website can be changed, also per profile`() {
         fun type(text: String) = screen.onNodeWithText("Address of the search").performScrollTo().performTextReplacement(text)
         fun global() = user().global.searchAddress
-        openSettings("Internet search")
+        screen.openSettings("Places and internet", "Web search")
         screen.onNodeWithText("Use Google search").assertDoesNotExist()
         type("duckduckgo.com/?q=")
         screen.onNodeWithText("Not saved yet.", substring = true).assertExists()
@@ -118,19 +126,19 @@ class SettingsScreensTest {
         tap("Use Google search")
         assertEquals(Settings.DEFAULT_SEARCH_ADDRESS, global())
         screen.onNodeWithText(Settings.DEFAULT_SEARCH_ADDRESS).assertExists()
-        closeSettings()
-        tap("Change profile")
-        screen.onNodeWithContentDescription("Edit Surfer dude").performClick()
+        screen.close()
+        openProfile("Surfer dude")
         screen.onNodeWithText("Global: google.com").assertExists()
+        tap("Web search")
         type("https://a.example/{search}")
-        tap("Save")
+        save()
         assertEquals("https://a.example/{search}", app.settings.effective.value.searchAddress)
         assertEquals(Settings.DEFAULT_SEARCH_ADDRESS, global())
     }
 
     @Test
     fun `voices can be heard and chosen, also per profile`() {
-        openSettings("Voice")
+        screen.openSettings("Voice", "Voice")
         tap("Choose voice for English")
         val british = "Voice 2, United Kingdom, very high quality, needs internet"
         val american = "Voice 1, United States, high quality, on the phone"
@@ -143,13 +151,13 @@ class SettingsScreensTest {
         tap(british)
         assertEquals(mapOf("en" to "en-gb-1"), app.settings.effective.value.voices)
         screen.onNodeWithText("Voice for English: $british").assertExists()
-        closeSettings()
-        tap("Change profile")
-        screen.onNodeWithContentDescription("Edit Surfer dude").performClick()
+        screen.close()
+        openProfile("Surfer dude")
+        tap("Voice")
         screen.onNodeWithText("Voice for English: Global: $british").assertExists()
         tap("Choose voice for English")
         tap(american)
-        tap("Save")
+        save()
         assertEquals("en-us-1", app.settings.effective.value.voices["en"])
         assertEquals("en-gb-1", user().global.voices["en"])
     }
@@ -160,34 +168,33 @@ class SettingsScreensTest {
     @Test
     fun `own instructions for the AI are saved, shown and reset`() {
         fun field() = screen.onNodeWithText("Instructions for the AI").performScrollTo()
-        openSettings("AI")
-        tap("Story instructions")
+        screen.openSettings("Stories", "Story instructions")
         field().performTextReplacement("Talk like a pirate.")
         tap("Show what the AI gets")
         screen.onNodeWithText("Laid back.", substring = true).assertExists()
         assertEquals(2, screen.onAllNodes(hasText("Talk like a pirate.", substring = true)).fetchSemanticsNodes().size)
         assertEquals(null, user().global.instructions)
         screen.activityRule.scenario.recreate()
-        tap("Save")
+        save("Save")
         assertEquals("Talk like a pirate.", app.settings.effective.value.instructions)
         tap("Story instructions")
         tap("Use the usual instructions")
-        tap("Cancel")
+        screen.close()
         assertEquals("Talk like a pirate.", user().global.instructions)
         tap("Story instructions")
         tap("Use the usual instructions")
         screen.onNodeWithText("Use the usual instructions").assertIsNotEnabled()
-        tap("Save")
+        save("Save")
         assertEquals(null, user().global.instructions)
     }
 
     @Test
     fun `a wrong address is not saved, a working one is, and one tap resets it`() {
-        fun save(index: Int) = screen.onAllNodes(hasText("Check and save"))[index].performScrollTo().performClick()
-        openSettings("Data sources")
+        fun check(index: Int) = screen.onAllNodes(hasText("Check and save"))[index].performScrollTo().performClick()
+        screen.openSettings("Data sources")
         screen.onNodeWithText("Address of Wikipedia").performTextReplacement("https://wrong.example/api")
         app.http.add(HttpAnswer(200, "<html>Hello</html>"))
-        save(0)
+        check(0)
         waitFor("Something answers at this address, but not what the app needs.")
         assertEquals(Settings.DEFAULT_WIKI_ADDRESS, app.settings.effective.value.wikiAddress)
         tap("Use the usual address of Wikipedia")
@@ -196,7 +203,7 @@ class SettingsScreensTest {
 
         val own = "https://map.example/{z}/{x}/{y}.png"
         screen.onNodeWithText("Address of the map").performScrollTo().performTextReplacement(own)
-        save(1)
+        check(1)
         waitFor("The address works and is saved.")
         assertEquals(own, app.settings.effective.value.mapAddress)
         tap("Use the usual address of the map")
@@ -205,37 +212,31 @@ class SettingsScreensTest {
 
     @Test
     fun `the AI can be limited to Wi-Fi`() {
-        openSettings("AI")
+        screen.openSettings("Stories", "When to use the AI")
         tap("Only on Wi-Fi")
         assertEquals(false, app.settings.effective.value.usesMobileData)
     }
 
     @Test
     fun `profiles are deleted after a question, but not the last one`() {
-        tap("Change profile")
+        icon("Profiles")
         for (name in listOf("Surfer dude", "History fan")) {
-            screen.onNodeWithContentDescription("Edit $name").performClick()
+            icon("Edit $name")
             tap("Delete this profile")
             screen.onNodeWithText("Delete $name?").assertExists()
             screen.onNodeWithText("Delete").performClick()
         }
-        screen.onNodeWithContentDescription("Edit Mit Kindern").performClick()
+        icon("Edit Mit Kindern")
         screen.onNodeWithText("Delete this profile").assertIsNotEnabled()
         assertEquals(listOf("Mit Kindern"), user().profiles.map { it.name })
     }
 
     @Test
     fun `global settings change at once and can be reset`() {
-        fun change(topic: String, vararg texts: String) {
-            tap(topic)
-            texts.forEach { tap(it) }
-            tap("Done")
-        }
-        screen.onNodeWithText("Global settings").performClick()
-        change("Voice", "Slower")
-        change("AI", "Stay silent and show why")
+        screen.openSettings("Voice", "Speed", "Slower")
+        screen.openTopic("Stories", "When the AI can't tell a story", "Stay silent and show why")
         assertEquals(false, app.settings.effective.value.readsPlainArticle)
-        change("Language and length", "Choose language", "French")
+        screen.openTopic("Languages", "Language", "French")
         assertEquals("fr" to 0.875f, app.settings.effective.value.let { it.language to it.speakingSpeed })
         app.settings.change {
             copy(global = global.copy(instructions = "Own", wikiAddress = "https://a.example", mapAddress = "https://b.example"))
@@ -245,13 +246,14 @@ class SettingsScreensTest {
         assertEquals("en" to 1f, app.settings.effective.value.let { it.language to it.speakingSpeed })
         assertEquals(GlobalSettings(), user().global)
         assertEquals(3, user().profiles.size)
-        screen.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        screen.onNodeWithText("Profile: Surfer dude").assertExists()
+        // First the open topic, then the settings.
+        repeat(2) { screen.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+        screen.onNodeWithText("Surfer dude").assertIsDisplayed()
     }
 
     @Test
     fun `the Wikipedias and the country can be chosen, and automatic is the default`() {
-        openSettings("Places and Wikipedias")
+        screen.openSettings("Languages", "Wikipedias")
         assertEquals(null to null, user().global.let { it.wikis to it.country })
         tap("Only those that I choose")
         fun pick(text: String) {

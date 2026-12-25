@@ -2,6 +2,7 @@ package app.wikaiwalk.ai
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiProblem

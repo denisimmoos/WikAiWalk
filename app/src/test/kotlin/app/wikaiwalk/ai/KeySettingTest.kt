@@ -16,12 +16,15 @@ import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.TestApplication
+import app.wikaiwalk.close
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.voice.VoiceGender
 import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.wiki.HttpAnswer
+import app.wikaiwalk.openSettings
+import app.wikaiwalk.openTopic
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,11 +45,6 @@ class KeySettingTest {
     private val app: TestApplication = ApplicationProvider.getApplicationContext()
     private val key = "not-a-real-key-1234"
 
-    private fun openSettings(topic: String = "AI") {
-        screen.onNodeWithText("Global settings").performClick()
-        tap(topic)
-    }
-
     private fun tap(text: String): SemanticsNodeInteraction = screen.onNodeWithText(text).performScrollTo().performClick()
 
     /** Keys are read and saved on another thread. */
@@ -63,7 +61,7 @@ class KeySettingTest {
     fun `paste, test, replace and remove, and the key shows up nowhere`() {
         ShadowLog.clear()
         app.storyModel.fail(AiProblem.Refused)
-        openSettings()
+        screen.openSettings("Stories", "AI key")
         addClaudeKey()
         paste(key)
         waitFor("Claude doesn't accept this key")
@@ -87,7 +85,7 @@ class KeySettingTest {
 
     @Test
     fun `a text that is no key is not saved`() {
-        openSettings()
+        screen.openSettings("Stories", "AI key")
         addClaudeKey()
         paste("hello")
         waitFor("doesn't look like a key")
@@ -97,7 +95,7 @@ class KeySettingTest {
     @Test
     fun `a lost Keystore entry asks for the key again`() {
         app.storyModel.answer("Hello")
-        openSettings()
+        screen.openSettings("Stories", "AI key")
         addClaudeKey()
         paste(key)
         waitFor("The key works, and the AI answers.")
@@ -113,8 +111,9 @@ class KeySettingTest {
     @Test
     fun `an own key belongs to its profile and goes with it`() {
         app.storyModel.answer("Hello")
-        tap("Change profile")
+        screen.onNodeWithContentDescription("Profiles").performClick()
         screen.onNodeWithContentDescription("Edit History fan").performClick()
+        tap("AI key")
         screen.onNodeWithText("Claude key: Global: none yet").assertExists()
         tap("Add own key")
         paste(key)
@@ -151,18 +150,22 @@ class KeySettingTest {
     fun `with a key for Google, its voice reads and can be chosen`() {
         val key = "not-a-real-key-9999"
         app.settings.change { copy(global = global.copy(voices = mapOf("en" to "en-gb-1"))) }
-        openSettings("Voice")
+        screen.openSettings("Voice", "Voice")
         waitFor("Voice for English: Voice")
+        tap("Google voice key")
         app.http.add(HttpAnswer(403, """{"error":{"message":"Not used before.","details":[{"reason":"SERVICE_DISABLED"}]}}"""))
         tap("Add key")
         paste(key)
         waitFor("Please enable the Cloud Text-to-Speech API")
         screen.onNodeWithText("Google voice key: ends in 9999").assertExists()
-        waitFor("Voice for English: Google Kore, woman")
+        waitFor("Google Kore")
         app.http.add(HttpAnswer(200, """{"audioContent":"AAAA"}"""))
         tap("Test key")
         waitFor("The key works. From now on, Google reads the stories.")
         assertEquals(12L, app.usage.characters.used.value)
+        screen.openTopic("Voice") // closes it
+        screen.openTopic("Voice", "Voice")
+        waitFor("Voice for English: Google Kore, woman")
         tap("Choose voice for English")
         tap("Google Charon, man")
         assertEquals("en-US-Chirp3-HD-Charon", app.settings.effective.value.voices["en"])
@@ -172,26 +175,33 @@ class KeySettingTest {
     @Test
     fun `another AI asks for its own key, and an own AI for address and model`() {
         app.keys.save(AiService.Claude.name, null, ApiKey.of(key)!!)
-        openSettings()
+        screen.openSettings("Stories", "AI key")
         waitFor("Claude key: ends in 1234")
+        tap("AI service")
         tap("ChatGPT")
-        waitFor("ChatGPT key: none yet")
         screen.onNodeWithText("Model: gpt-6.2-sol").assertExists()
+        tap("AI key")
+        waitFor("ChatGPT key: none yet")
+        tap("AI service")
         tap("Your own AI")
-        waitFor("Your AI key: none yet")
         screen.onNodeWithText("Address").performScrollTo().performTextInput("https://ai.example.com/v1")
         screen.onNodeWithText("Name of the model").performScrollTo().performTextInput("my-model")
         tap("Save address and model")
         app.http.add(HttpAnswer(404, """{"error":{"message":"No such model"}}"""))
+        tap("AI key")
+        waitFor("Your AI key: none yet")
         tap("Add key")
         paste("not-a-real-key-7777")
         waitFor("Your AI doesn't know this address or this model.")
         waitFor("Your AI key: ends in 7777")
         assertEquals("https://ai.example.com/v1/chat/completions", app.http.requests.last())
+        tap("AI service")
         screen.onNodeWithText("Address").performScrollTo().performTextReplacement("https://other.example/v1")
         tap("Save address and model")
-        waitFor("Your AI key: none yet")
+        waitFor("None yet")
         tap("Claude")
+        waitFor("Ends in 1234")
+        tap("AI key")
         waitFor("Claude key: ends in 1234")
     }
 
@@ -199,19 +209,23 @@ class KeySettingTest {
     fun `woman or man filters Google's voices, and a profile can differ`() {
         app.keys.save(AiService.GoogleVoice.name, null, ApiKey.of("not-a-real-key-9999")!!)
         app.http.add(HttpAnswer(500, ""))
-        openSettings("Voice")
+        screen.openSettings("Voice", "Voice")
         waitFor("Voice for English: Google Kore, woman")
         tap("Man")
         waitFor("Voice for English: Google Charon, man")
+        tap("Pitch")
         tap("Hear this pitch")
         waitFor("This voice doesn't work right now. If it needs internet, please check your connection.")
         assertTrue("en-US-Chirp3-HD-Charon" in app.http.bodies.single())
+        screen.openTopic("Voice")
+        screen.openTopic("Voice", "Voice")
         tap("Choose voice for English")
         screen.onNodeWithText("Google Puck, man").assertExists()
         screen.onNodeWithText("Google Leda, woman").assertDoesNotExist()
-        repeat(2) { tap("Done") }
-        tap("Change profile")
+        screen.close()
+        screen.onNodeWithContentDescription("Profiles").performClick()
         screen.onNodeWithContentDescription("Edit Surfer dude").performClick()
+        tap("Voice")
         screen.onNodeWithText("Global: Man").assertExists()
         screen.onNodeWithText("Voice for English: Global: Google Charon, man").assertExists()
         tap("Woman")
@@ -219,7 +233,7 @@ class KeySettingTest {
         screen.onNodeWithContentDescription("Pitch of the voice: normal").performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(-2f) }
         waitFor("Pitch of the voice: lower by 2")
-        tap("Save")
+        screen.onNodeWithText("Save profile").performClick()
         assertEquals(VoiceGender.Woman to -2, app.settings.effective.value.let { it.voiceGender to it.voicePitch })
         assertEquals(VoiceGender.Man to 0, app.settings.user.value.global.let { it.voiceGender to it.voicePitch })
         assertEquals(VoiceSound(1f, -2).pitchFactor, app.narrator.player.playbackParameters.pitch)

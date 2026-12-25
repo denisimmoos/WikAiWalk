@@ -1,16 +1,12 @@
 package app.wikaiwalk.usage
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +27,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,15 +47,17 @@ import app.wikaiwalk.core.usage.Usage
 import app.wikaiwalk.core.usage.limitOf
 import app.wikaiwalk.core.usage.voiceCosts
 import app.wikaiwalk.core.voice.CharacterMeter
-import app.wikaiwalk.settings.SubScreen
+import app.wikaiwalk.core.voice.of
+import app.wikaiwalk.ui.Brand
+import kotlin.math.min
+import kotlinx.coroutines.flow.map
 
-/** The bars of the services in use, always with the chosen AI, and the way to the rest. */
+/** The bars of the services in use, always with the chosen AI. */
 @Composable
-fun UsageSummary(usage: Usage, global: GlobalSettings, rates: Rates?, hasKey: @Composable (AiService) -> Boolean, onOpen: () -> Unit) {
+fun UsageSummary(usage: Usage, global: GlobalSettings, rates: Rates?, hasKey: @Composable (AiService) -> Boolean) {
     val money = remember(rates, global.currency) { Money(rates, global.currency) }
     LaunchedEffect(Unit) { usage.refresh() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.usage_costs), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.usage_total, money.text(totalCosts(usage))))
         for (service in AiService.entries) {
             if (!hasKey(service) && service != global.aiService) continue
@@ -81,7 +80,6 @@ fun UsageSummary(usage: Usage, global: GlobalSettings, rates: Rates?, hasKey: @C
             )
             UsageBar(service, usage, limit)
         }
-        Button(onOpen) { Text(stringResource(R.string.usage_title)) }
     }
 }
 
@@ -98,9 +96,11 @@ private fun UsageBar(service: AiService, usage: Usage, limit: Long) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         LinearProgressIndicator(
             progress = { part },
-            // With an outline, because an empty bar is hard to see in the dark theme.
-            modifier = Modifier.weight(1f).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape).padding(3.dp).height(12.dp)
-                .semantics { contentDescription = description },
+            modifier = Modifier.weight(1f).height(10.dp).semantics { contentDescription = description },
+            color = if (part < 0.8f) Brand.Blue else Brand.Red,
+            trackColor = Brand.AskOpen,
+            gapSize = 0.dp,
+            drawStopIndicator = {},
         )
         Text(stringResource(R.string.usage_percent, (part * 100).toInt()))
     }
@@ -131,15 +131,14 @@ private fun totalCosts(usage: Usage): Long {
 
 /** Every service with its bar, prices, budget and switch. Those without a key come last. */
 @Composable
-fun UsageScreen(
+fun UsageDetails(
     usage: Usage,
     global: GlobalSettings,
     exchange: ExchangeRates,
     hasKey: @Composable (AiService) -> Boolean,
     priceOf: (AiService) -> Price?,
     onChange: (GlobalSettings) -> Unit,
-    onDone: () -> Unit,
-) = SubScreen(stringResource(R.string.usage_title)) {
+) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
     val rates by exchange.rates.collectAsStateWithLifecycle()
     val money = remember(rates, global.currency) { Money(rates, global.currency) }
     LaunchedEffect(Unit) { usage.refresh() }
@@ -151,7 +150,6 @@ fun UsageScreen(
     }
     HorizontalDivider()
     Text(stringResource(R.string.usage_text), style = MaterialTheme.typography.bodySmall)
-    Button(onDone) { Text(stringResource(R.string.done)) }
 }
 
 @Composable

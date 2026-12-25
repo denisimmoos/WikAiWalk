@@ -72,6 +72,9 @@ import kotlinx.coroutines.withContext
 
 /** Holds the outside services. Tests replace them with fakes. */
 open class WikAiWalkApplication : Application() {
+    /** The logo at every start. Tests go on without it. */
+    open val showsOpening = true
+
     open val clock: Clock = Clock { SystemClock.elapsedRealtime() }
     open val wallClock: WallClock = WallClock { System.currentTimeMillis() }
     open val locationSource: LocationSource by lazy { AndroidLocationSource(this) }
