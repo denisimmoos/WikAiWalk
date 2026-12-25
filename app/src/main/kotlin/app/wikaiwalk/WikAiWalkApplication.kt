@@ -13,9 +13,13 @@ import app.wikaiwalk.core.ai.KeyTest
 import app.wikaiwalk.core.ai.SecretKeySource
 import app.wikaiwalk.core.ai.StoryModel
 import app.wikaiwalk.core.location.LocationSource
+import app.wikaiwalk.core.map.FileSource
+import app.wikaiwalk.core.map.HeardPlaces
+import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.wiki.ArticleTexts
@@ -24,6 +28,7 @@ import app.wikaiwalk.core.wiki.HttpClient
 import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.location.AndroidLocationSource
+import app.wikaiwalk.map.AndroidFileSource
 import app.wikaiwalk.storage.FileTextStore
 import app.wikaiwalk.voice.AndroidVoice
 import app.wikaiwalk.voice.PlayerNarrator
@@ -33,6 +38,7 @@ import app.wikaiwalk.wiki.AndroidHttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
@@ -62,7 +68,15 @@ open class WikAiWalkApplication : Application() {
 
     /** One thing at a time, so that saved files are never written twice at once. */
     val background: CoroutineContext = Dispatchers.Default.limitedParallelism(1)
-    private val wikipedia by lazy { WikipediaClient(http) }
+
+    open val files: FileSource by lazy { AndroidFileSource(USER_AGENT) }
+
+    /** Android may empty the cache folder when the phone is full. */
+    val tiles: WebFiles by lazy { WebFiles(files, File(cacheDir, "map"), wallClock, maxBytes = 100_000_000) }
+    val images: WebFiles by lazy { WebFiles(files, File(cacheDir, "images"), wallClock, maxBytes = 50_000_000) }
+    val heard: HeardPlaces by lazy { HeardPlaces(store) }
+
+    val wikipedia by lazy { WikipediaClient(http) }
 
     private val nearbyArticles by lazy {
         NearbyArticles(wikipedia, store, clock, wallClock, country) { settings.effective.value }
@@ -82,7 +96,9 @@ open class WikAiWalkApplication : Application() {
             clock,
             scope,
             background,
-        )
+        ).also { teller ->
+            scope.launch { teller.state.collect { if (it is StoryState.Speaking) heard.add(it.article) } }
+        }
     }
 
     val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, scope, background) }

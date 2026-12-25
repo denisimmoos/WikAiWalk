@@ -22,6 +22,14 @@ class WikiException(val problem: WikiProblem, val waitMillis: Long = 0, cause: T
 /** [complete] is false when Wikipedia stopped answering halfway. Some details are missing then. */
 data class NearbyAnswer(val articles: List<Article>, val complete: Boolean)
 
+/** What the card of a place shows. [author] and [licence] belong to the image. */
+data class PlaceCard(
+    val introduction: String?,
+    val imageUrl: String? = null,
+    val author: String? = null,
+    val licence: String? = null,
+)
+
 /** Asks Wikipedia, one request at a time, and waits as long as Wikipedia asks for. */
 class WikipediaClient(private val http: HttpClient) {
     private val oneAtATime = Mutex()
@@ -82,6 +90,45 @@ class WikipediaClient(private val http: HttpClient) {
         )
         return answer.query?.pages?.firstOrNull()?.extract?.takeIf { it.isNotBlank() }
             ?: throw WikiException(WikiProblem.BadAnswer)
+    }
+
+    /** The first sentences and a free image. Without a licence, there is no image, because it must be named. */
+    @Throws(WikiException::class)
+    suspend fun card(settings: Settings, language: String, articleId: Long): PlaceCard {
+        val common = mapOf("action" to "query", "format" to "json", "formatversion" to "2")
+        val page = request(
+            settings,
+            language,
+            common + mapOf(
+                "pageids" to articleId.toString(),
+                "prop" to "extracts|pageimages",
+                "exintro" to "1",
+                "explaintext" to "1",
+                "exsentences" to "2",
+                "piprop" to "name|thumbnail",
+                "pithumbsize" to "640",
+            ),
+        ).query?.pages?.firstOrNull() ?: throw WikiException(WikiProblem.BadAnswer)
+        val text = PlaceCard(page.extract?.trim()?.ifEmpty { null })
+        val image = page.thumbnail?.source ?: return text
+        val file = page.pageimage ?: return text
+        val details = try {
+            request(
+                settings,
+                language,
+                common + mapOf(
+                    "titles" to "File:$file",
+                    "prop" to "imageinfo",
+                    "iiprop" to "extmetadata",
+                    "iiextmetadatafilter" to "Artist|LicenseShortName",
+                ),
+            ).query?.pages?.firstOrNull()?.imageinfo?.firstOrNull()?.extmetadata.orEmpty()
+        } catch (_: WikiException) {
+            return text
+        }
+        fun detail(name: String) = (details[name]?.value as? JsonPrimitive)?.content?.let(::withoutHtml)?.ifEmpty { null }
+        val licence = detail("LicenseShortName") ?: return text
+        return text.copy(imageUrl = image, author = detail("Artist"), licence = licence)
     }
 
     private suspend fun request(settings: Settings, language: String, parameters: Map<String, String>): Answer {
@@ -147,6 +194,8 @@ class WikipediaClient(private val http: HttpClient) {
         val description: String? = null,
         val pageprops: Properties? = null,
         val extract: String? = null,
+        val pageimage: String? = null,
+        val imageinfo: List<ImageInfo> = emptyList(),
     ) {
         operator fun plus(more: Page) = Page(
             pageid,
@@ -184,6 +233,12 @@ class WikipediaClient(private val http: HttpClient) {
     private data class Properties(@SerialName("wikibase_item") val wikidataId: String? = null)
 
     @Serializable
+    private data class ImageInfo(val extmetadata: Map<String, Detail> = emptyMap())
+
+    @Serializable
+    private data class Detail(val value: JsonElement? = null)
+
+    @Serializable
     private data class Thumbnail(val source: String)
 
     companion object {
@@ -196,3 +251,13 @@ class WikipediaClient(private val http: HttpClient) {
         private val json = Json { ignoreUnknownKeys = true }
     }
 }
+
+/** Authors are often given as a link. */
+internal fun withoutHtml(text: String): String = text
+    .replace(Regex("<[^>]*>"), " ")
+    .replace("&nbsp;", " ").replace("&#160;", " ")
+    .replace("&quot;", "\"").replace("&#039;", "'").replace("&#39;", "'")
+    .replace("&lt;", "<").replace("&gt;", ">")
+    .replace("&amp;", "&")
+    .replace(Regex("\\s+"), " ")
+    .trim()

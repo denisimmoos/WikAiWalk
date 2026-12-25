@@ -11,10 +11,14 @@ data class Settings(
     val storySeconds: Int = USUAL_STORY_SECONDS,
     /** The names of the voices the user has chosen, by language. For the others, the phone chooses. */
     val voices: Map<String, String> = emptyMap(),
+    val mapAddress: String = DEFAULT_MAP_ADDRESS,
 ) {
     companion object {
         /** `{language}` is replaced by the language code. */
         const val DEFAULT_WIKI_ADDRESS = "https://{language}.wikipedia.org/w/api.php"
+
+        /** `{z}` is the zoom, `{x}` and `{y}` the number of the tile. */
+        const val DEFAULT_MAP_ADDRESS = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         const val NORMAL_SPEED = 1f
         const val SHORTEST_STORY_SECONDS = 30
         const val USUAL_STORY_SECONDS = 150
@@ -32,6 +36,7 @@ data class GlobalSettings(
     /** By language, because a voice speaks only one. */
     val voices: Map<String, String> = emptyMap(),
     val wikiAddress: String = Settings.DEFAULT_WIKI_ADDRESS,
+    val mapAddress: String = Settings.DEFAULT_MAP_ADDRESS,
 )
 
 /** A guide in the user's own words. A value that is null comes from the global settings. */
@@ -73,6 +78,7 @@ data class UserSettings(
         val language = chosen.language ?: global.language ?: phoneLanguage
         return Settings(
             wikiAddress = global.wikiAddress,
+            mapAddress = global.mapAddress,
             language = language,
             speakingSpeed = chosen.speakingSpeed ?: global.speakingSpeed,
             storySeconds = chosen.storySeconds ?: global.storySeconds,

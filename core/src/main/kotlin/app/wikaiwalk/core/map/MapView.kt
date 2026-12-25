@@ -1,0 +1,113 @@
+package app.wikaiwalk.core.map
+
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.tan
+
+/** One square picture of the map. At zoom 0, a single one shows the whole world. */
+data class TileId(val zoom: Int, val x: Int, val y: Int) {
+    /** The tile that shows this area and its surroundings, one zoom step further out. */
+    val parent: TileId? get() = if (zoom == 0) null else TileId(zoom - 1, x / 2, y / 2)
+
+    fun address(pattern: String): String =
+        pattern.replace("{z}", "$zoom").replace("{x}", "$x").replace("{y}", "$y")
+}
+
+/** A point on the screen or on the map, in pixels from the top left corner. */
+data class Point(val x: Double, val y: Double)
+
+data class PlacedTile(val id: TileId, val left: Double, val top: Double, val size: Double)
+
+/** The part of the screen with the map, in pixels. [tileSize] is how large a tile is at a whole zoom step. */
+data class MapScreen(val width: Double, val height: Double, val tileSize: Double)
+
+/**
+ * What the map shows. [x] and [y] are the middle in the usual web projection, where the whole world
+ * goes from 0 to 1.
+ */
+data class MapView(val x: Double, val y: Double, val zoom: Double = START_ZOOM) {
+    private fun worldSize(screen: MapScreen) = screen.tileSize * 2.0.pow(zoom)
+
+    fun centredOn(latitude: Double, longitude: Double): MapView = of(latitude, longitude, zoom)
+
+    fun onScreen(latitude: Double, longitude: Double, screen: MapScreen): Point {
+        val world = worldSize(screen)
+        return Point(
+            screen.width / 2 + (worldX(longitude) - x) * world,
+            screen.height / 2 + (worldY(latitude) - y) * world,
+        )
+    }
+
+    /** The map follows the finger by this many pixels. */
+    fun moved(right: Double, down: Double, screen: MapScreen): MapView {
+        val world = worldSize(screen)
+        return copy(x = (x - right / world).coerceIn(0.0, 1.0), y = (y - down / world).coerceIn(0.0, 1.0))
+    }
+
+    /** What is under [focus] stays there. */
+    fun zoomed(factor: Double, focus: Point, screen: MapScreen): MapView {
+        val zoom = (zoom + ln(factor) / ln(2.0)).coerceIn(MIN_ZOOM, MAX_ZOOM)
+        val right = focus.x - screen.width / 2
+        val down = focus.y - screen.height / 2
+        return moved(-right, -down, screen).copy(zoom = zoom).moved(right, down, screen)
+    }
+
+    fun zoomed(factor: Double, screen: MapScreen) = zoomed(factor, Point(screen.width / 2, screen.height / 2), screen)
+
+    fun pixels(meters: Double, latitude: Double, screen: MapScreen): Double =
+        meters / (EARTH_METERS * cos(Math.toRadians(latitude))) * worldSize(screen)
+
+    /** Only what is visible. The tile server forbids asking for more. */
+    fun tiles(screen: MapScreen): List<PlacedTile> {
+        if (screen.width <= 0 || screen.height <= 0) return emptyList()
+        val step = zoom.roundToInt()
+        val count = 1 shl step
+        val size = worldSize(screen) / count
+        val left = x * count - screen.width / 2 / size
+        val top = y * count - screen.height / 2 / size
+        val columns = floor(left).toInt()..floor(left + screen.width / size).toInt()
+        val rows = floor(top).toInt()..floor(top + screen.height / size).toInt()
+        return rows.filter { it in 0 until count }.flatMap { row ->
+            columns.filter { it in 0 until count }.map { column ->
+                PlacedTile(TileId(step, column, row), (column - left) * size, (row - top) * size, size)
+            }
+        }
+    }
+
+    companion object {
+        const val START_ZOOM = 16.0
+        const val MIN_ZOOM = 3.0
+        const val MAX_ZOOM = 19.0
+        private const val EARTH_METERS = 40_075_016.686
+
+        /** The projection has no poles. */
+        private const val LAST_LATITUDE = 85.0511
+
+        fun of(latitude: Double, longitude: Double, zoom: Double = START_ZOOM) =
+            MapView(worldX(longitude), worldY(latitude), zoom)
+
+        private fun worldX(longitude: Double) = (longitude + 180) / 360
+
+        private fun worldY(latitude: Double): Double {
+            val angle = Math.toRadians(latitude.coerceIn(-LAST_LATITUDE, LAST_LATITUDE))
+            return (1 - ln(tan(angle) + 1 / cos(angle)) / PI) / 2
+        }
+    }
+}
+
+/**
+ * What a tap at [tap] means: the nearest of the [symbols] within [reach]. Where several are so close
+ * together, every further tap takes the next one after [current].
+ */
+fun <T> tapped(symbols: List<Pair<T, Point>>, tap: Point, reach: Double, current: T?): T? {
+    val near = symbols.map { (symbol, at) -> symbol to hypot(at.x - tap.x, at.y - tap.y) }
+        .filter { it.second <= reach }
+        .sortedBy { it.second }
+        .map { it.first }
+    return if (near.isEmpty()) null else near[(near.indexOf(current) + 1) % near.size]
+}

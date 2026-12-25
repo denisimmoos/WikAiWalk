@@ -17,11 +17,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.ai.KeySetting
@@ -31,6 +35,8 @@ import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.location.LocationSection
+import app.wikaiwalk.map.MapPage
+import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.ProfileScreen
 import app.wikaiwalk.settings.ProfileSection
@@ -46,6 +52,7 @@ import app.wikaiwalk.wiki.NearbySection
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels { MainViewModel.Factory }
     private val keys: KeysViewModel by viewModels { KeysViewModel.Factory }
+    private val map: MapViewModel by viewModels { MapViewModel.Factory }
     private val voices: VoicesViewModel by viewModels { VoicesViewModel.Factory }
     private val options: SettingsViewModel by viewModels { SettingsViewModel.Factory }
 
@@ -64,6 +71,7 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
                 when (options.page) {
                     Page.Start -> Start(version)
+                    Page.Map -> Map()
                     Page.Profiles -> ProfilesScreen(user, options::choose, options::edit, options::create, options::back)
                     Page.Profile -> ProfileScreen(
                         draft = options.draft,
@@ -124,37 +132,59 @@ class MainActivity : ComponentActivity() {
                 },
                 onOpenLocationSettings = { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
             )
-            val story by model.story.collectAsStateWithLifecycle()
-            val speed by model.speed.collectAsStateWithLifecycle()
-            val ai by model.ai.collectAsStateWithLifecycle()
-            val savedKeys by keys.state.collectAsStateWithLifecycle()
-            StorySection(
-                state = story,
-                ai = ai,
-                chosen = user.chosen,
-                speed = speed,
-                onPause = model.teller::pause,
-                onResume = model.teller::resume,
-                onRepeat = model.teller::repeat,
-                onStop = model.teller::stop,
-                onSpeed = model::onSpeed,
-                onTellAgain = ::tell,
-                onOpenKey = {
-                    // The key that was used is the profile's own one, if it has one.
-                    if (savedKeys.status(user.chosen.id) == KeyStatus.None) options.page = Page.Settings else options.edit(user.chosen)
-                },
-                onInstallVoice = ::installVoice,
-            )
+            Story()
             if (state.location is LocationStatus.Found) {
+                Button({ options.page = Page.Map }) { Text(stringResource(R.string.map_show)) }
                 NearbySection(
                     state.nearby,
                     state.places,
-                    onOpenArticle = { open(Intent(Intent.ACTION_VIEW, it.url.toUri())) },
+                    onOpenArticle = ::read,
                     onListen = ::tell,
                 )
             }
         }
     }
+
+    @Composable
+    private fun Story() {
+        val user by options.user.collectAsStateWithLifecycle()
+        val story by model.story.collectAsStateWithLifecycle()
+        val speed by model.speed.collectAsStateWithLifecycle()
+        val ai by model.ai.collectAsStateWithLifecycle()
+        val savedKeys by keys.state.collectAsStateWithLifecycle()
+        StorySection(
+            state = story,
+            ai = ai,
+            chosen = user.chosen,
+            speed = speed,
+            onPause = model.teller::pause,
+            onResume = model.teller::resume,
+            onRepeat = model.teller::repeat,
+            onStop = model.teller::stop,
+            onSpeed = model::onSpeed,
+            onTellAgain = ::tell,
+            onOpenKey = {
+                // The key that was used is the profile's own one, if it has one.
+                if (savedKeys.status(user.chosen.id) == KeyStatus.None) options.page = Page.Settings else options.edit(user.chosen)
+            },
+            onInstallVoice = ::installVoice,
+        )
+    }
+
+    @Composable
+    private fun Map() {
+        val state by model.state.collectAsStateWithLifecycle()
+        LaunchedEffect(state) { map.onSurroundings(state.location, state.places) }
+        MapPage(
+            model = map,
+            onListen = ::tell,
+            onOpenArticle = ::read,
+            onOpenLicence = { open(Intent(Intent.ACTION_VIEW, "https://www.openstreetmap.org/copyright".toUri())) },
+            onBack = options::back,
+        ) { Story() }
+    }
+
+    private fun read(article: Article) = open(Intent(Intent.ACTION_VIEW, article.url.toUri()))
 
     private fun installVoice() = open(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
 
