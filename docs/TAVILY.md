@@ -1,6 +1,6 @@
 # A free key for the internet search
 
-With a key of your own from **Tavily**, WikAiWalk looks for what is current at a place: opening hours, prices, events and tips. It searches only after you tap "Listen", and never on Wikipedia. Without a key, the app works as before.
+With a key of your own from **Tavily**, WikAiWalk looks for what is current at a place: opening hours, prices, events and tips. It searches only after you tap "Listen", and never on Wikipedia. It is switched off at first. Without it, the button on the card of a place still opens its website or a web search, which needs no key.
 
 ## What it costs
 
@@ -15,7 +15,7 @@ Prices: [Tavily's page about credits](https://docs.tavily.com/documentation/api-
 
 1. Open [app.tavily.com](https://app.tavily.com/) and sign up.
 2. Copy the API key. It begins with `tvly-`.
-3. In WikAiWalk, tap **Global settings**, go to **Internet search**, press **Add key** and paste it. The app tests it at once, and the test costs no search.
+3. In WikAiWalk, tap **Global settings**, go to **AI internet search**, switch it on, press **Add key** and paste it. The app tests it at once, and the test costs no search.
 
 We have not walked through these pages ourselves, so a button may have another name.
 

@@ -17,6 +17,8 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Geoapify fails | `failures have a reason and growing pauses, and a new key is tried at once`, `with a key for Geoapify, small sights and opening hours are shown, and a failure hides no place` | |
 | The internet search fails or is slow | `every failure has its reason and its service, and the next try is not blocked`, `current facts come at the end, and the story never waits for them`, `stops at the free searches, and the test of a key costs none` | A real search |
 | The internet search finds nothing | `nothing found is not made up, and without its town a place is not searched` | |
+| Wikidata names no website | `a place without a website opens a search, also at another address for a profile`, `Wikidata names website and town, and says when it doesn't know them` | |
+| A wrong address for the search | `the address of the search is checked, and a missing placeholder is added where it is clear`, `the search for places without a website can be changed, also per profile` | |
 | Error 429 | `error 429 waits as long as asked`, `error 429 without a time waits 5 seconds`, `a very long wait is handed to the caller` | |
 | An answer the app can't read | `broken answers are reported and not repeated`, `without internet the saved places stay, and the app tries again after a pause` | |
 | GPS weak or off | `without any position the search is called lost after a minute`, `lost position still shows the last one`, `switched off location shows a message and recovers` | |

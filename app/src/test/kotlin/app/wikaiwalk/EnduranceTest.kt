@@ -88,7 +88,7 @@ class EnduranceTest {
         Thread.setDefaultUncaughtExceptionHandler(usualHandler)
     }
 
-    private fun UserSettings.withEnoughMoney() = copy(global = global.copy(budgets = mapOf(AiService.Claude to Budget(10_000, "USD", 100_000_000))))
+    private fun UserSettings.withEnoughMoney() = copy(global = global.copy(searchesInternet = true, budgets = mapOf(AiService.Claude to Budget(10_000, "USD", 100_000_000))))
 
     private fun switchLocation(on: Boolean) {
         shadowOf(locationManager).setLocationEnabled(on)

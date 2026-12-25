@@ -23,8 +23,9 @@
 19. **Contact for Wikipedia:** the address of this public repository.
 20. **Functions first.** The first version is conceptual: the functions work and are rock stable. The design follows later.
 21. **More sources.** Opening hours and small sights come from OpenStreetMap through Geoapify, with the user's own free key. Hours are asked only after a tap on a place, small sights only when the user switches them on. More sources can follow.
-22. **Internet search.** After "Listen", the app searches the internet for what is current: opening hours, prices, events. It never takes such facts from Wikipedia. It uses a free service, and shows page and date with every fact. On by default, and a profile can overrule it.
-23. **Bubbles** on the card of a place: opening hours, additional info, nice to know. Each one is only there when something was found.
+22. **Website or web search.** A button on the card opens the place's own website, or a ready-made search for it. The address of the search is a setting, Google at first, and a profile can have its own.
+23. **AI internet search.** If the user switches it on, the app searches the internet after "Listen" for what is current: opening hours, prices, events. It never takes such facts from Wikipedia. It uses a free service, and shows page and date with every fact. Off by default, and a profile can overrule it.
+24. **Bubbles** on the card of a place: opening hours, additional info, nice to know. Each one is only there when something was found.
 
 Points 10 (image) and 20 belong to the first version. The look of point 16 belongs to the design stage; the warnings themselves come earlier, as plain dialogs.
 

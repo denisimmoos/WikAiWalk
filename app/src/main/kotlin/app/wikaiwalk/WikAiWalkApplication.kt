@@ -169,7 +169,8 @@ open class WikAiWalkApplication : Application() {
     }
 
     val tavily: TavilyClient by lazy { TavilyClient(http, usage.searches, usage.allowance(AiService.Tavily)) }
-    val webFacts: WebFacts by lazy { WebFacts(tavily, PlaceNames(http), stories, keys, store, settings, wallClock, background) }
+    val placeNames: PlaceNames by lazy { PlaceNames(http) }
+    val webFacts: WebFacts by lazy { WebFacts(tavily, placeNames, stories, keys, store, settings, wallClock, background) }
 
     val questions: Questions by lazy {
         val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)

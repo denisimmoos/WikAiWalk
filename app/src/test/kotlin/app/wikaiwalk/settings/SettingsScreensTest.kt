@@ -96,6 +96,30 @@ class SettingsScreensTest {
     }
 
     @Test
+    fun `the search for places without a website can be changed, also per profile`() {
+        fun type(text: String) = screen.onNodeWithText("Address of the search").performScrollTo().performTextReplacement(text)
+        fun global() = user().global.searchAddress
+        openSettings()
+        screen.onNodeWithText("Use Google search").assertDoesNotExist()
+        type("duckduckgo.com/?q=")
+        screen.onNodeWithText("Not saved yet.", substring = true).assertExists()
+        assertEquals(Settings.DEFAULT_SEARCH_ADDRESS, global())
+        type("https://duckduckgo.com/?q=")
+        assertEquals("https://duckduckgo.com/?q={search}", global())
+        tap("Use Google search")
+        assertEquals(Settings.DEFAULT_SEARCH_ADDRESS, global())
+        screen.onNodeWithText(Settings.DEFAULT_SEARCH_ADDRESS).assertExists()
+        tap("Done")
+        tap("Change profile")
+        screen.onNodeWithContentDescription("Edit Surfer dude").performClick()
+        screen.onNodeWithText("Global: google.com").assertExists()
+        type("https://a.example/{search}")
+        tap("Save")
+        assertEquals("https://a.example/{search}", app.settings.effective.value.searchAddress)
+        assertEquals(Settings.DEFAULT_SEARCH_ADDRESS, global())
+    }
+
+    @Test
     fun `voices can be heard and chosen, also per profile`() {
         openSettings()
         tap("Choose voice for English")
