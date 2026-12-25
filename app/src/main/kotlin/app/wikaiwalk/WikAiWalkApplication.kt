@@ -29,6 +29,7 @@ import app.wikaiwalk.core.wiki.CountrySource
 import app.wikaiwalk.core.wiki.HttpClient
 import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.WikipediaClient
+import app.wikaiwalk.core.wiki.thumbnailUrl
 import app.wikaiwalk.location.AndroidLocationSource
 import app.wikaiwalk.map.AndroidFileSource
 import app.wikaiwalk.storage.FileTextStore
@@ -87,7 +88,9 @@ open class WikAiWalkApplication : Application() {
     }
 
     val narrator: PlayerNarrator by lazy {
-        PlayerNarrator(this, voice, File(cacheDir, "voice"), scope) { settings.effective.value.voices[it] }
+        PlayerNarrator(this, voice, File(cacheDir, "voice"), scope, { settings.effective.value.voices[it] }) { article ->
+            article.thumbnailUrl()?.let { images.get(it) }
+        }
     }
 
     val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample/sample.wav")) }
@@ -95,7 +98,7 @@ open class WikAiWalkApplication : Application() {
     private val stories by lazy { AiStories(storyModel, keys, store, settings) }
 
     val questions: Questions by lazy {
-        val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope) { settings.effective.value.voices[it] }
+        val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, { settings.effective.value.voices[it] })
         scope.launch { settings.effective.collect { answers.setSpeed(it.speakingSpeed) } }
         Questions(storyTeller, stories, answers, scope, background)
     }

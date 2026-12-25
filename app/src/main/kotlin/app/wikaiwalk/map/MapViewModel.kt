@@ -26,6 +26,7 @@ import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.PlaceCard
 import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.WikipediaClient
+import app.wikaiwalk.core.wiki.thumbnailUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,6 +41,8 @@ data class CardState(
     val card: PlaceCard? = null,
     val isFailed: Boolean = false,
     val image: ImageBitmap? = null,
+    /** Everything was tried, and there is none. */
+    val isWithoutImage: Boolean = false,
 )
 
 class MapViewModel(
@@ -121,26 +124,33 @@ class MapViewModel(
         loading?.cancel()
         card = CardState(place)
         loading = viewModelScope.launch {
-            val answer = try {
-                card(place.article)
+            try {
+                cards[place.article.key]?.let { card = card?.copy(card = it) }
+                    ?: wikipedia.card(settings.effective.value, place.article).collect {
+                        card = card?.copy(card = it)
+                        if (it.imageUrl != null) cards[place.article.key] = it
+                    }
             } catch (_: WikiException) {
-                card = card?.copy(isFailed = true)
+                card = card?.copy(isFailed = true, isWithoutImage = true)
                 return@launch
             }
-            card = card?.copy(card = answer)
-            val bytes = answer.imageUrl?.let { images.get(it) } ?: return@launch
-            card = card?.copy(image = decode(bytes))
+            val image = card?.card?.imageUrl?.let { images.get(it) }?.let { decode(it) }
+            card = card?.copy(image = image, isWithoutImage = image == null)
         }
     }
 
     private val cards = mutableMapOf<String, PlaceCard>()
 
-    private suspend fun card(article: Article): PlaceCard = cards[article.key]
-        ?: wikipedia.card(settings.effective.value, article.language, article.id).also { cards[article.key] = it }
+    private val thumbnails = LruCache<String, ImageBitmap>(MAX_THUMBNAILS)
 
-    /** Changes while the user walks. */
-    fun distance(card: CardState): Double =
-        (places.firstOrNull { it.article.key == card.place.article.key } ?: card.place).distanceMeters
+    /** The small image for the list. */
+    suspend fun thumbnail(article: Article): ImageBitmap? {
+        val url = article.thumbnailUrl() ?: return null
+        return thumbnails[url] ?: images.get(url)?.let { decode(it) }?.also { thumbnails.put(url, it) }
+    }
+
+    /** With the distance and direction of now, which change while the user walks. */
+    fun placeOf(card: CardState): Place = places.firstOrNull { it.article.key == card.place.article.key } ?: card.place
 
     fun closeCard() {
         loading?.cancel()
@@ -160,6 +170,9 @@ class MapViewModel(
     companion object {
         /** A screen shows about 12. A tile takes 256 KB. */
         private const val MAX_PICTURES = 80
+
+        /** Wikipedia names at most 50 places per language. */
+        private const val MAX_THUMBNAILS = 100
 
         val Factory = viewModelFactory {
             initializer {

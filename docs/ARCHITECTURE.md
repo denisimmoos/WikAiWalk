@@ -66,7 +66,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 **Map tiles.** The standard OpenStreetMap server requires an own `User-Agent`, visible attribution and caching for at least 7 days when the server's caching headers can't be read. It forbids loading areas in advance and offline downloads, and can block an app without notice [6]. `WebFiles` keeps each tile as long as the server's headers allow, or 7 days, and then asks with its `ETag`. Only visible tiles are loaded. It is fine for our tests. Choose another tile provider before the app has many users.
 
-**Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so show author and licence with each image.
+**Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
 **Privacy.** The position goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route.
 
@@ -91,7 +91,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 | No app for speech, or no permission for the microphone | The question can be typed |
 | No voice for the language | A message that says how to install it, with the text on screen |
 | Android ends the app | The story stops. The next start shows the list again. |
-| No image for a place | A clear placeholder with name, distance and direction |
+| No image for a place | Wikidata is asked once. Then a clear placeholder, with name, distance and direction next to it |
+| A slow image | The voice doesn't wait. The image is asked for once, apart from the text, and comes later or not at all |
 
 ## Sources
 

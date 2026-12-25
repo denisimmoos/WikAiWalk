@@ -15,6 +15,7 @@ import app.wikaiwalk.core.voice.NarratorState
 import app.wikaiwalk.core.voice.Story
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.VoiceResult
+import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,6 +39,8 @@ class PlayerNarrator(
     private val scope: CoroutineScope,
     /** The name of the voice the user has chosen for a language. */
     private val chosenVoice: (language: String) -> String?,
+    /** For the notification and the lock screen. The voice doesn't wait for it. */
+    private val picture: suspend (Article) -> ByteArray? = { null },
 ) : Narrator {
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setAudioAttributes(
@@ -54,6 +57,8 @@ class PlayerNarrator(
     private val playingPart = MutableStateFlow(0)
     private var story: Story? = null
     private var work: Job? = null
+    private var pictureWork: Job? = null
+    private var pictureBytes: ByteArray? = null
     private var allPartsReady = false
     private var storyCounter = 0
 
@@ -83,7 +88,21 @@ class PlayerNarrator(
             }
             speakAll(story, storyFolder)
         }
+        pictureWork = scope.launch {
+            pictureBytes = picture(story.article) ?: return@launch
+            // The same sound with other details, so the player goes on without a break.
+            for (index in 0 until player.mediaItemCount) {
+                val item = player.getMediaItemAt(index)
+                player.replaceMediaItem(index, item.buildUpon().setMediaMetadata(details(story)).build())
+            }
+        }
     }
+
+    private fun details(story: Story) = MediaMetadata.Builder()
+        .setTitle(story.article.title)
+        .setArtist("WikAiWalk")
+        .setArtworkData(pictureBytes, MediaMetadata.PICTURE_TYPE_ILLUSTRATION)
+        .build()
 
     private suspend fun speakAll(story: Story, storyFolder: File) {
         var spoken = 0
@@ -109,9 +128,8 @@ class PlayerNarrator(
     }
 
     private fun append(story: Story, index: Int, file: File) {
-        val metadata = MediaMetadata.Builder().setTitle(story.article.title).setArtist("WikAiWalk").build()
         player.addMediaItem(
-            MediaItem.Builder().setMediaId("$index").setUri(file.toUri()).setMediaMetadata(metadata).build(),
+            MediaItem.Builder().setMediaId("$index").setUri(file.toUri()).setMediaMetadata(details(story)).build(),
         )
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
         goOnAfterGap()
@@ -155,6 +173,8 @@ class PlayerNarrator(
         story = null
         work?.cancel()
         work = null
+        pictureWork?.cancel()
+        pictureBytes = null
         player.stop()
         player.clearMediaItems()
     }
