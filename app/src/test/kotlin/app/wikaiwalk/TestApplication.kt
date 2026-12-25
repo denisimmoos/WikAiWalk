@@ -1,5 +1,6 @@
 package app.wikaiwalk
 
+import app.wikaiwalk.core.ai.FakeNetworkSource
 import app.wikaiwalk.core.ai.FakeStoryModel
 import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.map.FakeFileSource
@@ -16,6 +17,7 @@ class TestApplication : WikAiWalkApplication() {
     override val store = MemoryTextStore()
     override val keySource = MemoryKeySource()
     override val storyModel = FakeStoryModel()
+    override val network = FakeNetworkSource()
     override val country = FakeCountrySource()
     override fun phoneLanguage() = "en"
 }

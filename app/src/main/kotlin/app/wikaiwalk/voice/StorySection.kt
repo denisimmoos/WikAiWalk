@@ -38,10 +38,11 @@ fun StorySection(
     onSpeed: (Float) -> Unit,
     onTellAgain: (Article) -> Unit,
     onOpenKey: () -> Unit,
+    onOpenSettings: () -> Unit,
     onInstallVoice: () -> Unit,
 ) {
     ai.problem?.takeIf { ai.isNews }?.let {
-        AiMessage(it, ai, readsPlainArticle = (state as? StoryState.Failed)?.problem != StoryProblem.NoAi, onOpenKey)
+        AiMessage(it, ai, readsPlainArticle = (state as? StoryState.Failed)?.problem != StoryProblem.NoAi, onOpenKey, onOpenSettings)
     }
     when (state) {
         StoryState.Idle, is StoryState.Finished -> Unit
@@ -90,14 +91,19 @@ private fun retoldText(ai: AiState): String {
 }
 
 @Composable
-private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean, onOpenKey: () -> Unit) {
+private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean, onOpenKey: () -> Unit, onOpenSettings: () -> Unit) {
     val reason = problemText(problem, ai.detail, KeysViewModel.SERVICE)
     val texts = aiMessage(ai.isRetold, readsPlainArticle)
     val isAboutKey = problem in setOf(AiProblem.NoKey, AiProblem.KeyLost, AiProblem.Refused, AiProblem.NotAllowed)
+    val isAboutSettings = problem == AiProblem.LimitReached || problem == AiProblem.OnlyWifi
     Message(
         stringResource(texts.title),
         reason + " " + stringResource(texts.text),
-        if (isAboutKey) MessageAction(stringResource(R.string.ai_open_key), onOpenKey) else null,
+        when {
+            isAboutKey -> MessageAction(stringResource(R.string.ai_open_key), onOpenKey)
+            isAboutSettings -> MessageAction(stringResource(R.string.ai_open_costs), onOpenSettings)
+            else -> null
+        },
     )
 }
 

@@ -21,12 +21,21 @@ enum class AiProblem {
     /** The answer was empty, or the AI didn't want to write about this. */
     NoAnswer,
     Unclear,
+
+    /** The user's own limit for the month. */
+    LimitReached,
+
+    /** The user allows the AI only on Wi-Fi, and the phone uses mobile data. */
+    OnlyWifi,
 }
 
 /** [detail] is what the service itself says about it, for the user to read. */
 class AiException(val problem: AiProblem, val detail: String? = null, cause: Throwable? = null) : Exception(problem.name, cause)
 
 data class Usage(val tokensIn: Int, val tokensOut: Int)
+
+/** In dollars for a million tokens. */
+data class Price(val tokensIn: Long, val tokensOut: Long)
 
 /** What the AI is asked. [rules] come from the app and the user, [material] and [task] make up the message. */
 data class Prompt(val rules: String, val material: String, val task: String)
@@ -44,6 +53,7 @@ interface StoryModel {
 
     /** Which AI model writes, for example `claude-opus-5-6`. */
     val name: String
+    val price: Price
 
     /** Ends with an [AiException] when something goes wrong, also in the middle. */
     fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece>

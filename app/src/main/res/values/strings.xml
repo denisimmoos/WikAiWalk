@@ -102,6 +102,9 @@
     <string name="ai_too_slow">%1$s took too long to answer.</string>
     <string name="ai_no_answer">%1$s gave no complete story for this place.</string>
     <string name="ai_unclear">%1$s didn\'t accept the request of the app.</string>
+    <string name="ai_limit_reached">Your monthly limit for the AI is reached. You can change it in the settings under \"Costs of the AI\".</string>
+    <string name="ai_only_wifi">You use mobile data, and your settings allow the AI only on Wi-Fi.</string>
+    <string name="ai_open_costs">Open settings</string>
     <string name="ai_open_key">Open key settings</string>
     <string name="story_no_text_title">No text for %1$s</string>
     <string name="story_no_text">Wikipedia can\'t be reached, or the article is empty. Try again later.</string>
@@ -135,6 +138,14 @@
 
     <string name="settings_title">Settings</string>
     <string name="settings_text">For every profile, unless a profile has its own.</string>
+    <string name="cost_title">Costs of the AI</string>
+    <string name="cost_used">This month: about $%1$.2f</string>
+    <string name="cost_limit">Stop at $%1$d a month</string>
+    <string name="cost_no_limit">No limit</string>
+    <string name="cost_text">The app works this out from what the AI service reports. It counts only its own requests on this phone. Your bill can differ a little.</string>
+    <string name="data_title">When to use the AI</string>
+    <string name="data_all">On Wi-Fi and mobile data</string>
+    <string name="data_wifi">Only on Wi-Fi</string>
     <string name="settings_more">More</string>
     <string name="instructions_title">Story instructions</string>
     <string name="instructions_text">This tells the AI how to behave in every story, for every profile. The words of the profile are added to it. A change counts from the next story on.</string>
@@ -161,7 +172,7 @@
     <string name="sources_map_reset">Use the usual address of the map</string>
     <string name="settings_reset">Reset all settings</string>
     <string name="settings_reset_title">Reset all settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed, story length, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed, story length, the limit for the AI, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="setting_language">Language: %1$s</string>
     <string name="setting_language_choose">Choose language</string>

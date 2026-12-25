@@ -311,6 +311,25 @@ class MainActivityTest {
     }
 
     @Test
+    fun `with the AI only on Wi-Fi, mobile data brings the plain article and the reason`() {
+        app.keys.save(AiService.Claude, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.settings.change { copy(global = global.copy(usesMobileData = false)) }
+        app.network.isMobile = true
+        openMap()
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performScrollTo().performClick()
+        waitFor("Now playing: Old mill")
+        screen.onNode(hasText("your settings allow the AI only on Wi-Fi", substring = true)).assertExists()
+        assertTrue(app.storyModel.prompts.isEmpty())
+        screen.onNodeWithText("Open settings").performScrollTo().performClick()
+        screen.onNodeWithText("When to use the AI").assertExists()
+        app.storyTeller.stop()
+    }
+
+    @Test
     fun `a typed question is answered, and the story goes on`() {
         // The simulated speaker takes all sound at once, a real one only half a second ahead. After a pause,
         // the player would then wait for ever if more than 50 s were ready. So there are many short parts.

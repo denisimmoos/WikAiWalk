@@ -118,6 +118,7 @@ class MainActivity : ComponentActivity() {
                         onSources = options::editSources,
                         onReset = options::resetGlobal,
                         onDone = options::back,
+                        costs = (application as WikAiWalkApplication).costs,
                         voice = { language ->
                             VoiceSetting(
                                 model = voices,
@@ -129,14 +130,15 @@ class MainActivity : ComponentActivity() {
                                 onMore = ::installVoice,
                             )
                         },
-                    ) {
-                        val app = application as WikAiWalkApplication
-                        val google by googleKeys.state.collectAsStateWithLifecycle()
-                        // With a key there are more voices to choose from.
-                        LaunchedEffect(google.statuses) { voices.onPhoneChanged() }
-                        GoogleVoiceSetting(googleKeys, app.characters) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) }
-                        KeySetting(keys, profile = null)
-                    }
+                        key = {
+                            val app = application as WikAiWalkApplication
+                            val google by googleKeys.state.collectAsStateWithLifecycle()
+                            // With a key there are more voices to choose from.
+                            LaunchedEffect(google.statuses) { voices.onPhoneChanged() }
+                            GoogleVoiceSetting(googleKeys, app.characters) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) }
+                            KeySetting(keys, profile = null)
+                        },
+                    )
                     Page.Instructions -> InstructionsScreen(
                         text = options.instructions,
                         preview = options::preview,
@@ -237,6 +239,7 @@ class MainActivity : ComponentActivity() {
                 // The key that was used is the profile's own one, if it has one.
                 if (savedKeys.status(user.chosen.id) == KeyStatus.None) options.page = Page.Settings else options.edit(user.chosen)
             },
+            onOpenSettings = { options.page = Page.Settings },
             onInstallVoice = ::installVoice,
         )
         val app = application as WikAiWalkApplication

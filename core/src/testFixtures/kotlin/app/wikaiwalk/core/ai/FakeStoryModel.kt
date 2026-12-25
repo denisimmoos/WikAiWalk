@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.flow
 class FakeStoryModel : StoryModel {
     override val service = AiService.Claude
     override val name = "fake"
+    override val price = Price(4, 20)
     val prompts = mutableListOf<Prompt>()
     val keys = mutableListOf<ApiKey>()
     private val answers = ArrayDeque<suspend FlowCollector<AiPiece>.() -> Unit>()

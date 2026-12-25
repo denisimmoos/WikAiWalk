@@ -4,14 +4,18 @@ import android.app.Application
 import android.os.SystemClock
 import app.wikaiwalk.ai.AiNotice
 import app.wikaiwalk.ai.AndroidKeySource
+import app.wikaiwalk.ai.AndroidNetworkSource
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.ClaudeStoryModel
+import app.wikaiwalk.core.ai.CostMeter
+import app.wikaiwalk.core.ai.GuardedStoryModel
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.KeyTest
+import app.wikaiwalk.core.ai.NetworkSource
 import app.wikaiwalk.core.ai.SecretKeySource
 import app.wikaiwalk.core.ai.StoryModel
 import app.wikaiwalk.core.location.LocationSource
@@ -85,8 +89,11 @@ open class WikAiWalkApplication : Application() {
 
     open val keySource: SecretKeySource by lazy { AndroidKeySource() }
     val keys: KeyKeeper by lazy { KeyKeeper(store, KeyCipher(keySource)) }
-    val keyTest: KeyTest by lazy { KeyTest(storyModel) }
+    val keyTest: KeyTest by lazy { KeyTest(guardedModel) }
     open val storyModel: StoryModel by lazy { ClaudeStoryModel(http) }
+    open val network: NetworkSource by lazy { AndroidNetworkSource(this) }
+    val costs: CostMeter by lazy { CostMeter(store, wallClock) }
+    private val guardedModel by lazy { GuardedStoryModel(storyModel, costs, network) { settings.effective.value } }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -116,7 +123,7 @@ open class WikAiWalkApplication : Application() {
 
     val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample/sample.wav")) }
 
-    private val stories by lazy { AiStories(storyModel, keys, store, settings) }
+    private val stories by lazy { AiStories(guardedModel, keys, store, settings) }
 
     val questions: Questions by lazy {
         val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)

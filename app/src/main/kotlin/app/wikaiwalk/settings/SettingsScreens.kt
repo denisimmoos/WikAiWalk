@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
+import app.wikaiwalk.core.ai.CostMeter
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.UserSettings
@@ -157,6 +158,7 @@ fun SettingsScreen(
     onDone: () -> Unit,
     voice: @Composable (language: String) -> Unit,
     key: @Composable () -> Unit,
+    costs: CostMeter,
 ) = SubScreen(stringResource(R.string.settings_title)) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
     Text(stringResource(R.string.settings_text))
@@ -177,6 +179,7 @@ fun SettingsScreen(
         Choice(stringResource(R.string.setting_no_ai_silent), !global.readsPlainArticle) { onChange(global.copy(readsPlainArticle = false)) }
     }
     key()
+    CostSetting(global, costs, onChange)
     Column {
         Text(stringResource(R.string.settings_more), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

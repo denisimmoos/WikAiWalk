@@ -17,8 +17,15 @@ data class Settings(
     val readsPlainArticle: Boolean = true,
     /** How the AI behaves in general, in the user's words. Null means the usual instructions of the app. */
     val instructions: String? = null,
+    /** What the AI may cost in a month. Null means no limit. */
+    val aiLimitDollars: Int? = USUAL_AI_LIMIT,
+    /** False when the AI may only be asked on Wi-Fi. */
+    val usesMobileData: Boolean = true,
 ) {
     companion object {
+        const val USUAL_AI_LIMIT = 10
+        val AI_LIMITS = listOf(5, USUAL_AI_LIMIT, 20, 50, null)
+
         /** `{language}` is replaced by the language code. */
         const val DEFAULT_WIKI_ADDRESS = "https://{language}.wikipedia.org/w/api.php"
 
@@ -45,6 +52,8 @@ data class GlobalSettings(
     val readsPlainArticle: Boolean = true,
     /** Null means the usual ones, which may get better with a new version. */
     val instructions: String? = null,
+    val aiLimitDollars: Int? = Settings.USUAL_AI_LIMIT,
+    val usesMobileData: Boolean = true,
 ) {
     fun address(source: DataSource) = when (source) {
         DataSource.Wiki -> wikiAddress
@@ -99,6 +108,8 @@ data class UserSettings(
             mapAddress = global.mapAddress,
             readsPlainArticle = global.readsPlainArticle,
             instructions = global.instructions,
+            aiLimitDollars = global.aiLimitDollars,
+            usesMobileData = global.usesMobileData,
             language = language,
             speakingSpeed = chosen.speakingSpeed ?: global.speakingSpeed,
             storySeconds = chosen.storySeconds ?: global.storySeconds,
