@@ -56,11 +56,15 @@ import app.wikaiwalk.core.places.TappedState
 import app.wikaiwalk.core.search.FactsState
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.search.WebLink
+import app.wikaiwalk.core.translate.Translation
 import app.wikaiwalk.core.voice.of
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.search.Bubbles
 import app.wikaiwalk.search.Summary
 import app.wikaiwalk.settings.SettingsRow
+import app.wikaiwalk.translate.LanguageSwitch
+import app.wikaiwalk.translate.TextIn
+import app.wikaiwalk.translate.TranslationNotes
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FloatingPill
 import app.wikaiwalk.ui.GuideFace
@@ -183,7 +187,12 @@ class PlaceActions(
     val onSwitchOnSearch: (() -> Unit)?,
     val onOpenSettings: (SettingsRow) -> Unit,
     val onBack: () -> Unit,
-)
+    val onOriginal: (Boolean) -> Unit,
+    /** The user has asked for it, so it may use mobile data. */
+    val onTranslate: () -> Unit,
+) {
+    fun openGoogleTranslate() = onOpenLink("https://translate.google.com")
+}
 
 /** The chosen place: picture, name, distance, bubbles, and below them the text. */
 @Composable
@@ -201,8 +210,17 @@ fun PlaceSection(
     notices: @Composable () -> Unit,
     /** Takes the place of the introduction while it is told. */
     story: (@Composable () -> Unit)?,
+    /** The language of the user. */
+    language: String,
+    /** The whole article in its own language, when a translation of it is read aloud. */
+    original: List<String>,
+    /** The plain article is read as it is, for example because the translator had no language yet. */
+    isToldInOriginal: Boolean,
 ) {
     val article = place.article
+    val translation = state.translation
+    // Without a translation there is only the original, but a story is in the user's language anyway.
+    val isOriginal = translation != null && (if (story == null) state.wantsOriginal || translation !is Translation.Done else state.wantsOriginal || isToldInOriginal)
     PlaceHeader(
         image = state.image,
         name = article.title,
@@ -220,24 +238,54 @@ fun PlaceSection(
         }
         Column {
             Text(article.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            SmallText(listOfNotNull(whereabouts(place), place.sight?.kind).joinToString(" · "))
+            // The switch moves to its own line when there is no room.
+            FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                SmallText(listOfNotNull(whereabouts(place), place.sight?.kind).joinToString(" · "), Modifier.padding(end = 8.dp))
+                if (translation != null && translation !is Translation.Impossible) {
+                    LanguageSwitch(translation, language, isOriginal) { wantsOriginal ->
+                        actions.onOriginal(wantsOriginal)
+                        // Then the story begins again, translated.
+                        if (!wantsOriginal && story != null && isToldInOriginal && translation is Translation.Done) actions.onListen(article)
+                    }
+                }
+            }
         }
         notices()
         Bubbles(article.key, state.hours, facts, actions.onOpenSettings) {
-            if (story != null) story() else Introduction(state, article, facts, actions)
+            when {
+                story == null -> Introduction(state, article, facts, isOriginal, actions)
+                isToldInOriginal && translation != null -> {
+                    story()
+                    TranslationNotes(translation, isOriginal = true, article.facts == null, voice = null, actions.onTranslate, actions::openGoogleTranslate)
+                }
+                isOriginal && translation != null -> {
+                    TextIn(article.language, original.ifEmpty { listOfNotNull(state.card?.introduction) }.joinToString(" "))
+                    TranslationNotes(translation, isOriginal = true, article.facts == null, voice = language, actions.onTranslate, actions::openGoogleTranslate)
+                }
+                else -> story()
+            }
         }
     }
 }
 
 @Composable
-private fun Introduction(state: CardState, article: Article, facts: FactsState?, actions: PlaceActions) {
+private fun Introduction(state: CardState, article: Article, facts: FactsState?, isOriginal: Boolean, actions: PlaceActions) {
     val card = state.card
+    val done = (state.translation as? Translation.Done)?.takeUnless { isOriginal }
+
+    @Composable
+    fun Translated(introduction: String) {
+        TextIn(done?.to ?: article.language, done?.text ?: introduction)
+        state.translation?.let {
+            TranslationNotes(it, isOriginal, article.facts == null, voice = null, actions.onTranslate, actions::openGoogleTranslate)
+        }
+    }
     if (article.facts != null) {
         if (state.isTappedPoint) {
             Summary(facts, actions.onSwitchOnSearch) { actions.onListen(article) }
         } else {
             // A small sight, with the little that OpenStreetMap knows about it.
-            card?.introduction?.let { Text(it) }
+            card?.introduction?.let { Translated(it) }
             Pill(stringResource(R.string.listen), { actions.onListen(article) }, color = Brand.Yellow)
         }
         Text(stringResource(R.string.guide_text))
@@ -246,7 +294,8 @@ private fun Introduction(state: CardState, article: Article, facts: FactsState?,
         when {
             state.isFailed -> Text(stringResource(R.string.map_no_card))
             card == null -> SmallText(stringResource(R.string.nearby_searching))
-            else -> Text(card.introduction ?: stringResource(R.string.map_no_card))
+            card.introduction == null -> Text(stringResource(R.string.map_no_card))
+            else -> Translated(card.introduction.orEmpty())
         }
     }
     Row(

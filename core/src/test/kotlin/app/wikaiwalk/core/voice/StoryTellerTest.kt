@@ -19,6 +19,9 @@ import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.translate.ArticleTranslation
+import app.wikaiwalk.core.translate.FakeTranslator
+import app.wikaiwalk.core.translate.Translator
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.FakeHttpClient
@@ -60,7 +63,44 @@ class StoryTellerTest {
         { currentTime },
         backgroundScope,
         ending = { ending(it) },
+        translation = { translation },
     )
+
+    private var translation: ArticleTranslation? = null
+
+    @Test
+    fun `the plain article is read in the language of the user, and nothing of it is left out`() = runTest {
+        http.otherwise = { FakeHttpClient.saved("text-kursaal-en") }
+        val teller = teller()
+        teller.tell(kursaal)
+        runCurrent()
+        val plain = teller.parts.value
+        assertEquals(emptyList(), teller.originals.value)
+
+        val translator = FakeTranslator("de")
+        var count = 0
+        translation = ArticleTranslation("en", "de", object : Translator by translator {
+            override suspend fun translate(text: String, from: String, to: String) =
+                if (++count == 3) null else translator.translate(text, from, to)
+        })
+        teller.tell(kursaal)
+        runCurrent()
+        val story = narrator.played.last()
+        assertEquals("de", story.language)
+        assertEquals(plain.mapIndexed { index, part -> if (index == 2) part else "[de] $part" }, teller.parts.value)
+        assertEquals(teller.parts.value, story.parts.toList())
+        assertEquals(plain, teller.originals.value)
+        assertEquals("en", teller.ai.value.translatedFrom)
+        assertEquals(StoryState.Speaking(kursaal), teller.state.value)
+
+        // When not even the beginning can be translated, the original is read.
+        translator.isBroken = true
+        teller.tell(kursaal)
+        runCurrent()
+        assertEquals("en", narrator.played.last().language)
+        assertEquals(plain, teller.parts.value)
+        assertEquals(null, teller.ai.value.translatedFrom)
+    }
 
     @Test
     fun `current facts come at the end, and the story never waits for them`() = runTest {

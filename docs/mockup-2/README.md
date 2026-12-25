@@ -7,6 +7,7 @@ How the app looks, chosen by Denis on 25 December 2026: light and modern. Places
 | ![](screens/01-app.png) Opening screen | ![](screens/02-places.png) Places around you | ![](screens/03-place.png) A place |
 | ![](screens/04-listening.png) A story is told | ![](screens/05-ask.png) A question | ![](screens/06-guide.png) A place without an article |
 | ![](screens/07-settings.png) Global settings | ![](screens/08-profiles.png) Profiles | ![](screens/09-profile.png) Current profile |
+| ![](screens/20-translated.png) The text in the user's language | ![](screens/21-original.png) The original | ![](screens/22-waiting.png) While it translates |
 | ![](screens/10-answer.png) The answer | ![](screens/11-reset.png) The guide asks first | ![](screens/12-look.png) Looking around on the map |
 
 The colours are in `ui/Theme.kt`, the icons in `res/drawable`.

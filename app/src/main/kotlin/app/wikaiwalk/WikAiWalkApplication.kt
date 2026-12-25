@@ -34,6 +34,8 @@ import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.NearbySights
 import app.wikaiwalk.core.sights.OpeningHours
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.translate.Translations
+import app.wikaiwalk.core.translate.Translator
 import app.wikaiwalk.core.usage.ExchangeRates
 import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.usage.Usage
@@ -57,6 +59,7 @@ import app.wikaiwalk.map.NameReader
 import app.wikaiwalk.storage.FileTextStore
 import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.AndroidVoice
+import app.wikaiwalk.translate.MlKitTranslator
 import app.wikaiwalk.voice.PlayerNarrator
 import app.wikaiwalk.voice.VoiceSamples
 import app.wikaiwalk.wiki.AndroidHttpClient
@@ -156,6 +159,8 @@ open class WikAiWalkApplication : Application() {
         OpeningHours(geoapify, store, wallClock, background) { keys.key(AiService.Geoapify.name, null) }
     }
     open val nameReader: NameReader by lazy { MlKitNameReader() }
+    protected open val translator: Translator by lazy { MlKitTranslator() }
+    val translations: Translations by lazy { Translations(translator, network, scope) { settings.effective.value.language } }
     val tappedPlaces: TappedPlaces by lazy { TappedPlaces(geoapify, background) { keys.key(AiService.Geoapify.name, null) } }
     private val nearbySights by lazy {
         NearbySights(geoapify, store, clock, wallClock) {
@@ -200,6 +205,7 @@ open class WikAiWalkApplication : Application() {
             readsPlainArticle = { settings.effective.value.readsPlainArticle },
             ending = webFacts::search,
             ready = webFacts::story,
+            translation = { translations.of(it.language) },
         ).also { teller ->
             scope.launch {
                 teller.ai.distinctUntilChangedBy { it.problem to it.isNews }.collect { ai ->

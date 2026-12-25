@@ -46,6 +46,7 @@ import app.wikaiwalk.core.voice.spokenSentence
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.search.Source
 import app.wikaiwalk.settings.SpeedPills
+import app.wikaiwalk.translate.TranslatedByGoogle
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
@@ -69,6 +70,7 @@ class StoryActions(
     val onOpenSettings: () -> Unit,
     val onOpenUsage: () -> Unit,
     val onInstallVoice: () -> Unit,
+    val onOpenGoogleTranslate: () -> Unit,
 )
 
 /** The text of the story, with the sentence that is spoken now. */
@@ -132,6 +134,7 @@ fun StorySection(state: StoryState.About, ai: AiState, chosen: Profile, speed: F
                 Pill(stringResource(R.string.story_tell_for, chosen.name), { actions.onTellAgain(state.article) }, color = Brand.Yellow)
             }
         } else {
+            ai.translatedFrom?.let { TranslatedByGoogle(it, state.article.facts == null, actions.onOpenGoogleTranslate) }
             ai.problem?.takeIf { !ai.isNews }?.let {
                 SmallText(stringResource(R.string.ai_still_plain) + " " + problemText(it, ai.detail, ai.service))
             }

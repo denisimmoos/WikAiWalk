@@ -12,6 +12,8 @@ import java.time.ZoneOffset
 fun interface NetworkSource {
     /** False on Wi-Fi, and also without any connection. */
     fun isMobileData(): Boolean
+
+    fun isConnected(): Boolean = true
 }
 
 /** What an AI has cost this month, in millionths of a dollar. */

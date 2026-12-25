@@ -35,6 +35,22 @@
     <string name="map_missing">The map can\'t be loaded right now. The app tries again by itself. You can still tap the places.</string>
     <string name="map_no_card">There is no introduction right now. You can still listen.</string>
     <string name="map_image_source">Image: %1$s</string>
+    <string name="translation_original">Original</string>
+    <string name="translation_working">Translating…</string>
+    <string name="translation_from">Translated from the %1$s Wikipedia by Google Translate</string>
+    <string name="translation_in">Translated from %1$s by Google Translate</string>
+    <string name="translation_original_from">Original from the %1$s Wikipedia.</string>
+    <string name="translation_original_in">Original in %1$s.</string>
+    <string name="translation_voice">The voice goes on in %1$s.</string>
+    <string name="translation_loading">The app is loading %1$s for the translator. It needs this only once.</string>
+    <string name="translation_needs_loading">To translate this, the app needs %1$d MB once. After that, it also works without internet.</string>
+    <string name="translation_load">Load now</string>
+    <string name="translation_failed">The translation doesn\'t work right now.</string>
+    <string name="translation_retry">Try again</string>
+    <string name="translation_impossible">The app can\'t translate from %1$s into your language.</string>
+    <string name="translation_title">Translation</string>
+    <string name="translation_about">Your phone translates texts from other Wikipedias itself, free of charge. It loads each language once, about 35 MB. With mobile data, the app asks you first. Stories by the AI don\'t need it.</string>
+    <string name="translation_disclaimer" translatable="false">THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.</string>
     <string name="nearby_title">Places around you</string>
     <string name="nearby_searching">Asking Wikipedia…</string>
     <string name="nearby_empty">Wikipedia has no articles about places within %1$d m. Walk on, and the app looks again.</string>

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -625,6 +626,69 @@ class MainActivityTest {
         screen.onNode(hasText("Your phone's voice reads now, not Google's. The app can't reach Google.", substring = true)).assertExists()
         // Only the first part was tried, so nobody waits again and again.
         assertEquals(1, app.http.requests.count { "texttospeech" in it })
+        app.storyTeller.stop()
+    }
+
+    private fun hasPart(text: String) = screen.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitForPart(text: String) = screen.waitUntil(15_000) {
+        shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+        hasPart(text)
+    }
+
+    @Test
+    fun `the text of a place is in the language of the profile, and the original is one tap away`() {
+        openMap()
+        app.settings.change { copy(global = global.copy(language = "de")) }
+        app.http.add(FakeHttpClient.saved("card-kursaal-en"))
+        app.http.add(FakeHttpClient.licence("https://x/960px-K.jpg"))
+        map.performTouchInput { click(center) }
+        waitForPart("[de] The Kursaal Congress Centre")
+        screen.onNodeWithText("Deutsch").performScrollTo().assertIsSelected()
+        screen.onNodeWithText("Translated from the English Wikipedia by Google Translate").assertExists()
+        screen.onNodeWithText("Original").performClick().assertIsSelected()
+        assertTrue(hasPart("The Kursaal Congress Centre") && !hasPart("[de]"))
+        screen.onNodeWithText("Original from the English Wikipedia.").assertExists()
+        // The voice reads the translation, whatever is shown.
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        assertTrue(app.phoneVoice.spoken.all { it.startsWith("[de] ") })
+        waitFor("Original from the English Wikipedia. The voice goes on in German.")
+        assertTrue(!hasPart("[de]"))
+        screen.onNodeWithText("Deutsch").performScrollTo().performClick()
+        waitForPart("[de]")
+        // In the language of the article there is nothing to translate.
+        app.settings.change { copy(global = global.copy(language = "en")) }
+        app.storyTeller.stop()
+        screen.waitUntil(15_000) { screen.onAllNodes(hasText("Original")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun `with mobile data the translator asks first, and a story that has begun can then be translated`() {
+        app.network.isMobile = true
+        openMap()
+        app.settings.change { copy(global = global.copy(language = "de")) }
+        app.http.add(FakeHttpClient.saved("card-kursaal-en"))
+        app.http.add(FakeHttpClient.licence("https://x/960px-K.jpg"))
+        map.performTouchInput { click(center) }
+        waitFor("To translate this, the app needs 35 MB once. After that, it also works without internet.")
+        assertTrue(hasPart("The Kursaal Congress Centre"))
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        assertEquals(0, app.translator.loads)
+        assertTrue(app.phoneVoice.spoken.none { it.startsWith("[de] ") })
+        screen.onNodeWithText("Load now").performScrollTo().performClick()
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            screen.onAllNodes(hasText("Load now")).fetchSemanticsNodes().isEmpty() && screen.onAllNodes(hasText("Deutsch")).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(1, app.translator.loads)
+        screen.onNodeWithText("Deutsch").performScrollTo().performClick()
+        waitForPart("[de]")
+        waitForStory("Old mill")
+        assertTrue(app.phoneVoice.spoken.last().startsWith("[de] "))
         app.storyTeller.stop()
     }
 
