@@ -6,29 +6,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.KeySetting
 import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.ai.AiService
-import app.wikaiwalk.core.voice.CharacterMeter
 import app.wikaiwalk.core.voice.GoogleVoiceFailure
 
-/** The key for Google's voice, and how much of the free amount is used. */
+/** The key for Google's voice. */
 @Composable
-fun GoogleVoiceSetting(keys: KeysViewModel, characters: CharacterMeter, onOpenGuide: () -> Unit) {
-    val used by characters.used.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { characters.refresh() }
+fun GoogleVoiceSetting(keys: KeysViewModel, onOpenGuide: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.google_title), style = MaterialTheme.typography.titleMedium)
         KeySetting(keys, profile = null)
         OutlinedButton(onOpenGuide) { Text(stringResource(R.string.google_guide)) }
-        Text(stringResource(R.string.google_used, used, CharacterMeter.LIMIT))
     }
 }
 

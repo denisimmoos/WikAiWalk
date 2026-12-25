@@ -6,7 +6,6 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.ClaudeStoryModel
-import app.wikaiwalk.core.ai.CostMeter
 import app.wikaiwalk.core.ai.FakeNetworkSource
 import app.wikaiwalk.core.ai.GuardedStoryModel
 import app.wikaiwalk.core.ai.KeyCipher
@@ -16,6 +15,8 @@ import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.places.nearestFirst
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.usage.AiMeters
+import app.wikaiwalk.core.usage.FakeAllowance
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.voice.FakeNarrator
 import app.wikaiwalk.core.voice.StoryState
@@ -90,13 +91,12 @@ class LongWalkTest {
     fun `every story ends, and neither memory nor saved data keep growing`() = runTest(timeout = 2.minutes) {
         val store = MemoryTextStore()
         val settings = SettingsKeeper(store) { "en" }
-        settings.change { copy(global = global.copy(aiLimitDollars = null)) }
         val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
         keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         val time = WallClock { 1_800_000_000_000 + currentTime }
         val client = WikipediaClient(http)
         val narrator = FakeNarrator()
-        val model = GuardedStoryModel(ClaudeStoryModel(http), CostMeter(store, time), FakeNetworkSource()) { settings.effective.value }
+        val model = GuardedStoryModel(ClaudeStoryModel(http), AiMeters(store, time, AiService.Claude), FakeNetworkSource(), FakeAllowance()) { true }
         val teller = StoryTeller(
             ArticleTexts(client, store) { settings.effective.value },
             AiStories({ model }, keys, store, settings),

@@ -1,8 +1,11 @@
 package app.wikaiwalk.core.ai
 
 import app.wikaiwalk.core.WallClock
-import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.usage.AiMeters
+import app.wikaiwalk.core.usage.AlertKind
+import app.wikaiwalk.core.usage.FakeAllowance
+import app.wikaiwalk.core.wiki.FakeHttpClient
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
@@ -17,12 +20,14 @@ class GuardedStoryModelTest {
     private val model = FakeStoryModel()
     private val store = MemoryTextStore()
     private var time = Instant.parse("2026-12-25T12:00:00Z")
-    private val meter = CostMeter(store, WallClock { time.toEpochMilli() })
+    private val meters = AiMeters(store, WallClock { time.toEpochMilli() }, AiService.Claude)
+    private val meter = meters.costs
     private val network = FakeNetworkSource()
-    private var settings = Settings()
-    private val guarded = GuardedStoryModel(model, meter, network) { settings }
+    private val allowance = FakeAllowance()
+    private var usesMobileData = true
+    private val guarded = GuardedStoryModel(model, meters, network, allowance) { usesMobileData }
     private val key = ApiKey.of("not-a-real-key-global")!!
-    private val prompt = Prompt("r".repeat(1000), "m".repeat(1900), "t".repeat(100))
+    private val prompt = Prompt("r".repeat(1000), "m".repeat(1900), "t".repeat(100), PromptKind.Story)
 
     /** 1000 tokens in and 1000 out. */
     private val guess = 24_000L
@@ -35,23 +40,23 @@ class GuardedStoryModelTest {
         model.answer("Hi.")
         assertEquals(2, write().size)
         assertEquals(1000 * 4L + 500 * 20L, meter.used.value)
-        val restarted = CostMeter(store, WallClock { time.toEpochMilli() })
+        val restarted = CostMeter(store, WallClock { time.toEpochMilli() }, AiService.Claude)
         restarted.refresh()
         assertEquals(14_000L, restarted.used.value)
     }
 
     @Test
     fun `at the limit nothing is sent until the next month, or until the user changes it`() = runTest {
-        settings = Settings(aiLimitDollars = 5)
+        allowance.limit = 5 * CostMeter.DOLLAR
         meter.take(5 * CostMeter.DOLLAR - guess + 1, Long.MAX_VALUE)
         assertEquals(AiProblem.LimitReached, problem())
         assertTrue(model.prompts.isEmpty())
         repeat(3) { model.answer("Hi.") }
-        settings = Settings(aiLimitDollars = 10)
+        allowance.limit = 10 * CostMeter.DOLLAR
         write()
-        settings = Settings(aiLimitDollars = null)
+        allowance.limit = Long.MAX_VALUE
         write()
-        settings = Settings(aiLimitDollars = 5)
+        allowance.limit = 5 * CostMeter.DOLLAR
         assertEquals(AiProblem.LimitReached, problem())
         time = Instant.parse("2027-01-01T00:00:00Z")
         write()
@@ -82,11 +87,54 @@ class GuardedStoryModelTest {
         network.isMobile = true
         model.answer("Hi.")
         write()
-        settings = Settings(usesMobileData = false)
+        usesMobileData = false
         assertEquals(AiProblem.OnlyWifi, problem())
         assertEquals(1, model.prompts.size)
         network.isMobile = false
         model.answer("Hi.")
         write()
+    }
+
+    @Test
+    fun `tells that it costs money, and that the next story is over the budget`() = runTest {
+        model.fail(AiProblem.Refused)
+        problem()
+        assertEquals(emptyList(), allowance.alerts)
+        model.answer("Hi.")
+        write()
+        assertEquals(listOf(AlertKind.Costs), allowance.alerts)
+        allowance.limit = 14_000 + guess + 1
+        model.answer("Hi.")
+        write()
+        assertEquals(AlertKind.BudgetReached, allowance.alerts.last())
+        assertEquals(2L to 0L, meters.stories.used.value to meters.questions.used.value)
+    }
+
+    @Test
+    fun `without a price, answers are counted, and a test is none`() = runTest {
+        val own = ChatStoryModel.own(FakeHttpClient(), "", "")
+        val free = object : StoryModel by model {
+            override val price = own.price
+        }
+        val guarded = GuardedStoryModel(free, meters, network, allowance) { true }
+        suspend fun ask(kind: PromptKind) {
+            model.answer("Hi.")
+            guarded.write(prompt.copy(kind = kind), key).toList()
+        }
+        allowance.limit = 2
+        ask(PromptKind.Test)
+        ask(PromptKind.Question)
+        assertEquals(emptyList(), allowance.alerts)
+        ask(PromptKind.Story)
+        assertEquals(listOf(AlertKind.BudgetReached), allowance.alerts)
+        assertEquals(AiProblem.LimitReached, assertFailsWith<AiException> { guarded.write(prompt, key).toList() }.problem)
+        assertEquals(0L, meter.used.value)
+    }
+
+    @Test
+    fun `a service that is switched off gets no request`() = runTest {
+        allowance.isOn = false
+        assertEquals(AiProblem.SwitchedOff, problem())
+        assertTrue(model.prompts.isEmpty())
     }
 }

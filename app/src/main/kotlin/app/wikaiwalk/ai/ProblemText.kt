@@ -24,6 +24,7 @@ fun reason(problem: AiProblem): Int = when (problem) {
     AiProblem.NotFound -> R.string.ai_not_found
     AiProblem.NotSetUp -> R.string.ai_not_set_up
     AiProblem.LimitReached -> R.string.ai_limit_reached
+    AiProblem.SwitchedOff -> R.string.ai_switched_off
     AiProblem.OnlyWifi -> R.string.ai_only_wifi
 }
 

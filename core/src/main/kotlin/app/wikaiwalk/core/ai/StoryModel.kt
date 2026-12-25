@@ -28,8 +28,11 @@ enum class AiProblem {
     /** Address or model of the user's own AI is missing. */
     NotSetUp,
 
-    /** The user's own limit for the month. */
+    /** The user's own budget. */
     LimitReached,
+
+    /** The user has stopped this service. */
+    SwitchedOff,
 
     /** The user allows the AI only on Wi-Fi, and the phone uses mobile data. */
     OnlyWifi,
@@ -47,7 +50,9 @@ data class Price(val tokensIn: Long, val tokensOut: Long) {
 }
 
 /** What the AI is asked. [rules] come from the app and the user, [material] and [task] make up the message. */
-data class Prompt(val rules: String, val material: String, val task: String)
+data class Prompt(val rules: String, val material: String, val task: String, val kind: PromptKind = PromptKind.Test)
+
+enum class PromptKind { Story, Question, Test }
 
 sealed interface AiPiece {
     data class Text(val text: String) : AiPiece
