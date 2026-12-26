@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -124,8 +125,10 @@ import app.wikaiwalk.voice.VoicesViewModel
 import app.wikaiwalk.voice.shortVoiceName
 import app.wikaiwalk.walk.VibrationSetting
 import app.wikaiwalk.walk.WalkService
+import app.wikaiwalk.wiki.LocalWay
 import app.wikaiwalk.wiki.NearbySection
 import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
@@ -166,39 +169,41 @@ class MainActivity : ComponentActivity() {
             WikAiWalkTheme {
                 val user by options.user.collectAsStateWithLifecycle()
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
-                when (options.page) {
-                    Page.Start -> Start()
-                    Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, options::close)
-                    Page.Places -> YourPlaces()
-                    Page.Profile -> ProfileScreen(
-                        draft = options.draft,
-                        global = user.global,
-                        phoneLanguage = options.phoneLanguage(),
-                        isCurrent = options.draft.id == user.chosen.id,
-                        onChange = { options.draft = it },
-                        onSave = options::save,
-                        onDelete = {
-                            keysOf(user.global.aiService).onProfileDeleted(options.draft.id)
-                            options.delete()
-                        },
-                        onClose = options::close,
-                        parts = ProfileParts(
-                            voiceName = { profileVoiceName(options.draft, user.global, it) },
-                            voice = { ProfileVoice(options.draft, user.global, it) },
-                            keyStatus = { keyStatus(keysOf(user.global.aiService), options.draft.id) },
-                            key = { KeySetting(keysOf(user.global.aiService), options.draft.id) },
-                        ),
-                    )
-                    Page.Instructions -> InstructionsScreen(
-                        text = options.instructions,
-                        profile = user.chosen.name,
-                        preview = options::preview,
-                        onChange = { options.instructions = it },
-                        onSave = options::saveInstructions,
-                        onClose = options::close,
-                    )
-                    Page.Prompt -> PromptScreen(options.prompt(), user.chosen.name, options::close)
-                    else -> GlobalSettings(version, user)
+                CompositionLocalProvider(LocalWay provides map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP }) {
+                    when (options.page) {
+                        Page.Start -> Start()
+                        Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, options::close)
+                        Page.Places -> YourPlaces()
+                        Page.Profile -> ProfileScreen(
+                            draft = options.draft,
+                            global = user.global,
+                            phoneLanguage = options.phoneLanguage(),
+                            isCurrent = options.draft.id == user.chosen.id,
+                            onChange = { options.draft = it },
+                            onSave = options::save,
+                            onDelete = {
+                                keysOf(user.global.aiService).onProfileDeleted(options.draft.id)
+                                options.delete()
+                            },
+                            onClose = options::close,
+                            parts = ProfileParts(
+                                voiceName = { profileVoiceName(options.draft, user.global, it) },
+                                voice = { ProfileVoice(options.draft, user.global, it) },
+                                keyStatus = { keyStatus(keysOf(user.global.aiService), options.draft.id) },
+                                key = { KeySetting(keysOf(user.global.aiService), options.draft.id) },
+                            ),
+                        )
+                        Page.Instructions -> InstructionsScreen(
+                            text = options.instructions,
+                            profile = user.chosen.name,
+                            preview = options::preview,
+                            onChange = { options.instructions = it },
+                            onSave = options::saveInstructions,
+                            onClose = options::close,
+                        )
+                        Page.Prompt -> PromptScreen(options.prompt(), user.chosen.name, options::close)
+                        else -> GlobalSettings(version, user)
+                    }
                 }
                 if (isOpening) OpeningScreen { isOpening = false }
             }
@@ -681,6 +686,8 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TOAST_MILLIS = 2_500L
+        /** The list doesn't change with every degree. */
+        const val WAY_STEP = 10.0
         const val LICENCE = "https://www.openstreetmap.org/copyright"
     }
 }

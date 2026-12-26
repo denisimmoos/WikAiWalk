@@ -1,12 +1,15 @@
 package app.wikaiwalk.map
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
@@ -65,4 +68,29 @@ internal fun DrawScope.drawSight(tip: Offset, symbol: Symbol, isHeard: Boolean) 
 
 internal val SIGHT_WIDTH = 36.dp
 internal val CHOSEN_WIDTH = 48.dp
-internal val OWN_WIDTH = 36.dp
+
+/**
+ * The user, as on other maps: a blue dot with a white edge, and a beam in the direction [looksTo], in degrees
+ * clockwise from the top of the screen. Without a direction there is only the dot.
+ */
+internal fun DrawScope.drawYou(at: Offset, looksTo: Double?) {
+    if (looksTo != null) {
+        val reach = BEAM_LENGTH.toPx()
+        rotate(looksTo.toFloat(), at) {
+            // Android counts from the right, so the top is at -90.
+            drawArc(
+                Brush.radialGradient(0.15f to Brand.You.copy(alpha = 0.65f), 1f to Color.Transparent, center = at, radius = reach),
+                startAngle = -90f - BEAM_DEGREES / 2, sweepAngle = BEAM_DEGREES, useCenter = true,
+                topLeft = at - Offset(reach, reach), size = Size(reach * 2, reach * 2),
+            )
+        }
+    }
+    val dot = DOT_RADIUS.toPx()
+    drawCircle(Brand.Navy.copy(alpha = 0.2f), dot + 4.dp.toPx(), at)
+    drawCircle(Color.White, dot + 3.dp.toPx(), at)
+    drawCircle(Brand.You, dot, at)
+}
+
+private val DOT_RADIUS = 8.dp
+private val BEAM_LENGTH = 52.dp
+private const val BEAM_DEGREES = 64f

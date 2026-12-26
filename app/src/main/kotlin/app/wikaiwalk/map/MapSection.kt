@@ -1,10 +1,13 @@
 package app.wikaiwalk.map
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +54,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -74,7 +78,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import app.wikaiwalk.R
 import app.wikaiwalk.core.location.turn
 import app.wikaiwalk.core.map.MapScreen
@@ -115,6 +122,8 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
             return@Box
         }
         SideEffect { model.screen = screen }
+        val lifecycle = LocalLifecycleOwner.current
+        LaunchedEffect(lifecycle, model) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.followCompass() } }
         Drawing(model, view, screen)
         Column(corner, Arrangement.spacedBy(4.dp)) {
             TurnButton(turnsMap, onTurn)
@@ -135,7 +144,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
                 stringResource(R.string.map_back_to_me),
                 model::follow,
                 Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(12.dp),
-                textColor = Brand.RedText,
+                textColor = Brand.BlueText,
             )
         }
     }
@@ -201,7 +210,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
     // Only the tiles for the end of a turn are loaded. On the way there, the saved ones show.
     val tiles = view.tiles(screen)
     val turn = remember { Animatable(view.turn.toFloat()) }
-    LaunchedEffect(view.turn) { turn.animateTo(turn.value + turn(turn.value.toDouble(), view.turn).toFloat(), tween(TURN_MILLIS)) }
+    LaunchedEffect(view.turn) { turn.animateTo(turn.value + turn(turn.value.toDouble(), view.turn).toFloat(), spring(stiffness = Spring.StiffnessMediumLow)) }
     // Read only while drawing or tapping, so that a turn doesn't build the screen again for every picture.
     val drawn by rememberUpdatedState { view.copy(turn = turn.value.toDouble().mod(360.0)) }
     for (tile in tiles) {
@@ -221,6 +230,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
         }
     }
 
+    var hadTwoFingers by remember { mutableStateOf(false) }
     val heard by model.heard.collectAsStateWithLifecycle()
     val now by rememberUpdatedState(screen)
     val reach = with(LocalDensity.current) { REACH.toPx().toDouble() }
@@ -234,16 +244,25 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
             .fillMaxSize()
             .semantics { contentDescription = description }
             .pointerInput(model) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    hadTwoFingers = false
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.count { it.pressed } > 1) hadTwoFingers = true
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+            .pointerInput(model) {
                 detectTransformGestures { centre, pan, zoom, _ ->
-                    model.move {
-                        zoomed(zoom.toDouble(), Point(centre.x.toDouble(), centre.y.toDouble()), now)
-                            .moved(pan.x.toDouble(), pan.y.toDouble(), now)
-                    }
+                    model.zoomAt(zoom.toDouble(), Point(centre.x.toDouble(), centre.y.toDouble()), now)
+                    // Two fingers never move exactly against each other. Whoever zooms still wants to be followed.
+                    if (!(model.isFollowing && hadTwoFingers)) model.move { moved(pan.x.toDouble(), pan.y.toDouble(), now) }
                 }
             }
             .pointerInput(model) {
                 detectTapGestures(
-                    onDoubleTap = { at -> model.move { zoomed(2.0, Point(at.x.toDouble(), at.y.toDouble()), now) } },
+                    onDoubleTap = { at -> model.zoomAt(2.0, Point(at.x.toDouble(), at.y.toDouble()), now) },
                     onTap = { at ->
                         val shown = drawn()
                         val symbols = model.places.map {
@@ -277,11 +296,11 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
                 drawSight(at, place.article.symbol, isHeard = key in heard)
             }
         }
-        // The own position is always on top.
+        // The user is always on top.
         model.position?.let {
             val at = shown.onScreen(it.latitude, it.longitude, screen).offset()
-            drawCircle(Brand.Red, view.pixels(it.accuracyMeters, it.latitude, screen).toFloat(), at, alpha = 0.15f)
-            drawPin(at, OWN_WIDTH, Brand.Red)
+            drawCircle(Brand.You, view.pixels(it.accuracyMeters, it.latitude, screen).toFloat(), at, alpha = 0.15f)
+            drawYou(at, model.way?.let { way -> way - shown.turn })
         }
     }
 }
@@ -338,5 +357,4 @@ private val REACH = 30.dp
 
 /** From the symbol of a restaurant to the end of its name. */
 private val NAME_REACH = 56.dp
-private const val TURN_MILLIS = 600
 private const val TRY_AGAIN_MILLIS = 15_000L

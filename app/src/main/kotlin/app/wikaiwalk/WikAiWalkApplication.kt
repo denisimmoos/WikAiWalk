@@ -18,6 +18,7 @@ import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.NetworkSource
 import app.wikaiwalk.core.ai.SecretKeySource
 import app.wikaiwalk.core.ai.StoryModel
+import app.wikaiwalk.core.location.CompassSource
 import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.map.FileSource
 import app.wikaiwalk.core.map.HeardPlaces
@@ -58,6 +59,7 @@ import app.wikaiwalk.core.wiki.HttpClient
 import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.core.wiki.thumbnailUrl
+import app.wikaiwalk.location.AndroidCompass
 import app.wikaiwalk.location.AndroidLocationSource
 import app.wikaiwalk.map.AndroidFileSource
 import app.wikaiwalk.map.MlKitNameReader
@@ -88,6 +90,7 @@ open class WikAiWalkApplication : Application() {
     open val clock: Clock = Clock { SystemClock.elapsedRealtime() }
     open val wallClock: WallClock = WallClock { System.currentTimeMillis() }
     open val locationSource: LocationSource by lazy { AndroidLocationSource(this) }
+    open val compass: CompassSource by lazy { AndroidCompass(this) }
     open val http: HttpClient by lazy { AndroidHttpClient(USER_AGENT) }
     open val store: TextStore by lazy { FileTextStore(filesDir) }
 

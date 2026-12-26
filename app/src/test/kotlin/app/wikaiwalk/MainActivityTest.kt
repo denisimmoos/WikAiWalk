@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -32,6 +33,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -55,6 +57,8 @@ import app.wikaiwalk.voice.StoryService
 import app.wikaiwalk.walk.WalkService
 import java.time.Duration
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
@@ -595,7 +599,7 @@ class MainActivityTest {
     @Test
     fun `the map turns the way the user walks, a drag stops that, and the button puts north at the top`() {
         openMap()
-        topOfMap.assert(hasStateDescription("Your walking direction"))
+        topOfMap.assert(hasStateDescription("Your direction"))
         assertEquals(0.0, mapModel().view!!.turn)
         walk(east = 0.0002)
         assertEquals(90.0, mapModel().view!!.turn, 1.0)
@@ -624,8 +628,65 @@ class MainActivityTest {
         scenario!!.recreate()
         topOfMap.assert(hasStateDescription("North"))
         topOfMap.performClick()
-        waitFor("The map turns the way you walk")
+        waitFor("The map turns with you")
         assertEquals(270.0, mapModel().view!!.turn, 1.0)
+    }
+
+    @Test
+    fun `the list says on which side a place is, as long as the user walks`() {
+        openMap()
+        walk(east = 0.0002)
+        walk(east = 0.0008)
+        waitFor("65 m, behind you")
+        repeat(25) { walk(east = 0.0008) }
+        waitFor("65 m, west")
+    }
+
+    @Test
+    fun `the map turns with the compass while the user stands, and the list says what is ahead`() {
+        openMap()
+        app.compass.degrees.value = 90.0
+        screen.waitForIdle()
+        assertEquals(90.0, mapModel().view!!.turn, 0.1)
+        app.compass.degrees.value = 180.0
+        screen.waitForIdle()
+        assertEquals(126.0, mapModel().view!!.turn, 0.1) // A part of the way with each answer of the compass.
+        assertTrue(app.compass.isOn)
+
+        // North up: the map stays, only the beam turns.
+        screen.onNodeWithContentDescription("Top of the map").performClick()
+        screen.waitForIdle()
+        assertEquals(0.0, mapModel().view!!.turn, 0.1)
+        assertNotNull(mapModel().way)
+
+        // It costs battery, so it is off while nobody sees the map.
+        scenario!!.moveToState(Lifecycle.State.CREATED)
+        screen.mainClock.advanceTimeByFrame()
+        shadowOf(app.mainLooper).idle()
+        assertFalse(app.compass.isOn)
+        scenario!!.moveToState(Lifecycle.State.RESUMED)
+        screen.waitForIdle()
+        assertTrue(app.compass.isOn)
+
+        walk(east = 0.0008)
+        waitFor("65 m, on your right") // To the south, with the old mill in the west.
+    }
+
+    @Test
+    fun `a zoom with two fingers or a double tap still follows the user`() {
+        openMap()
+        val before = mapModel().view!!.zoom
+        map.performTouchInput { pinch(center - Offset(20f, 0f), center - Offset(90f, 15f), center + Offset(20f, 0f), center + Offset(70f, 30f)) }
+        screen.waitForIdle()
+        assertTrue(mapModel().view!!.zoom > before)
+        backToMe.assertDoesNotExist()
+        map.performTouchInput { doubleClick(center + Offset(60f, 40f)) }
+        screen.waitForIdle()
+        backToMe.assertDoesNotExist()
+        walk(east = 0.0002)
+        assertEquals(-1.9819, middle(), 1e-6)
+        map.performTouchInput { swipeLeft() }
+        backToMe.assertExists()
     }
 
     @Test

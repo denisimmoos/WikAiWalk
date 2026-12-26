@@ -181,9 +181,11 @@ This one is off until the user switches it on.
 
 ## How the map follows and turns
 
-- **Follow** is the start: the own position stays in the middle, and map and list show the places around the user.
+- **Follow** is the start: the own position stays in the middle, also after a zoom, and map and list show the places around the user.
 - **Look around:** only the user moves the map. A finger on the map switches to it. `LookAround` asks Wikipedia and Geoapify for the middle of the map, once it has stood still for a second and no saved search covers it. What was found on the way stays, up to 300 places. The list starts with the places next to the middle, and the distance is always the one from the user. A tap on a place in the list moves the map there. While the map follows, it zooms out instead until both are visible.
-- **Turning:** `WalkingDirection` works out where the user walks to. It takes the direction that the phone reports with a position, if the user is faster than 0.6 m/s and the phone is sure of it. Otherwise it takes the way since an earlier position, once that is 12 m long and longer than the position is inexact. Changes under 10 degrees don't count, and a turn of more than 60 degrees needs a second position that agrees. Someone who stands keeps the last direction. The compass of the phone is not used, because metal nearby disturbs it and its sensor costs battery.
+- **Compass:** `CompassSource` tells where the user looks. `lookingDirection` works for a phone that lies in the hand and one that is held up, and `calm` takes out the trembling. It runs only while the map is visible, because it costs battery. The map and the beam of the blue dot follow it.
+- **Turning without a compass:** `WalkingDirection` works out where the user walks to. It takes the direction that the phone reports with a position, if the user is faster than 0.6 m/s and the phone is sure of it. Otherwise it takes the way since an earlier position, once that is 12 m long and longer than the position is inexact. Changes under 10 degrees don't count, and a turn of more than 60 degrees needs a second position that agrees. Someone who stands keeps the last direction.
+- The same direction tells left from right in `Place.side`. It must be fresh there, because someone who stands may have turned round: after a minute without walking, the walking direction no longer counts.
 - `MapView.turn` is the direction at the top. Tiles are placed as if north were at the top, and the drawing is turned as a whole. Pins are placed one by one, so they stay upright. A tap next to a pin is turned back first, so names are read while they are level. Only tiles that touch the turned screen are loaded. While the user looks around, only the button turns the map.
 - Both modes share `NearbyArticles` and `NearbySights`, so they also share the saved answers and the pauses after a failure.
 
@@ -253,6 +255,7 @@ This one is off until the user switches it on.
 | Error 429 | Wait as asked. No request in between. |
 | Wikipedia gives an answer the app can't read | The list shows saved places, and the app tries again with growing pauses |
 | GPS weak or off | The accuracy is shown. A message after 60 s without a position. |
+| No compass in the phone | The map turns the way the user walks. The blue dot has a beam only while that is known. |
 | The phone can't vibrate, or Android doesn't allow the service | The setting says so when there is no motor. Without the service, the list still shows the sights |
 | Phone call or other audio | Pause, and go on afterwards if the interruption was short |
 | Headphones removed | Pause |

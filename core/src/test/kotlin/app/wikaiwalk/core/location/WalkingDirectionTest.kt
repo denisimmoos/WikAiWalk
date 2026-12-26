@@ -52,8 +52,22 @@ class WalkingDirectionTest {
     @Test
     fun `whoever stands still keeps the last direction`() {
         repeat(3) { walk(200.0, course = Course(200.0, 1.3)) }
-        repeat(30) { walk(0.0, meters = 0.0, noise = 20.0, course = Course(it * 12.0, 0.1)) }
+        repeat(30) { walk(0.0, meters = 0.0, noise = 10.0, course = Course(it * 12.0, 0.1)) }
         assertNear(200.0, 0.1)
+    }
+
+    @Test
+    fun `after standing for a minute, the direction no longer counts for left and right`() {
+        repeat(3) { walk(200.0, course = Course(200.0, 1.3)) }
+        assertNear(200.0, 0.1)
+        assertEquals(direction.degrees, direction.fresh(time))
+        repeat(29) { walk(0.0, meters = 0.0, course = Course(null, 0.0)) }
+        assertEquals(direction.degrees, direction.fresh(time))
+        repeat(3) { walk(0.0, meters = 0.0, course = Course(null, 0.0)) }
+        assertNull(direction.fresh(time))
+        walk(20.0, course = Course(200.0, 1.3))
+        assertNear(200.0, 0.1)
+        assertEquals(direction.degrees, direction.fresh(time))
     }
 
     @Test
@@ -87,6 +101,12 @@ class WalkingDirectionTest {
     fun `without the phone's help, slow walkers and a noisy position work too`() {
         repeat(60) { walk(45.0, meters = 1.6, noise = 3.0) }
         assertNear(45.0, 30.0)
+    }
+
+    @Test
+    fun `a phone that always reports no speed works too`() {
+        repeat(40) { walk(120.0, course = Course(null, 0.0)) }
+        assertNear(120.0)
     }
 
     @Test

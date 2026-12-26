@@ -8,7 +8,10 @@ import kotlin.math.sin
 enum class Direction { North, NorthEast, East, SouthEast, South, SouthWest, West, NorthWest }
 
 fun direction(fromLatitude: Double, fromLongitude: Double, toLatitude: Double, toLongitude: Double): Direction =
-    Direction.entries[(bearing(fromLatitude, fromLongitude, toLatitude, toLongitude) / 45).roundToInt().mod(8)]
+    directionOf(bearing(fromLatitude, fromLongitude, toLatitude, toLongitude))
+
+/** The nearest of the eight to these [degrees], clockwise from north. */
+fun directionOf(degrees: Double): Direction = Direction.entries[(degrees / 45).roundToInt().mod(8)]
 
 /** In degrees clockwise from north, from 0 to 360. */
 fun bearing(fromLatitude: Double, fromLongitude: Double, toLatitude: Double, toLongitude: Double): Double {

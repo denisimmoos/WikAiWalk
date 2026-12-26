@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +41,6 @@ import app.wikaiwalk.R
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.location.Direction
-import app.wikaiwalk.core.location.direction
 import app.wikaiwalk.core.location.distanceMeters
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.sights.SightsState
@@ -154,7 +154,10 @@ fun PlaceItem(
     }
 }
 
-/** For example "250 m, north-east". */
+/** Where the user looks or walks to, in degrees clockwise from north, or null when that isn't sure. */
+val LocalWay = compositionLocalOf<Double?> { null }
+
+/** For example "250 m, on your left", or "250 m, north-east" when nobody knows where the user looks. */
 @Composable
 fun whereabouts(place: Place): String {
     val distance = if (place.distanceMeters < 10_000) {
@@ -162,7 +165,17 @@ fun whereabouts(place: Place): String {
     } else {
         stringResource(R.string.nearby_distance_far, (place.distanceMeters / 1000).roundToInt())
     }
-    val direction = when (place.direction) {
+    val direction = when (place.side(LocalWay.current)) {
+        null -> null
+        Direction.North -> R.string.side_ahead
+        Direction.NorthEast -> R.string.side_ahead_right
+        Direction.East -> R.string.side_right
+        Direction.SouthEast -> R.string.side_behind_right
+        Direction.South -> R.string.side_behind
+        Direction.SouthWest -> R.string.side_behind_left
+        Direction.West -> R.string.side_left
+        Direction.NorthWest -> R.string.side_ahead_left
+    } ?: when (place.direction) {
         null -> return distance
         Direction.North -> R.string.direction_north
         Direction.NorthEast -> R.string.direction_north_east

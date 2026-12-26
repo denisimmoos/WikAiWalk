@@ -12,6 +12,15 @@ class WalkingDirection {
     var degrees: Double? = null
         private set
 
+    /** When a position last said something about it. */
+    private var seenMillis = 0L
+
+    /**
+     * Null also when the user hasn't walked for a while, and may have turned round. A map can keep the last
+     * direction, but "on your left" must be true.
+     */
+    fun fresh(nowMillis: Long): Double? = degrees?.takeIf { nowMillis - seenMillis <= FRESH_MILLIS }
+
     private var smooth: Double? = null
 
     /** A sharp turn that the next position must confirm. */
@@ -23,6 +32,7 @@ class WalkingDirection {
     fun on(position: Position) {
         if (position.timeMillis == from?.timeMillis || position.accuracyMeters > WORST_ACCURACY_METERS) return
         val seen = seen(position) ?: return
+        seenMillis = position.timeMillis
         val before = smooth
         val after = when {
             before == null -> seen
@@ -41,10 +51,6 @@ class WalkingDirection {
     /** What this position says about the direction, if anything. */
     private fun seen(position: Position): Double? {
         val course = position.course
-        if (course != null && course.metersPerSecond < STANDING) {
-            from = position
-            return null
-        }
         if (course?.direction != null && course.metersPerSecond >= WALKING) {
             from = position
             return course.direction.mod(360.0)
@@ -52,18 +58,22 @@ class WalkingDirection {
         // The phone doesn't know. Then the way tells, once it is longer than the position is inexact.
         val start = from ?: position.also { from = it }
         val way = distanceMeters(start.latitude, start.longitude, position.latitude, position.longitude)
-        if (way < max(SHORTEST_WAY_METERS, max(start.accuracyMeters, position.accuracyMeters) * 1.5)) return null
+        // Some phones say that the user stands although that isn't so. A long way proves it.
+        val shortest = if (course != null && course.metersPerSecond < STANDING) SHORTEST_WAY_STANDING_METERS else SHORTEST_WAY_METERS
+        if (way < max(shortest, max(start.accuracyMeters, position.accuracyMeters) * 1.5)) return null
         from = position
         return bearing(start.latitude, start.longitude, position.latitude, position.longitude)
     }
 
     private companion object {
+        const val FRESH_MILLIS = 60_000L
         const val WORST_ACCURACY_METERS = 30.0
 
         /** In meters per second. Someone who walks slowly does about 0.8. */
         const val STANDING = 0.3
         const val WALKING = 0.6
         const val SHORTEST_WAY_METERS = 12.0
+        const val SHORTEST_WAY_STANDING_METERS = 30.0
         const val LEAST_DEGREES = 10.0
         const val SHARP_DEGREES = 60.0
     }

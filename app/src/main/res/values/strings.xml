@@ -31,9 +31,9 @@
     <string name="map_closer">Zoom in</string>
     <string name="map_further">Zoom out</string>
     <string name="map_top">Top of the map</string>
-    <string name="map_turns">Your walking direction</string>
+    <string name="map_turns">Your direction</string>
     <string name="map_north">North</string>
-    <string name="toast_map_turns">The map turns the way you walk</string>
+    <string name="toast_map_turns">The map turns with you</string>
     <string name="toast_map_turns_later">The map turns as soon as you walk</string>
     <string name="toast_map_north">North is at the top</string>
     <string name="map_licence">© OpenStreetMap contributors</string>
@@ -68,6 +68,14 @@
     <string name="map_image_less">Make the picture smaller</string>
     <string name="map_no_image">No image of this place</string>
     <string name="nearby_whereabouts">%1$s, %2$s</string>
+    <string name="side_ahead">ahead</string>
+    <string name="side_ahead_right">ahead to the right</string>
+    <string name="side_right">on your right</string>
+    <string name="side_behind_right">behind you to the right</string>
+    <string name="side_behind">behind you</string>
+    <string name="side_behind_left">behind you to the left</string>
+    <string name="side_left">on your left</string>
+    <string name="side_ahead_left">ahead to the left</string>
     <string name="direction_north">north</string>
     <string name="direction_north_east">north-east</string>
     <string name="direction_east">east</string>
