@@ -15,6 +15,9 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
     /** What Wikidata says about town and website. The app asks it at any time, so it doesn't use up an answer. */
     var placeName: (url: String) -> HttpAnswer? = { null }
 
+    /** Answers of slow servers wait here. */
+    var waitFor: suspend (url: String) -> Unit = {}
+
     fun add(answer: HttpAnswer?) {
         answers.addLast(answer)
     }
@@ -28,6 +31,7 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
         requests += url
         this.headers += headers
         val answer = if (answers.isEmpty()) checkNotNull(otherwise) { "Unexpected request $url" }(url) else answers.removeFirst()
+        waitFor(url)
         return answer ?: throw IOException("No connection")
     }
 

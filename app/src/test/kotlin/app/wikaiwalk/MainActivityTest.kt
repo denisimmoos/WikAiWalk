@@ -51,6 +51,7 @@ import app.wikaiwalk.walk.WalkService
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -426,6 +427,32 @@ class MainActivityTest {
         tapRestaurant()
         waitFor("Golden Fork")
         screen.onNodeWithText("New Shop").assertDoesNotExist()
+    }
+
+    @Test
+    fun `while Geoapify is slow, the place is there with its buttons, and a closed card stays closed`() {
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        openMap()
+        app.nameOnMap = "Golden Fork"
+        app.http.otherwise = { url -> if ("geoapify" in url) FakeHttpClient.restaurant() else HttpAnswer(404, "") }
+        var gate = CompletableDeferred<Unit>()
+        app.http.waitFor = { if ("geoapify" in it) gate.await() }
+        tapRestaurant()
+        waitFor("Guide")
+        screen.onNodeWithText("Golden Fork").assertExists()
+        screen.onNodeWithText("Web search").assertExists()
+        gate.complete(Unit)
+        waitFor("Example Street 5, Example Town")
+        screen.onNodeWithContentDescription("Back").performClick()
+        gate = CompletableDeferred()
+        tapRestaurant()
+        waitFor("Guide")
+        screen.onNodeWithContentDescription("Back").performClick()
+        gate.complete(Unit)
+        screen.waitForIdle()
+        Thread.sleep(500)
+        screen.waitForIdle()
+        screen.onNodeWithText("Golden Fork").assertDoesNotExist()
     }
 
     @Test

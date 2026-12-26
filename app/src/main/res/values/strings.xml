@@ -493,6 +493,9 @@
     <string name="vibration_twice">Twice</string>
     <string name="vibration_long">Long</string>
     <string name="vibration_text">When a sight from Wikipedia is within %1$d m, once a day for each. It also works with the screen off, until you swipe the app away. That uses more battery. After 30 minutes in one place it stops, and starts again when you open the app.</string>
+    <string name="vibration_not_felt">A tap on one lets you feel it, also with Do Not Disturb. Do you feel nothing? Then switch on vibration in the settings of your phone.</string>
+    <string name="vibration_switched_off">Your phone has every vibration switched off. Switch it on in the settings of your phone.</string>
+    <string name="vibration_phone_settings">Open phone settings</string>
     <string name="vibration_missing">This phone can\'t vibrate.</string>
     <string name="walk_channel">Vibrate near a sight</string>
     <string name="walk_title">Your walk</string>

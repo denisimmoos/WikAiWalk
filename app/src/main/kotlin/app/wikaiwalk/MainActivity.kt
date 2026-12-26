@@ -254,7 +254,7 @@ class MainActivity : ComponentActivity() {
                     else -> null
                 }?.let { coordinates(it) },
                 positionDetails = { PositionDetails(state.location) },
-                vibration = { VibrationSetting(global, app.vibrator, options::changeGlobal) },
+                vibration = { VibrationSetting(global, app.vibrator, { open(Intent(Settings.ACTION_SOUND_SETTINGS)) }, options::changeGlobal) },
                 sights = {
                     SightsSetting(keysOf(AiService.Geoapify), global, options::changeGlobal) {
                         open(Intent(Intent.ACTION_VIEW, GEOAPIFY_GUIDE.toUri()))

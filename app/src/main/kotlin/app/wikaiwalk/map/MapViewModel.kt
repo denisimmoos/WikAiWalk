@@ -225,17 +225,19 @@ class MapViewModel(
 
     fun select(place: Place) = select(place, isTappedPoint = false)
 
-    private fun select(place: Place, isTappedPoint: Boolean) {
-        taps++
-        clearTapped()
+    private fun select(place: Place, isTappedPoint: Boolean, step: Step = Step.Whole) {
+        // The late answer is not a new tap, so the card doesn't move.
+        if (step != Step.Late) taps++
+        if (step == Step.Early) tapped = null else clearTapped()
         loading?.cancel()
         translating?.cancel()
         summarizing?.cancel()
         card = CardState(place, isTappedPoint = isTappedPoint)
         shown.put(place.article.key, place to isTappedPoint)
-        loadHours()
+        if (step == Step.Early) card = card?.copy(hours = HoursState.Asking) else loadHours()
         loadName(place.article)
-        if (isTappedPoint) summarize() else viewModelScope.launch { webFacts.show(place.article) }
+        // Without the town, the search could find another place with this name.
+        if (isTappedPoint) { if (step != Step.Early) summarize() } else viewModelScope.launch { webFacts.show(place.article) }
         loading = viewModelScope.launch {
             try {
                 cards[place.article.key]?.let { show(it) }
@@ -333,18 +335,28 @@ class MapViewModel(
                 return@launch
             }
             tapped = TappedState.Asking(point)
-            val state = tappedPlaces.at(point, from?.latitude ?: point.latitude, from?.longitude ?: point.longitude, places)
-            tapped = state
+            var isShown = false
+            val state = tappedPlaces.at(point, from?.latitude ?: point.latitude, from?.longitude ?: point.longitude, places) { early ->
+                // The name with Google Maps, the web search and the guide doesn't have to wait for Geoapify.
+                withContext(Dispatchers.Main.immediate) {
+                    isShown = true
+                    select(early, isTappedPoint = true, step = Step.Early)
+                }
+            }
+            if (!isShown) tapped = state
             // With a single one there is nothing to choose.
-            if (state is TappedState.Found) state.places.singleOrNull()?.let { choose(it, state.problem) }
+            if (state is TappedState.Found) state.places.singleOrNull()?.let { choose(it, state.problem, if (isShown) Step.Late else Step.Whole) }
         }
     }
 
     /** One of the places that a tap has found. */
     fun choose(place: Place) = choose(place, problem = null)
 
-    private fun choose(place: Place, problem: AiException?) {
-        select(place, isTappedPoint = places.none { it.article.key == place.article.key })
+    /** Whether everything about a place comes at once, or first its name and the rest [Late]. */
+    private enum class Step { Whole, Early, Late }
+
+    private fun choose(place: Place, problem: AiException?, step: Step = Step.Whole) {
+        select(place, isTappedPoint = places.none { it.article.key == place.article.key }, step)
         // Geoapify has just been asked about this point, so it isn't asked again.
         if (place.sight != null && place.sight?.kind == null && place.sight?.placeId == null) {
             loadingHours?.cancel()
@@ -374,6 +386,7 @@ class MapViewModel(
 
     /** The user may have added a key or changed a switch. */
     fun onReturn() {
+        if (asking?.isActive == true) return // The rest is still coming.
         loadHours()
         summarize()
     }
@@ -429,6 +442,7 @@ class MapViewModel(
         ?: card.place
 
     fun closeCard() {
+        asking?.cancel() // Its late answer would open the card again.
         loading?.cancel()
         translating?.cancel()
         loadingHours?.cancel()
