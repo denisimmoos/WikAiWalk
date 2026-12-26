@@ -41,8 +41,6 @@ data class Settings(
     val aiService: AiService = AiService.Claude,
     /** By service, only where the user doesn't want the usual one. */
     val aiModels: Map<AiService, String> = emptyMap(),
-    val ownAiAddress: String = "",
-    val ownAiModel: String = "",
     /** Of the usual voice, when Google reads. Null means any. */
     val voiceGender: VoiceGender? = null,
     val voicePitch: Int = 0,
@@ -95,9 +93,6 @@ data class GlobalSettings(
     val aiService: AiService = AiService.Claude,
     /** Only those that the user has changed, so the usual ones may get better with a new version. */
     val aiModels: Map<AiService, String> = emptyMap(),
-    /** For [AiService.Own]. */
-    val ownAiAddress: String = "",
-    val ownAiModel: String = "",
     val voiceGender: VoiceGender? = null,
     /** In half tones, see [VoiceSound]. */
     val voicePitch: Int = 0,
@@ -132,7 +127,6 @@ data class GlobalSettings(
             Settings.OLD_USUAL_AI_LIMIT -> Budget.usual(currency)
             else -> Budget.dollars(aiLimitDollars)
         }
-        AiService.Own -> Budget.NONE
         AiService.GoogleVoice -> Budget.dollars(0) // Only what is free.
         AiService.Geoapify -> Budget(CreditMeter.LIMIT)
         AiService.Tavily -> Budget(SearchMeter.LIMIT)
@@ -226,8 +220,6 @@ data class UserSettings(
             usesMobileData = global.usesMobileData,
             aiService = global.aiService,
             aiModels = global.aiModels,
-            ownAiAddress = global.ownAiAddress,
-            ownAiModel = global.ownAiModel,
             language = language,
             speakingSpeed = chosen.speakingSpeed ?: global.speakingSpeed,
             storySeconds = chosen.storySeconds ?: global.storySeconds,

@@ -8,6 +8,7 @@ import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.isSame
 import app.wikaiwalk.core.places.isSimilar
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.saved
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -78,11 +79,7 @@ class OpeningHours(
         return null
     }
 
-    private fun load(): List<Saved> = try {
-        store.read(FILE)?.let { Json.decodeFromString<List<Saved>>(it) }.orEmpty()
-    } catch (_: IllegalArgumentException) {
-        emptyList() // A broken file only costs new requests.
-    }
+    private fun load(): List<Saved> = store.saved<List<Saved>>(FILE).orEmpty() // A broken file only costs new requests.
 
     @Serializable
     private data class Saved(val place: String, val hours: String?, val askedAtMillis: Long, val isPlaceFound: Boolean) {

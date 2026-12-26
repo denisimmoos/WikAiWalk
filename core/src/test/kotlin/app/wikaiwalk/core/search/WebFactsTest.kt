@@ -201,6 +201,9 @@ class WebFactsTest {
             return assertIs<FactsState.Failed>(facts.states.value["de:7"]).let { it.problem to it.service }
         }
         assertEquals(AiProblem.NoKey to AiService.Tavily, failure())
+        keys.save(AiService.Tavily.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        assertEquals(AiProblem.NoKey to AiService.Claude, failure())
+        assertEquals(0, searches, "without the AI, a search would be paid for nothing")
         addKeys()
         for ((answer, problem) in listOf(
             HttpAnswer(401, """{"detail":{"error":"Unauthorized: not-a-real-key-1234"}}""") to AiProblem.Refused,

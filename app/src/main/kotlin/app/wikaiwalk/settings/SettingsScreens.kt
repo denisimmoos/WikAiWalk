@@ -310,10 +310,8 @@ fun SettingsScreen(
     SmallText(stringResource(R.string.settings_text))
     topic(Page.Usage, R.string.usage_title, R.string.topic_usage_text, summary = { if (openTopic != Page.Usage) parts.usageBars() }) { parts.usage() }
     topic(Page.StorySettings, R.string.topic_story, R.string.topic_story_text) {
-        val service = if (global.aiService == AiService.Own) stringResource(R.string.service_own) else global.aiService.title
-        row(SettingsRow.Service, R.string.row_service, service) { parts.service() }
-        // The own AI has only the one that the user has typed next to its address.
-        if (global.aiService != AiService.Own) row(SettingsRow.Model, R.string.row_model, global.model(global.aiService).title) { parts.model() }
+        row(SettingsRow.Service, R.string.row_service, global.aiService.title) { parts.service() }
+        row(SettingsRow.Model, R.string.row_model, global.model(global.aiService).title) { parts.model() }
         row(SettingsRow.Key, R.string.row_key, parts.keyStatus(global.aiService).capital()) { parts.key() }
         row(SettingsRow.Ages, R.string.ages_title, stringResource(nameOf(global.ages))) {
             AgesSetting(global.ages, onChange = { onChange(global.copy(ages = it)) })

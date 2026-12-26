@@ -47,8 +47,6 @@ class KeysViewModel(
     private val tester: KeyTester,
     private val background: CoroutineContext,
     val service: AiService,
-    /** Another address of the own AI has another key. */
-    private val keyId: () -> String = { service.name },
     private val onSaved: () -> Unit = {},
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(KeysState())
@@ -63,9 +61,6 @@ class KeysViewModel(
         viewModelScope.launch { reload() }
     }
 
-    /** After the address of the own AI has changed. */
-    fun onServerChanged() = restartTest { reload() }
-
     fun save(profile: Long?) {
         val key = ApiKey.of(input.text.toString())
         input.clearText()
@@ -74,9 +69,8 @@ class KeysViewModel(
             notice(profile, KeyNotice.NotAKey)
             return
         }
-        val id = keyId()
         restartTest {
-            val isSaved = withContext(background) { keeper.save(id, profile, key) }
+            val isSaved = withContext(background) { keeper.save(service.name, profile, key) }
             if (isSaved) onSaved()
             reload()
             if (isSaved) test(profile, key) else notice(profile, KeyNotice.NotSaved)
@@ -84,12 +78,12 @@ class KeysViewModel(
     }
 
     fun test(profile: Long?) = restartTest {
-        val key = withContext(background) { keeper.key(keyId(), profile) }
+        val key = withContext(background) { keeper.key(service.name, profile) }
         if (key == null) reload() else test(profile, key)
     }
 
     fun remove(profile: Long?) = restartTest {
-        val isRemoved = withContext(background) { keeper.remove(keyId(), profile) }
+        val isRemoved = withContext(background) { keeper.remove(service.name, profile) }
         reload()
         if (!isRemoved) notice(profile, KeyNotice.NotSaved)
     }
@@ -106,7 +100,7 @@ class KeysViewModel(
     }
 
     private suspend fun reload() {
-        val statuses = withContext(background) { keeper.statuses(keyId()) }
+        val statuses = withContext(background) { keeper.statuses(service.name) }
         mutableState.update { it.copy(statuses = statuses) }
     }
 
@@ -134,7 +128,7 @@ class KeysViewModel(
                     })
                     AiService.Tavily -> KeysViewModel(app.keys, app.tavily, app.background, service)
                     AiService.Geoapify -> KeysViewModel(app.keys, app.geoapify, app.background, service)
-                    else -> KeysViewModel(app.keys, KeyTest { app.modelOf(service) }, app.background, service, { app.modelOf(service).keyId })
+                    else -> KeysViewModel(app.keys, KeyTest { app.modelOf(service) }, app.background, service)
                 }
             }
         }

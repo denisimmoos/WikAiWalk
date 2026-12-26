@@ -54,14 +54,13 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
                 AiService.GoogleVoice -> R.string.key_google_text
                 AiService.Gemini -> R.string.key_gemini_text
                 AiService.DeepSeek -> R.string.key_deepseek_text
-                AiService.Own -> R.string.key_own_text
                 AiService.Geoapify -> R.string.key_geoapify_text
                 AiService.Tavily -> R.string.key_tavily_text
                 else -> R.string.key_text
             }
             Text(stringResource(text, service.site))
         }
-        if (profile == null && service in AiService.FOR_STORIES) KeyGuide(service)
+        if (profile == null) KeyGuide(service)
         val notice = state.notices[profile]
         if (notice != null) {
             Text(noticeText(notice, service), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -130,18 +129,17 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
     }
 }
 
-/** Opens the steps to a key for an AI. They stand in the repository, so they can change without a new version of the app. */
+/** Opens the steps to a key. They stand in the repository, so they can change without a new version of the app. */
 @Composable
 fun KeyGuide(service: AiService) {
     val browser = LocalUriHandler.current
-    val name = if (service == AiService.Own) stringResource(R.string.service_own) else service.title
     OutlinedButton({
         try {
             browser.openUri(guideOf(service))
         } catch (e: IllegalArgumentException) {
             Log.w("KeyGuide", "This phone has no browser", e)
         }
-    }) { Text(stringResource(R.string.key_guide, name)) }
+    }) { Text(stringResource(R.string.key_guide, service.title)) }
 }
 
 /** The end of the key that counts, for a line of the settings. */

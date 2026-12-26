@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 
@@ -55,15 +56,22 @@ open class Meter(
 
     private fun read(): Period {
         val today = Instant.ofEpochMilli(clock.epochMillis()).atZone(zone).toLocalDate()
-        val now = if (isDaily) "$today" else "${YearMonth.from(today)}"
+        fun nameOf(day: LocalDate) = if (isDaily) "$day" else "${YearMonth.from(day)}"
+        val now = nameOf(today)
         val text = store.read(file) ?: return Period(now, 0)
         val saved = try {
             Json.decodeFromString<Period>(text)
         } catch (_: IllegalArgumentException) {
             return Period(now, whenBroken).also { store.write(file, Json.encodeToString(it)) }
         }
-        // A clock that was set back must not give a second free month or day.
-        return if (saved.month >= now) saved else Period(now, 0)
+        val next = nameOf(if (isDaily) today.plusDays(1) else today.plusMonths(1))
+        return when {
+            saved.month < now -> Period(now, 0)
+            // A clock that was set back must not give a second free month or day.
+            saved.month <= next -> saved
+            // The clock was wrong before. Without this, the count would never start again.
+            else -> saved.copy(month = now)
+        }
     }
 
     /** Files of older versions call it [month], also when it is a day. */

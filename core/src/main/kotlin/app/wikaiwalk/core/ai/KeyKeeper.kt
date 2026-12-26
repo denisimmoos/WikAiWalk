@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.ai
 
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.saved
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -15,7 +16,8 @@ sealed interface KeyStatus {
 
 /**
  * The user's keys, encrypted. There is one for each service, globally (`profile` is null) and for
- * each profile. The service is named by its [StoryModel.keyId]. Reading a key asks the Keystore, which is slow, so don't call this on the main thread.
+ * each profile. The service is the name of an [AiService]. Reading a key asks the Keystore, which is slow,
+ * so don't call this on the main thread.
  */
 class KeyKeeper(private val store: TextStore, private val cipher: KeyCipher) {
     fun key(service: String, profile: Long?): ApiKey? =
@@ -47,11 +49,11 @@ class KeyKeeper(private val store: TextStore, private val cipher: KeyCipher) {
         return store.read(FILE) == text
     }
 
-    private fun load(): List<Entry> = try {
-        store.read(FILE)?.let { Json.decodeFromString<List<Entry>>(it) }.orEmpty()
-    } catch (_: IllegalArgumentException) {
-        emptyList() // A broken file: the app asks for the keys again.
-    }
+    /**
+     * Version 0.37 and older had a key for the user's own AI too. The next change drops it. After a broken file,
+     * the app asks for the keys again.
+     */
+    private fun load(): List<Entry> = store.saved<List<Entry>>(FILE).orEmpty().filter { AiService.isKnown(it.service) }
 
     /** The service is a text, so that an unknown one doesn't make the whole file unreadable. */
     @Serializable

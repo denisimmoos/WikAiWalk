@@ -200,7 +200,7 @@ class AiStoriesTest {
         val pieces = ClaudeStoryModel(http).write(prompt, global).toList()
         assertEquals(listOf(AiPiece.Text("Look "), AiPiece.Text("up!"), AiPiece.Done(Usage(5210, 812))), pieces)
         val sent = Json.parseToJsonElement(http.bodies.single()).jsonObject
-        assertEquals("claude-opus-5-6", sent.getValue("model").jsonPrimitive.content)
+        assertEquals("claude-haiku-5-5", sent.getValue("model").jsonPrimitive.content)
         assertEquals("Rules", sent.getValue("system").jsonPrimitive.content)
         assertEquals(global.secret, http.headers.single()["x-api-key"])
         assertFalse(global.secret in http.bodies.single() + http.requests.single())

@@ -3,6 +3,7 @@ package app.wikaiwalk.core.ai
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.saved
 import app.wikaiwalk.core.wiki.Article
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.FlowPreview
@@ -187,9 +188,9 @@ class AiStories(
     }
 
     private fun key(model: StoryModel, profile: Long): ApiKey {
-        val owner = listOf(profile, null).firstOrNull { keys.has(model.keyId, it) }
-        if (owner == null && !keys.has(model.keyId, null)) throw AiException(AiProblem.NoKey)
-        return keys.key(model.keyId, owner) ?: throw AiException(AiProblem.KeyLost)
+        val owner = listOf(profile, null).firstOrNull { keys.has(model.service.name, it) }
+        if (owner == null && !keys.has(model.service.name, null)) throw AiException(AiProblem.NoKey)
+        return keys.key(model.service.name, owner) ?: throw AiException(AiProblem.KeyLost)
     }
 
     /** Tries again after a hiccup, but only as long as nothing has been told. A busy service gets a little time. */
@@ -224,11 +225,7 @@ class AiStories(
         store.write(FILE, Json.encodeToString((listOf(story) + load()).take(MAX_SAVED)))
     }
 
-    private fun load(): List<Saved> = try {
-        store.read(FILE)?.let { Json.decodeFromString<List<Saved>>(it) }.orEmpty()
-    } catch (_: IllegalArgumentException) {
-        emptyList() // A broken file only costs new stories.
-    }
+    private fun load(): List<Saved> = store.saved<List<Saved>>(FILE).orEmpty() // A broken file only costs new stories.
 
     /** Everything that changes the story. */
     @Serializable

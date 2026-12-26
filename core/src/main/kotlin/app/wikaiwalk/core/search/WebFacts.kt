@@ -12,6 +12,7 @@ import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.saved
 import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -186,7 +187,8 @@ class WebFacts(
         val style = style()
         val saved = saved(key)
         saved?.found(style)?.let { return it }
-        val search = saved ?: search(key, questions)
+        // Without the AI, nobody could sum the pages up, and the search would be paid for nothing.
+        val search = saved ?: search(key, beforeSearch = ::requireAi, questions)
         if (search.pages.isEmpty()) return FactsState.Found(Facts(emptyList(), null), search.foundAtMillis)
         val prompt = FactsPrompt.of(
             article.title, search.town, search.website, search.pages, style.words, style.language, dayOf(clock.epochMillis()),
@@ -208,11 +210,18 @@ class WebFacts(
         return FactsState.Found(summary.facts, search.foundAtMillis)
     }
 
-    private suspend fun search(place: String, questions: suspend () -> Pair<PlaceName, List<String>>): Search {
+    private fun requireAi() = try {
+        stories.requireKey()
+    } catch (e: AiException) {
+        throw Failure(e, stories.service, isSearch = false)
+    }
+
+    private suspend fun search(place: String, beforeSearch: () -> Unit = {}, questions: suspend () -> Pair<PlaceName, List<String>>): Search {
         val client = client()
         return try {
             val key = keys.key(client.service.name, null)
                 ?: throw AiException(if (keys.has(client.service.name, null)) AiProblem.KeyLost else AiProblem.NoKey)
+            beforeSearch()
             val (name, all) = questions()
             // At most two searches. One of them is enough when the other one fails.
             val answers = coroutineScope {
@@ -246,11 +255,7 @@ class WebFacts(
     private fun save(search: Search) =
         store.write(FILE, Json.encodeToString((listOf(search) + load().filterNot { it.article == search.article }).take(MAX_SAVED)))
 
-    private fun load(): List<Search> = try {
-        store.read(FILE)?.let { Json.decodeFromString<List<Search>>(it) }.orEmpty()
-    } catch (_: IllegalArgumentException) {
-        emptyList() // A broken file only costs new searches.
-    }
+    private fun load(): List<Search> = store.saved<List<Search>>(FILE).orEmpty() // A broken file only costs new searches.
 
     private class Failure(val why: AiException, val service: AiService, val isSearch: Boolean) : Exception(why)
 

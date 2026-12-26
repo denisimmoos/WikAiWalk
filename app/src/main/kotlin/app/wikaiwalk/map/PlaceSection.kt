@@ -258,7 +258,7 @@ fun PlaceSection(
                     story()
                     TranslationNotes(translation, isOriginal = true, article.facts == null, voice = null, actions.onTranslate, actions::openGoogleTranslate)
                 }
-                isOriginal && translation != null -> {
+                isOriginal -> {
                     TextIn(article.language, original.ifEmpty { listOfNotNull(state.card?.introduction) }.joinToString(" "))
                     TranslationNotes(translation, isOriginal = true, article.facts == null, voice = language, actions.onTranslate, actions::openGoogleTranslate)
                 }

@@ -98,4 +98,14 @@ class KeysTest {
         model.answer { delay(60_000) }
         assertEquals(AiProblem.TooSlow, KeyTest { model }.test(first)?.problem)
     }
+
+    @Test
+    fun `a key for the own AI of older versions is dropped, and the others stay`() {
+        keeper.save("Own https://ai.example.com", null, first)
+        keeper.save(claude, null, second)
+        assertEquals("5678", keeper.key(claude, null)?.lastFour)
+        keeper.remove(claude, 3)
+        assertFalse("example.com" in store.texts.getValue(KeyKeeper.FILE))
+        assertTrue(keeper.has(claude, null))
+    }
 }

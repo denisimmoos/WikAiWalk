@@ -5,12 +5,12 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.CostMeter
+import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Allowance
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.IOException
@@ -50,7 +50,7 @@ class DeepSeekSearch(
             throw problem(answer, key)
         }
         val results = try {
-            json.decodeFromString<Results>(body.toString()).results
+            tolerantJson.decodeFromString<Results>(body.toString()).results
         } catch (_: IllegalArgumentException) {
             throw AiException(AiProblem.Unclear)
         }
@@ -64,20 +64,12 @@ class DeepSeekSearch(
     }
 
     private fun problem(answer: HttpAnswer, key: ApiKey): AiException {
-        val problem = when (answer.status) {
-            401 -> AiProblem.Refused
-            402 -> AiProblem.Unpaid
-            403 -> AiProblem.NotAllowed
-            429 -> AiProblem.TooManyRequests
-            in 500..599 -> AiProblem.ServiceDown
-            else -> AiProblem.Unclear
-        }
         val message = try {
-            json.decodeFromString<Failure>(answer.body).error?.message
+            tolerantJson.decodeFromString<Failure>(answer.body).error?.message
         } catch (_: IllegalArgumentException) {
             null
         }
-        return AiException(problem, message?.replace(key.secret, key.toString())?.take(LONGEST_DETAIL))
+        return AiException(AiProblem.of(answer.status), key.hideIn(message))
     }
 
     @Serializable
@@ -104,7 +96,5 @@ class DeepSeekSearch(
         private const val MOST = 5
         private const val LONGEST_TEXT = 2000
         private const val LONGEST_WAIT_MILLIS = 20_000L
-        private const val LONGEST_DETAIL = 300
-        private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     }
 }

@@ -49,7 +49,6 @@ class UsageScreenTest {
     private fun global() = SettingsKeeper(app.store) { "en" }.user.value.global
 
     private fun open() {
-        // The test has saved keys behind the back of the app. This row reads them again.
         screen.openSettings("Stories", "AI key")
         screen.openTopic("Usage and costs")
     }
@@ -72,9 +71,9 @@ class UsageScreenTest {
         screen.onNodeWithText("Characters this month: 12,345. Free from Google: 1,000,000.").assertExists()
         // The keys are read in the background.
         screen.waitUntil(15_000) {
-            screen.onAllNodes(hasText("No key yet. You add it in the global settings.")).fetchSemanticsNodes().size == 6
+            screen.onAllNodes(hasText("No key yet. You add it in the global settings.")).fetchSemanticsNodes().size == 5
         }
-        screen.onNode(hasText("Prices: USD 4.00 for a million tokens it reads, USD 20.00", substring = true)).assertExists()
+        screen.onNode(hasText("Prices: USD 0.10 for a million tokens it reads, USD 0.50", substring = true)).assertExists()
         screen.onNodeWithContentDescription("Used by Claude").assertExists()
         screen.onNodeWithText("25 %").assertExists()
 
@@ -115,16 +114,10 @@ class UsageScreenTest {
     }
 
     @Test
-    fun `an own AI and Geoapify have budgets without money`() {
-        app.settings.change { copy(global = global.copy(aiService = AiService.Own, ownAiAddress = "https://ai.example.com/v1", ownAiModel = "m")) }
-        app.keys.save(app.modelOf(AiService.Own).keyId, null, ApiKey.of("not-a-real-key-1234")!!)
+    fun `Geoapify has a budget without money`() {
         addKey(AiService.Geoapify)
         open()
-        waitFor("The app doesn't know what your own AI costs.")
-        assertEquals(2, screen.onAllNodes(hasText("Budget: no limit")).fetchSemanticsNodes().size)
-        setBudget("Your own AI", "20")
-        screen.onNodeWithText("Save budget").performClick()
-        waitFor("Budget, in answers a month: 20")
+        waitFor("Credits today: 0 of")
         screen.onNodeWithContentDescription("Change budget: Geoapify (opening hours and small sights)").performScrollTo().performClick()
         screen.onNode(hasSetTextAction()).performTextReplacement("3001")
         screen.onNodeWithText("Save budget").assertIsNotEnabled()

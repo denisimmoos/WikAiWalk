@@ -24,7 +24,6 @@ fun reason(problem: AiProblem): Int = when (problem) {
     AiProblem.NoAnswer -> R.string.ai_no_answer
     AiProblem.Unclear -> R.string.ai_unclear
     AiProblem.NotFound -> R.string.ai_not_found
-    AiProblem.NotSetUp -> R.string.ai_not_set_up
     AiProblem.LimitReached -> R.string.ai_limit_reached
     AiProblem.SwitchedOff -> R.string.ai_switched_off
     AiProblem.OnlyWifi -> R.string.ai_only_wifi
@@ -51,7 +50,6 @@ fun problemText(problem: AiProblem, detail: String?, service: AiService): String
         isGoogle && problem == AiProblem.NoKey -> R.string.google_no_key
         service == AiService.Geoapify && problem == AiProblem.LimitReached -> R.string.geoapify_used_up
         service == AiService.Tavily && problem == AiProblem.LimitReached -> R.string.tavily_used_up
-        service == AiService.Own && problem == AiProblem.Unpaid -> R.string.own_unpaid
         else -> reason(problem)
     }
     val reason = stringResource(text, service.title, service.site)

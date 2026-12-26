@@ -8,12 +8,12 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyTester
 import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Allowance
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -59,7 +59,7 @@ class TavilyClient(
             throw problem(answer, key)
         }
         return try {
-            json.decodeFromString<Results>(body.toString()).results
+            tolerantJson.decodeFromString<Results>(body.toString()).results
         } catch (_: IllegalArgumentException) {
             throw AiException(AiProblem.Unclear)
         }.filter { isCurrentPage(it.url) }
@@ -95,20 +95,16 @@ class TavilyClient(
 
     private fun problem(answer: HttpAnswer, key: ApiKey): AiException {
         val problem = when (answer.status) {
-            401 -> AiProblem.Refused
-            403 -> AiProblem.NotAllowed
-            429 -> AiProblem.TooManyRequests
             // The free searches of the account are used up, maybe by another app.
             432, 433 -> AiProblem.LimitReached
-            in 500..599 -> AiProblem.ServiceDown
-            else -> AiProblem.Unclear
+            else -> AiProblem.of(answer.status)
         }
         val message = try {
-            json.decodeFromString<Failure>(answer.body).detail?.error
+            tolerantJson.decodeFromString<Failure>(answer.body).detail?.error
         } catch (_: IllegalArgumentException) {
             null
         }
-        return AiException(problem, message?.replace(key.secret, key.toString())?.take(LONGEST_DETAIL))
+        return AiException(problem, key.hideIn(message))
     }
 
     @Serializable
@@ -128,11 +124,8 @@ class TavilyClient(
         private const val MOST = 5
         private const val LONGEST_TEXT = 2000
         private const val LONGEST_WAIT_MILLIS = 20_000L
-        private const val LONGEST_DETAIL = 300
 
         private val NOT_UNDERSTOOD = setOf(400, 422)
-
-        private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     }
 }
 

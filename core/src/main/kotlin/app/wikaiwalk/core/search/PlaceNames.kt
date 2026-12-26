@@ -1,8 +1,8 @@
 package app.wikaiwalk.core.search
 
+import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -29,7 +29,7 @@ class PlaceNames(private val http: HttpClient) {
         // Some versions of MediaWiki write an empty object as an empty list.
         return (claims as? JsonObject)?.get(property)?.let {
             try {
-                json.decodeFromJsonElement<List<Claim>>(it)
+                tolerantJson.decodeFromJsonElement<List<Claim>>(it)
             } catch (_: IllegalArgumentException) {
                 return null
             }
@@ -41,7 +41,7 @@ class PlaceNames(private val http: HttpClient) {
         .sortedByDescending { it.rank == "preferred" }.firstNotNullOfOrNull { it.mainsnak.datavalue?.value }
 
     private suspend inline fun <reified T> ask(question: String): T? = try {
-        http.get("$ADDRESS?format=json&formatversion=2&$question").takeIf { it.status == 200 }?.let { json.decodeFromString<T>(it.body) }
+        http.get("$ADDRESS?format=json&formatversion=2&$question").takeIf { it.status == 200 }?.let { tolerantJson.decodeFromString<T>(it.body) }
     } catch (_: IOException) {
         null
     } catch (_: IllegalArgumentException) {
@@ -73,6 +73,5 @@ class PlaceNames(private val http: HttpClient) {
         const val ADDRESS = "https://www.wikidata.org/w/api.php"
         const val WEBSITE = "P856"
         const val TOWN = "P131"
-        val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     }
 }

@@ -22,6 +22,8 @@ class BroadPlacesTest {
         broad("de", "Marktgemeinde im Bezirk Gmunden, Oberösterreich", "city")
         broad("de", "Schweizer Stadt und Hauptort des Kantons Luzern", "city")
         broad("de", "Stadt am Bodensee im Landkreis Konstanz, Baden-Württemberg", "city")
+        broad("de", "Gemeinde auf der Insel Rügen", "city")
+        broad("it", "comune dell'Umbria")
         broad("fr", "commune française du département de l'Eure")
         broad("it", "comune italiano, capoluogo della Toscana")
         broad("es", "ciudad y municipio de España")

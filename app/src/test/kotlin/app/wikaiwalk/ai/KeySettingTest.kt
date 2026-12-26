@@ -165,7 +165,7 @@ class KeySettingTest {
         app.http.add(HttpAnswer(200, """{"audioContent":"AAAA"}"""))
         tap("Test key")
         waitFor("The key works. From now on, Google reads the stories.")
-        assertEquals(12L, app.usage.characters.used.value)
+        assertEquals(6L, app.usage.characters.used.value) // Only for the test that Google has answered.
         screen.openTopic("Voice") // closes it
         screen.openTopic("Voice", "Voice")
         waitFor("Voice for English: Google Kore, woman")
@@ -177,32 +177,16 @@ class KeySettingTest {
     }
 
     @Test
-    fun `another AI asks for its own key, and an own AI for address and model`() {
+    fun `another AI asks for its own key`() {
         app.keys.save(AiService.Claude.name, null, ApiKey.of(key)!!)
         screen.openSettings("Stories", "AI key")
         waitFor("Claude key: ends in 1234")
         tap("AI service")
         tap("ChatGPT")
-        screen.onNodeWithText("GPT-6.2 Sol").assertExists()
+        screen.onNodeWithText("GPT-6 Luna").assertExists()
         tap("AI key")
         waitFor("ChatGPT key: none yet")
         tap("AI service")
-        tap("Your own AI")
-        screen.onNodeWithText("Address").performScrollTo().performTextInput("https://ai.example.com/v1")
-        screen.onNodeWithText("Name of the model").performScrollTo().performTextInput("my-model")
-        tap("Save address and model")
-        app.http.add(HttpAnswer(404, """{"error":{"message":"No such model"}}"""))
-        tap("AI key")
-        waitFor("Your AI key: none yet")
-        tap("Add key")
-        paste("not-a-real-key-7777")
-        waitFor("Your AI doesn't know this address or this model.")
-        waitFor("Your AI key: ends in 7777")
-        assertEquals("https://ai.example.com/v1/chat/completions", app.http.requests.last())
-        tap("AI service")
-        screen.onNodeWithText("Address").performScrollTo().performTextReplacement("https://other.example/v1")
-        tap("Save address and model")
-        waitFor("None yet")
         tap("Claude")
         waitFor("Ends in 1234")
         tap("AI key")
@@ -213,19 +197,21 @@ class KeySettingTest {
     fun `the model of an AI can be chosen or typed, and the next request uses it`() {
         app.settings.change { copy(global = global.copy(aiService = AiService.Gemini)) }
         screen.openSettings("Stories", "AI model")
-        tap("Gemini 3.5 Flash-Lite")
-        assertEquals("gemini-3.5-flash-lite", app.modelOf(AiService.Gemini).name)
+        tap("Gemini 3.8 Flash")
+        assertEquals("gemini-3.8-flash", app.modelOf(AiService.Gemini).name)
         tap("Another model")
         screen.onNodeWithText("Name of the model").performScrollTo().performTextInput(" gemini-9 ")
         tap("Use this model")
         assertEquals("gemini-9", app.modelOf(AiService.Gemini).name)
+        assertEquals("gemini-3.5-flash-lite", app.modelOf(AiService.Gemini, isQuick = true).name)
         app.http.add(HttpAnswer(503, """[{"error":{"code":503,"message":"High demand"}}]"""))
         tap("AI key")
         tap("Add key")
         paste("not-a-real-key-7777")
         waitFor("You can also choose another model")
         assertTrue("\"model\":\"gemini-9\"" in app.http.bodies.last())
-        tap("Gemini 3.8 Flash".also { tap("AI model") })
+        tap("AI model")
+        tap("Gemini 3.5 Flash-Lite")
         assertEquals(emptyMap(), app.settings.user.value.global.aiModels)
         assertEquals(app.storyModel.name, app.modelOf(AiService.Claude).name)
     }
@@ -234,9 +220,8 @@ class KeySettingTest {
     fun `every AI has a button for its own guide`() {
         screen.openSettings("Stories", "AI service")
         for (service in AiService.FOR_STORIES) {
-            val name = if (service == AiService.Own) "Your own AI" else service.title
-            screen.onNode(hasText(name) and isSelectable()).performScrollTo().performClick()
-            screen.onNodeWithText("How to get a key: $name").performScrollTo().performClick()
+            screen.onNode(hasText(service.title) and isSelectable()).performScrollTo().performClick()
+            screen.onNodeWithText("How to get a key: ${service.title}").performScrollTo().performClick()
             assertEquals(guideOf(service), shadowOf(app).nextStartedActivity.dataString)
         }
     }
@@ -247,15 +232,17 @@ class KeySettingTest {
             val file = guideOf(service).removePrefix("https://github.com/denisimmoos/WikAiWalk/blob/development/")
             assertTrue("## Get the key" in File("../$file").readLines(), file)
         }
+        // Versions 0.36.1 and 0.37.0 open this one too.
+        assertTrue(File("../docs/guides/own-ai-key.md").exists())
     }
 
     @Test
     fun `one key for DeepSeek is good for its AI and its search`() {
+        app.keys.save(AiService.DeepSeek.name, null, ApiKey.of("not-a-real-key-5678")!!)
         screen.openSettings("Stories", "AI service")
         screen.onNodeWithText("DeepSeek").performScrollTo().performClick()
         assertEquals(AiService.DeepSeek, app.settings.effective.value.aiService)
         screen.onNodeWithText("DeepSeek Flash").assertExists()
-        app.keys.save(AiService.DeepSeek.name, null, ApiKey.of("not-a-real-key-5678")!!)
         screen.close()
         screen.openSettings("Places and internet", "AI internet search")
         screen.onNodeWithText("Search the internet for current facts").performScrollTo().performClick()
@@ -264,7 +251,7 @@ class KeySettingTest {
         assertEquals(AiService.DeepSeek, app.settings.user.value.global.searchService)
         screen.onNodeWithText("servers in China", substring = true).assertExists()
         screen.onNodeWithText("5678", substring = true).assertExists()
-        screen.onNodeWithText("How to get a free search key").assertDoesNotExist()
+        screen.onNodeWithText("How to get a key: DeepSeek").assertExists()
     }
 
     @Test

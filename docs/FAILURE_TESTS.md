@@ -10,7 +10,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Budget of Google's voice or Geoapify | `stops before the free characters are used up, and starts again next month`, `stops at the free credits of the day` | |
 | A service starts to cost money | `a message comes once a month for each service, until the budget changes`, `the first costs bring a message, also as a notification while the app is away` | |
 | No exchange rate | `rates are loaded once in half a day, and kept without internet`, `a budget follows the rate, and still counts without one` | |
-| Wrong address or model, or no own AI | `tells the failures apart, and never shows the key`, `the own AI needs a complete address and a model`, `every cause has its own text` | |
+| Wrong model | `tells the failures apart, and never shows the key`, `every cause has its own text` | |
 | The AI breaks off | `a story that breaks off ends with a whole sentence and a message`, `a story that ends early says why, also when it is over`, `an empty or broken story is not saved` | |
 | AI too slow, or no internet | `20 seconds of silence are too long, a long story is not`, `no internet and no text`, `a changed article is asked for again, but the old text helps without internet` | |
 | Wikipedia not reachable | `without internet the saved places stay, and the app tries again after a pause`, `without internet the position still works` | Flight mode on a walk |

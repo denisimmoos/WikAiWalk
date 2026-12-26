@@ -2,8 +2,8 @@ package app.wikaiwalk.core.wiki
 
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.saved
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /** The plain texts of articles. A text that was read once is there without internet too. */
@@ -34,12 +34,8 @@ class ArticleTexts(
     }
 
     private fun load(): List<SavedText> = texts ?: run {
-        val read = try {
-            store.read(FILE)?.let { Json.decodeFromString<List<SavedText>>(it) }
-        } catch (_: SerializationException) {
-            null // A broken file only costs new requests.
-        }
-        read.orEmpty().also { texts = it }
+        // A broken file only costs new requests.
+        store.saved<List<SavedText>>(FILE).orEmpty().also { texts = it }
     }
 
     @Serializable

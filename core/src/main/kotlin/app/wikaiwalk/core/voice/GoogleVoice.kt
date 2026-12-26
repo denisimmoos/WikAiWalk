@@ -5,6 +5,7 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyTester
+import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Allowance
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
@@ -14,7 +15,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -104,11 +104,15 @@ class GoogleVoice(
         } catch (e: IOException) {
             throw AiException(AiProblem.NoConnection, cause = e)
         }
-        if (answer.status != 200) throw problem(answer.status, answer.body, key)
+        if (answer.status != 200) {
+            // Google charges only for what it has spoken. Nobody knows if a lost answer was charged, so that one stays in the count.
+            withContext(background) { meter.correct(text.length.toLong(), 0) }
+            throw problem(answer.status, answer.body, key)
+        }
         if (meter.used.value > CharacterMeter.FREE) allowance.onCosts()
         return withContext(background) {
             try {
-                Base64.getDecoder().decode(json.decodeFromString<Sound>(lines.toString()).audioContent)
+                Base64.getDecoder().decode(tolerantJson.decodeFromString<Sound>(lines.toString()).audioContent)
             } catch (_: IllegalArgumentException) {
                 null
             }
@@ -117,23 +121,16 @@ class GoogleVoice(
 
     private fun problem(status: Int, body: String, key: ApiKey): AiException {
         val error = try {
-            json.decodeFromString<Answer>(body).error
+            tolerantJson.decodeFromString<Answer>(body).error
         } catch (_: IllegalArgumentException) {
             null // Not from Google itself, for example a page of the network in between.
         }
         val problem = when (error?.details.orEmpty().firstNotNullOfOrNull { it.reason }) {
             "API_KEY_INVALID" -> AiProblem.Refused
             "BILLING_DISABLED" -> AiProblem.Unpaid
-            else -> when (status) {
-                401 -> AiProblem.Refused
-                403 -> AiProblem.NotAllowed
-                429 -> AiProblem.TooManyRequests
-                in 500..599 -> AiProblem.ServiceDown
-                else -> AiProblem.Unclear
-            }
+            else -> AiProblem.of(status)
         }
-        // Google doesn't repeat the key, but nothing may depend on that.
-        return AiException(problem, error?.message?.replace(key.secret, key.toString())?.take(LONGEST_DETAIL))
+        return AiException(problem, key.hideIn(error?.message))
     }
 
     @Serializable
@@ -153,8 +150,6 @@ class GoogleVoice(
         const val PAUSE_MILLIS = 60_000L
         const val LONGEST_WAIT_MILLIS = 15_000L
         private const val TEST_VOICE = "en-US-Chirp3-HD-Kore"
-        private const val LONGEST_DETAIL = 300
-        private val json = Json { ignoreUnknownKeys = true }
     }
 }
 

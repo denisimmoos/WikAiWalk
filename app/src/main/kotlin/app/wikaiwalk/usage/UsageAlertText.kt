@@ -13,7 +13,6 @@ import app.wikaiwalk.core.usage.UsageAlert
 
 @StringRes
 private fun nameOf(service: AiService): Int? = when (service) {
-    AiService.Own -> R.string.service_own
     AiService.GoogleVoice -> R.string.google_title
     AiService.Geoapify -> R.string.usage_geoapify
     AiService.Tavily -> R.string.usage_tavily

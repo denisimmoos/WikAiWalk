@@ -5,10 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
@@ -18,10 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -62,14 +57,7 @@ fun AgesSetting(own: Ages?, global: Ages = Ages.Adults, onChange: (Ages) -> Unit
         Steps(stringResource(R.string.ages_title), SLIDER_AGES.map { stringResource(nameOf(it)) }, SLIDER_AGES.indexOf(before), isEnabled = !isMixed) {
             onChange(SLIDER_AGES[it])
         }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(isMixed, role = Role.Switch) { onChange(if (it) Ages.Mixed else before) },
-            Arrangement.spacedBy(8.dp),
-            Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.ages_mixed), Modifier.weight(1f))
-            Switch(isMixed, onCheckedChange = null)
-        }
+        SwitchRow(stringResource(R.string.ages_mixed), isMixed) { onChange(if (it) Ages.Mixed else before) }
         SmallText(stringResource(R.string.ages_text))
         UseGlobal(own, onUseGlobal)
     }

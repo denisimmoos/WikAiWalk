@@ -52,7 +52,6 @@ import app.wikaiwalk.ai.AiServiceSetting
 import app.wikaiwalk.ai.KeySetting
 import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.ai.ModelSetting
-import app.wikaiwalk.ai.guideOf
 import app.wikaiwalk.ai.keyStatus
 import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.AiProblem
@@ -109,7 +108,6 @@ import app.wikaiwalk.usage.UsageSummary
 import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.GenderSetting
 import app.wikaiwalk.voice.GoogleVoiceProblem
-import app.wikaiwalk.voice.GoogleVoiceSetting
 import app.wikaiwalk.voice.PitchSetting
 import app.wikaiwalk.voice.QuestionField
 import app.wikaiwalk.voice.QuestionSection
@@ -137,6 +135,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val app get() = application as WikAiWalkApplication
     private val model: MainViewModel by viewModels { MainViewModel.Factory }
     private fun keysOf(service: AiService) =
         ViewModelProvider(this, KeysViewModel.factory(service))[service.name, KeysViewModel::class.java]
@@ -158,7 +157,6 @@ class MainActivity : ComponentActivity() {
         // Always light, so the icons of the phone are always dark.
         enableEdgeToEdge(SystemBarStyle.light(TRANSPARENT, TRANSPARENT), SystemBarStyle.light(TRANSPARENT, TRANSPARENT))
         startWalks()
-        val app = application as WikAiWalkApplication
         // Only for a real start, not when the phone was turned.
         var isOpening by mutableStateOf(savedInstanceState == null && app.showsOpening)
         val version = AppVersion(name = BuildConfig.VERSION_NAME, code = BuildConfig.VERSION_CODE)
@@ -207,14 +205,12 @@ class MainActivity : ComponentActivity() {
     /** Every topic opens in place, so this is one page. */
     @Composable
     private fun GlobalSettings(version: AppVersion, user: UserSettings) {
-        val app = application as WikAiWalkApplication
         val global = user.global
         val state by model.state.collectAsStateWithLifecycle()
         val rates by app.exchange.rates.collectAsStateWithLifecycle()
         val googleKeys = keysOf(AiService.GoogleVoice)
         val google by googleKeys.state.collectAsStateWithLifecycle()
         val aiKeys = keysOf(global.aiService)
-        LaunchedEffect(aiKeys, global.ownAiAddress) { aiKeys.onServerChanged() }
         // With a key there are more voices to choose from.
         LaunchedEffect(google.statuses, global.switchedOff) { voices.onPhoneChanged() }
         SettingsScreen(
@@ -249,7 +245,7 @@ class MainActivity : ComponentActivity() {
                 voiceName = { shortVoiceName(voices, it, global.voices[it], global.voiceGender) },
                 voice = { GlobalVoice(global, user.languages(options.phoneLanguage())) },
                 pitch = { GlobalPitch(global, user.languages(options.phoneLanguage()).first()) },
-                google = { GoogleVoiceSetting(googleKeys) { open(Intent(Intent.ACTION_VIEW, guideOf(AiService.GoogleVoice).toUri())) } },
+                google = { KeySetting(googleKeys, profile = null) },
                 position = when (val location = state.location) {
                     is LocationStatus.Found -> location.position
                     is LocationStatus.Lost -> location.last
@@ -257,16 +253,8 @@ class MainActivity : ComponentActivity() {
                 }?.let { coordinates(it) },
                 positionDetails = { PositionDetails(state.location) },
                 vibration = { VibrationSetting(global, app.vibrator, { open(Intent(Settings.ACTION_SOUND_SETTINGS)) }, options::changeGlobal) },
-                sights = {
-                    SightsSetting(keysOf(AiService.Geoapify), global, options::changeGlobal) {
-                        open(Intent(Intent.ACTION_VIEW, guideOf(AiService.Geoapify).toUri()))
-                    }
-                },
-                aiSearch = {
-                    SearchSetting(keysOf(global.searchService), global, options::changeGlobal) {
-                        open(Intent(Intent.ACTION_VIEW, guideOf(AiService.Tavily).toUri()))
-                    }
-                },
+                sights = { SightsSetting(keysOf(AiService.Geoapify), global, options::changeGlobal) },
+                aiSearch = { SearchSetting(keysOf(global.searchService), global, options::changeGlobal) },
                 sources = { SourcesSetting(options.addresses, options::typeAddress, options::saveAddress, options::resetAddress) },
             ),
         )
@@ -290,7 +278,6 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(map.taps) { if (map.card != null || map.tapped != null) scroll.scrollTo(0) }
         /** The place that the user asks about. */
         var asked by rememberSaveable { mutableStateOf<String?>(null) }
-        val app = application as WikAiWalkApplication
         val card = map.card
         val article = card?.place?.article
         val story = (playing as? StoryState.About)?.takeIf { it.article.key == article?.key }
@@ -321,7 +308,7 @@ class MainActivity : ComponentActivity() {
             map = { modifier, covered ->
                 // With another address, every part of the map is loaded anew.
                 key(user.global.mapAddress) {
-                    MapSection(map, user.chosen.name, covered, onOpenLicence = { open(Intent(Intent.ACTION_VIEW, LICENCE.toUri())) }, modifier)
+                    MapSection(map, user.chosen.name, covered, onOpenLicence = { openLink(LICENCE) }, modifier)
                 }
             },
             onSettings = { options.open(Page.Settings) },
@@ -409,7 +396,7 @@ class MainActivity : ComponentActivity() {
         val article = card.place.article
         fun tap(what: () -> Unit) = {
             onTap()
-            (application as WikAiWalkApplication).questions.stop()
+            app.questions.stop()
             what()
         }
         when (story) {
@@ -426,7 +413,6 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ColumnScope.Card(card: CardState, story: StoryState.About?, isAsking: Boolean, onBack: () -> Unit) {
-        val app = application as WikAiWalkApplication
         val user by options.user.collectAsStateWithLifecycle()
         val facts by map.facts.collectAsStateWithLifecycle()
         val talk by app.questions.state.collectAsStateWithLifecycle()
@@ -470,7 +456,6 @@ class MainActivity : ComponentActivity() {
     /** What went wrong with the current story, also when the user already looks at another place. */
     @Composable
     private fun StoryProblems(story: StoryState.About, chosen: Profile) {
-        val app = application as WikAiWalkApplication
         val ai by model.ai.collectAsStateWithLifecycle()
         val googleFailure by app.googleVoice.failure.collectAsStateWithLifecycle()
         StoryNotices(story, ai, storyActions(chosen))
@@ -505,14 +490,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun ask(question: String) {
-        (application as WikAiWalkApplication).questions.ask(question)
+        app.questions.ask(question)
         StoryService.start(this)
     }
 
     /** One after the other, so that they never fill the screen. */
     @Composable
     private fun UsageAlertMessage(global: GlobalSettings) {
-        val app = application as WikAiWalkApplication
         val alerts by app.usage.alerts.open.collectAsStateWithLifecycle()
         val alert = alerts.firstOrNull() ?: return
         val rates by app.exchange.rates.collectAsStateWithLifecycle()
@@ -525,7 +509,7 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun read(article: Article) = open(Intent(Intent.ACTION_VIEW, article.url.toUri()))
+    private fun read(article: Article) = openLink(article.url)
 
     @Composable
     private fun GlobalVoice(global: GlobalSettings, languages: List<String>) {
@@ -598,7 +582,7 @@ class MainActivity : ComponentActivity() {
 
     private fun askGuide(place: Place) {
         val neighbours = map.neighboursOf(place)
-        speak { model.teller.tell(place.article) { (application as WikAiWalkApplication).placeGuide.about(place, neighbours) } }
+        speak { model.teller.tell(place.article) { app.placeGuide.about(place, neighbours) } }
     }
 
     private fun speak(start: () -> Unit) {
@@ -622,11 +606,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        (application as WikAiWalkApplication).notice.isAppVisible = true
+        app.notice.isAppVisible = true
     }
 
     override fun onStop() {
-        (application as WikAiWalkApplication).notice.isAppVisible = false
+        app.notice.isAppVisible = false
         super.onStop()
     }
 

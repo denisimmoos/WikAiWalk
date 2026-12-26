@@ -3,15 +3,11 @@ package app.wikaiwalk.usage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,9 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,8 +43,8 @@ import app.wikaiwalk.core.usage.limitOf
 import app.wikaiwalk.core.usage.voiceCosts
 import app.wikaiwalk.core.voice.CharacterMeter
 import app.wikaiwalk.core.voice.of
+import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.Brand
-import kotlin.math.min
 import kotlinx.coroutines.flow.map
 
 /** The bars of the services in use, always with the chosen AI. */
@@ -67,7 +61,6 @@ fun UsageSummary(usage: Usage, global: GlobalSettings, rates: Rates?, hasKey: @C
             val used = usedOf(service, usage)
             Text(
                 when (service) {
-                    AiService.Own -> stringResource(R.string.usage_short_answers, serviceName(service), used)
                     AiService.GoogleVoice -> stringResource(R.string.usage_short_characters, serviceName(service), used, limit)
                     AiService.Geoapify -> stringResource(R.string.usage_short_credits, serviceName(service), used, limit)
                     AiService.Tavily -> stringResource(R.string.usage_short_searches, serviceName(service), used, limit)
@@ -113,9 +106,6 @@ private fun usedOf(service: AiService, usage: Usage): Long = when (service) {
     AiService.GoogleVoice -> usage.characters.used.collectAsStateWithLifecycle().value
     AiService.Tavily -> usage.searches.used.collectAsStateWithLifecycle().value
     AiService.Geoapify -> usage.credits.used.collectAsStateWithLifecycle().value
-    AiService.Own -> usage.ai(service).let {
-        it.stories.used.collectAsStateWithLifecycle().value + it.questions.used.collectAsStateWithLifecycle().value
-    }
     else -> usage.ai(service).costs.used.collectAsStateWithLifecycle().value
 }
 
@@ -178,15 +168,8 @@ private fun ServiceUsage(
     }
     Prices(service, price, money)
     val isOn = service !in global.switchedOff
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(isOn, role = Role.Switch) {
-            onChange(global.copy(switchedOff = if (it) global.switchedOff - service else global.switchedOff + service))
-        },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.usage_switch, name), Modifier.weight(1f))
-        Switch(checked = isOn, onCheckedChange = null)
+    SwitchRow(stringResource(R.string.usage_switch, name), isOn) {
+        onChange(global.copy(switchedOff = if (it) global.switchedOff - service else global.switchedOff + service))
     }
     if (!isOn) Text(stringResource(R.string.usage_off))
     BudgetSetting(service, name, budget, rates, money) {
@@ -202,9 +185,8 @@ private fun AiUsage(service: AiService, usage: Usage, budget: Budget, money: Mon
     val stories by meters.stories.used.collectAsStateWithLifecycle()
     val questions by meters.questions.used.collectAsStateWithLifecycle()
     Text(
-        when {
-            service == AiService.Own -> stringResource(R.string.usage_unknown)
-            budget.amount == null -> stringResource(R.string.usage_month, money.text(costs))
+        when (budget.amount) {
+            null -> stringResource(R.string.usage_month, money.text(costs))
             else -> stringResource(R.string.usage_month_of, money.text(costs), money.text(budget))
         },
     )
@@ -262,7 +244,7 @@ private fun BudgetSetting(
     onChange: (Budget) -> Unit,
 ) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
-    val isMoney = service != AiService.Own && service != AiService.Geoapify && service != AiService.Tavily
+    val isMoney = service != AiService.Geoapify && service != AiService.Tavily
     /** What is free. */
     val most = when (service) {
         AiService.Geoapify -> CreditMeter.LIMIT
@@ -275,8 +257,7 @@ private fun BudgetSetting(
             service == AiService.GoogleVoice && budget.microDollars <= 0 -> stringResource(R.string.budget_free)
             isMoney -> stringResource(R.string.budget_money, money.text(budget))
             service == AiService.Geoapify -> stringResource(R.string.budget_credits, budget.amount!!)
-            service == AiService.Tavily -> stringResource(R.string.budget_searches, budget.amount!!)
-            else -> stringResource(R.string.budget_answers, budget.amount!!)
+            else -> stringResource(R.string.budget_searches, budget.amount!!)
         },
     )
     val description = stringResource(R.string.budget_change_name, name)
@@ -289,8 +270,7 @@ private fun BudgetSetting(
         label = when {
             isMoney -> stringResource(R.string.budget_label_money, money.currency)
             service == AiService.Geoapify -> stringResource(R.string.budget_label_credits)
-            service == AiService.Tavily -> stringResource(R.string.budget_label_searches)
-            else -> stringResource(R.string.budget_label_answers)
+            else -> stringResource(R.string.budget_label_searches)
         },
         help = when (service) {
             AiService.GoogleVoice -> stringResource(R.string.budget_help_google)

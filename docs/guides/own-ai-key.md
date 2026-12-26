@@ -1,5 +1,7 @@
 # A key for your own AI
 
+**Only for versions up to 0.37.** Newer versions of the app don't have "Your own AI" any more. They offer Claude, ChatGPT, Gemini and DeepSeek, see the [overview](README.md).
+
 The app can use any other service, or a server of your own, if it understands OpenAI's format "Chat Completions".
 
 ## What it costs

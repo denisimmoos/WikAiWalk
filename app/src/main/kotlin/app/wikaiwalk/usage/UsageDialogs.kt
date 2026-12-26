@@ -16,17 +16,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import app.wikaiwalk.R
 import app.wikaiwalk.core.usage.Budget
 import app.wikaiwalk.core.usage.ExchangeRates
 import app.wikaiwalk.settings.Choice
+import app.wikaiwalk.ui.dateText
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
-import java.time.format.FormatStyle
 import java.util.Currency
 import java.util.Locale
 
@@ -91,12 +89,13 @@ fun CurrencyChoice(currency: String, onChange: (String) -> Unit) {
 
 private fun currencyName(code: String) = "$code, ${Currency.getInstance(code).getDisplayName(Locale.ENGLISH)}"
 
+/** For a day such as `2026-12-24`. */
 @Composable
 fun dateText(date: String): String {
-    val locale = LocalConfiguration.current.locales[0]
-    return try {
-        LocalDate.parse(date).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+    val day = try {
+        LocalDate.parse(date)
     } catch (_: DateTimeParseException) {
-        date
+        return date
     }
+    return dateText(day)
 }

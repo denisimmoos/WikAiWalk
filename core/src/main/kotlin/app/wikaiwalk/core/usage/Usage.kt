@@ -29,11 +29,10 @@ class AiMeters(store: TextStore, clock: WallClock, service: AiService) {
     val stories = Meter(store, clock, "ai-stories-$service.json", ZoneOffset.UTC, whenBroken = 0)
     val questions = Meter(store, clock, "ai-questions-$service.json", ZoneOffset.UTC, whenBroken = 0)
 
-    /** Stories and questions, for an AI whose price nobody knows. */
-    fun answers(): Long {
+    fun refresh() {
+        costs.refresh()
         stories.refresh()
         questions.refresh()
-        return stories.used.value + questions.used.value
     }
 }
 
@@ -55,10 +54,7 @@ class Usage(
 
     /** Another month or day may have begun. */
     fun refresh() {
-        for (ai in ais.values) {
-            ai.costs.refresh()
-            ai.answers()
-        }
+        ais.values.forEach { it.refresh() }
         characters.refresh()
         credits.refresh()
         searches.refresh()
