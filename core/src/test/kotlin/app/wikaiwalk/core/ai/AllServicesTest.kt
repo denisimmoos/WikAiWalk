@@ -89,7 +89,6 @@ class AllServicesTest {
             HttpAnswer(400, """[{"error":{"code":400,"message":"Please pass a valid API key","status":"INVALID_ARGUMENT"}}]"""),
         ),
         chat(AiService.DeepSeek, ChatStoryModel::deepSeek, refused),
-        chat(AiService.Own, { ChatStoryModel.own(it, "https://ai.example.com/v1/", "my-model") }, refused),
     )
 
     private fun claudeEnd(reason: String) = """
@@ -143,9 +142,10 @@ class AllServicesTest {
 
     @Test
     fun `every service has models to choose from, and a typed one counts like the dearest`() {
-        for (service in AiService.FOR_STORIES - AiService.Own) {
+        for (service in AiService.FOR_STORIES) {
             val models = AiModels.of(service)
             assertEquals(ModelNote.Usual, models.first().note)
+            assertEquals(models.first(), models.minBy { it.price.of(Usage(5000, 800)) }, "the cheapest is the usual one")
             assertEquals(models.size, models.map { it.id }.distinct().size)
             assertEquals(models.first(), AiModels.find(service, null))
             assertEquals(dialects.first { it.service == service }.model(FakeHttpClient()).name, models.first().id)
@@ -156,7 +156,7 @@ class AllServicesTest {
         }
         val global = GlobalSettings().withModel(AiService.Gemini, "gemini-helium")
         assertEquals("Gemini Helium", global.model(AiService.Gemini).title)
-        assertEquals(GlobalSettings(), global.withModel(AiService.Gemini, "gemini-3.8-flash"))
+        assertEquals(GlobalSettings(), global.withModel(AiService.Gemini, "gemini-3.5-flash-lite"))
     }
 
     @Test
@@ -174,39 +174,27 @@ class AllServicesTest {
         val model = ChatStoryModel.deepSeek(http)
         model.write(prompt, key).toList()
         assertTrue("\"thinking\":{\"type\":\"disabled\"}" in http.bodies.single())
-        assertEquals(2460, model.price?.of(Usage(5000, 800)))
+        assertEquals(2460, model.price.of(Usage(5000, 800)))
     }
 
     @Test
-    fun `the own AI needs a complete address and a model`() = runTest {
-        suspend fun address(typed: String): String {
-            val http = FakeHttpClient(HttpAnswer(200, dialects.last().start + "\n" + dialects.last().good))
-            ChatStoryModel.own(http, typed, "m").write(prompt, key).toList()
-            return http.requests.single()
-        }
-        val whole = "https://ai.example.com/v1/chat/completions"
-        for (typed in listOf("https://ai.example.com/v1", "$whole/", " $whole ")) assertEquals(whole, address(typed))
-        for ((typed, model) in listOf("" to "m", "http://ai.example.com/v1" to "m", "https://ai.example.com/v1" to " ")) {
-            val own = ChatStoryModel.own(FakeHttpClient(), typed, model)
-            assertEquals(AiProblem.NotSetUp, assertFailsWith<AiException> { own.write(prompt, key).toList() }.problem)
-        }
-        val page = ChatStoryModel.own(FakeHttpClient(HttpAnswer(200, "<!DOCTYPE html>")), "https://example.com", "m")
+    fun `a page instead of an answer is no story`() = runTest {
+        val page = ChatStoryModel.chatGpt(FakeHttpClient(HttpAnswer(200, "<!DOCTYPE html>")))
         assertEquals(AiProblem.Unclear, assertFailsWith<AiException> { page.write(prompt, key).toList() }.problem)
     }
 
     @Test
-    fun `a key never goes to another service or another address`() = runTest {
+    fun `a key never goes to another service`() = runTest {
         val store = MemoryTextStore()
         val settings = SettingsKeeper(store) { "en" }
         val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
         val http = FakeHttpClient()
-        var own = "https://one.example/v1"
         val stories = AiStories({
             when (settings.effective.value.aiService) {
                 AiService.Claude -> ClaudeStoryModel(http)
                 AiService.ChatGpt -> ChatStoryModel.chatGpt(http)
                 AiService.Gemini -> ChatStoryModel.gemini(http)
-                else -> ChatStoryModel.own(http, own, "m")
+                else -> ChatStoryModel.deepSeek(http)
             }
         }, keys, store, settings)
         suspend fun problem() = assertFailsWith<AiException> {
@@ -218,13 +206,6 @@ class AllServicesTest {
             settings.change { copy(global = global.copy(aiService = service)) }
             assertEquals(AiProblem.NoKey, problem())
         }
-        keys.save(ChatStoryModel.ownKeyId(own), null, key)
-        own = "https://two.example/v1"
-        assertEquals(AiProblem.NoKey, problem())
         assertTrue(http.requests.isEmpty())
-        own = "https://ONE.example/other"
-        http.add(HttpAnswer(404, "{}"))
-        assertEquals(AiProblem.NotFound, problem())
-        assertEquals("https://ONE.example/other/chat/completions", http.requests.single())
     }
 }

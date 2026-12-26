@@ -46,37 +46,33 @@ class GuardedStoryModel(
         val price = model.price
         // The real number comes with the end of the answer. When the answer is cut off, the guess stays,
         // because the part before is paid as well.
-        val guess = price?.of(guess(prompt)) ?: 0
-        val isAllowed = if (price != null) meters.costs.take(guess, allowance.limit) else meters.answers() < allowance.limit
-        if (!isAllowed) {
+        val guess = price.of(guess(prompt))
+        if (!meters.costs.take(guess, allowance.limit)) {
             allowance.onBudgetReached()
             throw AiException(AiProblem.LimitReached)
         }
         val answers = when (prompt.kind) {
             PromptKind.Story -> meters.stories
             PromptKind.Question -> meters.questions
-            // It is a part of a story. Only where answers are the budget, it counts by itself.
-            PromptKind.Facts -> if (price == null) meters.questions else null
-            PromptKind.Test -> null
+            // Facts are a part of a story.
+            PromptKind.Facts, PromptKind.Test -> null
         }
         answers?.take(1, Long.MAX_VALUE)
         var hasStarted = false
         try {
             model.write(prompt, key).collect { piece ->
-                if (!hasStarted && price != null) allowance.onCosts()
+                if (!hasStarted) allowance.onCosts()
                 hasStarted = true
                 if (piece is AiPiece.Done) {
-                    if (price != null && piece.usage.tokensIn > 0) meters.costs.correct(guess, price.of(piece.usage))
+                    if (piece.usage.tokensIn > 0) meters.costs.correct(guess, price.of(piece.usage))
                     // Better now than when the user taps the next place.
-                    val isNextAllowed =
-                        if (price != null) meters.costs.used.value + guess <= allowance.limit else meters.answers() < allowance.limit
-                    if (!isNextAllowed) allowance.onBudgetReached()
+                    if (meters.costs.used.value + guess > allowance.limit) allowance.onBudgetReached()
                 }
                 emit(piece)
             }
         } catch (e: AiException) {
             if (!hasStarted && e.problem in FREE) {
-                if (guess > 0) meters.costs.correct(guess, 0)
+                meters.costs.correct(guess, 0)
                 answers?.correct(1, 0)
             }
             throw e
@@ -95,7 +91,7 @@ class GuardedStoryModel(
         /** Nothing was written, so nothing is paid. */
         val FREE = setOf(
             AiProblem.Refused, AiProblem.NotAllowed, AiProblem.Unpaid, AiProblem.TooManyRequests,
-            AiProblem.ServiceDown, AiProblem.NoConnection, AiProblem.Unclear, AiProblem.NotFound, AiProblem.NotSetUp,
+            AiProblem.ServiceDown, AiProblem.NoConnection, AiProblem.Unclear, AiProblem.NotFound,
         )
     }
 }

@@ -8,7 +8,6 @@ The app works without any key: it finds places, and the voice of your phone read
 | | [ChatGPT](chatgpt-key.md) |
 | | [Gemini](gemini-key.md) |
 | | [DeepSeek](deepseek-key.md), also for the internet search |
-| | [Your own AI](own-ai-key.md) |
 | A natural voice | [Google voice](google-voice-key.md) |
 | Opening hours and small sights | [Geoapify](geoapify-key.md), free |
 | Current facts from the internet | [Tavily](tavily-key.md), free |

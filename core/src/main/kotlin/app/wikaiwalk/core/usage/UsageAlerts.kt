@@ -3,6 +3,7 @@ package app.wikaiwalk.core.usage
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.saved
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -48,11 +49,8 @@ class UsageAlerts(private val store: TextStore, private val clock: WallClock, pr
         store.write(FILE, Json.encodeToString(changed))
     }
 
-    private fun read(): List<UsageAlert> = try {
-        store.read(FILE)?.let { Json.decodeFromString<List<UsageAlert>>(it) }.orEmpty()
-    } catch (_: IllegalArgumentException) {
-        emptyList() // Then a message comes twice.
-    }
+    /** After a broken file, a message comes twice. */
+    private fun read(): List<UsageAlert> = store.saved<List<UsageAlert>>(FILE).orEmpty()
 
     companion object {
         const val FILE = "usage-alerts.json"

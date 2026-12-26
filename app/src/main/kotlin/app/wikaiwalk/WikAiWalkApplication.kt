@@ -117,7 +117,7 @@ open class WikAiWalkApplication : Application() {
     open val storyModel: StoryModel by lazy { ClaudeStoryModel(http) }
 
     /** Sums up what a search has found. */
-    protected open val quickModel: StoryModel by lazy { ClaudeStoryModel.quick(http) }
+    protected open val quickModel: StoryModel by lazy { ClaudeStoryModel(http) }
     open val network: NetworkSource by lazy { AndroidNetworkSource(this) }
     val exchange: ExchangeRates by lazy { ExchangeRates(http, store, wallClock) }
     val money: Money get() = Money(exchange.rates.value, settings.user.value.global.currency)
@@ -129,14 +129,16 @@ open class WikAiWalkApplication : Application() {
 
     private fun isOn(service: AiService) = usage.allowance(service).isOn
 
-    /** Built anew every time, because the user can change the model and the address. */
+    /**
+     * Built anew every time, because the user can change the model. A small job, which only sums up pages, always
+     * gets the usual and cheapest one.
+     */
     fun modelOf(service: AiService, isQuick: Boolean = false): StoryModel {
-        val chosen = settings.effective.value.aiModels[service]
+        val chosen = settings.effective.value.aiModels[service]?.takeUnless { isQuick }
         val model = when (service) {
             AiService.ChatGpt -> ChatStoryModel.chatGpt(http, AiModels.find(service, chosen))
             AiService.Gemini -> ChatStoryModel.gemini(http, AiModels.find(service, chosen))
             AiService.DeepSeek -> ChatStoryModel.deepSeek(http, AiModels.find(service, chosen))
-            AiService.Own -> settings.effective.value.let { ChatStoryModel.own(http, it.ownAiAddress, it.ownAiModel) }
             AiService.Claude, AiService.GoogleVoice, AiService.Geoapify, AiService.Tavily -> when {
                 isQuick -> quickModel
                 chosen == null -> storyModel

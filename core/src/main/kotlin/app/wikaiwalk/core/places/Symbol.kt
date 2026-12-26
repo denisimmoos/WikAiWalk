@@ -1,5 +1,8 @@
 package app.wikaiwalk.core.places
 
+import app.wikaiwalk.core.wiki.knows
+import app.wikaiwalk.core.wiki.subjectWords
+
 /** The small picture on the pin of a place. */
 enum class Symbol {
     /** Nothing is known, so the pin only has a dot. */
@@ -13,26 +16,14 @@ enum class Symbol {
  */
 fun symbolOf(language: String, vararg texts: String?): Symbol {
     for (text in texts) {
-        // "Museum in the castle of Turin" is about a museum, so only the words before "in" count.
-        val subject = text?.lowercase()?.split(SUBJECT_END, limit = 2)?.first() ?: continue
-        val words = WORD.findAll(subject).map { it.value }.toList()
-        // A "church square" is a square: in English and German the last word says what it is.
-        val ordered = if (language in LAST_WORD_DECIDES) words.reversed() else words
-        ordered.firstNotNullOfOrNull(::symbolOfWord)?.let { return it }
+        if (text != null) subjectWords(language, text).firstNotNullOfOrNull(::symbolOfWord)?.let { return it }
     }
     return Symbol.Place
 }
 
-private fun symbolOfWord(word: String): Symbol? = WORDS.entries.firstOrNull { (_, known) ->
-    known.any { if (it.startsWith("*")) word.endsWith(it.drop(1)) else word == it }
-}?.key
+private fun symbolOfWord(word: String): Symbol? = WORDS.entries.firstOrNull { (_, known) -> known.knows(word) }?.key
 
-private val LAST_WORD_DECIDES = setOf("en", "de")
-private val SUBJECT_END =
-    Regex("[,;(]| (?:in|of|with|mit|at|on|near|im|am|an|auf|bei|von|der|des|de|du|del|della|dell|di|en|dans|à|nel|nella) ")
-private val WORD = Regex("[\\p{L}-]+")
-
-/** English, German, French, Italian and Spanish. A word with a star also counts at the end of a longer one. */
+/** English, German, French, Italian and Spanish. For [knows]. */
 private val WORDS = mapOf(
     Symbol.Cafe to words("café cafe coffee restaurant bar pub bakery *restaurant *café gasthaus gasthof *bäckerei boulangerie ristorante trattoria panetteria restaurante panadería"),
     Symbol.Beach to words("beach *strand plage spiaggia playa"),

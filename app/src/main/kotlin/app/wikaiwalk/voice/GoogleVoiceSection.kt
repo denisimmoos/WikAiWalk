@@ -1,28 +1,13 @@
 package app.wikaiwalk.voice
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
-import app.wikaiwalk.ai.KeySetting
-import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.ai.reason
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.voice.GoogleVoiceFailure
-
-/** The key for Google's voice. */
-@Composable
-fun GoogleVoiceSetting(keys: KeysViewModel, onOpenGuide: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        KeySetting(keys, profile = null)
-        OutlinedButton(onOpenGuide) { Text(stringResource(R.string.google_guide)) }
-    }
-}
 
 /** Says why the phone's voice reads, while it does. */
 @Composable

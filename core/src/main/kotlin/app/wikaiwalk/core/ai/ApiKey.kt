@@ -4,7 +4,7 @@ package app.wikaiwalk.core.ai
 enum class AiService(
     val title: String,
     /** Where the user gets a key and pays. */
-    val site: String = "",
+    val site: String,
 ) {
     Claude("Claude", "platform.claude.com"),
     ChatGpt("ChatGPT", "platform.openai.com"),
@@ -12,9 +12,6 @@ enum class AiService(
 
     /** Its key is also good for an internet search. */
     DeepSeek("DeepSeek", "platform.deepseek.com"),
-
-    /** Any other one that speaks OpenAI's format. The user enters its address and model. */
-    Own("Your AI"),
 
     /** Google's voice, not its AI. */
     GoogleVoice("Google", "console.cloud.google.com"),
@@ -27,7 +24,10 @@ enum class AiService(
     ;
 
     companion object {
-        val FOR_STORIES = listOf(Claude, ChatGpt, Gemini, DeepSeek, Own)
+        val FOR_STORIES = listOf(Claude, ChatGpt, Gemini, DeepSeek)
+
+        /** Older versions had services that are gone. */
+        fun isKnown(name: String): Boolean = entries.any { it.name == name }
 
         /** Those that can search the internet. */
         val FOR_SEARCHES = listOf(Tavily, DeepSeek)
@@ -40,7 +40,11 @@ class ApiKey private constructor(val secret: String) {
 
     override fun toString() = "…$lastFour"
 
+    /** What a service says about a problem, short enough to show. Hardly any repeats the key, but nothing may depend on that. */
+    fun hideIn(message: String?): String? = message?.replace(secret, toString())?.take(LONGEST_DETAIL)?.ifBlank { null }
+
     companion object {
+        private const val LONGEST_DETAIL = 300
         private const val SHORTEST = 16
 
         /**

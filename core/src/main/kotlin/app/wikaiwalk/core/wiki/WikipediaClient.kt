@@ -3,6 +3,7 @@ package app.wikaiwalk.core.wiki
 import app.wikaiwalk.core.places.Symbol
 import app.wikaiwalk.core.places.symbolOf
 import app.wikaiwalk.core.settings.Settings
+import app.wikaiwalk.core.storage.tolerantJson
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -10,8 +11,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
@@ -202,8 +201,8 @@ class WikipediaClient(private val http: HttpClient) {
             answer.status != 200 -> throw WikiException(WikiProblem.BadAnswer)
         }
         val read = try {
-            json.decodeFromString<Answer>(answer.body)
-        } catch (e: SerializationException) {
+            tolerantJson.decodeFromString<Answer>(answer.body)
+        } catch (e: IllegalArgumentException) {
             throw WikiException(WikiProblem.BadAnswer, cause = e)
         }
         if (read.error != null) throw WikiException(WikiProblem.BadAnswer)
@@ -296,7 +295,6 @@ class WikipediaClient(private val http: HttpClient) {
         private const val FIRST_WAIT_MILLIS = 2_000L
         private const val SHORTEST_429_WAIT_MILLIS = 5_000L
         private const val LONGEST_WAIT_MILLIS = 60_000L
-        private val json = Json { ignoreUnknownKeys = true }
     }
 }
 

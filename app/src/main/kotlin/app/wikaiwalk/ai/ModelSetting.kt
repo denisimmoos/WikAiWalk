@@ -54,10 +54,8 @@ fun ModelSetting(global: GlobalSettings, money: Money, onChange: (GlobalSettings
 private fun about(model: AiModel, money: Money): String {
     val note = when (model.note) {
         ModelNote.Usual -> stringResource(R.string.model_usual)
+        ModelNote.Better -> stringResource(R.string.model_better)
         ModelNote.Strongest -> stringResource(R.string.model_strongest)
-        ModelNote.Balanced -> stringResource(R.string.model_balanced)
-        ModelNote.Cheapest -> stringResource(R.string.model_cheapest)
-        ModelNote.Newest -> stringResource(R.string.model_newest)
         null -> null
     }
     val price = stringResource(R.string.model_price, money.text(model.price.of(USUAL_STORY)))
@@ -74,7 +72,7 @@ private fun OtherModel(service: AiService, saved: String, onSave: (String) -> Un
         value = typed,
         onValueChange = { typed = it },
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.own_model)) },
+        label = { Text(stringResource(R.string.model_name)) },
         supportingText = { Text(stringResource(R.string.model_other_help, service.title)) },
         singleLine = true,
     )

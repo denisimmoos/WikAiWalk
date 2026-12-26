@@ -7,7 +7,7 @@ import app.wikaiwalk.core.voice.CharacterMeter
 import kotlinx.serialization.Serializable
 
 /**
- * What a service may use: money in a month, or a number of things when nobody knows a price.
+ * What a service may use: money in a month, or a number of things that are free.
  * It keeps the currency it was typed in, so that a round number stays round.
  */
 @Serializable
@@ -49,7 +49,7 @@ data class Budget(
 }
 
 /** When somebody last compared all prices in this app with the pages of the services. */
-const val PRICES_CHECKED = "2026-12-25"
+const val PRICES_CHECKED = "2026-12-26"
 
 /** Google charges by the character, after the free ones. */
 const val MICRO_DOLLARS_PER_CHARACTER = 30L
@@ -60,7 +60,6 @@ fun voiceCosts(characters: Long): Long = (characters - CharacterMeter.FREE).coer
 /** The most that the service may use, in the unit of its meter. */
 fun Budget.limitOf(service: AiService, rates: Rates?): Long = when (service) {
     AiService.Claude, AiService.ChatGpt, AiService.Gemini, AiService.DeepSeek -> if (amount == null) Long.MAX_VALUE else microDollars(rates)
-    AiService.Own -> amount ?: Long.MAX_VALUE
     AiService.GoogleVoice -> microDollars(rates).let {
         if (it <= 0) CharacterMeter.LIMIT else CharacterMeter.FREE + it / MICRO_DOLLARS_PER_CHARACTER
     }

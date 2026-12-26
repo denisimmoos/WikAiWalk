@@ -8,6 +8,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.location.distanceMeters
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.saved
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -70,19 +71,15 @@ class NearbySights(
     }
 
     private fun load(): List<Search> = searches ?: run {
-        val read = try {
-            store.read(FILE)?.let { json.decodeFromString<List<Search>>(it) }
-        } catch (_: IllegalArgumentException) {
-            null // A broken file only costs new requests.
-        }
-        read.orEmpty().also { searches = it }
+        // A broken file only costs new requests.
+        store.saved<List<Search>>(FILE).orEmpty().also { searches = it }
     }
 
     private fun remember(search: Search) {
         val here = Position(search.latitude, search.longitude, 0.0, 0)
         val all = (listOf(search) + load().filterNot { it.distanceTo(here) < SEARCH_AGAIN_METERS / 2 }).take(MAX_SAVED)
         searches = all
-        store.write(FILE, json.encodeToString(all))
+        store.write(FILE, Json.encodeToString(all))
     }
 
     @Serializable
@@ -97,6 +94,5 @@ class NearbySights(
         private const val FIRST_PAUSE_MILLIS = 10_000L
         private const val LONGEST_PAUSE_MILLIS = 5 * 60_000L
         private const val MAX_SAVED = 30
-        private val json = Json { ignoreUnknownKeys = true }
     }
 }

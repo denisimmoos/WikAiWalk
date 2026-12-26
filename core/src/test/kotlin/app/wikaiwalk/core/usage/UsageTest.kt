@@ -83,7 +83,6 @@ class UsageTest {
         assertEquals(3_000_000L, voiceCosts(1_100_000))
         assertEquals(CreditMeter.LIMIT, Budget(99_999).limitOf(AiService.Geoapify, null))
         assertEquals(100L, Budget(100).limitOf(AiService.Geoapify, null))
-        assertEquals(Long.MAX_VALUE, usual.budget(AiService.Own).limitOf(AiService.Own, null))
     }
 
     @Test

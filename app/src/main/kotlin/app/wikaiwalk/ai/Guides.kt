@@ -9,7 +9,6 @@ fun guideOf(service: AiService): String {
         AiService.ChatGpt -> "chatgpt"
         AiService.Gemini -> "gemini"
         AiService.DeepSeek -> "deepseek"
-        AiService.Own -> "own-ai"
         AiService.GoogleVoice -> "google-voice"
         AiService.Geoapify -> "geoapify"
         AiService.Tavily -> "tavily"

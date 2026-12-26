@@ -1,11 +1,11 @@
 package app.wikaiwalk.core.ai
 
+import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -20,13 +20,8 @@ internal object Claude {
     fun headers(key: ApiKey) = mapOf("x-api-key" to key.secret, "anthropic-version" to "2026-10-21")
 
     fun problem(status: Int) = when (status) {
-        401 -> AiProblem.Refused
-        402 -> AiProblem.Unpaid
-        403 -> AiProblem.NotAllowed
         404 -> AiProblem.NotFound
-        429 -> AiProblem.TooManyRequests
-        in 500..599 -> AiProblem.ServiceDown
-        else -> AiProblem.Unclear
+        else -> AiProblem.of(status)
     }
 
     /** The same problems, when they come up after the answer has started. */
@@ -106,20 +101,18 @@ class ClaudeStoryModel private constructor(
     }.toString()
 
     private fun detail(body: String, key: ApiKey): String? = try {
-        detail(json.decodeFromString<Event>(body), key)
+        detail(tolerantJson.decodeFromString<Event>(body), key)
     } catch (_: IllegalArgumentException) {
         null // Not from Claude itself, for example a page of the network in between.
     }
 
-    /** Claude doesn't repeat the key, but nothing may depend on that. */
-    private fun detail(event: Event, key: ApiKey): String? =
-        event.error?.message?.replace(key.secret, key.toString())?.take(LONGEST_DETAIL)
+    private fun detail(event: Event, key: ApiKey): String? = key.hideIn(event.error?.message)
 
     /** The answer comes as lines like `data: {...}`. Others only repeat the type or are empty. */
     private fun read(line: String): Event? {
         if (!line.startsWith(DATA)) return null
         return try {
-            json.decodeFromString<Event>(line.removePrefix(DATA))
+            tolerantJson.decodeFromString<Event>(line.removePrefix(DATA))
         } catch (e: IllegalArgumentException) {
             throw AiException(AiProblem.Unclear, cause = e)
         }
@@ -154,20 +147,12 @@ class ClaudeStoryModel private constructor(
     private data class Error(val type: String? = null, val message: String? = null)
 
     companion object {
-        /** For small jobs. */
-        fun quick(http: HttpClient) = ClaudeStoryModel(http, AiModels.find(AiService.Claude, "claude-haiku-5-5"))
-
         /** The others refuse a request that asks for a fallback. */
         private val WITH_FALLBACK = setOf("claude-opus-5-6", "claude-fable-5-2", "claude-sonnet-5-6")
 
         private const val DATA = "data:"
-        private const val LONGEST_DETAIL = 300
 
         /** Far more than a story needs, because Claude's own thinking counts too. */
         private const val MAX_TOKENS = 8000
-        private val json = Json {
-            ignoreUnknownKeys = true
-            coerceInputValues = true
-        }
     }
 }

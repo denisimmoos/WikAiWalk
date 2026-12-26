@@ -215,7 +215,7 @@ private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolea
     val reason = problemText(problem, ai.detail, ai.service)
     val texts = aiMessage(ai.isRetold, readsPlainArticle, ai.isGuide)
     val isAboutKey = problem in setOf(AiProblem.NoKey, AiProblem.KeyLost, AiProblem.Refused, AiProblem.NotAllowed)
-    val isAboutSettings = problem in setOf(AiProblem.OnlyWifi, AiProblem.NotFound, AiProblem.NotSetUp)
+    val isAboutSettings = problem in setOf(AiProblem.OnlyWifi, AiProblem.NotFound)
     val again = MessageAction(stringResource(R.string.ai_again), onAgain)
     Message(
         stringResource(texts.title),

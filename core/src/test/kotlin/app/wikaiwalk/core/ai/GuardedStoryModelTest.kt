@@ -111,24 +111,13 @@ class GuardedStoryModelTest {
     }
 
     @Test
-    fun `without a price, answers are counted, and a test is none`() = runTest {
-        val own = ChatStoryModel.own(FakeHttpClient(), "", "")
-        val free = object : StoryModel by model {
-            override val price = own.price
-        }
-        val guarded = GuardedStoryModel(free, meters, network, allowance) { true }
-        suspend fun ask(kind: PromptKind) {
+    fun `a test and facts are neither a story nor a question, but they cost`() = runTest {
+        for (kind in listOf(PromptKind.Test, PromptKind.Facts)) {
             model.answer("Hi.")
             guarded.write(prompt.copy(kind = kind), key).toList()
         }
-        allowance.limit = 2
-        ask(PromptKind.Test)
-        ask(PromptKind.Question)
-        assertEquals(emptyList(), allowance.alerts)
-        ask(PromptKind.Story)
-        assertEquals(listOf(AlertKind.BudgetReached), allowance.alerts)
-        assertEquals(AiProblem.LimitReached, assertFailsWith<AiException> { guarded.write(prompt, key).toList() }.problem)
-        assertEquals(0L, meter.used.value)
+        assertEquals(0L to 0L, meters.stories.used.value to meters.questions.used.value)
+        assertTrue(meter.used.value > 0)
     }
 
     @Test

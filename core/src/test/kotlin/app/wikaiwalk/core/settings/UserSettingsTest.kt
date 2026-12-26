@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.settings
 
+import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.Ages
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.voice.VoiceGender
@@ -167,5 +168,29 @@ class UserSettingsTest {
             assertEquals(broken, store.texts[SettingsKeeper.BROKEN_FILE])
         }
         assertTrue(SettingsKeeper.FILE in store.texts)
+    }
+
+    @Test
+    fun `a phone that used the own AI of version 0_37 keeps its profiles, and Claude tells the stories`() {
+        store.texts[SettingsKeeper.FILE] = """
+            {"global":{"aiService":"Own","ownAiAddress":"https://ai.example.com/v1","ownAiModel":"m","language":"de",
+            "searchService":"DeepSeek","switchedOff":["Own","Tavily"],"aiModels":{"Own":"m","Gemini":"gemini-helium"},
+            "budgets":{"Own":{"amount":20},"Claude":{"amount":700,"currency":"USD","microDollars":7000000}}},
+            "profiles":[{"id":9,"name":"Surfer","words":"Dude"}],"chosenId":9,"nextId":10}
+        """
+        val keeper = SettingsKeeper(store) { "en" }
+        val global = keeper.user.value.global
+        assertEquals("Surfer", keeper.user.value.chosen.name)
+        assertEquals("de" to AiService.Claude, global.language to global.aiService)
+        assertEquals(setOf(AiService.Tavily) to AiService.DeepSeek, global.switchedOff to global.searchService)
+        assertEquals(mapOf(AiService.Gemini to "gemini-helium"), global.aiModels)
+        assertEquals(setOf(AiService.Claude), global.budgets.keys)
+        assertFalse(SettingsKeeper.BROKEN_FILE in store.texts)
+        keeper.change { copy(global = global.copy(language = "en")) }
+        assertFalse("Own" in store.texts.getValue(SettingsKeeper.FILE))
+        for (broken in listOf("[]", """{"global":3}""", """{"global":{"budgets":[],"switchedOff":{}}}""")) {
+            store.texts[SettingsKeeper.FILE] = broken
+            assertEquals(UserSettings(), SettingsKeeper(store) { "en" }.user.value, broken)
+        }
     }
 }

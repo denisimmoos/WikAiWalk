@@ -3,15 +3,11 @@ package app.wikaiwalk.search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,12 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
@@ -49,15 +41,12 @@ import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.voice.usual
 import app.wikaiwalk.settings.Choice
 import app.wikaiwalk.settings.SettingsRow
+import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.sights.HoursSection
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.SmallText
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import kotlin.math.min
+import app.wikaiwalk.ui.dateText
 
 /** Where the button on the card searches when a place has no website. */
 @Composable
@@ -107,18 +96,9 @@ private fun SearchAddressField(address: String, onChange: (String) -> Unit) {
 
 /** The internet search for every profile, and the key for it. */
 @Composable
-fun SearchSetting(keys: KeysViewModel, global: GlobalSettings, onChange: (GlobalSettings) -> Unit, onOpenGuide: () -> Unit) {
+fun SearchSetting(keys: KeysViewModel, global: GlobalSettings, onChange: (GlobalSettings) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(global.searchesInternet, role = Role.Switch) {
-                onChange(global.copy(searchesInternet = it))
-            },
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.search_switch), Modifier.weight(1f))
-            Switch(global.searchesInternet, onCheckedChange = null)
-        }
+        SwitchRow(stringResource(R.string.search_switch), global.searchesInternet) { onChange(global.copy(searchesInternet = it)) }
         Text(stringResource(R.string.search_text, global.searchService.title), style = MaterialTheme.typography.bodySmall)
         if (global.searchesInternet) {
             Text(stringResource(R.string.search_service))
@@ -129,7 +109,6 @@ fun SearchSetting(keys: KeysViewModel, global: GlobalSettings, onChange: (Global
                 }
             }
             KeySetting(keys, profile = null)
-            if (global.searchService == AiService.Tavily) OutlinedButton(onOpenGuide) { Text(stringResource(R.string.search_guide)) }
         }
     }
 }
@@ -225,10 +204,7 @@ private fun FactText(fact: Fact, foundAtMillis: Long) {
 
 @Composable
 fun Source(url: String, foundAtMillis: Long) {
-    val locale = LocalConfiguration.current.locales[0]
-    val date = Instant.ofEpochMilli(foundAtMillis).atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
-    val source = stringResource(R.string.search_source, hostOf(url) ?: url, date)
+    val source = stringResource(R.string.search_source, hostOf(url) ?: url, dateText(foundAtMillis))
     Text(
         buildAnnotatedString { withLink(LinkAnnotation.Url(url)) { append(source) } },
         color = MaterialTheme.colorScheme.primary,

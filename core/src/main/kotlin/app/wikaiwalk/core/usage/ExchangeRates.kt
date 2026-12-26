@@ -2,6 +2,8 @@ package app.wikaiwalk.core.usage
 
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.saved
+import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,7 +30,7 @@ data class Rates(val byCurrency: Map<String, Rate>, val loadedAtMillis: Long) {
  * saved, because the app must know them without internet too.
  */
 class ExchangeRates(private val http: HttpClient, private val store: TextStore, private val clock: WallClock) {
-    private val mutableRates = MutableStateFlow(read())
+    private val mutableRates = MutableStateFlow(store.saved<Rates>(FILE))
     val rates: StateFlow<Rates?> = mutableRates
 
     /** Asks for new ones when the last are older than half a day. False when that didn't work. */
@@ -37,7 +39,7 @@ class ExchangeRates(private val http: HttpClient, private val store: TextStore, 
         if (rates.value?.let { now - it.loadedAtMillis in 0 until SEARCH_AGAIN_MILLIS } == true) return true
         val new = try {
             val answer = withTimeoutOrNull(LONGEST_WAIT_MILLIS) { http.get(ADDRESS) }?.takeIf { it.status == 200 } ?: return false
-            json.decodeFromString<List<Line>>(answer.body)
+            tolerantJson.decodeFromString<List<Line>>(answer.body)
         } catch (_: IOException) {
             return false
         } catch (_: IllegalArgumentException) {
@@ -48,15 +50,9 @@ class ExchangeRates(private val http: HttpClient, private val store: TextStore, 
         // A currency that is missing today keeps its last rate.
         val all = rates.value?.byCurrency.orEmpty() + usable.associate { it.quote to Rate(it.rate, it.date) }
         val changed = Rates(all, now)
-        store.write(FILE, json.encodeToString(changed))
+        store.write(FILE, Json.encodeToString(changed))
         mutableRates.value = changed
         return true
-    }
-
-    private fun read(): Rates? = try {
-        store.read(FILE)?.let { json.decodeFromString<Rates>(it) }
-    } catch (_: IllegalArgumentException) {
-        null
     }
 
     @Serializable
@@ -67,7 +63,6 @@ class ExchangeRates(private val http: HttpClient, private val store: TextStore, 
         const val SOURCE = "frankfurter.dev"
         private const val SEARCH_AGAIN_MILLIS = 12 * 3_600_000L
         private const val LONGEST_WAIT_MILLIS = 15_000L
-        private val json = Json { ignoreUnknownKeys = true }
 
         /** What the user can choose from. */
         val CURRENCIES = listOf(

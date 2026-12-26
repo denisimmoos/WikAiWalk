@@ -7,13 +7,13 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyTester
 import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Allowance
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
@@ -119,26 +119,19 @@ class GeoapifyClient(
         }
         if (answer.status != 200) throw problem(answer, key)
         return try {
-            json.decodeFromString<Answer>(answer.body).features.map { it.properties }
+            tolerantJson.decodeFromString<Answer>(answer.body).features.map { it.properties }
         } catch (_: IllegalArgumentException) {
             throw AiException(AiProblem.Unclear)
         }
     }
 
     private fun problem(answer: HttpAnswer, key: ApiKey): AiException {
-        val problem = when (answer.status) {
-            401 -> AiProblem.Refused
-            403 -> AiProblem.NotAllowed
-            429 -> AiProblem.TooManyRequests
-            in 500..599 -> AiProblem.ServiceDown
-            else -> AiProblem.Unclear
-        }
         val message = try {
-            json.decodeFromString<Failure>(answer.body).message
+            tolerantJson.decodeFromString<Failure>(answer.body).message
         } catch (_: IllegalArgumentException) {
             null
         }
-        return AiException(problem, message?.replace(key.secret, key.toString())?.take(LONGEST_DETAIL))
+        return AiException(AiProblem.of(answer.status), key.hideIn(message))
     }
 
     @Serializable
@@ -244,10 +237,8 @@ class GeoapifyClient(
         /** Those that the documentation names, without roads, rails and mere buildings. */
         private val ALL_CATEGORIES = (EVERYDAY + "heritage").joinToString(",")
         private const val LONGEST_WAIT_MILLIS = 20_000L
-        private const val LONGEST_DETAIL = 300
 
         /** OpenStreetMap counts points, lines and groups separately. */
         private val TYPES = mapOf("n" to ("node" to 1), "w" to ("way" to 2), "r" to ("relation" to 3))
-        private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     }
 }

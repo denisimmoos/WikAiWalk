@@ -6,7 +6,6 @@ import app.wikaiwalk.core.map.isPicture
 import app.wikaiwalk.core.wiki.HttpClient
 import app.wikaiwalk.core.wiki.wikiUrl
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -57,7 +56,7 @@ class AddressCheck(private val http: HttpClient, private val files: FileSource) 
     private fun isNearbyAnswer(body: String): Boolean = try {
         val query = (Json.parseToJsonElement(body) as? JsonObject)?.get("query") as? JsonObject
         query?.get("geosearch") is JsonArray
-    } catch (_: SerializationException) {
+    } catch (_: IllegalArgumentException) {
         false
     }
 

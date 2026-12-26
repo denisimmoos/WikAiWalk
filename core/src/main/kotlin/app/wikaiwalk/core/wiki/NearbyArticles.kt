@@ -6,12 +6,12 @@ import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.location.distanceMeters
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.saved
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 data class NearbyState(
@@ -183,12 +183,8 @@ class NearbyArticles(
         .minWithOrNull(compareBy({ !isFresh(it, position, wikis) }, { it.distanceTo(position) }))
 
     private fun load(): List<Search> = searches ?: run {
-        val read = try {
-            store.read(FILE)?.let { json.decodeFromString<List<Search>>(it) }
-        } catch (_: SerializationException) {
-            null // A broken file only costs new requests.
-        }
-        read.orEmpty().also { searches = it }
+        // A broken file only costs new requests.
+        store.saved<List<Search>>(FILE).orEmpty().also { searches = it }
     }
 
     private fun remember(search: Search) {
@@ -199,7 +195,7 @@ class NearbyArticles(
         }
         val all = (listOf(search) + others).take(MAX_SAVED)
         searches = all
-        store.write(FILE, json.encodeToString(all))
+        store.write(FILE, Json.encodeToString(all))
     }
 
     @Serializable
@@ -229,6 +225,5 @@ class NearbyArticles(
         private const val LONGEST_PAUSE_MILLIS = 5 * 60_000L
         private const val MAX_SAVED = 50
         private const val FILE = "nearby.json"
-        private val json = Json { ignoreUnknownKeys = true }
     }
 }

@@ -22,11 +22,8 @@ enum class AiProblem {
     NoAnswer,
     Unclear,
 
-    /** The service doesn't know the address or the model. */
+    /** The service doesn't know the model. */
     NotFound,
-
-    /** Address or model of the user's own AI is missing. */
-    NotSetUp,
 
     /** The user's own budget. */
     LimitReached,
@@ -36,6 +33,19 @@ enum class AiProblem {
 
     /** The user allows the AI only on Wi-Fi, and the phone uses mobile data. */
     OnlyWifi,
+    ;
+
+    companion object {
+        /** What the status of an answer means for every service. Some know better, from what else they say. */
+        fun of(status: Int): AiProblem = when (status) {
+            401 -> Refused
+            402 -> Unpaid
+            403 -> NotAllowed
+            429 -> TooManyRequests
+            in 500..599 -> ServiceDown
+            else -> Unclear
+        }
+    }
 }
 
 /** [detail] is what the service itself says about it, for the user to read. */
@@ -88,11 +98,7 @@ interface StoryModel {
     /** Which AI model writes, for example `claude-opus-5-6`. */
     val name: String
 
-    /** Null when nobody knows it. */
-    val price: Price?
-
-    /** Under which name the key is saved. Another server always has another one. */
-    val keyId: String get() = service.name
+    val price: Price
 
     /** Ends with an [AiException] when something goes wrong, also in the middle. */
     fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece>

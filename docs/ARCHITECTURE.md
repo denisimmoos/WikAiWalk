@@ -30,7 +30,7 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | Internet | Android's own `HttpURLConnection` behind `HttpClient`, kotlinx.serialization for the answers | One request at a time needs no networking library. The serialization works in `core` without Android. |
 | Keys | Encrypted with a key from the Android Keystore, left out of backups | Keys never leave the phone except to their own AI service |
 | Map | Own small map that draws OpenStreetMap tiles | Moving, zooming and symbols are all it needs. MapLibre would add about 5 MB of native code per processor type, which the tests here can't run. The map address stays configurable. |
-| AI | One `StoryModel` interface. `ClaudeStoryModel` for Claude, `ChatStoryModel` for ChatGPT, Gemini, DeepSeek and the user's own AI | Decided by Denis. The others understand the same format, OpenAI's Chat Completions, so one class is enough. |
+| AI | One `StoryModel` interface. `ClaudeStoryModel` for Claude, `ChatStoryModel` for ChatGPT, Gemini and DeepSeek | Decided by Denis. The others understand the same format, OpenAI's Chat Completions, so one class is enough. |
 
 ## Which places are shown
 
@@ -60,14 +60,14 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - The user sets the longest length, 2:30 minutes at first. The prompt turns it into words, at 130 per minute, so the real length can differ a little.
 - Finished stories are saved with the article's revision, the profile's words, the language, the longest length, the prompt version and the model. The same story is never paid for twice.
 - When a service is overloaded, the app tries again after 2 and after 5 seconds. Only then it reads the plain article and says why. It never changes to another AI by itself (Denis). A tap on the guide in the message asks the same AI again.
-- The usual model is `claude-opus-5-6` with low effort, because a retelling needs little thought and the user is waiting. Anthropic keeps the requests to this model for 30 days.
+- The usual model of each service is its cheapest one, decided by Denis. For Claude that is `claude-haiku-5-5`, with low effort, because a retelling needs little thought and the user is waiting. If the user chooses Opus 5.6 or Fable 5.2, Anthropic keeps the requests for 30 days.
 - Claude is called over plain HTTP. The official Java library is 58 MB, more than three times the whole app.
 - A question goes to Claude with the article, the story and the last ten answers. The story waits meanwhile and then goes on. The phone's own dialog turns speech into text, so the app needs no permission for the microphone.
-- Estimated cost, not measured yet: at $4 per million tokens in and $20 out, an article of 5,000 tokens and an answer of 1,000 tokens cost about 4 US cents. The app shows the real numbers below a story while we test.
-- The user chooses the service for all profiles. Each has its own key, saved under the name of the service, and for the own AI also under its server. So a key never goes to another server.
-- ChatGPT usually uses `gpt-6.2-sol` and Gemini `gemini-3.8-flash`, both at low effort. The user can choose another model of each service. `AiModels` holds the list with the prices, from the pages of [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/api/docs/pricing), [Google](https://aistudio.google.com/docs/pricing) and [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing), December 2026. A typed model counts like the most expensive one of its service. Google doesn't say if Helium and Carbon take the effort in OpenAI's format. Models, prices and the format were checked in the documentation of [OpenAI](https://developers.openai.com/api/docs/models/gpt-6.2-sol) and [Google](https://ai.google.dev/gemini-api/docs/openai) in December 2026. No real key was tried. Google's answer to a wrong key is a real one.
+- Estimated cost, not measured yet: at $0.10 per million tokens in and $0.50 out, an article of 5,000 tokens and an answer of 1,000 tokens cost about 0.1 US cents with Claude Haiku 5.5, and about 4 with Opus 5.6. The app shows the real numbers below a story while we test.
+- The user chooses the service for all profiles. Each has its own key, saved under the name of the service. So a key never goes to another server.
+- ChatGPT usually uses `gpt-6-luna`, Gemini `gemini-3.5-flash-lite`, both at low effort, and DeepSeek `deepseek-flash` without thinking. The user can choose another model of each service. `AiModels` holds the list with the prices, from the pages of [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/api/docs/pricing), [Google](https://aistudio.google.com/docs/pricing) and [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing), December 2026. A typed model counts like the most expensive one of its service. Google doesn't say if Helium and Carbon take the effort in OpenAI's format. Models, prices and the format were checked in the documentation of [OpenAI](https://developers.openai.com/api/docs/models/gpt-6.2-sol) and [Google](https://ai.google.dev/gemini-api/docs/openai) in December 2026. No real key was tried. Google's answer to a wrong key is a real one.
 - DeepSeek uses `deepseek-flash` without thinking, so that the story begins sooner. [Its price](https://api-docs.deepseek.com/quick_start/pricing) is half outside the busy hours in China. The app always counts the higher one. No real key was tried.
-- The price of an own AI is unknown, so its costs are not counted.
+- Up to version 0.37 there was also the user's own AI. `SettingsKeeper` and `KeyKeeper` drop what is left of it. Otherwise its name would make the saved settings unreadable.
 - Every request goes through `GuardedStoryModel`. It asks for the user's monthly limit ($10 at first) and for "only on Wi-Fi" before anything is sent. `CostMeter` adds a guess first and replaces it with the tokens that Claude reports. When an answer is cut off, the guess stays. The prices stand next to each model.
 - The user can replace the general instructions. The app then adds that only facts from the article count, whatever the user has written. Questions get the user's instructions too. The usual instructions are not saved with the settings, so a new version can improve them.
 
@@ -138,7 +138,7 @@ This one is off until the user switches it on.
 - `PlaceNames` asks Wikidata for the town and the website of the place. A place that Wikidata doesn't know is not searched, because the wrong castle could be found.
 - `TavilyClient` makes two searches: one for opening hours and prices, one for events and tips. The place's own website is preferred. Wikipedia and its copies are excluded in the question, and once more when the answer is read.
 - `WebSearch` is the interface of both searches. `DeepSeekSearch` asks [DeepSeek's Search API](https://api-docs.deepseek.com/guides/search/), which costs 0.75 dollars for 1,000 searches. It uses key, budget and switch of the AI DeepSeek. It can't exclude Wikipedia in the question, so the app asks for ten pages and keeps five others. The AI that the user has chosen sums them up, as with Tavily. Built from the documentation, no real key was tried.
-- The AI of the user picks the facts out of the pages, with the prompt in `FactsPrompt`. For Claude that is `claude-haiku-5-5`, which costs a fraction of the model for the stories. Each line must name the number of its page. Lines without one are dropped, so every fact on the screen has a source.
+- The AI of the user picks the facts out of the pages, with the prompt in `FactsPrompt`. It always uses the cheapest model of the service, also when the user has chosen another for the stories. Each line must name the number of its page. Lines without one are dropped, so every fact on the screen has a source.
 - The bubbles on the card show the facts with page and date. They come below the buttons, so they don't move "Listen". One or two sentences come at the end of the story, if the search is ready at most 15 s after the text of the story.
 - Questions get the facts too. Stories and answers never take opening hours, prices or events from Wikipedia.
 - Pages are kept for three days. Another profile or language then costs only a new summary.
@@ -194,7 +194,6 @@ This one is off until the user switches it on.
 - Each AI starts with a budget of 5 in the user's currency, or a round number of about the same worth, such as 500 yen. A limit that the user changed in an older version stays.
 - The page shows the prices of each service. After checking them again, change `PRICES_CHECKED` too.
 - Google's voice costs nothing up to 1 million characters a month. Without a budget it stops at 950,000.
-- Nobody knows the price of an own AI, so its budget is a number of answers.
 - Exchange rates come from [Frankfurter](https://frankfurter.dev/), which collects them from central banks. It needs no key and has no monthly limit. The app asks at most twice a day, only while the usage page is open and the currency is not the dollar. A real answer was read on 25 December 2026.
 
 ## Limits of the outside services
@@ -225,7 +224,7 @@ This one is off until the user switches it on.
 | The budget of Google's voice or Geoapify is reached, or the user has stopped them | No request. The phone's voice reads, or saved sights are shown. A stopped Geoapify shows no sights |
 | A service starts to cost money, or its budget is reached | One message a month for each service, as a notification while the app is not on the screen. After a change of the budget, it comes again |
 | No exchange rate | The last known one, with its date. Without any, everything is shown in dollars. Budgets go on counting |
-| The service doesn't know the address or the model, or an own AI is not set up | As for a missing key, with a button to the settings |
+| The service doesn't know the model | As for a missing key, with a button to the settings |
 | The AI breaks off after the first words | The whole sentences are spoken, and a message says that the story ends early. It is not saved. |
 | AI too slow (over 20 s) or no internet | The plain article if it is saved, otherwise a message |
 | Wikipedia not reachable | The list shows saved places, and the app tries again with growing pauses |
