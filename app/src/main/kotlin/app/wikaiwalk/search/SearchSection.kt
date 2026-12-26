@@ -186,6 +186,13 @@ fun Summary(facts: FactsState?, onSwitchOn: (() -> Unit)?, onListen: () -> Unit)
             TextButton(onSwitchOn) { Text(stringResource(R.string.summary_switch_on)) }
         }
     }
+    if (facts is FactsState.Searching && facts.pages.isNotEmpty()) {
+        Column {
+            facts.summary?.let { Text(it) }
+            SmallText(stringResource(R.string.summary_reading, facts.pages.mapNotNull(::hostOf).distinct().joinToString()))
+        }
+        return
+    }
     val found = facts as? FactsState.Found ?: return
     val summary = found.facts.summary ?: return
     Column {
@@ -226,7 +233,7 @@ fun Source(url: String, foundAtMillis: Long) {
 private fun SearchLine(facts: FactsState?, onOpenSettings: () -> Unit) {
     val isWithoutKey = facts is FactsState.Failed && facts.service == AiService.Tavily && facts.problem == AiProblem.NoKey
     val text = when {
-        facts is FactsState.Searching -> stringResource(R.string.search_running)
+        facts is FactsState.Searching -> if (facts.pages.isNotEmpty()) return else stringResource(R.string.search_running)
         isWithoutKey -> stringResource(R.string.search_no_key)
         facts is FactsState.Failed -> stringResource(R.string.search_failed) + " " + problemText(facts.problem, facts.detail, facts.service)
         facts is FactsState.Found && facts.facts.facts.isEmpty() && facts.facts.summary == null -> stringResource(R.string.search_nothing)

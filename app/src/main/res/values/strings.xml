@@ -164,7 +164,7 @@
     <string name="topic_story">Stories</string>
     <string name="topic_story_text">AI, length and instructions</string>
     <string name="topic_places">Places and internet</string>
-    <string name="topic_places_text">Hours, small sights, search, position</string>
+    <string name="topic_places_text">Hours, small sights, search, position, vibration</string>
     <string name="topic_sources_text">Addresses of Wikipedia and the map</string>
     <string name="instructions_title">Story instructions</string>
     <string name="instructions_text">This tells the AI how to behave in every story, for every profile. The words of the profile are added to it. A change counts from the next story on.</string>
@@ -191,7 +191,7 @@
     <string name="sources_map_reset">Use the usual address of the map</string>
     <string name="settings_reset">Reset all settings</string>
     <string name="settings_reset_title">Reset all settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed, story length, the AI service, Wikipedias, country, budgets, switches, currency, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed, story length, the AI service, Wikipedias, country, vibration, budgets, switches, currency, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="wikis_title">Wikipedias</string>
     <string name="wikis_text">Where the app looks for places. The Wikipedia in your own language is always one of them.</string>
@@ -297,6 +297,7 @@
     <string name="guide_failed_title">The AI guide can\'t answer</string>
     <string name="guide_failed_text">Tap \"Guide\" to try again.</string>
     <string name="summary_off">With the AI internet search, you get a short summary of this place here.</string>
+    <string name="summary_reading">The AI is reading %1$s…</string>
     <string name="summary_switch_on">Switch it on in the global settings</string>
     <string name="link_title">Web search</string>
     <string name="link_text">A place opens its own website, if it has one. If not, your browser searches for its name, its town and its opening hours. This needs no key and costs nothing.</string>
@@ -465,6 +466,18 @@
     <string name="row_language">Language</string>
     <string name="row_plain">Read the article</string>
     <string name="row_silent">Stay silent</string>
+    <string name="vibration_title">Vibrate near a sight</string>
+    <string name="vibration_short">Short</string>
+    <string name="vibration_twice">Twice</string>
+    <string name="vibration_long">Long</string>
+    <string name="vibration_text">When a sight from Wikipedia is within %1$d m, once a day for each. It also works with the screen off, until you swipe the app away. That uses more battery. After 30 minutes in one place it stops, and starts again when you open the app.</string>
+    <string name="vibration_missing">This phone can\'t vibrate.</string>
+    <string name="walk_channel">Vibrate near a sight</string>
+    <string name="walk_title">Your walk</string>
+    <string name="walk_text">Your phone vibrates when a sight is near.</string>
+    <string name="walk_near">Near you: %1$s</string>
+    <string name="walk_near_text">Tap to see it.</string>
+    <string name="walk_stop">Stop</string>
     <string name="value_on">On</string>
     <string name="value_off">Off</string>
     <string name="value_usual">Usual</string>

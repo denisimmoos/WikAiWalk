@@ -33,6 +33,8 @@
 28. **Own position in numbers.** Coordinates, accuracy and age are in the global settings. The main screen has only the red pin, and a message when something is wrong with the position.
 29. **Whole picture.** The picture of a place fills its frame. A tap shows all of it, still inside the lower half.
 30. **Translated texts.** The text of a place and the plain article appear and are read in the language of the profile, or else of the app. Names of places stay as they are on the signs. A switch shows and reads the original. Translating is free and happens on the phone. Each language is loaded once, by itself only on Wi-Fi. On mobile data the app asks first.
+31. **Vibration near a sight.** The phone vibrates when the user comes near a sight from Wikipedia, also with the screen off. It never speaks by itself. The global settings offer off, short, twice and long. Short is the default.
+32. **Fast answers.** What is known about a tapped place appears at once. The rest is added as it arrives, and the summary while the AI writes it.
 
 ## Proposed by Claude, not confirmed point by point
 

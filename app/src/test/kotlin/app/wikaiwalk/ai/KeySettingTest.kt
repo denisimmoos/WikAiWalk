@@ -167,6 +167,7 @@ class KeySettingTest {
         screen.openTopic("Voice", "Voice")
         waitFor("Voice for English: Google Kore, woman")
         tap("Choose voice for English")
+        app.http.add(HttpAnswer(200, """{"audioContent":"AAAA"}""")) // its sample
         tap("Google Charon, man")
         assertEquals("en-US-Chirp3-HD-Charon", app.settings.effective.value.voices["en"])
         assertTrue(app.store.texts.values.none { key in it })

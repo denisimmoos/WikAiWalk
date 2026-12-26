@@ -43,8 +43,11 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import app.wikaiwalk.ai.AiServiceSetting
 import app.wikaiwalk.ai.KeySetting
 import app.wikaiwalk.ai.KeysViewModel
@@ -53,6 +56,7 @@ import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.KeyStatus
+import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.map.tapped
 import app.wikaiwalk.core.places.Place
@@ -66,6 +70,7 @@ import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.of
 import app.wikaiwalk.core.voice.usual
+import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.location.PositionDetails
@@ -114,11 +119,15 @@ import app.wikaiwalk.voice.StoryWords
 import app.wikaiwalk.voice.VoiceSetting
 import app.wikaiwalk.voice.VoicesViewModel
 import app.wikaiwalk.voice.shortVoiceName
+import app.wikaiwalk.walk.VibrationSetting
+import app.wikaiwalk.walk.WalkService
 import app.wikaiwalk.wiki.NearbySection
 import kotlin.coroutines.resume
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -145,6 +154,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Always light, so the icons of the phone are always dark.
         enableEdgeToEdge(SystemBarStyle.light(TRANSPARENT, TRANSPARENT), SystemBarStyle.light(TRANSPARENT, TRANSPARENT))
+        startWalks()
         val app = application as WikAiWalkApplication
         // Only for a real start, not when the phone was turned.
         var isOpening by mutableStateOf(savedInstanceState == null && app.showsOpening)
@@ -240,6 +250,7 @@ class MainActivity : ComponentActivity() {
                     else -> null
                 }?.let { coordinates(it) },
                 positionDetails = { PositionDetails(state.location) },
+                vibration = { VibrationSetting(global, app.vibrator, options::changeGlobal) },
                 sights = {
                     SightsSetting(keysOf(AiService.Geoapify), global, options::changeGlobal) {
                         open(Intent(Intent.ACTION_VIEW, GEOAPIFY_GUIDE.toUri()))
@@ -592,6 +603,15 @@ class MainActivity : ComponentActivity() {
         }
         start()
         StoryService.start(this)
+    }
+
+    /** Every time the user opens the app, a walk begins. The service ends by itself. */
+    private fun startWalks() = lifecycleScope.launch {
+        repeatOnLifecycle(Lifecycle.State.STARTED) {
+            combine(model.state, options.user) { state, user ->
+                state.permission == LocationPermission.Precise && user.global.vibration != Vibration.Off
+            }.distinctUntilChanged().collect { if (it) WalkService.start(this@MainActivity) }
+        }
     }
 
     override fun onStart() {

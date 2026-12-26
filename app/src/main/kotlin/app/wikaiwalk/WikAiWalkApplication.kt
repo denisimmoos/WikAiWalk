@@ -45,6 +45,8 @@ import app.wikaiwalk.core.voice.Questions
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.voice.Voice
+import app.wikaiwalk.core.walk.NearSights
+import app.wikaiwalk.core.walk.Vibrator
 import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.CountrySource
@@ -62,6 +64,7 @@ import app.wikaiwalk.voice.AndroidVoice
 import app.wikaiwalk.translate.MlKitTranslator
 import app.wikaiwalk.voice.PlayerNarrator
 import app.wikaiwalk.voice.VoiceSamples
+import app.wikaiwalk.walk.AndroidVibrator
 import app.wikaiwalk.wiki.AndroidHttpClient
 import java.io.File
 import java.util.Locale
@@ -218,6 +221,8 @@ open class WikAiWalkApplication : Application() {
 
     val lookAround: LookAround by lazy { LookAround(nearbyArticles, nearbySights, background) }
     val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, nearbySights, scope, background) }
+    open val vibrator: Vibrator by lazy { AndroidVibrator(this) }
+    val nearSights: NearSights by lazy { NearSights(store, wallClock) }
 
     companion object {
         /** Wikipedia wants every app to name itself and a contact. */

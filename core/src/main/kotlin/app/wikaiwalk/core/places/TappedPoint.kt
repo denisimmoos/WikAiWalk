@@ -9,6 +9,8 @@ import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.isSameName
 import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.Sight
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
@@ -84,13 +86,24 @@ class TappedPlaces(
             ?.let { return it to null }
         return try {
             val key = key() ?: throw AiException(AiProblem.NoKey)
-            val found = client.at(point.latitude, point.longitude, radius, key).filter { isSameName(name, it.name) }
-                .minByOrNull { it.toArticle().distanceFrom(point.latitude, point.longitude) }
-            if (found != null) {
-                (known.firstOrNull { isSame(it.article, found) } ?: Place(found.toArticle(), 0.0, sight = found)) to null
-            } else {
-                // Streets, stops and new shops. The name is all there is, but the town helps a search.
-                point.onlyName(name, client.townAt(point.latitude, point.longitude, key)) to null
+            coroutineScope {
+                // Asked at the same time, because the user is waiting. It costs one of 3,000 free credits a day.
+                val town = async {
+                    try {
+                        Result.success(client.townAt(point.latitude, point.longitude, key))
+                    } catch (e: AiException) {
+                        Result.failure(e)
+                    }
+                }
+                val found = client.at(point.latitude, point.longitude, radius, key).filter { isSameName(name, it.name) }
+                    .minByOrNull { it.toArticle().distanceFrom(point.latitude, point.longitude) }
+                if (found != null) {
+                    town.cancel()
+                    (known.firstOrNull { isSame(it.article, found) } ?: Place(found.toArticle(), 0.0, sight = found)) to null
+                } else {
+                    // Streets, stops and new shops. The name is all there is, but the town helps a search.
+                    point.onlyName(name, town.await().getOrThrow()) to null
+                }
             }
         } catch (e: AiException) {
             point.onlyName(name, null) to e
