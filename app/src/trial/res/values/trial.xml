@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What tells the test app from the normal one. -->
+<resources>
+    <string name="app_name" translatable="false">WikAiWalk-test</string>
+    <color name="launcher_background">#FFC933</color>
+</resources>

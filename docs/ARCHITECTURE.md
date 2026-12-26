@@ -109,7 +109,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 ## The size of the app
 
-There are two APKs of each version, only for Denis. The small one is the build type `release`: `app/shrink.pro` lets R8 remove what the app never uses from the libraries, without renaming anything. The debug one keeps everything. Both have the same name for Android and the same test key, so each installs over the other, and profiles and keys stay.
+There are two APKs of each version, only for Denis. The normal one is the build type `release`: `app/shrink.pro` lets R8 remove what the app never uses from the libraries, without renaming anything. It has the same name for Android and the same test key in each version, so profiles and keys stay. The build type `trial` is the same app as "WikAiWalk-test", with the name `app.wikaiwalk.test` for Android and a yellow icon. So it installs next to the normal one and has its own data.
 
 The unit tests don't see what R8 removes. After a new library or a change to that file, start the small APK on a phone or an emulator, open a place and translate it.
 
@@ -179,10 +179,12 @@ This one is off until the user switches it on.
 - The button for Google Maps is on every card, from the first moment. `MapsLink` opens [its app](https://developer.android.com/guide/components/google-maps-intents) with the name around the point, or with the point alone. Without the app, [a web address](https://developers.google.com/maps/documentation/urls/get-started) opens in the browser. Neither needs a key or costs anything, and nothing comes back from Google.
 - The formats come from the documentation. No real key was used.
 
-## The two modes of the map
+## How the map follows and turns
 
 - **Follow** is the start: the own position stays in the middle, and map and list show the places around the user.
 - **Look around:** only the user moves the map. A finger on the map switches to it. `LookAround` asks Wikipedia and Geoapify for the middle of the map, once it has stood still for a second and no saved search covers it. What was found on the way stays, up to 300 places. The list starts with the places next to the middle, and the distance is always the one from the user. A tap on a place in the list moves the map there. While the map follows, it zooms out instead until both are visible.
+- **Turning:** `WalkingDirection` works out where the user walks to. It takes the direction that the phone reports with a position, if the user is faster than 0.6 m/s and the phone is sure of it. Otherwise it takes the way since an earlier position, once that is 12 m long and longer than the position is inexact. Changes under 10 degrees don't count, and a turn of more than 60 degrees needs a second position that agrees. Someone who stands keeps the last direction. The compass of the phone is not used, because metal nearby disturbs it and its sensor costs battery.
+- `MapView.turn` is the direction at the top. Tiles are placed as if north were at the top, and the drawing is turned as a whole. Pins are placed one by one, so they stay upright. A tap next to a pin is turned back first, so names are read while they are level. Only tiles that touch the turned screen are loaded. While the user looks around, only the button turns the map.
 - Both modes share `NearbyArticles` and `NearbySights`, so they also share the saved answers and the pauses after a failure.
 
 ## How the screens are built

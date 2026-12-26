@@ -14,6 +14,7 @@ The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
 
 ## Added in the app
 
+- A round button above them, which changes what is at the top of the map: the way the user walks, or north
 - Buttons to zoom, for everyone who can't move two fingers on the map
 - The name of the current profile at the lower edge of the map
 - A line with pause and stop while a story goes on and another place is open

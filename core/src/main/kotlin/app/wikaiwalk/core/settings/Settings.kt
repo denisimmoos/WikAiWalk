@@ -118,6 +118,8 @@ data class GlobalSettings(
     val country: String? = null,
     /** When a sight from Wikipedia is near. */
     val vibration: Vibration = Vibration.Short,
+    /** The map has the direction in which the user walks at the top, and otherwise north. */
+    val turnsMap: Boolean = true,
     val ages: Ages = Ages.Adults,
     val groupSize: GroupSize = GroupSize.One,
 ) {

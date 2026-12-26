@@ -8,7 +8,12 @@ data class Position(
     val longitude: Double,
     val accuracyMeters: Double,
     val timeMillis: Long,
+    /** Of the movement, if the phone knows it. */
+    val course: Course? = null,
 )
+
+/** Which way the phone moves, in degrees clockwise from north, and how fast. [direction] is null when it isn't sure. */
+data class Course(val direction: Double?, val metersPerSecond: Double)
 
 sealed interface LocationEvent {
     data class Fix(val position: Position) : LocationEvent

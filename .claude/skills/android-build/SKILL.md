@@ -10,8 +10,9 @@ Correct this file in the same change whenever a command differs.
 ./gradlew :core:test                 # logic, takes seconds; run after every change
 ./gradlew :app:testDebugUnitTest     # Android parts with fakes
 ./gradlew lint
-./gradlew :app:assembleDebug         # the plain APK, for finding bugs
+./gradlew :app:assembleDebug         # the plain APK, only for work on this computer
 ./gradlew :app:assembleRelease       # the small APK, shrunk with R8 and app/shrink.pro
+./gradlew :app:assembleTrial         # the same as "WikAiWalk-test", which installs next to it
 ```
 
 ## Set-up on a machine without Android Studio

@@ -1,5 +1,7 @@
 package app.wikaiwalk.map
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,9 +50,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,6 +62,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -70,6 +76,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
+import app.wikaiwalk.core.location.turn
 import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.PlacedTile
@@ -90,7 +97,7 @@ import kotlinx.coroutines.flow.map
  * [bottom], something else lies over it.
  */
 @Composable
-fun MapSection(model: MapViewModel, profile: String, bottom: Dp, onOpenLicence: () -> Unit, modifier: Modifier) {
+fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, onTurn: () -> Unit, onOpenLicence: () -> Unit, modifier: Modifier) {
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val screen = with(density) { MapScreen(size.width.toDouble(), size.height.toDouble(), TILE.toPx().toDouble()) }
@@ -109,6 +116,18 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, onOpenLicence: 
         }
         SideEffect { model.screen = screen }
         Drawing(model, view, screen)
+        Column(corner, Arrangement.spacedBy(4.dp)) {
+            TurnButton(turnsMap, onTurn)
+            ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
+            ProfileName(profile)
+            // The licence wants this to be always visible on the map.
+            Text(
+                stringResource(R.string.map_licence),
+                Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.8f)).clickable(onClick = onOpenLicence).padding(horizontal = 6.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
+            )
+        }
+        // After the other buttons, so that it lies on top where a small screen has no room for all.
         val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Top)
         if (!model.isFollowing) {
             FloatingPill(
@@ -117,16 +136,6 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, onOpenLicence: 
                 model::follow,
                 Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(12.dp),
                 textColor = Brand.RedText,
-            )
-        }
-        Column(corner, Arrangement.spacedBy(4.dp)) {
-            ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
-            ProfileName(profile)
-            // The licence wants this to be always visible on the map.
-            Text(
-                stringResource(R.string.map_licence),
-                Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.8f)).clickable(onClick = onOpenLicence).padding(horizontal = 6.dp, vertical = 2.dp),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
             )
         }
     }
@@ -147,12 +156,31 @@ private fun ProfileName(profile: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** Shows what is at the top of the map: an arrow for the user's direction, or an N for north. */
+@Composable
+private fun TurnButton(turnsMap: Boolean, onClick: () -> Unit) {
+    val state = stringResource(if (turnsMap) R.string.map_turns else R.string.map_north)
+    val label = stringResource(R.string.map_top)
+    Surface(
+        Modifier.softShadow(4.dp).size(44.dp).clip(CircleShape).clickable(onClick = onClick).clearAndSetSemantics {
+            contentDescription = label
+            stateDescription = state
+            role = Role.Button
+            onClick { onClick(); true }
+        },
+        shape = CircleShape,
+        color = Color.White,
+    ) {
+        Icon(painterResource(if (turnsMap) R.drawable.ic_map_turns else R.drawable.ic_map_north), null, Modifier.padding(10.dp), tint = Color.Unspecified)
+    }
+}
+
 /** For everyone who can't move two fingers on the map. */
 @Composable
 private fun ZoomButtons(onCloser: () -> Unit, onFurther: () -> Unit) {
     @Composable
     fun button(sign: String, label: String, onClick: () -> Unit) = Box(
-        Modifier.size(width = 40.dp, height = 44.dp).clickable(onClick = onClick).clearAndSetSemantics {
+        Modifier.size(44.dp).clickable(onClick = onClick).clearAndSetSemantics {
             contentDescription = label
             role = Role.Button
             onClick { onClick(); true }
@@ -170,7 +198,12 @@ private fun ZoomButtons(onCloser: () -> Unit, onFurther: () -> Unit) {
 @Composable
 private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
     val pictures = remember { mutableStateMapOf<TileId, ImageBitmap>() }
+    // Only the tiles for the end of a turn are loaded. On the way there, the saved ones show.
     val tiles = view.tiles(screen)
+    val turn = remember { Animatable(view.turn.toFloat()) }
+    LaunchedEffect(view.turn) { turn.animateTo(turn.value + turn(turn.value.toDouble(), view.turn).toFloat(), tween(TURN_MILLIS)) }
+    // Read only while drawing or tapping, so that a turn doesn't build the screen again for every picture.
+    val drawn by rememberUpdatedState { view.copy(turn = turn.value.toDouble().mod(360.0)) }
     for (tile in tiles) {
         key(tile.id) {
             // Ends when the tile leaves the screen, so nothing is loaded that nobody sees.
@@ -212,7 +245,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
                 detectTapGestures(
                     onDoubleTap = { at -> model.move { zoomed(2.0, Point(at.x.toDouble(), at.y.toDouble()), now) } },
                     onTap = { at ->
-                        val shown = model.view ?: return@detectTapGestures
+                        val shown = drawn()
                         val symbols = model.places.map {
                             val tip = shown.onScreen(it.article.latitude, it.article.longitude, now)
                             it.article.key to tip.copy(y = tip.y - headHeight(SIGHT_WIDTH).toPx())
@@ -220,20 +253,23 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
                         val key = tapped(symbols, Point(at.x.toDouble(), at.y.toDouble()), reach, model.card?.place?.article?.key)
                         val place = model.places.firstOrNull { it.article.key == key }
                         if (place != null) model.select(place) else {
-                            val tap = Point(at.x.toDouble(), at.y.toDouble())
+                            val tap = shown.level(Point(at.x.toDouble(), at.y.toDouble()), now)
                             val seen = shown.tiles(now).mapNotNull { tile -> (pictures[tile.id] ?: model.picture(tile.id))?.let { tile to it } }
-                            model.tapAt(tap, nameReach, now, TapPicture(seen, tap))
+                            model.tapAt(shown.level, tap, nameReach, now, TapPicture(seen, tap))
                         }
                     },
                 )
             },
     ) {
-        for (tile in tiles) drawTile(tile, pictures[tile.id], model::picture)
+        val shown = drawn()
+        rotate(-shown.turn.toFloat()) {
+            for (tile in shown.tiles(screen)) drawTile(tile, pictures[tile.id], model::picture)
+        }
         // The chosen one comes last, on top of the others.
         val pins = model.places + listOfNotNull(model.card?.place?.takeIf { it.article.key !in model.places.map { place -> place.article.key } })
         for (place in pins.sortedBy { it.article.key == chosen }) {
             val key = place.article.key
-            val at = view.onScreen(place.article.latitude, place.article.longitude, screen).offset()
+            val at = shown.onScreen(place.article.latitude, place.article.longitude, screen).offset()
             if (key == chosen) {
                 drawPin(at, CHOSEN_WIDTH, Brand.Navy, Brand.Yellow, symbol = place.article.symbol)
                 drawName(writer, place.article.title, label, at)
@@ -243,7 +279,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
         }
         // The own position is always on top.
         model.position?.let {
-            val at = view.onScreen(it.latitude, it.longitude, screen).offset()
+            val at = shown.onScreen(it.latitude, it.longitude, screen).offset()
             drawCircle(Brand.Red, view.pixels(it.accuracyMeters, it.latitude, screen).toFloat(), at, alpha = 0.15f)
             drawPin(at, OWN_WIDTH, Brand.Red)
         }
@@ -279,7 +315,8 @@ private fun DrawScope.drawTile(tile: PlacedTile, own: ImageBitmap?, saved: (Tile
         srcOffset = IntOffset(tile.id.x % parts * part.width, tile.id.y % parts * part.height),
         srcSize = part,
         dstOffset = IntOffset(left, top),
-        dstSize = IntSize(ceil(tile.left + tile.size).toInt() - left, ceil(tile.top + tile.size).toInt() - top),
+        // One pixel more, because a turned map shows gaps between its tiles.
+        dstSize = IntSize(ceil(tile.left + tile.size).toInt() + 1 - left, ceil(tile.top + tile.size).toInt() + 1 - top),
         colorFilter = PALE,
     )
 }
@@ -301,4 +338,5 @@ private val REACH = 30.dp
 
 /** From the symbol of a restaurant to the end of its name. */
 private val NAME_REACH = 56.dp
+private const val TURN_MILLIS = 600
 private const val TRY_AGAIN_MILLIS = 15_000L

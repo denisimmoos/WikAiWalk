@@ -8,6 +8,7 @@ import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sinh
 import kotlin.math.tan
 
@@ -23,6 +24,7 @@ data class TileId(val zoom: Int, val x: Int, val y: Int) {
 /** A point on the screen or on the map, in pixels from the top left corner. */
 data class Point(val x: Double, val y: Double)
 
+/** Where a tile is while north is at the top. The whole map is then turned around the middle of the screen. */
 data class PlacedTile(val id: TileId, val left: Double, val top: Double, val size: Double)
 
 /** The part of the screen with the map, in pixels. [tileSize] is how large a tile is at a whole zoom step. */
@@ -30,29 +32,36 @@ data class MapScreen(val width: Double, val height: Double, val tileSize: Double
 
 /**
  * What the map shows. [x] and [y] are the middle in the usual web projection, where the whole world
- * goes from 0 to 1.
+ * goes from 0 to 1. [turn] is the direction at the top of the screen, in degrees clockwise from north.
  */
-data class MapView(val x: Double, val y: Double, val zoom: Double = START_ZOOM) {
+data class MapView(val x: Double, val y: Double, val zoom: Double = START_ZOOM, val turn: Double = 0.0) {
     /** Of the middle. */
     val latitude: Double get() = Math.toDegrees(atan(sinh(PI * (1 - 2 * y))))
     val longitude: Double get() = x * 360 - 180
 
     private fun worldSize(screen: MapScreen) = screen.tileSize * 2.0.pow(zoom)
 
-    fun centredOn(latitude: Double, longitude: Double): MapView = of(latitude, longitude, zoom)
+    fun centredOn(latitude: Double, longitude: Double): MapView = copy(x = worldX(longitude), y = worldY(latitude))
+
+    /** The same with north at the top. */
+    val level: MapView get() = copy(turn = 0.0)
+
+    /** Where a point of the screen would be on the [level] map. */
+    fun level(point: Point, screen: MapScreen): Point = point.around(screen, turn)
 
     fun onScreen(latitude: Double, longitude: Double, screen: MapScreen): Point {
         val world = worldSize(screen)
         return Point(
             screen.width / 2 + (worldX(longitude) - x) * world,
             screen.height / 2 + (worldY(latitude) - y) * world,
-        )
+        ).around(screen, -turn)
     }
 
     /** The map follows the finger by this many pixels. */
     fun moved(right: Double, down: Double, screen: MapScreen): MapView {
         val world = worldSize(screen)
-        return copy(x = (x - right / world).coerceIn(0.0, 1.0), y = (y - down / world).coerceIn(0.0, 1.0))
+        val way = Point(right, down).turned(turn)
+        return copy(x = (x - way.x / world).coerceIn(0.0, 1.0), y = (y - way.y / world).coerceIn(0.0, 1.0))
     }
 
     /** What is under [focus] stays there. */
@@ -87,13 +96,21 @@ data class MapView(val x: Double, val y: Double, val zoom: Double = START_ZOOM) 
         val size = worldSize(screen) / count
         val left = x * count - screen.width / 2 / size
         val top = y * count - screen.height / 2 / size
-        val columns = floor(left).toInt()..floor(left + screen.width / size).toInt()
-        val rows = floor(top).toInt()..floor(top + screen.height / size).toInt()
+        // Around the turned screen.
+        val corners = listOf(Point(0.0, 0.0), Point(screen.width, 0.0), Point(0.0, screen.height), Point(screen.width, screen.height)).map { level(it, screen) }
+        val columns = floor(left + corners.minOf { it.x } / size).toInt()..floor(left + corners.maxOf { it.x } / size).toInt()
+        val rows = floor(top + corners.minOf { it.y } / size).toInt()..floor(top + corners.maxOf { it.y } / size).toInt()
         return rows.filter { it in 0 until count }.flatMap { row ->
             columns.filter { it in 0 until count }.map { column ->
                 PlacedTile(TileId(step, column, row), (column - left) * size, (row - top) * size, size)
             }
-        }
+        }.filter { turn == 0.0 || it.isOn(screen) }
+    }
+
+    /** The corners of the area around the turned screen are not visible. */
+    private fun PlacedTile.isOn(screen: MapScreen): Boolean {
+        val corners = listOf(Point(left, top), Point(left + size, top), Point(left, top + size), Point(left + size, top + size)).map { it.around(screen, -turn) }
+        return corners.any { it.x > 0 } && corners.any { it.x < screen.width } && corners.any { it.y > 0 } && corners.any { it.y < screen.height }
     }
 
     companion object {
@@ -118,6 +135,18 @@ data class MapView(val x: Double, val y: Double, val zoom: Double = START_ZOOM) 
             return (1 - ln(tan(angle) + 1 / cos(angle)) / PI) / 2
         }
     }
+}
+
+/** Clockwise around the top left corner. */
+internal fun Point.turned(degrees: Double): Point {
+    if (degrees == 0.0) return this
+    val turn = Math.toRadians(degrees)
+    return Point(x * cos(turn) - y * sin(turn), x * sin(turn) + y * cos(turn))
+}
+
+private fun Point.around(screen: MapScreen, degrees: Double): Point {
+    val turned = Point(x - screen.width / 2, y - screen.height / 2).turned(degrees)
+    return if (degrees == 0.0) this else Point(turned.x + screen.width / 2, turned.y + screen.height / 2)
 }
 
 /**

@@ -1,6 +1,6 @@
 ---
 name: test-plans
-description: How to hand a version of WikAiWalk to Denis, with a small APK, a debug APK and a short test plan. Use whenever a version is sent, or when asked what to test.
+description: How to hand a version of WikAiWalk to Denis, as the normal app and as WikAiWalk-test, with a short test plan. Use whenever a version is sent, or when asked what to test.
 ---
 # A version to try
 
@@ -8,14 +8,14 @@ description: How to hand a version of WikAiWalk to Denis, with a small APK, a de
 2. Look at every changed screen in a picture, also with the largest font.
 3. Write `docs/test-plans/YYYY-MM-DD-<version>.md`.
 4. Check that both APKs have the test key of the version before: `apksigner verify --print-certs`.
-5. Send both files in the chat, the small one first. Never put an APK into the repository or on GitHub.
+5. Send both files in the chat, as `WikAiWalk-<version>.apk` and `WikAiWalk-<version>-test.apk`. No debug APK, it is too large for Denis. Never put an APK into the repository or on GitHub.
 
 | APK | Command | For |
 |---|---|---|
-| Small | `./gradlew :app:assembleRelease` | Every day |
-| Debug | `./gradlew :app:assembleDebug` | To find out if shrinking causes a problem, and for reports of crashes |
+| WikAiWalk | `./gradlew :app:assembleRelease` | Every day. It installs over the version before and keeps profiles and keys |
+| WikAiWalk-test | `./gradlew :app:assembleTrial` | Trying something new next to the normal app. It has a yellow icon and its own profiles and keys |
 
-Each installs over the other and keeps profiles and keys. Keep the files small. One of 42 MB couldn't be opened from the chat.
+Both are shrunk. Nothing in one app may depend on the other, so names that Android shares between apps begin with `${applicationId}`. Keep the files small. One of 42 MB couldn't be opened from the chat.
 
 ## The plan
 

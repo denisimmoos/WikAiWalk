@@ -15,7 +15,7 @@ import app.wikaiwalk.core.map.nameAt
 
 /**
  * The map around a tap, without pins, and larger than on the tiles, because their letters are too small
- * for the reader. [tap] and the names are in pixels of the screen.
+ * for the reader. [tap] and the names are in pixels of the screen, while north is at the top.
  */
 class TapPicture(private val tiles: List<Pair<PlacedTile, ImageBitmap>>, private val tap: Point) {
     /** The name under the finger, and where it stands on the screen, or null. */
