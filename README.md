@@ -18,7 +18,7 @@ WikAiWalk shows the places around you that have a Wikipedia article. Tap one, an
 2. Tap a place, in the list or on the map.
 3. Tap **Listen**. Put the phone away, the story goes on.
 
-It works without an account and without a key. Your phone's voice then reads the plain article. For stories made for you, add a key of an AI: the [guides](docs/guides/README.md) show each step.
+It works without an account and without a key. Your phone's voice then reads the plain article. For stories made for you, add a key of an AI: the guided start leads you through it, and the [guides](docs/guides/README.md) show each step.
 
 ## Contents
 
@@ -100,7 +100,7 @@ In the **Global settings** under **Stories**. Shows everything that the AI gets.
 Hold a profile to copy it or to share it as a file. **Share all** puts all of them into one file. Without a password, no key goes along. With one, the file is encrypted and holds your keys too: anyone with the file and the password can use your credits.
 
 **Import**\
-Tap a `.wikaiw` file, or **Import a file** below the profiles.
+Tap a `.wikaiw` file, or **Import a file** below the profiles. On a new phone, **Import** is on the first screen.
 
 <img src="docs/screenshots/profiles.jpg" width="240" alt="The three profiles that come with the app" /> <img src="docs/screenshots/profile.jpg" width="240" alt="Hoppy the Bunny, a profile for children" />
 </details>

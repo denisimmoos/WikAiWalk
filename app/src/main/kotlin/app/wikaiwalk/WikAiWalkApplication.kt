@@ -34,6 +34,7 @@ import app.wikaiwalk.core.search.TavilyClient
 import app.wikaiwalk.core.search.WebFacts
 import app.wikaiwalk.core.search.WebSearch
 import app.wikaiwalk.core.settings.AddressCheck
+import app.wikaiwalk.core.settings.GuidedStart
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.NearbySights
@@ -120,6 +121,8 @@ open class WikAiWalkApplication : Application() {
             .also { if (it == null || !isGoogleVoice(it)) googleVoice.onNotWanted() }
 
     val settings: SettingsKeeper by lazy { SettingsKeeper(store, ::phoneLanguage) }
+
+    val guidedStart: GuidedStart by lazy { GuidedStart(store) }
 
     protected open fun phoneLanguage(): String = Locale.getDefault().toLanguageTag().substringBefore('-')
 

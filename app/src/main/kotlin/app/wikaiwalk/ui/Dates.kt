@@ -21,14 +21,15 @@ fun dateText(date: LocalDate): String =
 @Composable
 fun dateText(millis: Long): String = dateText(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate())
 
-/** For example "Today, 10:12". */
+/** For example "Today, 10:12". The word is small [inSentence], but the name of a month never is. */
 @Composable
-fun momentText(millis: Long): String {
+fun momentText(millis: Long, inSentence: Boolean = false): String {
+    fun String.fitting() = if (inSentence) replaceFirstChar { it.lowercase() } else this
     val time = DateFormat.getTimeFormat(LocalContext.current).format(millis)
     val day = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
     return when (ChronoUnit.DAYS.between(day, LocalDate.now())) {
-        0L -> stringResource(R.string.today_at, time)
-        1L -> stringResource(R.string.yesterday_at, time)
+        0L -> stringResource(R.string.today_at, time).fitting()
+        1L -> stringResource(R.string.yesterday_at, time).fitting()
         else -> stringResource(R.string.date_at, dateText(day), time)
     }
 }

@@ -367,6 +367,7 @@ fun SettingsScreen(
     onPrompt: () -> Unit,
     onReset: () -> Unit,
     onBackup: () -> Unit,
+    onGuidedStart: () -> Unit,
     onClose: () -> Unit,
     parts: SettingsParts,
 ) = SubScreen(stringResource(R.string.settings_title), onClose) {
@@ -446,6 +447,7 @@ fun SettingsScreen(
         row(SettingsRow.AiSearch, R.string.search_title, stringResource(if (global.searchesInternet) R.string.value_on else R.string.value_off)) { parts.aiSearch() }
     }
     topic(Page.Sources, R.string.sources_title, R.string.topic_sources_text) { parts.sources() }
+    LinkCard(icon = null, stringResource(R.string.start_again), stringResource(R.string.start_again_text), onGuidedStart)
     BigButton(stringResource(R.string.settings_reset), { isAsking = true }, Modifier.fillMaxWidth(), color = Brand.RedSoft, textColor = Brand.RedText)
     SmallText(stringResource(R.string.app_name) + " · " + stringResource(R.string.version, version.label))
     if (isAsking) {

@@ -147,7 +147,7 @@ fun ShareSheets(
             isBusy = model.isBusy, isOn = count > 0,
         ) { model.add(sheet) { onProfilesAdded(count) } }
     }
-    is ShareSheet.AddBackup -> TitledSheet(stringResource(R.string.backup_restore_title, momentText(sheet.content.madeAtMillis).replaceFirstChar { it.lowercase() }), model::close) {
+    is ShareSheet.AddBackup -> TitledSheet(stringResource(R.string.backup_restore_title, momentText(sheet.content.madeAtMillis, inSentence = true)), model::close) {
         val content = sheet.content
         InfoBox(
             R.drawable.ic_unlocked,
@@ -156,13 +156,15 @@ fun ShareSheets(
             Brand.GreenSoft,
             Brand.Green,
         )
-        Text(stringResource(R.string.backup_question), style = MaterialTheme.typography.titleSmall)
-        ChoiceCard(stringResource(R.string.backup_add), stringResource(R.string.backup_add_text), !sheet.replacesAll) { model.choose(sheet.copy(replacesAll = false)) }
-        ChoiceCard(stringResource(R.string.backup_replace), stringResource(R.string.backup_replace_text), sheet.replacesAll) { model.choose(sheet.copy(replacesAll = true)) }
-        if (sheet.replacesAll) {
+        if (!sheet.isPhoneNew) {
+            Text(stringResource(R.string.backup_question), style = MaterialTheme.typography.titleSmall)
+            ChoiceCard(stringResource(R.string.backup_add), stringResource(R.string.backup_add_text), !sheet.replacesAll) { model.choose(sheet.copy(replacesAll = false)) }
+            ChoiceCard(stringResource(R.string.backup_replace), stringResource(R.string.backup_replace_text), sheet.replacesAll) { model.choose(sheet.copy(replacesAll = true)) }
+        }
+        if (sheet.replacesAll && !sheet.isPhoneNew) {
             BigButton(stringResource(if (model.isBusy) R.string.one_moment else R.string.backup_replace), { model.add(sheet, onBackupImported) }, Modifier.fillMaxWidth(), Brand.Red, enabled = !model.isBusy)
         } else {
-            YellowButton(stringResource(R.string.backup_add_button), isBusy = model.isBusy) { model.add(sheet, onBackupImported) }
+            YellowButton(stringResource(if (sheet.isPhoneNew) R.string.backup_import else R.string.backup_add_button), isBusy = model.isBusy) { model.add(sheet, onBackupImported) }
         }
     }
     is ShareSheet.NewPassword -> TitledSheet(stringResource(R.string.backup_password_title), model::close) {

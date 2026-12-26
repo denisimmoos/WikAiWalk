@@ -158,7 +158,7 @@ private fun statusText(status: KeyStatus) = when (status) {
 }
 
 @Composable
-private fun noticeText(notice: KeyNotice, service: AiService) = when (notice) {
+fun noticeText(notice: KeyNotice, service: AiService) = when (notice) {
     KeyNotice.Testing -> stringResource(R.string.key_testing)
     KeyNotice.NotAKey -> stringResource(R.string.key_not_a_key)
     KeyNotice.NotSaved -> stringResource(R.string.key_not_saved)

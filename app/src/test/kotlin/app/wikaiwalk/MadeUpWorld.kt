@@ -8,6 +8,7 @@ import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.FileSource
 import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.ReadWord
+import app.wikaiwalk.core.settings.GuidedStart
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.FakeCountrySource
 import app.wikaiwalk.core.wiki.HttpAnswer
@@ -29,7 +30,7 @@ class WorldApplication : WikAiWalkApplication() {
         override suspend fun get(url: String, etag: String?): Download = world.picture()
     }
     override val phoneVoice = SilentVoice()
-    override val store = MemoryTextStore()
+    override val store = MemoryTextStore().apply { write(GuidedStart.FILE, "{}") }
     override val keySource = MemoryKeySource()
     override val network = FakeNetworkSource()
     override val country = FakeCountrySource("US")

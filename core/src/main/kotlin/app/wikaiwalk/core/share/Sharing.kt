@@ -6,6 +6,7 @@ import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.UserSettings
+import app.wikaiwalk.core.settings.withServiceThatHasKey
 
 /** Writes and takes over [Shared] content. It is slow because of the keys, so never use it on the main thread. */
 class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper, private val places: YourPlaces) {
@@ -35,6 +36,7 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
     fun import(content: Shared.Profiles, replacesKeys: Boolean): Boolean {
         if (!add(content.profiles, content.keys.filter { it.profile != null || replacesKeys || !keys.has(it.service, null) })) return false
         if (content.profiles.size == 1) settings.change { choose(profiles.last().id) }
+        useNewKeys(content.keys)
         return true
     }
 
@@ -53,7 +55,14 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
         val new = content.keys.filterNot { (it.profile == null || it.profile in same) && keys.has(it.service, same[it.profile]) }
         if (!add(content.settings.profiles.filter { it.id !in same }, new, same)) return false
         places.takeOver(content.places, replacesAll = false)
+        useNewKeys(content.keys)
         return true
+    }
+
+    /** The file may have a key for another AI than the one that is chosen here. */
+    private fun useNewKeys(new: List<SharedKey>) {
+        if (new.none { it.profile == null }) return
+        settings.change { copy(global = global.withServiceThatHasKey { keys.has(it.name, null) }) }
     }
 
     /** Copies that belong to the user. The keys follow their profiles, whose numbers on this phone are [known] or new. */

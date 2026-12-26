@@ -88,6 +88,16 @@ class SharingTest {
     }
 
     @Test
+    fun `the AI whose key comes along tells the stories, if there was none`() {
+        val content = Shared.Profiles(listOf(phone.chosen), listOf(SharedKey(AiService.Gemini.name, null, global)))
+        val other = Phone()
+        assertTrue(other.sharing.import(content, replacesKeys = false))
+        assertEquals(AiService.Gemini, other.settings.user.value.global.aiService)
+        assertTrue(phone.sharing.import(content, replacesKeys = false))
+        assertEquals(AiService.Claude, phone.settings.user.value.global.aiService)
+    }
+
+    @Test
     fun `all profiles travel in one file, and only the picked ones are added`() {
         val all = phone.settings.user.value.profiles
         val open = phone.sharing.write(all, password = null)

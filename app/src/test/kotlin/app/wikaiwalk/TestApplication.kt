@@ -17,7 +17,7 @@ import app.wikaiwalk.map.NameReader
 import app.wikaiwalk.voice.SilentVoice
 
 /** The real app, but without internet and voice, and with the profiles of an earlier version. */
-class TestApplication : WikAiWalkApplication() {
+open class TestApplication : WikAiWalkApplication() {
     override var showsOpening = false
     override val http = FakeHttpClient()
     override val files = FakeFileSource()

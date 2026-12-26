@@ -46,6 +46,7 @@
 41. **Share and clone profiles.** Holding a profile clones it or shares it as `<name>.json.wikaiw`. "Share all" puts all profiles into one file. Without a password the file holds only the profiles, never a key. With a password of 6 to 32 characters it also holds all keys and is encrypted, and the app says before that anyone with the file and the password can use the credits.
 42. **Open a file.** A tap on a `.wikaiw` file in any app opens the import. It shows what is inside before anything changes. Of several profiles, each can be left out. A name that exists becomes a copy. The app asks before it replaces keys.
 43. **Backup.** In the global settings, always with a password: at once, or every day into a folder of the user's choice. The newest daily ones are kept, 7 at first. A backup holds profiles, settings, keys, budgets, starred and heard places. The import replaces everything or only adds what is missing. A daily backup that fails is told on the start screen and as a notification.
+44. **Guided start.** A new installation leads through the setup: language and guide, then one key on each screen (AI, Google's voice, internet search, Geoapify), and at last what is ready. Every key is tested at once and can be skipped. The first screen imports a backup or shared profiles. On a new phone, a backup is taken over completely, without a question. Whoever updates the app doesn't see it. "Guided start" in the global settings starts it again and keeps the keys.
 
 ## Proposed by Claude, not confirmed point by point
 

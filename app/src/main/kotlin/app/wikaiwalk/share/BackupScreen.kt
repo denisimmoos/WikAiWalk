@@ -65,7 +65,7 @@ fun BackupScreen(plan: BackupPlan, isBusy: Boolean, actions: BackupActions, onCl
             enabled = !isBusy,
         )
         SmallText(
-            plan.lastMillis?.let { stringResource(R.string.backup_last, momentText(it).replaceFirstChar { letter -> letter.lowercase() }) } ?: stringResource(R.string.backup_none),
+            plan.lastMillis?.let { stringResource(R.string.backup_last, momentText(it, inSentence = true)) } ?: stringResource(R.string.backup_none),
             Modifier.align(Alignment.CenterHorizontally).semantics { liveRegion = LiveRegionMode.Polite },
         )
         Surface(shape = MaterialTheme.shapes.medium, color = Brand.Card) {

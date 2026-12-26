@@ -183,6 +183,8 @@ class EnduranceTest {
         app.phoneVoice.result = { VoiceResult.Done }
         // The key of the AI may be gone after the taps. The plain article is read then.
         app.settings.change { UserSettings() }
+        // It can have been started from the settings, and it stays open after a restart.
+        app.guidedStart.close()
         switchLocation(on = true)
         scenario.close()
         pass(Duration.ofMinutes(20))

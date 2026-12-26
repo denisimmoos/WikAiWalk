@@ -49,6 +49,9 @@ object Brand {
     val Close = Color(0xFFF4F6FA)
     val Grip = Color(0xFFAAB3C5)
     val Line = Color(0xFFEDF0F5)
+
+    /** The steps that are still to come. */
+    val Track = Color(0xFFE6EAF2)
     val FieldBorder = Color(0xFF8792A8)
     val AskOpen = Color(0xFFDFE7FB)
     val Shade = Navy.copy(alpha = 0.35f)
