@@ -22,7 +22,7 @@ Correct this file in the same change whenever a command differs.
 
 ## Checks on GitHub
 
-`.github/workflows/checks.yml` runs the same four commands for every pull request and every change on `main`. The run page offers the installable app as `app-debug.apk`. Each run signs it with a new test key, so remove the old app from the phone before installing the next one.
+`.github/workflows/checks.yml` runs the same four commands for every pull request and every change on `development` and `main`. The run page offers the installable app as `app-debug.apk`. Each run signs it with a new test key, so remove the old app from the phone before installing the next one.
 
 ## Rules
 
