@@ -130,7 +130,7 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
     }
 }
 
-/** Opens the steps to a key for an AI. They stand in the README, so they can change without a new version of the app. */
+/** Opens the steps to a key for an AI. They stand in the repository, so they can change without a new version of the app. */
 @Composable
 fun KeyGuide(service: AiService) {
     val browser = LocalUriHandler.current
@@ -142,12 +142,6 @@ fun KeyGuide(service: AiService) {
             Log.w("KeyGuide", "This phone has no browser", e)
         }
     }) { Text(stringResource(R.string.key_guide, name)) }
-}
-
-/** The headings of the README. */
-private fun guideOf(service: AiService) = "https://github.com/denisimmoos/WikAiWalk#" + when (service) {
-    AiService.Own -> "your-own-ai"
-    else -> service.title.lowercase()
 }
 
 /** The end of the key that counts, for a line of the settings. */

@@ -210,15 +210,21 @@ class KeySettingTest {
     }
 
     @Test
-    fun `every AI has a link to its steps in the README`() {
-        val readme = File("../README.md").readLines()
+    fun `every AI has a button for its own guide`() {
         screen.openSettings("Stories", "AI service")
-        for ((name, heading) in listOf("Claude", "ChatGPT", "Gemini", "DeepSeek", "Your own AI").map { it to "### $it" }) {
-            assertTrue(heading in readme, heading)
+        for (service in AiService.FOR_STORIES) {
+            val name = if (service == AiService.Own) "Your own AI" else service.title
             screen.onNode(hasText(name) and isSelectable()).performScrollTo().performClick()
             screen.onNodeWithText("How to get a key: $name").performScrollTo().performClick()
-            val address = shadowOf(app).nextStartedActivity.dataString
-            assertEquals("https://github.com/denisimmoos/WikAiWalk#" + name.lowercase().replace(' ', '-'), address)
+            assertEquals(guideOf(service), shadowOf(app).nextStartedActivity.dataString)
+        }
+    }
+
+    @Test
+    fun `the guide of every service is where the app looks for it`() {
+        for (service in AiService.entries) {
+            val file = guideOf(service).removePrefix("https://github.com/denisimmoos/WikAiWalk/blob/development/")
+            assertTrue("## Get the key" in File("../$file").readLines(), file)
         }
     }
 

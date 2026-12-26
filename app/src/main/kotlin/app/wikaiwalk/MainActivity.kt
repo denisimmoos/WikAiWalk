@@ -51,6 +51,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.wikaiwalk.ai.AiServiceSetting
 import app.wikaiwalk.ai.KeySetting
 import app.wikaiwalk.ai.KeysViewModel
+import app.wikaiwalk.ai.guideOf
 import app.wikaiwalk.ai.keyStatus
 import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.AiProblem
@@ -246,7 +247,7 @@ class MainActivity : ComponentActivity() {
                 voiceName = { shortVoiceName(voices, it, global.voices[it], global.voiceGender) },
                 voice = { GlobalVoice(global, user.languages(options.phoneLanguage())) },
                 pitch = { GlobalPitch(global, user.languages(options.phoneLanguage()).first()) },
-                google = { GoogleVoiceSetting(googleKeys) { open(Intent(Intent.ACTION_VIEW, GOOGLE_GUIDE.toUri())) } },
+                google = { GoogleVoiceSetting(googleKeys) { open(Intent(Intent.ACTION_VIEW, guideOf(AiService.GoogleVoice).toUri())) } },
                 position = when (val location = state.location) {
                     is LocationStatus.Found -> location.position
                     is LocationStatus.Lost -> location.last
@@ -256,12 +257,12 @@ class MainActivity : ComponentActivity() {
                 vibration = { VibrationSetting(global, app.vibrator, { open(Intent(Settings.ACTION_SOUND_SETTINGS)) }, options::changeGlobal) },
                 sights = {
                     SightsSetting(keysOf(AiService.Geoapify), global, options::changeGlobal) {
-                        open(Intent(Intent.ACTION_VIEW, GEOAPIFY_GUIDE.toUri()))
+                        open(Intent(Intent.ACTION_VIEW, guideOf(AiService.Geoapify).toUri()))
                     }
                 },
                 aiSearch = {
                     SearchSetting(keysOf(global.searchService), global, options::changeGlobal) {
-                        open(Intent(Intent.ACTION_VIEW, TAVILY_GUIDE.toUri()))
+                        open(Intent(Intent.ACTION_VIEW, guideOf(AiService.Tavily).toUri()))
                     }
                 },
                 sources = { SourcesSetting(options.addresses, options::typeAddress, options::saveAddress, options::resetAddress) },
@@ -659,9 +660,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TOAST_MILLIS = 2_500L
-        const val GOOGLE_GUIDE = "https://github.com/denisimmoos/WikAiWalk/blob/main/docs/GOOGLE_VOICE.md"
-        const val TAVILY_GUIDE = "https://github.com/denisimmoos/WikAiWalk/blob/main/docs/TAVILY.md"
-        const val GEOAPIFY_GUIDE = "https://github.com/denisimmoos/WikAiWalk/blob/main/docs/GEOAPIFY.md"
         const val LICENCE = "https://www.openstreetmap.org/copyright"
     }
 }
