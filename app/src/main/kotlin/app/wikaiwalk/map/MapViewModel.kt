@@ -1,5 +1,6 @@
 package app.wikaiwalk.map
 
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.runtime.getValue
@@ -23,9 +24,11 @@ import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.location.WalkingDirection
 import app.wikaiwalk.core.location.calm
 import app.wikaiwalk.core.map.HeardPlaces
+import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.Point
+import app.wikaiwalk.core.map.ShownName
 import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.LookAround
@@ -92,6 +95,8 @@ data class CardState(
 class MapViewModel(
     private val tiles: WebFiles,
     private val images: WebFiles,
+    private val styles: WebFiles,
+    private val languageMaps: LanguageMaps,
     private val wikipedia: WikipediaClient,
     private val settings: SettingsKeeper,
     private val openingHours: OpeningHours,
@@ -138,8 +143,12 @@ class MapViewModel(
     var looked by mutableStateOf<LookedAt?>(null)
         private set
 
-    /** The last tile could not be loaded. */
+    /** The last part of the map could not be loaded. */
     var isMapMissing by mutableStateOf(false)
+        private set
+
+    /** The user wants names in a language, but this phone can't draw that map. */
+    var isLanguageMapImpossible by mutableStateOf(false)
         private set
 
     private var loading: Job? = null
@@ -259,6 +268,22 @@ class MapViewModel(
         return picture?.also { pictures.put(address, it) }
     }
 
+    /** Null when this phone can't draw it. Then the usual map shows. */
+    fun openLanguageMap(context: Context): DrawnMap? = languageMaps.open(context).also { isLanguageMapImpossible = it == null }
+
+    fun closeLanguageMap() {
+        isLanguageMapImpossible = false
+        isMapMissing = false
+    }
+
+    /** Null when it is neither saved nor reachable. */
+    suspend fun loadStyle(language: String): String? = styles.get(LanguageMap.STYLE_ADDRESS)?.let { bytes ->
+        withContext(Dispatchers.Default) { LanguageMap.style(bytes.decodeToString(), language) }
+    }.also { isMapMissing = it == null }
+
+    /** Its parts, after the style is there. */
+    suspend fun followLanguageMap(): Unit = languageMaps.isMissing.collect { isMapMissing = it }
+
     /** Goes up with every tap on a place, also on the same one. */
     var taps by mutableIntStateOf(0)
         private set
@@ -358,19 +383,19 @@ class MapViewModel(
     private var asking: Job? = null
 
     /**
-     * The user has tapped something that the map shows, but that has no pin. The name in the [picture]
-     * counts. Only without one, everything around the point is offered. All of it is as [shown], with north
-     * at the top, because the names are level there.
+     * The user has tapped something that the map shows, but that has no pin. The name that is
+     * [read] there counts. Only without one, everything around the point is offered. All of it is as [shown],
+     * with north at the top, because the names are level there.
      */
-    fun tapAt(shown: MapView, tap: Point, nameReach: Double, screen: MapScreen, picture: TapPicture) {
+    fun tapAt(shown: MapView, tap: Point, nameReach: Double, screen: MapScreen, read: suspend (NameReader) -> ShownName?) {
         taps++
         closeCard()
         clearTapped()
         tapped = TappedState.Asking(shown.tappedPoint(tap, nameReach, screen))
         val from = position
         asking = viewModelScope.launch {
-            val name = withContext(Dispatchers.Default) { withTimeoutOrNull(LONGEST_READING_MILLIS) { picture.name(nameReader) } }
-            val point = shown.tappedPoint(name?.second ?: tap, nameReach, screen, name?.first)
+            val name = withContext(Dispatchers.Default) { withTimeoutOrNull(LONGEST_READING_MILLIS) { read(nameReader) } }
+            val point = shown.tappedPoint(tap, nameReach, screen, name)
             if (name == null && shown.zoom < TappedPlaces.LEAST_ZOOM) {
                 tapped = TappedState.TooFar(point)
                 return@launch
@@ -537,7 +562,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces, app.compass)
+                MapViewModel(app.tiles, app.images, app.styles, app.languageMaps, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces, app.compass)
             }
         }
     }

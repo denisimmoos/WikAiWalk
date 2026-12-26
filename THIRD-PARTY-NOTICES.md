@@ -28,9 +28,18 @@ The versions are in `gradle/libs.versions.toml`.
 
 They bring others along under the same license: more of AndroidX, [Guava](https://github.com/google/guava), [OkHttp](https://github.com/square/okhttp), [Okio](https://github.com/square/okio), [JSpecify](https://github.com/jspecify/jspecify), [javax.inject](https://github.com/javax-inject/javax-inject) and the [JetBrains annotations](https://github.com/JetBrains/java-annotations).
 
+## Other libraries
+
+| Library | Project | License |
+|---|---|---|
+| `org.maplibre.gl` | [MapLibre Native](https://github.com/maplibre/maplibre-native) | [BSD 2-Clause](https://github.com/maplibre/maplibre-native/blob/main/LICENSE.md) |
+
+It brings others along: [MapLibre Java](https://github.com/maplibre/maplibre-java) (Apache License 2.0), [MapLibre Gestures](https://github.com/maplibre/maplibre-gestures-android) (BSD 2-Clause), [Gson](https://github.com/google/gson) and [Timber](https://github.com/JakeWharton/timber) (Apache License 2.0).
+
 ## Loaded while the app runs
 
 - **Articles:** Wikipedia, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app links the article below each text.
 - **Pictures:** mostly Wikimedia Commons. Each has its own license, which the app shows with its author.
 - **Map and opening hours:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License. Searches by [Geoapify](https://www.geoapify.com).
+- **Map with names in a language:** [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
 - **Exchange rates:** [Frankfurter](https://frankfurter.dev).

@@ -6,6 +6,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.Point
+import app.wikaiwalk.core.map.ShownName
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.search.webLink
 import app.wikaiwalk.core.settings.Settings
@@ -56,6 +57,17 @@ class TappedPlacesTest {
     }
 
     @Test
+    fun `a place is found by its local name too, and keeps the name that the map shows`() = runTest {
+        val shown = point.copy(name = "Goldene Gabel", otherNames = setOf("Golden Fork"))
+        http.add(FakeHttpClient.restaurant())
+        http.add(HttpAnswer(404, ""))
+        val place = assertIs<TappedState.Found>(tapped.at(shown, 43.3172, -1.9821, emptyList())).places.single()
+        assertEquals("Goldene Gabel" to "italian restaurant", place.article.title to place.sight?.kind)
+        val known = Place(Article(7, "en", "Golden Fork", 43.3178, -1.9821, "https://x/7", 1), 66.0)
+        assertEquals(known.article, assertIs<TappedState.Found>(tapped.at(shown, 43.3172, -1.9821, listOf(known))).places.single().article)
+    }
+
+    @Test
     fun `when nothing is found or nobody can be asked, there is a reason`() = runTest {
         http.add(HttpAnswer(200, """{"type":"FeatureCollection","features":[]}"""))
         assertEquals(TappedState.Nothing(point), tap())
@@ -77,6 +89,9 @@ class TappedPlacesTest {
             val away = Article(1, "en", "Shop", shop.latitude, shop.longitude, "https://x", 1).distanceFrom(point.latitude, point.longitude)
             assertTrue(away < point.radiusMeters, "$below pixels below: $away m of ${point.radiusMeters}")
         }
+        val exact = view.tappedPoint(Point(1.0, 1.0), 150.0, screen, ShownName("Shop", symbol, isSymbol = true))
+        assertEquals(shop.latitude, exact.latitude, 1e-9)
+        assertEquals(shop.longitude, exact.longitude, 1e-9)
         assertEquals(150, view.copy(zoom = 12.0).tappedPoint(Point(1.0, 1.0), 150.0, screen).radiusMeters)
         assertEquals(25, view.copy(zoom = 19.0).tappedPoint(Point(1.0, 1.0), 50.0, screen).radiusMeters)
     }

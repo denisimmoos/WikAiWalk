@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +59,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -67,18 +70,25 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -90,6 +100,7 @@ import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.PlacedTile
 import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.TileId
+import app.wikaiwalk.core.map.nameAt
 import app.wikaiwalk.core.map.tapped
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FloatingPill
@@ -103,10 +114,10 @@ import kotlinx.coroutines.flow.map
 
 /**
  * The map with the own position and the places. A tap on a symbol selects its place in the [model]. At the
- * [bottom], something else lies over it.
+ * [bottom], something else lies over it. Names are as on the signs, or in a [language].
  */
 @Composable
-fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, onTurn: () -> Unit, onOpenLicence: () -> Unit, modifier: Modifier) {
+fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier) {
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val screen = with(density) { MapScreen(size.width.toDouble(), size.height.toDouble(), TILE.toPx().toDouble()) }
@@ -126,18 +137,15 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
         SideEffect { model.screen = screen }
         val lifecycle = LocalLifecycleOwner.current
         LaunchedEffect(lifecycle, model) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.followCompass() } }
-        Drawing(model, view, screen)
+        val languageMap = language?.let { languageMap(model, it) }
+        Drawing(model, view, screen, language, languageMap)
         Column(corner, Arrangement.spacedBy(4.dp)) {
             TurnButton(turnsMap, onTurn)
             ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
             ProfileName(profile)
             // The licence wants this to be always visible on the map.
             LimitedFont {
-                Text(
-                    stringResource(R.string.map_licence),
-                    Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.8f)).clickable(onClick = onOpenLicence).padding(horizontal = 6.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
-                )
+                Licence(if (languageMap == null) USUAL_LICENCE else LANGUAGE_LICENCE, onOpenLicence)
             }
         }
         // After the other buttons, so that it lies on top where a small screen has no room for all.
@@ -152,6 +160,52 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
             )
         }
     }
+}
+
+/** Every name in it opens its own page. */
+@Composable
+private fun Licence(parts: List<Pair<String, String>>, onOpen: (String) -> Unit) = Text(
+    buildAnnotatedString {
+        for ((index, part) in parts.withIndex()) {
+            if (index > 0) append(" ")
+            withLink(LinkAnnotation.Clickable(part.second, TextLinkStyles(SpanStyle())) { onOpen(part.second) }) { append(part.first) }
+        }
+    },
+    Modifier.widthIn(max = 240.dp).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.8f)).padding(horizontal = 6.dp, vertical = 2.dp),
+    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
+)
+
+/** Null when this phone can't draw it. */
+@Composable
+private fun languageMap(model: MapViewModel, language: String): DrawnMap? {
+    val context = LocalContext.current
+    val map = remember(model) { model.openLanguageMap(context) }
+    DisposableEffect(map) {
+        onDispose {
+            map?.close()
+            model.closeLanguageMap()
+        }
+    }
+    if (map == null) return null
+    LifecycleStartEffect(map) {
+        map.start()
+        onStopOrDispose { map.stop() }
+    }
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(map, language) {
+        while (true) {
+            // Nothing is asked for while the screen is off.
+            lifecycle.withStarted {}
+            val style = model.loadStyle(language)
+            if (style != null) {
+                map.show(style)
+                break
+            }
+            delay(TRY_AGAIN_MILLIS)
+        }
+        model.followLanguageMap()
+    }
+    return map
 }
 
 /** Who guides, near the edge. The map shines through a little. */
@@ -209,10 +263,10 @@ private fun ZoomButtons(onCloser: () -> Unit, onFurther: () -> Unit) {
 }
 
 @Composable
-private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
+private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, language: String?, languageMap: DrawnMap?) {
     val pictures = remember { mutableStateMapOf<TileId, ImageBitmap>() }
     // Only the tiles for the end of a turn are loaded. On the way there, the saved ones show.
-    val tiles = view.tiles(screen)
+    val tiles = if (languageMap == null) view.tiles(screen) else emptyList()
     val turn = remember { Animatable(view.turn.toFloat()) }
     LaunchedEffect(view.turn) { turn.animateTo(turn.value + turn(turn.value.toDouble(), view.turn).toFloat(), spring(stiffness = Spring.StiffnessMediumLow)) }
     // Read only while drawing or tapping, so that a turn doesn't build the screen again for every picture.
@@ -235,6 +289,12 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
                 }
             }
         }
+    }
+
+    if (languageMap != null) {
+        // Below the pins, and it moves with them.
+        AndroidView({ languageMap.view }, Modifier.fillMaxSize())
+        LaunchedEffect(languageMap) { snapshotFlow { drawn() }.collect(languageMap::moveTo) }
     }
 
     var hadTwoFingers by remember { mutableStateOf(false) }
@@ -267,7 +327,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
                     if (!(model.isFollowing && hadTwoFingers)) model.move { moved(pan.x.toDouble(), pan.y.toDouble(), now) }
                 }
             }
-            .pointerInput(model) {
+            .pointerInput(model, language, languageMap) {
                 detectTapGestures(
                     onDoubleTap = { at -> model.zoomAt(2.0, Point(at.x.toDouble(), at.y.toDouble()), now) },
                     onTap = { at ->
@@ -280,15 +340,21 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
                         val place = model.places.firstOrNull { it.article.key == key }
                         if (place != null) model.select(place) else {
                             val tap = shown.level(Point(at.x.toDouble(), at.y.toDouble()), now)
-                            val seen = shown.tiles(now).mapNotNull { tile -> (pictures[tile.id] ?: model.picture(tile.id))?.let { tile to it } }
-                            model.tapAt(shown.level, tap, nameReach, now, TapPicture(seen, tap))
+                            if (languageMap != null && language != null) {
+                                val finger = Point(at.x.toDouble(), at.y.toDouble())
+                                val name = nameAt(languageMap.spotsAt(finger, reach), finger, language)
+                                model.tapAt(shown.level, tap, nameReach, now) { name?.copy(point = shown.level(name.point, now)) }
+                            } else {
+                                val seen = shown.tiles(now).mapNotNull { tile -> (pictures[tile.id] ?: model.picture(tile.id))?.let { tile to it } }
+                                model.tapAt(shown.level, tap, nameReach, now, TapPicture(seen, tap)::name)
+                            }
                         }
                     },
                 )
             },
     ) {
         val shown = drawn()
-        rotate(-shown.turn.toFloat()) {
+        if (languageMap == null) rotate(-shown.turn.toFloat()) {
             for (tile in shown.tiles(screen)) drawTile(tile, pictures[tile.id], model::picture)
         }
         // The chosen one comes last, on top of the others.
@@ -355,6 +421,14 @@ private val PALE = ColorFilter.colorMatrix(
         lighter.timesAssign(this)
         set(lighter)
     },
+)
+
+/** What is written on the map, and the page about it. Both maps want this to be always visible. */
+private val USUAL_LICENCE = listOf("© OpenStreetMap contributors" to "https://www.openstreetmap.org/copyright")
+private val LANGUAGE_LICENCE = listOf(
+    "OpenFreeMap" to "https://openfreemap.org",
+    "© OpenMapTiles" to "https://www.openmaptiles.org",
+    "Data from OpenStreetMap" to "https://www.openstreetmap.org/copyright",
 )
 
 private val TILE = 256.dp

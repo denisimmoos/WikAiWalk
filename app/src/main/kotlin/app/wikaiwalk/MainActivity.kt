@@ -121,6 +121,7 @@ import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
 import app.wikaiwalk.ui.OpeningScreen
+import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.WikAiWalkTheme
 import app.wikaiwalk.usage.UsageDetails
@@ -377,13 +378,13 @@ class MainActivity : ComponentActivity() {
                 // With another address, every part of the map is loaded anew.
                 key(user.global.mapAddress) {
                     MapSection(
-                        map, user.chosen.name, covered, user.global.turnsMap,
+                        map, user.chosen.name, covered, user.global.turnsMap, user.effective(options.phoneLanguage()).mapLanguage,
                         onTurn = {
                             val turns = !user.global.turnsMap
                             val knowsWay = map.turnWithUser(turns)
                             options.toast = Toast(if (!turns) R.string.toast_map_north else if (knowsWay) R.string.toast_map_turns else R.string.toast_map_turns_later)
                         },
-                        onOpenLicence = { openLink(LICENCE) },
+                        onOpenLicence = ::openLink,
                         modifier,
                     )
                 }
@@ -453,8 +454,13 @@ class MainActivity : ComponentActivity() {
                 plan.problem?.takeIf { plan.isDaily }?.let { BackupMessage(it, sharing::repair) }
                 if (map.isMapMissing) {
                     SmallText(stringResource(R.string.map_missing))
-                    UsualAddressButton(user.global, DataSource.Map, options::resetAddress)
+                    if (user.global.mapLanguage == null) {
+                        UsualAddressButton(user.global, DataSource.Map, options::resetAddress)
+                    } else {
+                        Pill(stringResource(R.string.map_usual), { options.changeGlobal(user.global.copy(mapLanguage = null)) })
+                    }
                 }
+                if (map.isLanguageMapImpossible) SmallText(stringResource(R.string.map_language_impossible))
                 if ((map.looked?.nearby ?: state.nearby).problem != null) UsualAddressButton(user.global, DataSource.Wiki, options::resetAddress)
                 LocationSection(
                     permission = state.permission,
@@ -883,6 +889,5 @@ class MainActivity : ComponentActivity() {
 
         /** The list doesn't change with every degree. */
         const val WAY_STEP = 10.0
-        const val LICENCE = "https://www.openstreetmap.org/copyright"
     }
 }

@@ -267,6 +267,20 @@ class SettingsScreensTest {
     }
 
     @Test
+    fun `the names on the map can be in the language of the profile or in a chosen one`() {
+        screen.openSettings("Languages", "Names on the map")
+        tap("Language of the profile")
+        assertEquals(app.settings.effective.value.language, app.settings.effective.value.mapLanguage)
+        tap("Another language")
+        screen.onNodeWithText("Search").performTextReplacement("Fren")
+        screen.onNodeWithText("French").performClick()
+        assertEquals("fr", app.settings.effective.value.mapLanguage)
+        screen.onNodeWithText("Another language: French").assertExists()
+        tap("As on the signs")
+        assertEquals(null, app.settings.effective.value.mapLanguage)
+    }
+
+    @Test
     fun `the AI can be limited to Wi-Fi`() {
         screen.openSettings("Stories", "When to use the AI")
         tap("Only on Wi-Fi")

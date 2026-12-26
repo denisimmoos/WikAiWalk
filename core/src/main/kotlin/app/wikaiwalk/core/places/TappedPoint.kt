@@ -6,6 +6,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.Point
+import app.wikaiwalk.core.map.ShownName
 import app.wikaiwalk.core.map.isSameName
 import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.Sight
@@ -23,9 +24,17 @@ import kotlin.math.roundToInt
 
 /**
  * A place in the world that the user has tapped, and how far around it the finger and the name reach.
- * [name] is what the map says there, once it is read.
+ * [name] is what the map says there, once it is read. The place may be known under the [otherNames] too.
  */
-data class TappedPoint(val latitude: Double, val longitude: Double, val radiusMeters: Int, val name: String? = null)
+data class TappedPoint(
+    val latitude: Double,
+    val longitude: Double,
+    val radiusMeters: Int,
+    val name: String? = null,
+    val otherNames: Set<String> = emptySet(),
+) {
+    fun isCalled(title: String) = name != null && isSameName(name, title) || otherNames.any { isSameName(it, title) }
+}
 
 /** What the app says about a tap on the map where it has no pin. */
 sealed interface TappedState {
@@ -49,10 +58,12 @@ sealed interface TappedState {
  * The map writes a name below its symbol. So the point that is asked for lies a little above the finger,
  * and [nameReach], in pixels, covers a name of two lines.
  */
-fun MapView.tappedPoint(tap: Point, nameReach: Double, screen: MapScreen, name: String? = null): TappedPoint {
-    val at = moved(screen.width / 2 - tap.x, screen.height / 2 - (tap.y - nameReach / 4), screen)
+fun MapView.tappedPoint(tap: Point, nameReach: Double, screen: MapScreen, name: ShownName? = null): TappedPoint {
+    val middle = name?.point ?: tap
+    val up = if (name?.isSymbol == true) 0.0 else nameReach / 4
+    val at = moved(screen.width / 2 - middle.x, screen.height / 2 - (middle.y - up), screen)
     val radius = nameReach / pixels(1.0, at.latitude, screen)
-    return TappedPoint(at.latitude, at.longitude, radius.coerceIn(SHORTEST_RADIUS, LONGEST_RADIUS).roundToInt(), name)
+    return TappedPoint(at.latitude, at.longitude, radius.coerceIn(SHORTEST_RADIUS, LONGEST_RADIUS).roundToInt(), name?.text, name?.others.orEmpty())
 }
 
 /** Finds out what the map shows at a point. Only a tap asks. */
@@ -93,7 +104,7 @@ class TappedPlaces(
     private suspend fun named(point: TappedPoint, name: String, known: List<Place>, onSlow: suspend (Place) -> Unit): Pair<Place, AiException?> {
         // The name can stand further away than the symbol, for example in the middle of a large house.
         val radius = point.radiusMeters * 2
-        known.filter { it.article.distanceFrom(point.latitude, point.longitude) < radius && isSameName(name, it.article.title) }
+        known.filter { it.article.distanceFrom(point.latitude, point.longitude) < radius && point.isCalled(it.article.title) }
             .minByOrNull { it.article.distanceFrom(point.latitude, point.longitude) }
             ?.let { return it to null }
         return try {
@@ -115,12 +126,14 @@ class TappedPlaces(
                         null // The place is known without it.
                     }
                 }
-                val found = client.at(point.latitude, point.longitude, radius, key).filter { isSameName(name, it.name) }
+                val found = client.at(point.latitude, point.longitude, radius, key).filter { point.isCalled(it.name) }
                     .minByOrNull { it.toArticle().distanceFrom(point.latitude, point.longitude) }
                 if (found != null) {
                     town.cancel()
                     waiting.cancelAndJoin()
-                    val article = found.toArticle().let { new -> shown?.let { new.copy(id = it.article.id) } ?: new }
+                    // The user goes on seeing the name from the map, also when it is in another language than the answer.
+                    val title = if (isSameName(name, found.name)) found.name else name
+                    val article = found.toArticle().copy(title = title).let { new -> shown?.let { new.copy(id = it.article.id) } ?: new }
                     (known.firstOrNull { isSame(it.article, found) } ?: Place(article, 0.0, sight = found)) to null
                 } else {
                     // Streets, stops and new shops. The name is all there is, but the town helps a search.

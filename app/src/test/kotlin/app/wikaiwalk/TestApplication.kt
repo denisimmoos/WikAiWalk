@@ -13,6 +13,7 @@ import app.wikaiwalk.core.translate.FakeTranslator
 import app.wikaiwalk.core.walk.FakeVibrator
 import app.wikaiwalk.core.wiki.FakeCountrySource
 import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.map.FakeLanguageMaps
 import app.wikaiwalk.map.NameReader
 import app.wikaiwalk.voice.SilentVoice
 
@@ -36,6 +37,7 @@ open class TestApplication : WikAiWalkApplication() {
     override val nameReader = NameReader { picture ->
         listOfNotNull(nameOnMap?.let { ReadWord(it, Point(picture.width / 2.0, picture.height / 2.0), 100.0, 30.0) })
     }
+    override val languageMaps = FakeLanguageMaps()
     public override val translator = FakeTranslator()
     override val vibrator = FakeVibrator()
     override fun phoneLanguage() = "en"

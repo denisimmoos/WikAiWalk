@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.createBitmap
 import app.wikaiwalk.core.map.PlacedTile
 import app.wikaiwalk.core.map.Point
+import app.wikaiwalk.core.map.ShownName
 import app.wikaiwalk.core.map.nameAt
 
 /**
@@ -18,15 +19,15 @@ import app.wikaiwalk.core.map.nameAt
  * for the reader. [tap] and the names are in pixels of the screen, while north is at the top.
  */
 class TapPicture(private val tiles: List<Pair<PlacedTile, ImageBitmap>>, private val tap: Point) {
-    /** The name under the finger, and where it stands on the screen, or null. */
-    suspend fun name(reader: NameReader): Pair<String, Point>? {
+    /** The name under the finger, or null. */
+    suspend fun name(reader: NameReader): ShownName? {
         val size = tiles.firstOrNull()?.first?.size ?: return null
         // Pixels of the picture for one pixel of the screen.
         val scale = TILE_PIXELS * ENLARGED / size
         val picture = draw(scale)
         val middle = Point(WIDTH / 2.0, HEIGHT / 2.0)
         val name = nameAt(reader.read(picture), middle, REACH * ENLARGED, LINE_SPACING * ENLARGED) ?: return null
-        return name.text to Point(tap.x + (name.middle.x - middle.x) / scale, tap.y + (name.middle.y - middle.y) / scale)
+        return ShownName(name.text, Point(tap.x + (name.middle.x - middle.x) / scale, tap.y + (name.middle.y - middle.y) / scale))
     }
 
     private fun draw(scale: Double): Bitmap {

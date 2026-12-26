@@ -29,7 +29,7 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | Storage | Small JSON files behind `TextStore`, written so that a crash keeps the old file. Settings and profiles are in `settings.json`. If that file can't be read, the app keeps a copy as `settings-broken.json` and starts with the profiles of the app (`DefaultProfile`). | Survives restarts and crashes. The data is small and read as a whole, so a database (Room) would only add weight. Add it when something needs real queries. |
 | Internet | Android's own `HttpURLConnection` behind `HttpClient`, kotlinx.serialization for the answers | One request at a time needs no networking library. The serialization works in `core` without Android. |
 | Keys | Encrypted with a key from the Android Keystore, left out of Android's own backups | A key goes only to its own service, or into a file that the user locks with a password |
-| Map | Own small map that draws OpenStreetMap tiles | Moving, zooming and symbols are all it needs. MapLibre would add about 5 MB of native code per processor type, which the tests here can't run. The map address stays configurable. |
+| Map | Own small map that draws OpenStreetMap tiles. For names in the user's language, [MapLibre](https://maplibre.org) draws the map of [OpenFreeMap](https://openfreemap.org) below the same pins | Tiles are finished pictures, so nobody can change their names. MapLibre adds about 5 MB to the APK, and is only started for this choice. The tests here can't run its native code, so it sits behind `LanguageMaps`. The address of the tiles stays configurable. |
 | AI | One `StoryModel` interface. `ClaudeStoryModel` for Claude, `ChatStoryModel` for ChatGPT, Gemini and DeepSeek | Decided by Denis. The others understand the same format, OpenAI's Chat Completions, so one class is enough. |
 
 ## Which places are shown
@@ -204,6 +204,15 @@ This one is off until the user switches it on.
 - The button for Google Maps is on every card, from the first moment. `MapsLink` opens [its app](https://developer.android.com/guide/components/google-maps-intents) with the name around the point, or with the point alone. Without the app, [a web address](https://developers.google.com/maps/documentation/urls/get-started) opens in the browser. Neither needs a key or costs anything, and nothing comes back from Google.
 - The formats come from the documentation. No real key was used.
 
+## How the map writes names in the user's language
+
+- The setting "Names on the map" has three choices: as on the signs, in the language of the profile, or in a fixed one. As on the signs is the usual map with its tiles.
+- For a language, `LanguageMap` takes the style "Liberty" of OpenFreeMap and changes only what the names say. First comes the name in this language, then the local name if the user can read its letters, then one in Latin letters. OpenStreetMap has the names of sights and large places in many languages, and those of streets rarely.
+- High houses are drawn flat, because they hide names and cost battery.
+- `DrawnMap` only shows. Fingers, pins, following and turning stay in the app, so both maps behave the same. The map is redrawn only when something changes, and not while the screen is off.
+- A tap needs no reader here, because the map knows its names. `nameAt` takes the nearest place, and a street only without one. The search at Geoapify also gets the local, the Latin and the English name, and the card keeps the name that the map shows.
+- Checked in December 2026: OpenFreeMap needs no key, sets no limit and allows apps. It promises nothing about being reachable, so the usual map is one tap away. The [German](https://openstreetmap.de/germanstyle/) and the [French](https://www.openstreetmap.fr/usage/) tile servers have one language each and only allow uses without profit. Others need an account or cover one country.
+
 ## How the map follows and turns
 
 - **Follow** is the start: the own position stays in the middle, also after a zoom, and map and list show the places around the user.
@@ -244,7 +253,7 @@ This one is off until the user switches it on.
 
 **Wikipedia.** Requests that identify the app properly get 200 per minute, unidentified ones only 10 [4]. The `User-Agent` must name the app, its version and a contact. On error 429, wait as long as `Retry-After` says, or at least 5 seconds. Nearby search covers a radius of 10 to 10,000 m and returns up to 500 results [5].
 
-**Map tiles.** The standard OpenStreetMap server requires an own `User-Agent`, visible attribution and caching for at least 7 days when the server's caching headers can't be read. It forbids loading areas in advance and offline downloads, and can block an app without notice [6]. `WebFiles` keeps each tile as long as the server's headers allow, or 7 days, and then asks with its `ETag`. Only visible tiles are loaded. It is fine for our tests. Choose another tile provider before the app has many users.
+**Map tiles.** The standard OpenStreetMap server requires an own `User-Agent`, visible attribution and caching for at least 7 days when the server's caching headers can't be read. It forbids loading areas in advance and offline downloads, and can block an app without notice [6]. `WebFiles` keeps each tile as long as the server's headers allow, or 7 days, and then asks with its `ETag`. Only visible tiles are loaded. It is fine for our tests. Choose another tile provider before the app has many users. The map of [OpenFreeMap](https://openfreemap.org) has no such limit. It wants the names of OpenFreeMap, OpenMapTiles and OpenStreetMap on the map.
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
@@ -288,7 +297,8 @@ This one is off until the user switches it on.
 | Google's voice fails or its free characters are used up | The phone's own voice reads, and a line says why |
 | A new address for Wikipedia or the map doesn't work | It is tried once before it is saved. If it fails, the old one stays, and a message says why |
 | An own address stops working later | The usual message, with a button that brings the usual address back. The app then asks the new server at once |
-| The map can't be loaded | Saved tiles, and a message. The symbols can still be tapped, and stories go on. The app tries again after 15 s. |
+| The map can't be loaded | Saved tiles, and a message. The symbols can still be tapped, and stories go on. The app tries again after 15 s. The map with names in a language asks again by itself, at once when a network is back, and a button brings the usual map back |
+| The phone can't draw the map with names in a language | The usual map, and a line that says so |
 | No introduction or image for a place | The card says so and still has "Listen" |
 | A question gets no answer, or only a part | The reason stands below the question, and the story goes on |
 | The internet search for a question fails | The reason stands below the question, and the AI says that it couldn't find it |

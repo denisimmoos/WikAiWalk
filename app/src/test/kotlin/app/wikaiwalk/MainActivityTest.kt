@@ -47,8 +47,12 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.map.Download
 import app.wikaiwalk.core.map.FakeFileSource
+import app.wikaiwalk.core.map.LanguageMap
+import app.wikaiwalk.core.map.NamedSpot
+import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.YourPlaces
+import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.usage.AlertKind
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.Vibration
@@ -480,6 +484,50 @@ class MainActivityTest {
         tapRestaurant()
         waitFor("Golden Fork")
         screen.onNodeWithText("New Shop").assertDoesNotExist()
+    }
+
+    private val mapStyle = Download(200, """{"sources":{},"layers":[{"id":"shop","layout":{"text-field":["get","name"]}}]}""".encodeToByteArray())
+
+    @Test
+    fun `the map can have names in a language, and a tap takes the name from it`() {
+        app.settings.change { copy(global = global.copy(mapLanguage = GlobalSettings.PROFILE_LANGUAGE, language = "de")) }
+        app.files.answerFor = { url -> if (url == LanguageMap.STYLE_ADDRESS) mapStyle else null }
+        app.http.otherwise = { HttpAnswer(404, "") }
+        openMap()
+        val drawn = app.languageMaps.opened!!
+        screen.waitUntil(15_000) { drawn.style != null }
+        assertTrue("name:de" in drawn.style!! && drawn.isRunning)
+        assertEquals(43.3172, drawn.place!!.latitude, 0.001)
+        screen.onNodeWithText("OpenFreeMap © OpenMapTiles Data from OpenStreetMap").assertIsDisplayed()
+        assertTrue(app.files.requests.none { "tile.openstreetmap.org" in it.first })
+        app.languageMaps.spots = listOf(NamedSpot(mapOf("name" to "New Shop", "name:de" to "Neuer Laden"), Point(0.0, 0.0)))
+        tapRestaurant()
+        waitFor("Neuer Laden")
+        screen.onNodeWithContentDescription("Back").performClick()
+        app.settings.change { copy(global = global.copy(mapLanguage = "fr")) }
+        screen.waitUntil(15_000) { "name:fr" in drawn.style!! }
+        scenario!!.moveToState(Lifecycle.State.CREATED)
+        assertTrue(!drawn.isRunning)
+        scenario!!.moveToState(Lifecycle.State.RESUMED)
+        assertTrue(drawn.isRunning)
+        // Without a connection, there is the way back to the usual map.
+        app.languageMaps.isMissing.value = true
+        waitFor("The map can't be loaded right now. The app tries again by itself. You can still tap the places.")
+        screen.onNodeWithText("Use the usual map").performScrollTo().performClick()
+        waitFor("© OpenStreetMap contributors")
+        assertEquals(null, app.languageMaps.opened)
+        assertEquals(null, app.settings.user.value.global.mapLanguage)
+        screen.waitUntil(15_000) { app.files.requests.any { "tile.openstreetmap.org" in it.first } }
+    }
+
+    @Test
+    fun `a phone that can't draw the other map shows the usual one and says why`() {
+        app.settings.change { copy(global = global.copy(mapLanguage = "de")) }
+        app.languageMaps.isPossible = false
+        openMap()
+        waitFor("Your phone can't draw the map in another language. The names are as on the signs.")
+        screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
+        assertTrue(app.files.requests.any { "tile.openstreetmap.org" in it.first })
     }
 
     @Test
