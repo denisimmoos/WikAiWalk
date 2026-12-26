@@ -59,6 +59,9 @@ android {
             test.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             // Robolectric downloads the simulated Android versions by itself, past Gradle's repositories.
             test.systemProperty("robolectric.dependency.repo.url", providers.gradleProperty("mavenCentralMirror").get())
+            // Only on request: the pictures of the README. See the skill readme-pictures.
+            val pictures = providers.gradleProperty("readmePictures").orNull
+            if (pictures == null) test.exclude("**/ReadmePictures*") else test.systemProperty("readmePictures", rootDir.resolve(pictures).path)
         }
     }
 }
@@ -82,6 +85,11 @@ dependencies {
     implementation(libs.androidx.media3.session)
     implementation(libs.mlkit.text.recognition)
     implementation(libs.mlkit.translate)
+    // The translator and the player bring old versions along, with known security holes.
+    constraints {
+        implementation(libs.guava)
+        implementation(libs.okhttp)
+    }
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

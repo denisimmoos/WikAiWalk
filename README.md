@@ -1,26 +1,227 @@
-# WikAiWalk
+# <img width="32" height="32" alt="App icon" src="docs/brand/logo/icon.png" /> WikAiWalk
 
 *Your travel guide, al gusto.*
 
-An Android app for walks. It finds Wikipedia articles about the places around you, an AI retells them the way your profile asks for, and a voice reads the ones you tap.
+WikAiWalk shows the places around you that have a Wikipedia article. Tap one, and an AI retells the article the way you like it, while a voice reads it to you. You look at the building, not at the phone.
 
-**Status:** all planned functions and the design are built. Next come real walks and a version to install.
+> [!NOTE]
+> **About this project:** this app is entirely vibe coded: it was written with AI. It is still being tested on real walks, so expect rough edges.
 
-| Where | What |
+## 🚀 Quick start
+
+1. Open the app and allow your location. Choose "Precise".
+2. Tap a place, in the list or on the map.
+3. Tap **Listen**. Put the phone away, the story goes on.
+
+It works without an account and without a key. Your phone's voice then reads the plain article. For stories made for you, add a key of an AI: the [guides](docs/guides/README.md) show each step.
+
+## Contents
+
+Tap a feature to open it.
+
+| Feature | In one line | More |
+|---|---|---|
+| [Map and places](#map-and-places) | See what is around you. | |
+| [Stories](#stories) | An AI retells the article, a voice reads it. | [Keys for the AI](docs/guides/README.md) |
+| [Your guide](#your-guide) | Facts, history or a bunny for children. | |
+| [Questions](#questions) | Interrupt the guide and ask. | |
+| [Your places](#your-places) | Star a place and find it again. | |
+| [Languages](#languages) | Articles from other countries in your language. | |
+| [Current facts](#current-facts) | Opening hours, website, Google Maps. | [Geoapify](docs/guides/geoapify-key.md), [Tavily](docs/guides/tavily-key.md) |
+| [Costs](#costs) | A budget for each service. | |
+
+### Map and places
+The upper half is always the map. You are the red pin, the sights are blue.
+
+<details>
+<summary><code>Look around, tap a name, vibrate near a sight</code></summary>
+
+**A pin or a row in the list**\
+Shows the place with a picture and a short text. Nothing speaks before you tap **Listen**.
+
+**Drag the map**\
+Shows the places where you look. **Back to me** returns to you.
+
+**A name on the map**\
+A restaurant or a shop without a pin can be tapped too. This needs a [free key from Geoapify](docs/guides/geoapify-key.md).
+
+**Vibrate near a sight**\
+In the **Global settings**. The phone vibrates within 50 m of a sight, also with the screen off. Choose short, twice, long or off.
+</details>
+
+### Stories
+Every story is written for your profile from the Wikipedia article.
+
+<details>
+<summary><code>AI, voice, speed and length</code></summary>
+
+**AI service**\
+In the **Global settings** under **Stories**. Claude, ChatGPT, Gemini or DeepSeek, with your own key. The cheapest model is chosen at first.
+
+**Longest story**\
+From 30 seconds to 5 minutes.
+
+**Voice**\
+Tap a voice to choose and hear it. The voices of your phone are free. Google's voices sound more natural and need a [key](docs/guides/google-voice-key.md).
+
+**When the AI doesn't answer**\
+The app says why and reads the plain article. Tap the guide to ask the AI again.
+</details>
+
+### Your guide
+Three profiles come with the app. Change them, or describe your own guide in your own words.
+
+<details>
+<summary><code>Profiles, listeners and the whole prompt</code></summary>
+
+**Blue button**\
+Lists the profiles. Tap one to choose it. **Edit** opens it.
+
+**Describe your guide in your own words**\
+For example "I love old bridges" or "Talk like a sailor". Each profile can have its own language, voice and length.
+
+**Who's listening?** and **How many of you?**\
+Tell the AI if it talks to children, adults or seniors, and to how many.
+
+**The whole prompt**\
+In the **Global settings** under **Stories**. Shows everything that the AI gets.
+</details>
+
+### Questions
+**Ask** stops the story. You speak or type, get a short answer, and the story goes on.
+
+### Your places
+The star next to a name saves a place. The yellow button on the map opens all of them, and those you have heard.
+
+### Languages
+The app also searches the Wikipedia of the country you are in. Your phone translates it into the language of your profile.
+
+<details>
+<summary><code>Translation and other Wikipedias</code></summary>
+
+**Original**\
+On a translated place. Shows the text in its own language, and back.
+
+**Translation**\
+Works on your phone and is free. Each language is loaded once, about 35 MB.
+
+**Wikipedias**\
+In the **Global settings** under **Languages**. Choose which ones the app searches.
+</details>
+
+### Current facts
+Wikipedia is for stories. Opening hours and prices come from elsewhere, always with their source.
+
+<details>
+<summary><code>Website, Google Maps, opening hours and the AI guide</code></summary>
+
+**Google Maps** and **Website**\
+On every place. If it has no website, your browser searches for it. Both need no key.
+
+**Opening hours**\
+From OpenStreetMap, with the date. They need a [free key from Geoapify](docs/guides/geoapify-key.md).
+
+**Guide**\
+On a place without an article. The AI looks for more about it and tells you. It can be wrong, and the app says so.
+
+**Internet search**\
+Off at first. Adds current facts to a story, with a [free key from Tavily](docs/guides/tavily-key.md) or with DeepSeek.
+</details>
+
+### Costs
+The app is free. You pay an AI service only for what you use with your key.
+
+<details>
+<summary><code>Budgets, currency and Wi-Fi</code></summary>
+
+**Usage and costs**\
+At the top of the **Global settings**. A bar for each service shows what this phone has used.
+
+**Budget**\
+At first 5 a month in your currency for each AI. The app stops there. Google's voice stops before it costs anything, unless you set a budget.
+
+**Only on Wi-Fi**\
+Uses the AI only on Wi-Fi.
+
+The amounts are counted by the app. The bill of the service is what counts.
+</details>
+
+## 🔒 Privacy and permissions
+
+There is no account, no advertising and no server of ours. Profiles, places and settings stay on your phone. Keys are encrypted there and are not part of a backup.
+
+| Who | Gets what |
 |---|---|
-| [Requirements](docs/REQUIREMENTS.md) | What the app must do, and what is still only a proposal |
-| [Plan](docs/PLAN.md) | The order of the work and when each stage counts as finished |
-| [Architecture](docs/ARCHITECTURE.md) | Technical decisions, with reasons and sources |
-| [Mockup](docs/mockup-2/README.md) | How the app looks. The [first one](docs/mockup/README.md) shows older ideas |
-| [Logo and guide](docs/brand) | Final logo, app icon and the friendly guide |
-| [Skills](.claude/skills) | Instructions Claude follows when working here |
-| [Issues](../../issues) | The step-by-step plan. Start with the issue "Start here" |
+| Wikipedia, OpenStreetMap | The place around which you search, and the part of the map you see |
+| The AI you choose | The article, your profile and your questions, never your position |
+| Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
+| Geoapify, Tavily | Only with a key: the place you tap, or its name and town |
 
-## Keys for the app
+More details are in the [architecture](docs/ARCHITECTURE.md#limits-of-the-outside-services).
 
-The app works without any key. With a key of your own, an AI retells the articles for you. The [guides](https://github.com/denisimmoos/WikAiWalk/blob/development/docs/guides/README.md) show the way step by step, for Claude, ChatGPT, Gemini, DeepSeek, Google's voice, Geoapify and Tavily.
+<details>
+<summary><code>Permissions of the app</code></summary>
 
-## Branches
+| Permission | For |
+|---|---|
+| Location, precise or rough | To find places around you |
+| Internet and network state | To load articles, pictures, the map and stories |
+| Service in the foreground, wake lock | To go on with the screen off |
+| Notifications | To pause a story from the lock screen. The app also works without it |
+| Vibration | To tell you that a sight is near |
 
-- `development` holds the newest state. All work goes there, and the app opens its guides there.
-- `main` holds the released versions. It changes only when a version is released.
+The app has no permission for the microphone. When you speak a question, your phone's own speech input listens.
+</details>
+
+## 🐞 Common issues
+
+<details>
+<summary><code>I hear the plain article instead of a story</code></summary>
+
+The red message says why. Often there is no key, no credit at the service, or the AI is busy. A subscription such as Claude Pro doesn't pay for a key. Tap the guide in the message to try again.
+</details>
+
+<details>
+<summary><code>The app doesn't vibrate</code></summary>
+
+Check that vibration is on in the settings of your phone. The app tells you only once a day about the same sight, and not when your position is too rough.
+</details>
+
+<details>
+<summary><code>No opening hours</code></summary>
+
+They come from OpenStreetMap, where many places have none. **Website** or **Google Maps** often helps.
+</details>
+
+<details>
+<summary><code>No voice for my language</code></summary>
+
+Install one in the settings of your phone, under text-to-speech. The app shows a button for it.
+</details>
+
+Something else? [Report a bug](https://github.com/denisimmoos/WikAiWalk/issues/new/choose). Never write a key or your position into it.
+
+## 📥 Get the app
+
+There is no version to download yet. To build it yourself, you need JDK 21 and the Android SDK:
+
+```
+./gradlew :app:assembleRelease
+```
+
+The APK is then in `app/build/outputs/apk/release`. It needs Android 12 or newer and a phone with an arm64 processor.
+
+For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md), [architecture](docs/ARCHITECTURE.md), [design](docs/mockup-2/README.md), [test plans](docs/test-plans) and the [skills](.claude/skills) that Claude follows. New work goes to the branch `development`, `main` holds released versions.
+
+## 📜 License
+
+[Apache License 2.0](LICENSE). The parts of others in this app have their own licenses, see [third-party notices](THIRD-PARTY-NOTICES.md). Google's ML Kit, which translates and reads names on the map, is not open source.
+
+## 🏅 Credits
+
+- [Wikipedia](https://www.wikipedia.org) and its authors, for the articles. They are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and each story links to its article.
+- [OpenStreetMap](https://www.openstreetmap.org/copyright) and its contributors, for the map.
+- [Natural Earth](https://www.naturalearthdata.com), for the borders of the countries.
+- [Figtree](https://github.com/erikdkennedy/figtree) by Erik Kennedy, for the font.
+
+[![Tests](https://img.shields.io/github/actions/workflow/status/denisimmoos/WikAiWalk/checks.yml?branch=development&label=tests)](https://github.com/denisimmoos/WikAiWalk/actions/workflows/checks.yml) [![Security](https://img.shields.io/github/actions/workflow/status/denisimmoos/WikAiWalk/security.yml?branch=development&label=security)](https://github.com/denisimmoos/WikAiWalk/actions/workflows/security.yml) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE) [![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)](#-get-the-app) [![Vibe coded](https://img.shields.io/badge/vibe%20coded-with%20AI-blueviolet)](#-wikaiwalk)
