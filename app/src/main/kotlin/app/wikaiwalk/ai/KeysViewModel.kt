@@ -2,6 +2,7 @@ package app.wikaiwalk.ai
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -77,6 +78,54 @@ class KeysViewModel(
         }
     }
 
+    /** What [onInput] has seen last. */
+    private var seen = ""
+
+    /** For the guided start: what was pasted is tested at once, and what is typed waits for the button. */
+    fun onInput() {
+        val text = input.text.toString()
+        if (text == seen) return
+        if (text.length - seen.length >= PASTED) return tryOut()
+        seen = text
+        stopTest()
+    }
+
+    fun paste(text: String) {
+        input.setTextAndPlaceCursorAtEnd(text)
+        tryOut()
+    }
+
+    /**
+     * For the guided start: tests what is in the field and then saves it. A key that is refused is not saved, and
+     * one that can't be tested right now never takes the place of another.
+     */
+    fun tryOut() {
+        seen = input.text.toString()
+        val key = ApiKey.of(seen)
+        stopTest()
+        if (key == null) return notice(null, KeyNotice.NotAKey)
+        restartTest {
+            notice(null, KeyNotice.Testing)
+            val failure = tester.test(key)
+            val isSaved = withContext(background) {
+                when (failure?.problem) {
+                    null -> keeper.save(service.name, null, key)
+                    AiProblem.Refused, AiProblem.NotAllowed -> true
+                    else -> keeper.has(service.name, null) || keeper.save(service.name, null, key)
+                }
+            }
+            if (isSaved && failure == null) onSaved()
+            reload()
+            notice(null, if (isSaved) KeyNotice.Tested(failure?.problem, failure?.detail) else KeyNotice.NotSaved)
+        }
+    }
+
+    /** The key itself is saved or given up by now. */
+    fun forgetInput() {
+        input.clearText()
+        seen = ""
+    }
+
     fun test(profile: Long?) = restartTest {
         val key = withContext(background) { keeper.key(service.name, profile) }
         if (key == null) reload() else test(profile, key)
@@ -118,6 +167,9 @@ class KeysViewModel(
     private fun notice(profile: Long?, notice: KeyNotice) = mutableState.update { it.copy(notices = mapOf(profile to notice)) }
 
     companion object {
+        /** Nobody types that many characters at once. */
+        private const val PASTED = 8
+
         fun factory(service: AiService) = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication

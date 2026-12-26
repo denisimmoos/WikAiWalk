@@ -49,7 +49,12 @@ sealed interface ShareSheet {
         val single get() = content.profiles.singleOrNull()
     }
 
-    data class AddBackup(val content: Shared.Everything, val replacesAll: Boolean = false) : ShareSheet
+    data class AddBackup(
+        val content: Shared.Everything,
+        val replacesAll: Boolean = false,
+        /** Nothing on this phone can get lost, so there is nothing to ask. */
+        val isPhoneNew: Boolean = false,
+    ) : ShareSheet
 
     /** For the backups. [next] is what the user wanted when the password was missing. */
     data class NewPassword(val next: BackupStep?, val isChange: Boolean = false) : ShareSheet
@@ -150,9 +155,15 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
                         hasOtherKeys = withContext(Dispatchers.IO) { app.sharing.keysInTheWay(content).isNotEmpty() },
                     )
                 }
-                is Shared.Everything -> ShareSheet.AddBackup(content)
+                is Shared.Everything -> isPhoneNew().let { ShareSheet.AddBackup(content, replacesAll = it, isPhoneNew = it) }
             }
         }
+    }
+
+    private suspend fun isPhoneNew(): Boolean {
+        val start = app.guidedStart.state.value
+        return start.step != null && !start.isAgain && app.settings.user.value.profiles.all { it.origin != null } &&
+            withContext(Dispatchers.IO) { app.keys.all().isEmpty() }
     }
 
     fun choose(sheet: ShareSheet) {

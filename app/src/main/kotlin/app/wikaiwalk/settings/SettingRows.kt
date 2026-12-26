@@ -10,11 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -33,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -73,9 +75,14 @@ fun LanguageRow(own: String?, elsewhere: String, onChange: (String?) -> Unit) {
 
 /** The same in the form of a text field. */
 @Composable
-fun LanguageField(own: String?, elsewhere: String, onChange: (String?) -> Unit, modifier: Modifier = Modifier) {
+fun LanguageField(
+    own: String?,
+    elsewhere: String,
+    onChange: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = stringResource(R.string.row_language),
+) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
-    val label = stringResource(R.string.row_language)
     Column(modifier, Arrangement.spacedBy(6.dp)) {
         Text(label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleSmall)
         Surface(
@@ -84,7 +91,10 @@ fun LanguageField(own: String?, elsewhere: String, onChange: (String?) -> Unit, 
             shape = MaterialTheme.shapes.small,
             border = BorderStroke(1.dp, Brand.FieldBorder),
         ) {
-            Text(own?.let(::languageName) ?: elsewhere, Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp).wrapContentHeight())
+            Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(own?.let(::languageName) ?: elsewhere, Modifier.weight(1f))
+                Icon(painterResource(R.drawable.ic_open_topic), contentDescription = null, Modifier.size(20.dp), tint = Brand.Navy)
+            }
         }
     }
     if (isOpen) LanguageDialog(own, elsewhere, onChange) { isOpen = false }

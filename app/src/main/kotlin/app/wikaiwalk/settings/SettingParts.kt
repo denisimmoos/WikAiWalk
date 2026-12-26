@@ -112,10 +112,12 @@ fun TopicCard(
 
 /** Leads to a page of its own. */
 @Composable
-fun LinkCard(@DrawableRes icon: Int, title: String, text: String, onClick: () -> Unit) = Surface(onClick, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Brand.Card) {
+fun LinkCard(@DrawableRes icon: Int?, title: String, text: String, onClick: () -> Unit) = Surface(onClick, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Brand.Card) {
     Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).background(Brand.RedSoft, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp), tint = Brand.Red)
+        if (icon != null) {
+            Box(Modifier.size(44.dp).background(Brand.RedSoft, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp), tint = Brand.Red)
+            }
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)

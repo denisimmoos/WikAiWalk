@@ -92,6 +92,8 @@ import app.wikaiwalk.map.PlaceSection
 import app.wikaiwalk.map.TappedSection
 import app.wikaiwalk.map.YourPlacesScreen
 import app.wikaiwalk.search.SearchSetting
+import app.wikaiwalk.settings.GuidedStartActions
+import app.wikaiwalk.settings.GuidedStartScreen
 import app.wikaiwalk.settings.InstructionsScreen
 import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.ProfileParts
@@ -191,9 +193,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             WikAiWalkTheme {
                 val user by options.user.collectAsStateWithLifecycle()
+                val guided by app.guidedStart.state.collectAsStateWithLifecycle()
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
                 CompositionLocalProvider(LocalWay provides map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP }) {
-                    when (options.page) {
+                    if (guided.step != null) GuidedStart(user) else when (options.page) {
                         Page.Start -> Start()
                         Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, ::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)
                         Page.Places -> YourPlaces()
@@ -235,6 +238,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @Composable
+    private fun GuidedStart(user: UserSettings) {
+        val rates by app.exchange.rates.collectAsStateWithLifecycle()
+        GuidedStartScreen(
+            app.guidedStart,
+            user,
+            options.phoneLanguage(),
+            Money(rates, user.global.currency),
+            GuidedStartActions(::keysOf, ::chooseFile, options::chooseGuide, options::changeGlobal, options::showMap),
+        )
+    }
+
     /** Every topic opens in place, so this is one page. */
     @Composable
     private fun GlobalSettings(version: AppVersion, user: UserSettings) {
@@ -259,6 +274,7 @@ class MainActivity : ComponentActivity() {
             onPrompt = options::openPrompt,
             onReset = options::resetGlobal,
             onBackup = { options.open(Page.Backup) },
+            onGuidedStart = app.guidedStart::startAgain,
             onClose = options::close,
             parts = SettingsParts(
                 usageBars = { UsageSummary(app.usage, global, rates, hasKey = { hasKey(it) }) },
@@ -772,9 +788,12 @@ class MainActivity : ComponentActivity() {
                 options.delete(it)
             },
             onProfilesAdded = {
-                if (it == 1) options.onImported(Toast(R.string.toast_guide, options.user.value.chosen.name)) else options.onProfilesImported()
+                // The first step lists them, and the keys are still to come.
+                if (app.guidedStart.state.value.step != null) Unit else if (it == 1) options.onImported(Toast(R.string.toast_guide, options.user.value.chosen.name)) else options.onProfilesImported()
             },
-            onBackupImported = { options.onImported(Toast(R.string.toast_imported)) },
+            onBackupImported = {
+                if (app.guidedStart.state.value.step != null) app.guidedStart.finish() else options.onImported(Toast(R.string.toast_imported))
+            },
         )
         LaunchedEffect(sharing.outgoing) {
             sharing.outgoing?.let {

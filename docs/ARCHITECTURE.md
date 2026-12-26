@@ -101,6 +101,13 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - Nothing readable is written on the way. A shared file lies in the cache until the next one, as it is sent.
 - Most apps hand over a `.wikaiw` file only as "some file". `MainActivity` therefore offers itself for all files without a known type, and looks inside.
 
+## How the guided start works
+
+- `GuidedStart` saves each step at once, in a file of its own. So the user is back on the same step after copying a key elsewhere, also when Android has closed the app. Without this file, it begins only when there are no settings and no keys, so not after an update.
+- Keys go through the same `KeysViewModel` as in the settings, but they are tested before they are saved. A refused key is never saved. One that can't be tested right now is saved only when there was none before.
+- What is pasted is tested at once. What is typed waits for the button, so that no half key goes to a service.
+- When a file brings a key for another AI than the chosen one, and the chosen one has none, that AI is chosen. This doesn't replace an AI that has a key.
+
 ## How the vibration works
 
 - `NearSights` decides: a sight from Wikipedia within 50 m, once a day for each, and at least a minute between two. Sights that stand together are one signal. Towns don't count, nor does a position that is less exact than 50 m.
@@ -287,6 +294,7 @@ This one is off until the user switches it on.
 | The internet search for a question fails | The reason stands below the question, and the AI says that it couldn't find it |
 | No app for speech, or no permission for the microphone | The question can be typed |
 | The translator can't load a language or fails | The original is shown and read, and a line says why, with a button to try again |
+| A key in the guided start is refused, or can't be tested | A message says why, for each reason. The step can be tried again or skipped |
 | A shared file or a backup is damaged, too new, not readable or has another password | Nothing changes, and a message says which of these it is |
 | The phone can't save the keys of an import | Nothing changes, and a message says so |
 | A backup fails: the folder is gone, there is no space, the password is lost | The older ones stay. A message on the start screen and in the backup settings says why, with a button to repair it. The daily one also sends a notification |

@@ -25,6 +25,7 @@ import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.map.Download
 import app.wikaiwalk.core.location.FakeCompass
 import app.wikaiwalk.core.map.FakeFileSource
+import app.wikaiwalk.core.settings.GuidedStart
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.translate.FakeTranslator
 import app.wikaiwalk.core.walk.FakeVibrator
@@ -50,7 +51,7 @@ class ReadmeApplication : WikAiWalkApplication() {
     override val http = FakeHttpClient()
     override val files = FakeFileSource()
     override val phoneVoice = SilentVoice(SilentVoice.LONG)
-    override val store = MemoryTextStore()
+    override val store = MemoryTextStore().apply { write(GuidedStart.FILE, "{}") }
     override val keySource = MemoryKeySource()
     override val storyModel = FakeStoryModel()
     override val quickModel = FakeStoryModel()

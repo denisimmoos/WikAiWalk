@@ -1,0 +1,279 @@
+package app.wikaiwalk.settings
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import app.wikaiwalk.MainActivity
+import app.wikaiwalk.TestApplication
+import app.wikaiwalk.ai.guideOf
+import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.ai.KeyCipher
+import app.wikaiwalk.core.ai.KeyKeeper
+import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.places.YourPlaces
+import app.wikaiwalk.core.settings.GuidedStart
+import app.wikaiwalk.core.settings.Profile
+import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.settings.StartStep
+import app.wikaiwalk.core.share.SharedFile
+import app.wikaiwalk.core.share.Sharing
+import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.wiki.HttpAnswer
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
+import java.io.ByteArrayInputStream
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** A phone on which the app was never opened. */
+class NewPhoneApplication : TestApplication() {
+    override val store = MemoryTextStore()
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [31, 37], application = NewPhoneApplication::class)
+class GuidedStartScreenTest {
+    @get:Rule
+    val screen = createAndroidComposeRule<MainActivity>()
+
+    private val app: NewPhoneApplication = ApplicationProvider.getApplicationContext()
+    private val key = "not-a-real-key-1234"
+    private val global get() = app.settings.user.value.global
+    private val step get() = app.guidedStart.state.value.step
+    private fun secret(service: AiService) = app.keys.key(service.name, null)?.secret
+
+    /** Only what is above the buttons scrolls. */
+    private fun tap(text: String) = screen.onNodeWithText(text).run {
+        try {
+            performScrollTo()
+        } catch (_: AssertionError) {
+            this
+        }.performClick()
+    }
+
+    private fun waitFor(text: String) = screen.waitUntil(text, 20_000) {
+        screen.waitForIdle()
+        screen.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun paste(text: String) {
+        app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", text))
+        // The field scrolls too, but only sideways.
+        screen.onNodeWithContentDescription("2. Paste it here").performScrollTo()
+        screen.onNodeWithText("Paste").performClick()
+    }
+
+    private fun open(vararg texts: String) = texts.forEach(::tap)
+
+    @Test
+    fun `every key can be skipped, and then it is over`() {
+        tap("History Expert")
+        assertEquals("History Expert", app.settings.user.value.chosen.name)
+        open("Continue", "Skip", "Skip", "Skip", "Skip")
+        screen.onNodeWithText("History Expert guides you.").assertExists()
+        screen.onNodeWithText("You hear the plain Wikipedia text").assertExists()
+        tap("Open the map")
+        screen.onNodeWithContentDescription("Global settings").assertExists()
+        assertNull(GuidedStart(app.store).state.value.step)
+        assertEquals(AiService.Claude, global.aiService)
+        assertFalse(global.searchesInternet)
+    }
+
+    @Test
+    fun `every key is tested first, and ends up where it is needed`() {
+        ShadowLog.clear()
+        tap("Continue")
+        screen.onNodeWithText("Continue").assertIsNotEnabled()
+        app.storyModel.fail(AiProblem.Refused)
+        paste("not-a-real-key-wrong")
+        waitFor("Claude doesn't accept this key")
+        screen.onNodeWithText("Continue").assertIsNotEnabled()
+        assertNull(secret(AiService.Claude))
+        paste("hello")
+        waitFor("doesn't look like a key")
+        app.storyModel.fail(AiProblem.NoConnection)
+        paste(key)
+        waitFor("The app can't reach Claude")
+        app.storyModel.fail(AiProblem.TooSlow)
+        tap("Try again")
+        waitFor("Claude took too long to answer.")
+        // What the user tapped stays when the phone is turned.
+        screen.activityRule.scenario.recreate()
+        app.storyModel.answer("Hello")
+        tap("Try again")
+        waitFor("The key works, and the AI answers.")
+        screen.onNodeWithText("Skip").assertDoesNotExist()
+        tap("Continue")
+
+        app.http.add(HttpAnswer(200, """{"audioContent":"AAAA"}"""))
+        paste(key)
+        waitFor("From now on, Google reads the stories.")
+        tap("Continue")
+        app.http.add(HttpAnswer(200, """{"results":[]}"""))
+        paste(key)
+        waitFor("The key works. After")
+        tap("Continue")
+        assertTrue(global.searchesInternet)
+        app.http.add(HttpAnswer(401, """{"message":"Invalid apiKey"}"""))
+        paste(key)
+        waitFor("Geoapify doesn't accept this key")
+        tap("Skip")
+        screen.onNodeWithText("Told by Claude").assertExists()
+        screen.onNodeWithText("Google reads").assertExists()
+        screen.onNodeWithText("Hours, prices and events").assertExists()
+        screen.onNodeWithText("You see the places from Wikipedia").assertExists()
+        val places = app.store.texts.values + ShadowLog.getLogs().map { "${it.msg} ${it.throwable?.stackTraceToString()}" }
+        assertTrue(places.none { "not-a-real" in it })
+    }
+
+    @Test
+    fun `a typed key waits for the button, and each AI has its own guide and costs`() {
+        tap("Continue")
+        screen.onNodeWithText("The app stops at USD 5.00 a month", substring = true).assertExists()
+        tap("DeepSeek")
+        screen.onNodeWithText("servers in China", substring = true).assertExists()
+        tap("Open the guide, step by step")
+        assertEquals(guideOf(AiService.DeepSeek), shadowOf(app).nextStartedActivity.dataString)
+        for (letter in key) screen.onNodeWithContentDescription("2. Paste it here").performTextInput(letter.toString())
+        screen.onNodeWithText("Continue").assertDoesNotExist()
+        app.http.add(HttpAnswer(200, """data: {"choices":[{"delta":{"content":"Hello"},"finish_reason":"stop"}]}""" + "\n\ndata: [DONE]\n\n"))
+        tap("Test key")
+        waitFor("The key works, and the AI answers.")
+        tap("Continue")
+        assertEquals(AiService.DeepSeek, global.aiService)
+        tap("Skip")
+        tap("Use your DeepSeek key")
+        assertEquals(AiService.DeepSeek to true, global.searchService to global.searchesInternet)
+        assertEquals(StartStep.Places, step)
+    }
+
+    @Test
+    fun `started again it keeps the keys, and the cross closes it`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of(key)!!)
+        app.guidedStart.close()
+        screen.onNodeWithContentDescription("Global settings").performClick()
+        tap("Guided start")
+        tap("Continue")
+        waitFor("Your key is saved. It ends in 1234.")
+        assertTrue(app.storyModel.prompts.isEmpty())
+        app.storyModel.fail(AiProblem.Refused)
+        paste("not-a-real-key-wrong")
+        waitFor("Claude doesn't accept this key")
+        assertEquals(key, secret(AiService.Claude))
+        tap("Gemini")
+        screen.onNodeWithText("Claude goes on telling the stories").assertExists()
+        tap("Skip")
+        assertEquals(AiService.Claude, global.aiService)
+        screen.onNodeWithContentDescription("Close").performClick()
+        screen.onNodeWithText("Reset all settings").assertExists()
+        assertEquals(key, secret(AiService.Claude))
+    }
+
+    /** What another installation of the app writes. */
+    private class OtherPhone {
+        private val store = MemoryTextStore()
+        val settings = SettingsKeeper(store) { "en" }
+        val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
+        val sharing = Sharing(settings, keys, YourPlaces(store, WallClock { 1_000 }))
+    }
+
+    private val other = OtherPhone().apply {
+        settings.change { copy(global = global.copy(aiService = AiService.Gemini, language = "de")) }
+        settings.change { save(Profile(name = "Surfer", words = "Talk like a surfer.")) }
+        for (service in listOf(AiService.Gemini, AiService.Tavily)) keys.save(service.name, null, ApiKey.of(key)!!)
+    }
+
+    private fun import(text: String) {
+        tap("Import")
+        val file = Uri.parse("content://files/backup")
+        shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(text.encodeToByteArray()) }
+        val question = assertNotNull(shadowOf(screen.activity).nextStartedActivityForResult).intent
+        screen.runOnUiThread { shadowOf(screen.activity).receiveResult(question, Activity.RESULT_OK, Intent().setData(file)) }
+    }
+
+    private fun addProfile() {
+        tap("Add profile")
+        screen.waitUntil("the sheet is gone", 20_000) {
+            screen.waitForIdle()
+            listOf("Add profile", "One moment…").all { screen.onAllNodes(hasText(it)).fetchSemanticsNodes().isEmpty() }
+        }
+    }
+
+    @Test
+    fun `a backup of another installation brings everything, and nothing is left to do`() {
+        import("%PDF-1.7")
+        waitFor("It is not a file from WikAiWalk")
+        tap("OK")
+        import(other.sharing.writeEverything("walk2026", 1_000))
+        waitFor("This file has a password")
+        screen.onNodeWithContentDescription("Password").performTextInput("walk2025")
+        tap("Open")
+        waitFor("This password doesn’t fit.")
+        assertEquals(StartStep.Welcome, step)
+        screen.onNodeWithContentDescription("Close").performClick()
+        import(other.sharing.writeEverything("walk2026", 1_000))
+        waitFor("This file has a password")
+        screen.onNodeWithContentDescription("Password").performTextInput("walk2026")
+        tap("Open")
+        waitFor("In this backup")
+        screen.onNodeWithText("What shall happen?").assertDoesNotExist()
+        tap("Import a backup")
+        waitFor("Surfer guides you.")
+        assertEquals(other.settings.user.value, app.settings.user.value)
+        assertEquals(key, secret(AiService.Tavily))
+        waitFor("Told by Gemini")
+        screen.onNodeWithText("Switched off in the settings").assertExists() // the search, as on the other phone
+        tap("Open the map")
+        assertNull(step)
+    }
+
+    @Test
+    fun `a shared profile is chosen, and its key is tested on the way`() {
+        app.http.add(HttpAnswer(400, """{"error":{"message":"API key not valid.","status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}"""))
+        import(other.sharing.write(listOf(other.settings.user.value.chosen), "walk2026"))
+        waitFor("This file has a password")
+        screen.onNodeWithContentDescription("Password").performTextInput("walk2026")
+        tap("Open")
+        waitFor("Add “Surfer”?")
+        addProfile()
+        screen.onNodeWithText("Surfer").performScrollTo().assertIsSelected()
+        tap("Continue")
+        screen.onNodeWithText("Gemini").assertIsSelected()
+        waitFor("Gemini doesn't accept this key")
+        screen.onNodeWithText("Skip").assertIsEnabled()
+    }
+
+    @Test
+    fun `a file without a password needs none`() {
+        import(SharedFile.write(listOf(Profile(id = 1, name = "Night owl", words = "Ghost stories"))))
+        waitFor("Add “Night owl”?")
+        addProfile()
+        screen.onNodeWithText("Ghost stories").assertExists()
+        assertEquals(StartStep.Welcome, step)
+        assertEquals("Night owl", app.settings.user.value.chosen.name)
+    }
+}

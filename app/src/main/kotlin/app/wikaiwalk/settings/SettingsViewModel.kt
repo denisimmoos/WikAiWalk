@@ -107,9 +107,11 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
         row = target.takeIf { it != row }
     }
 
+    fun chooseGuide(profile: Profile) = settings.change { choose(profile.id) }
+
     /** The user goes on with the new guide right away. */
     fun choose(profile: Profile) {
-        settings.change { choose(profile.id) }
+        chooseGuide(profile)
         toast = Toast(R.string.toast_guide, profile.name)
         page = Page.Start
     }
@@ -142,6 +144,11 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     /** After an import: the first look at the app as it is now. */
     fun onImported(news: Toast) {
         toast = news
+        page = Page.Start
+    }
+
+    /** After the guided start, wherever it was started. */
+    fun showMap() {
         page = Page.Start
     }
 
