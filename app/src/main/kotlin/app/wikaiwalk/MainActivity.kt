@@ -480,7 +480,7 @@ class MainActivity : ComponentActivity() {
             original = model.teller.originals.collectAsStateWithLifecycle().value,
             isToldInOriginal = story != null && story !is StoryState.Preparing && story !is StoryState.Failed && !ai.isRetold && ai.translatedFrom == null,
             talk = if (!isAsking) null else {
-                { QuestionSection(article.title, talk, ::ask, app.questions::cancel) }
+                { QuestionSection(article.title, talk, ::ask, app.questions::cancel) { options.open(SettingsRow.AiSearch) } }
             },
             notices = { if (story != null) StoryProblems(story, user.chosen) },
             story = if (story == null || story is StoryState.Failed) null else {

@@ -41,6 +41,7 @@
 36. **Search in lists.** The lists of languages, Wikipedias and countries have a search field. It finds a language by its English name, its own name, its name in the language of the phone, or its code.
 37. **A map that turns.** What the user looks at over the phone is at the top of the map, also while standing still. A phone without a compass uses the way the user walks. A button above + and − puts north at the top instead, and back. Its icon shows which one is on: a red arrow or an N. Pins and their names stay upright. After dragging the map with one finger, it no longer turns until "Back to me". A zoom doesn't stop it.
 38. **Left and right.** The list and the card say on which side a place is, for example "250 m, on your left". It counts from where the user looks, or without a compass from the way the user walks. More than 2 km away, or when the direction is unknown, they say "north-east" instead.
+39. **Questions beyond Wikipedia.** The AI looks for an answer in the article first. When it isn't there, or when the user asks for something current, the app searches the internet with the service chosen for it, and the AI answers from the pages. It says that the answer is from the internet, and the pages are shown. If they don't help either, it says so and doesn't guess. The user hears and sees that a search is running.
 
 ## Proposed by Claude, not confirmed point by point
 

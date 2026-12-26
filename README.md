@@ -100,7 +100,7 @@ In the **Global settings** under **Stories**. Shows everything that the AI gets.
 </details>
 
 ### Questions
-**Ask** stops the story. You speak or type, get a short answer, and the story goes on.
+**Ask** stops the story. You speak or type, get a short answer, and the story goes on. When Wikipedia doesn't have the answer, the app searches the internet and shows the pages. That needs a [free key](docs/guides/tavily-key.md).
 
 ### Your places
 The star next to a name saves a place. The yellow button on the map opens all of them, and those you have heard.
@@ -175,7 +175,7 @@ There is no account, no advertising and no server of ours. Profiles, places and 
 | Wikipedia, OpenStreetMap | The place around which you search, and the part of the map you see |
 | The AI you choose | The article, your profile and your questions, never your position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
-| Geoapify, Tavily | Only with a key: the place you tap, or its name and town |
+| Geoapify, Tavily | Only with a key: the place you tap, or its name and town. For a question that Wikipedia can't answer, search words made from it |
 
 More details are in the [architecture](docs/ARCHITECTURE.md#limits-of-the-outside-services).
 

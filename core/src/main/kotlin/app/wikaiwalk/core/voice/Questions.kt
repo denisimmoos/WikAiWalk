@@ -5,7 +5,10 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.Exchange
+import app.wikaiwalk.core.ai.SearchHelp
+import app.wikaiwalk.core.ai.SearchWish
 import app.wikaiwalk.core.ai.StoryPiece
+import app.wikaiwalk.core.search.QuestionSearch
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.WikiException
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -33,11 +37,19 @@ data class QuestionState(
     val problem: AiProblem? = null,
     val detail: String? = null,
     val service: AiService = AiService.Claude,
+    /** The article was not enough, so the internet is asked right now. */
+    val isSearching: Boolean = false,
+    /** Why this search has found nothing. */
+    val searchFailure: SearchFailure? = null,
+    /** The article was not enough, and there is no key for a search. */
+    val isSearchMissing: Boolean = false,
 )
+
+data class SearchFailure(val problem: AiProblem, val detail: String?, val service: AiService)
 
 /**
  * Answers questions about the current story. The story waits, and goes on after the answer if it was
- * playing before. The answers have their own [narrator], so that the story keeps its place.
+ * playing before. What the article doesn't say is searched on the internet. The answers have their own [narrator], so that the story keeps its place.
  */
 class Questions(
     private val teller: StoryTeller,
@@ -47,6 +59,8 @@ class Questions(
     private val background: CoroutineContext = EmptyCoroutineContext,
     /** What an internet search has found about the place. */
     private val current: (Article) -> List<String> = { emptyList() },
+    /** For what the article doesn't say. */
+    private val search: QuestionSearch? = null,
 ) {
     private val mutableState = MutableStateFlow(QuestionState())
     val state: StateFlow<QuestionState> = mutableState
@@ -134,17 +148,49 @@ class Questions(
             narrator.play(Story(article, language, parts.receiveAsFlow()))
         }
 
-        try {
-            stories.answer(article, if (isTold) teller.text else "", before, question, goesOn = isStoryWaiting && isTold, current(article)) { teller.plain(article) }.flowOn(background).collect { piece ->
+        fun write(text: String) {
+            if (text.isEmpty()) return
+            mutableState.update { it.copy(talk = it.talk.dropLast(1) + it.talk.last().run { copy(answer = answer + text) }) }
+            speak(stream.add(text))
+        }
+
+        /** The words to search for, when the article doesn't have the answer. */
+        suspend fun tell(help: SearchHelp, pages: List<String> = emptyList()): String? {
+            val wish = SearchWish()
+            stories.answer(
+                article, if (isTold) teller.text else "", before, question, goesOn = isStoryWaiting && isTold, current(article), help, pages,
+            ) { teller.plain(article) }.flowOn(background).collect { piece ->
                 when (piece) {
                     is StoryPiece.Start -> language = piece.language
-                    is StoryPiece.Text -> {
-                        mutableState.update { it.copy(talk = it.talk.dropLast(1) + Exchange(question, it.talk.last().answer + piece.text)) }
-                        speak(stream.add(piece.text))
-                    }
-                    is StoryPiece.End -> speak(stream.end(isCut = false))
+                    is StoryPiece.Text -> write(wish.add(piece.text))
+                    is StoryPiece.End -> write(wish.end())
                 }
             }
+            return wish.words
+        }
+
+        try {
+            val canSearch = search != null && withContext(background) { search.isReady }
+            val words = tell(if (canSearch) SearchHelp.Ready else SearchHelp.Missing)
+            if (words != null && canSearch) {
+                // What was said so far is spoken now, so that the wait isn't silent.
+                speak(stream.end(isCut = false))
+                mutableState.update { it.copy(isSearching = true) }
+                val found = search.search(article, words.ifEmpty { question })
+                mutableState.update { state ->
+                    val last = state.talk.last()
+                    val gap = if (last.answer.isBlank()) "" else "\n\n"
+                    state.copy(
+                        talk = state.talk.dropLast(1) +
+                            last.copy(answer = last.answer.trimEnd() + gap, pages = found.pages.map { it.url }, foundAtMillis = found.foundAtMillis),
+                        searchFailure = found.failure?.let { SearchFailure(it.problem, it.detail, found.service ?: AiService.Tavily) },
+                    )
+                }
+                tell(SearchHelp.Done, found.pages.map { "${it.url}\n${it.title}\n${it.text}" })
+            } else if (words != null) {
+                mutableState.update { it.copy(isSearchMissing = true) }
+            }
+            speak(stream.end(isCut = false))
         } catch (e: AiException) {
             speak(stream.end(isCut = true))
             mutableState.update { it.copy(problem = e.problem, detail = e.detail, service = stories.service) }
@@ -153,6 +199,7 @@ class Questions(
             mutableState.update { it.copy(problem = AiProblem.NoConnection, service = stories.service) }
         } finally {
             parts.close()
+            mutableState.update { it.copy(isSearching = false) }
         }
         // Without a voice, the answer is still on the screen.
         if (state.value.phase == AnswerPhase.Speaking) {
@@ -164,7 +211,7 @@ class Questions(
         work?.cancel()
         work = null
         narrator.stop()
-        mutableState.update { it.copy(phase = AnswerPhase.None) }
+        mutableState.update { it.copy(phase = AnswerPhase.None, isSearching = false) }
     }
 
     private fun goOn() {

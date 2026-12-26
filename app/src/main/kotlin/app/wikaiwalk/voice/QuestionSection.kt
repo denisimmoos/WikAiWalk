@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,12 +21,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +42,7 @@ import app.wikaiwalk.R
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.QuestionState
+import app.wikaiwalk.search.Source
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.Pill
@@ -46,7 +53,7 @@ import kotlinx.coroutines.launch
 
 /** What was asked and answered about a place, in place of its text. */
 @Composable
-fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit, onStop: () -> Unit) {
+fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit, onStop: () -> Unit, onAddSearchKey: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.question_about, place), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
         if (state.talk.isEmpty()) {
@@ -54,18 +61,40 @@ fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit
             val example = stringResource(R.string.question_example)
             Pill(example, { onAsk(example) })
         }
-        for (exchange in state.talk) {
+        val newest = remember { BringIntoViewRequester() }
+        // As the answer grows, its question moves up until it is at the top. Then there is most room to read.
+        val underButtons = with(LocalDensity.current) { 28.dp.toPx() }
+        LaunchedEffect(state) { if (state.talk.isNotEmpty()) newest.bringIntoView(Rect(0f, -underButtons, 1f, MORE_THAN_A_SCREEN)) }
+        for ((index, exchange) in state.talk.withIndex()) {
             val description = stringResource(R.string.question_yours, exchange.question)
             Text(
                 exchange.question,
                 Modifier.align(Alignment.End).padding(start = 48.dp)
+                    .then(if (index == state.talk.lastIndex) Modifier.bringIntoViewRequester(newest) else Modifier)
                     .background(Brand.BlueSoft, RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp)).padding(horizontal = 14.dp, vertical = 10.dp)
                     .semantics { contentDescription = description },
                 color = Brand.Navy,
             )
-            if (exchange.answer.isNotEmpty()) Text(exchange.answer)
+            if (exchange.answer.isNotBlank()) Text(exchange.answer.trim())
+            if (exchange.pages.isNotEmpty()) {
+                Column {
+                    SmallText(stringResource(R.string.question_pages))
+                    for (url in exchange.pages) Source(url, exchange.foundAtMillis)
+                }
+            }
         }
-        if (state.phase == AnswerPhase.Thinking) SmallText(stringResource(R.string.question_thinking))
+        if (state.isSearching) {
+            SmallText(stringResource(R.string.search_running))
+        } else if (state.phase == AnswerPhase.Thinking) {
+            SmallText(stringResource(R.string.question_thinking))
+        }
+        state.searchFailure?.let {
+            SmallText(stringResource(R.string.search_failed) + " " + problemText(it.problem, it.detail, it.service))
+        }
+        if (state.isSearchMissing) {
+            SmallText(stringResource(R.string.question_no_search))
+            Pill(stringResource(R.string.search_add_key), onAddSearchKey)
+        }
         state.problem?.let {
             Message(stringResource(R.string.question_problem), problemText(it, state.detail, state.service))
         }
@@ -76,6 +105,8 @@ fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit
         }
     }
 }
+
+private const val MORE_THAN_A_SCREEN = 10_000f
 
 /** Typed or spoken. The story waits as soon as the user begins. */
 @Composable

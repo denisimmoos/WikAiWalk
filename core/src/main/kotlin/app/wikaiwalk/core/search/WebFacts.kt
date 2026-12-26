@@ -58,7 +58,7 @@ class WebFacts(
     private val clock: WallClock,
     private val background: CoroutineContext = EmptyCoroutineContext,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
-) {
+) : QuestionSearch {
     private val mutableStates = MutableStateFlow<Map<String, FactsState>>(emptyMap())
 
     /** By the key of the article. */
@@ -128,6 +128,23 @@ class WebFacts(
                 name?.town?.let { near = it }
                 PlaceName(near, sight?.website ?: name?.website) to listOf("${place.article.title} $near".trim())
             }
+            Pages(near, found.pages, found.foundAtMillis)
+        } catch (e: Failure) {
+            Pages(near, emptyList(), clock.epochMillis(), e.why, e.service)
+        }
+    }
+
+    /** The user has asked, and that is the wish to search. So the switch doesn't matter here either. */
+    override val isReady: Boolean get() = keys.has(client().service.name, null)
+
+    /** Not saved, because nobody asks the same twice. */
+    override suspend fun search(article: Article, words: String): Pages = withContext(background) {
+        val name = article.wikidataId?.let { withTimeoutOrNull(LONGEST_NAME_WAIT_MILLIS) { names.of(it, article.language) } }
+        val near = name?.town.orEmpty()
+        // The AI should have named both. Without them, any castle could be found.
+        val question = listOf(article.title, near).filter { !words.contains(it, ignoreCase = true) } + words
+        try {
+            val found = ask(article.key) { PlaceName(near, name?.website) to listOf(question.joinToString(" ").trim()) }
             Pages(near, found.pages, found.foundAtMillis)
         } catch (e: Failure) {
             Pages(near, emptyList(), clock.epochMillis(), e.why, e.service)
@@ -216,7 +233,10 @@ class WebFacts(
         throw Failure(e, stories.service, isSearch = false)
     }
 
-    private suspend fun search(place: String, beforeSearch: () -> Unit = {}, questions: suspend () -> Pair<PlaceName, List<String>>): Search {
+    private suspend fun search(place: String, beforeSearch: () -> Unit = {}, questions: suspend () -> Pair<PlaceName, List<String>>): Search =
+        ask(place, beforeSearch, questions).also(::save)
+
+    private suspend fun ask(place: String, beforeSearch: () -> Unit = {}, questions: suspend () -> Pair<PlaceName, List<String>>): Search {
         val client = client()
         return try {
             val key = keys.key(client.service.name, null)
@@ -238,7 +258,7 @@ class WebFacts(
             if (answers.all { it.isFailure }) throw checkNotNull(answers.first().exceptionOrNull())
             val pages = answers.flatMap { it.getOrDefault(emptyList()) }.groupBy { it.url }.values
                 .map { same -> same.first().copy(text = same.map { it.text }.distinct().joinToString("\n")) }
-            Search(place, name.town.orEmpty(), name.website, pages, clock.epochMillis()).also(::save)
+            Search(place, name.town.orEmpty(), name.website, pages, clock.epochMillis())
         } catch (e: AiException) {
             throw Failure(e, client.service, isSearch = true)
         }
@@ -285,6 +305,7 @@ class WebFacts(
         /** A place can also be asked for after "Listen", and then other things are searched. */
         private const val TAPPED = "tapped:"
         private const val LONGEST_WAIT_MILLIS = 25_000L
+        private const val LONGEST_NAME_WAIT_MILLIS = 3_000L
         private const val MAX_SAVED = 50
         private const val MAX_SUMMARIES = 5
         private val QUESTIONS = mapOf(

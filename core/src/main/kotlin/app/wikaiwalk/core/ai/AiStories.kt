@@ -47,7 +47,13 @@ data class GuideSources(
 )
 
 /** One question of the user and its answer. */
-data class Exchange(val question: String, val answer: String)
+data class Exchange(
+    val question: String,
+    val answer: String,
+    /** The pages that were read for the answer, when the article was not enough. */
+    val pages: List<String> = emptyList(),
+    val foundAtMillis: Long = 0,
+)
 
 /** Lets the AI retell articles for the chosen profile, and keeps the stories so that none is paid for twice. */
 class AiStories(
@@ -149,6 +155,9 @@ class AiStories(
         goesOn: Boolean,
         /** What an internet search has found, each with its source. */
         current: List<String> = emptyList(),
+        help: SearchHelp = SearchHelp.Missing,
+        /** For [SearchHelp.Done], what was found for this question. */
+        pages: List<String> = emptyList(),
         paragraphs: suspend () -> List<String>,
     ): Flow<StoryPiece> = flow {
         val model = model()
@@ -160,6 +169,8 @@ class AiStories(
             settings.effective.value.instructions,
             current,
             settings.effective.value.audience,
+            help,
+            pages,
         )
         emit(StoryPiece.Start(language, isSaved = false, profile))
         var isEmpty = true

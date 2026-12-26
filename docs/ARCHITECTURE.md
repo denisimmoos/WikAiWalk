@@ -149,7 +149,8 @@ This one is off until the user switches it on.
 - `WebSearch` is the interface of both searches. `DeepSeekSearch` asks [DeepSeek's Search API](https://api-docs.deepseek.com/guides/search/), which costs 0.75 dollars for 1,000 searches. It uses key, budget and switch of the AI DeepSeek. It can't exclude Wikipedia in the question, so the app asks for ten pages and keeps five others. The AI that the user has chosen sums them up, as with Tavily. Built from the documentation, no real key was tried.
 - The AI of the user picks the facts out of the pages, with the prompt in `FactsPrompt`. It always uses the cheapest model of the service, also when the user has chosen another for the stories. Each line must name the number of its page. Lines without one are dropped, so every fact on the screen has a source.
 - The bubbles on the card show the facts with page and date. They come below the buttons, so they don't move "Listen". One or two sentences come at the end of the story, if the search is ready at most 15 s after the text of the story.
-- Questions get the facts too. Stories and answers never take opening hours, prices or events from Wikipedia.
+- **Questions:** the AI gets the article first. When it has no answer there, it says one short sentence, which is spoken at once, and ends with a line `SEARCH:` and search words. `SearchWish` takes this line out. `WebFacts` then makes one search, and the AI answers from the pages. This second question has only the beginning of the article, to save money. The switch doesn't matter, because the question is the wish to know. Without a key, the line only brings up a hint. Whether each AI follows this well was never tried with a real key.
+- Questions get the facts of the place too. Stories and answers never take opening hours, prices or events from Wikipedia.
 - Pages are kept for three days. Another profile or language then costs only a new summary.
 - Denis chose Tavily on 25 December 2026. Google Search with Gemini [needs billing](https://aistudio.google.com/docs/pricing), and [its terms](https://ai.google.dev/gemini-api/terms) forbid saving the results or mixing them with other text. Claude's own search costs 1 US cent each.
 - The formats come from the documentation. A real key was never used.
@@ -266,6 +267,7 @@ This one is off until the user switches it on.
 | The map can't be loaded | Saved tiles, and a message. The symbols can still be tapped, and stories go on. The app tries again after 15 s. |
 | No introduction or image for a place | The card says so and still has "Listen" |
 | A question gets no answer, or only a part | The reason stands below the question, and the story goes on |
+| The internet search for a question fails | The reason stands below the question, and the AI says that it couldn't find it |
 | No app for speech, or no permission for the microphone | The question can be typed |
 | The translator can't load a language or fails | The original is shown and read, and a line says why, with a button to try again |
 | The translator doesn't know a language, for example Basque | The original is shown and read, and a line says so |

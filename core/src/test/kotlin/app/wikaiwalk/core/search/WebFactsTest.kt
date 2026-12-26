@@ -115,6 +115,25 @@ class WebFactsTest {
     }
 
     @Test
+    fun `a question is one search with place and town, also with the switch off`() = runTest {
+        settings.change { copy(global = global.copy(searchesInternet = false)) }
+        val facts = facts()
+        assertFalse(facts.isReady)
+        assertEquals(AiProblem.NoKey, facts.search(museum, "parking").failure?.problem)
+        addKeys()
+        assertTrue(facts.isReady)
+        val found = facts.search(museum, "Museum Beispiel Parkplatz")
+        assertEquals(listOf("https://museum.example/besuch", "https://stadt.example/museum"), found.pages.map { it.url })
+        val body = http.bodies.single()
+        assertTrue("\"query\":\"Beispielstadt Museum Beispiel Parkplatz\"" in body, body)
+        assertEquals(1, meter().used.value)
+        assertTrue((http.bodies + http.requests).none { "47.1" in it || "8.6" in it }, "the position stays on the phone")
+        searched = null
+        assertEquals(AiProblem.NoConnection, facts.search(museum, "parking").failure?.problem)
+        assertTrue(model.prompts.isEmpty())
+    }
+
+    @Test
     fun `a tapped place shows its pages at once, and the summary while it is written`() = runTest {
         addKeys()
         val sight = Sight(1, "Golden Fork", 47.0, 8.0, url = "https://x", seenAtMillis = 0, address = "Example Street 5", town = "Beispielstadt")

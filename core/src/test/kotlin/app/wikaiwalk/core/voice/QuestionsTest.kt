@@ -2,6 +2,7 @@
 
 package app.wikaiwalk.core.voice
 
+import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiPiece
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
@@ -13,6 +14,9 @@ import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.ai.Usage
+import app.wikaiwalk.core.search.QuestionSearch
+import app.wikaiwalk.core.search.WebFacts
+import app.wikaiwalk.core.search.WebPage
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
@@ -44,12 +48,24 @@ class QuestionsTest {
     private lateinit var teller: StoryTeller
     private lateinit var questions: Questions
 
+    private class FakeSearch(var pages: List<WebPage>, val failure: AiException? = null) : QuestionSearch {
+        override var isReady = true
+        val asked = mutableListOf<String>()
+        override suspend fun search(article: Article, words: String): WebFacts.Pages {
+            asked += words
+            delay(3000)
+            return WebFacts.Pages("Town", pages, 5, failure, AiService.Tavily)
+        }
+    }
+
+    private val search = FakeSearch(listOf(WebPage("Parking", "https://parking.example/kursaal", "The garage costs 2 euros.")))
+
     /** A story about the Kursaal is playing. */
     private fun TestScope.start() {
         keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         val stories = AiStories({ model }, keys, store, settings)
         teller = StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, storyNarrator, { currentTime }, backgroundScope)
-        questions = Questions(teller, stories, narrator, backgroundScope)
+        questions = Questions(teller, stories, narrator, backgroundScope, search = search)
         http.add(FakeHttpClient.saved("text-kursaal-en"))
         model.answer("Two cubes of glass stand here.")
         teller.tell(kursaal)
@@ -120,7 +136,7 @@ class QuestionsTest {
             assertTrue(part in prompt.material, part)
         }
         assertEquals("My question: And when?", prompt.task)
-        for (rule in listOf("say so honestly", "Write in English", "60 words at most", "leads back to the story", settings.user.value.chosen.words)) {
+        for (rule in listOf("Use only facts from the article", "Write in English", "60 words at most", "leads back to the story", settings.user.value.chosen.words)) {
             assertTrue(rule in prompt.rules, rule)
         }
         narrator.finish()
@@ -153,6 +169,91 @@ class QuestionsTest {
         assertEquals(listOf("Moneo built this house."), narrator.played.single().parts.toList())
         assertEquals(AiProblem.NoConnection, questions.state.value.problem)
         assertIs<StoryState.Paused>(teller.state.value)
+    }
+
+    @Test
+    fun `what the article doesn't say is searched on the internet`() = runTest {
+        start()
+        model.answer("I will look on ", "the internet.\nSEA", "RCH: Kursaal parking price")
+        model.answer("parking.example says 2 euros.")
+        questions.ask("What does parking cost?")
+        runCurrent()
+        // The user hears at once that a search is running.
+        assertTrue(questions.state.value.isSearching)
+        assertEquals("I will look on the internet.", questions.state.value.talk.single().answer.trim())
+        assertEquals(AnswerPhase.Speaking, questions.state.value.phase)
+        assertTrue("SEARCH:" in model.prompts.last().rules)
+        testScheduler.advanceTimeBy(3001)
+        runCurrent()
+        assertEquals(listOf("Kursaal parking price"), search.asked)
+        val prompt = model.prompts.last()
+        assertTrue("https://parking.example/kursaal\nParking\nThe garage costs 2 euros." in prompt.material)
+        assertTrue("SEARCH:" !in prompt.rules, "one search is enough")
+        assertEquals(listOf("I will look on the internet.", "parking.example says 2 euros."), narrator.played.single().parts.toList())
+        val state = questions.state.value
+        assertEquals(false, state.isSearching)
+        assertEquals(
+            listOf(Exchange("What does parking cost?", "I will look on the internet.\n\nparking.example says 2 euros.", listOf("https://parking.example/kursaal"), 5)),
+            state.talk,
+        )
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+    }
+
+    @Test
+    fun `an answer from the article searches nothing`() = runTest {
+        start()
+        model.answer("Moneo.")
+        questions.ask("Who built it?")
+        runCurrent()
+        assertEquals(emptyList(), search.asked)
+        assertEquals(false, questions.state.value.isSearchMissing)
+    }
+
+    @Test
+    fun `without a key for the search, the answer comes with a hint`() = runTest {
+        start()
+        search.isReady = false
+        model.answer("The article does not say it.\nSEARCH:")
+        questions.ask("What does parking cost?")
+        runCurrent()
+        assertTrue("say so" in model.prompts.last().rules)
+        assertEquals(listOf("The article does not say it."), narrator.played.single().parts.toList())
+        assertTrue(questions.state.value.isSearchMissing)
+        assertEquals(emptyList(), search.asked)
+    }
+
+    @Test
+    fun `a search that fails has a reason, and the AI still says something`() = runTest {
+        val failing = FakeSearch(emptyList(), AiException(AiProblem.LimitReached))
+        start()
+        questions = Questions(teller, AiStories({ model }, keys, store, settings), narrator, backgroundScope, search = failing)
+        runCurrent()
+        model.answer("SEARCH:")
+        model.answer("I could not find it.")
+        questions.ask("What does parking cost?")
+        runCurrent()
+        assertEquals(AnswerPhase.Thinking, questions.state.value.phase)
+        testScheduler.advanceTimeBy(3001)
+        runCurrent()
+        assertEquals(listOf("What does parking cost?"), failing.asked)
+        assertEquals(SearchFailure(AiProblem.LimitReached, null, AiService.Tavily), questions.state.value.searchFailure)
+        assertEquals(listOf("I could not find it."), narrator.played.single().parts.toList())
+    }
+
+    @Test
+    fun `stopping during a search ends everything`() = runTest {
+        start()
+        model.answer("SEARCH: parking")
+        questions.ask("What does parking cost?")
+        runCurrent()
+        questions.cancel()
+        testScheduler.advanceTimeBy(5000)
+        runCurrent()
+        assertEquals(AnswerPhase.None to false, questions.state.value.let { it.phase to it.isSearching })
+        assertEquals(2, model.prompts.size)
+        assertIs<StoryState.Speaking>(teller.state.value)
     }
 
     @Test

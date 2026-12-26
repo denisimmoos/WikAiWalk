@@ -93,18 +93,18 @@ class StoryService : LifecycleService() {
         if (!following) {
             following = true
             lifecycleScope.launch {
-                combine(teller.state, questions.state) { story, talk -> story to talk.phase }
+                combine(teller.state, questions.state) { story, talk -> story to (talk.phase == AnswerPhase.Thinking || talk.isSearching) }
                     .distinctUntilChanged()
-                    .collect { (story, phase) -> follow(story, phase) }
+                    .collect { (story, isAnswerComing) -> follow(story, isAnswerComing) }
             }
         }
         return START_NOT_STICKY
     }
 
-    private fun follow(story: StoryState, phase: AnswerPhase) {
+    private fun follow(story: StoryState, isAnswerComing: Boolean) {
         // The player keeps the phone awake while it plays. The AI and the voice may still work on
         // the rest then, so this lock stays until its time is over or the story ends.
-        if (story is StoryState.Preparing || phase == AnswerPhase.Thinking) wakeLock.acquire(PREPARING_MILLIS)
+        if (story is StoryState.Preparing || isAnswerComing) wakeLock.acquire(PREPARING_MILLIS)
         if (isStoryActive()) {
             show()
         } else {
