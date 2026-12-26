@@ -51,6 +51,7 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
             val text = when (service) {
                 AiService.GoogleVoice -> R.string.key_google_text
                 AiService.Gemini -> R.string.key_gemini_text
+                AiService.DeepSeek -> R.string.key_deepseek_text
                 AiService.Own -> R.string.key_own_text
                 AiService.Geoapify -> R.string.key_geoapify_text
                 AiService.Tavily -> R.string.key_tavily_text

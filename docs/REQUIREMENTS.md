@@ -18,7 +18,7 @@
 14. **Wiki GPS API address** is configurable, with a default.
 15. **Reset buttons** bring settings back to their defaults.
 16. **Opening screen** with logo and slogan, fading into the main screen. The **friendly guide** appears for warnings and important messages.
-17. **AI services.** Claude at first. The user can change to ChatGPT, Gemini or an own AI, for which they enter address, key and model.
+17. **AI services.** Claude at first. The user can change to ChatGPT, Gemini, DeepSeek or an own AI, for which they enter address, key and model.
 18. **Voice.** Google Chirp 3 HD reads, with the user's own key. Without a key, without internet or when Google fails, the voice of the phone reads.
 19. **Contact for Wikipedia:** the address of this public repository.
 20. **Functions first.** The functions work and are rock stable. The design came after them.
@@ -27,7 +27,7 @@
 23. **AI internet search.** If the user switches it on, the app searches the internet after "Listen", or after a tap on a place without a pin, for what is current: opening hours, prices, events. It never takes such facts from Wikipedia. It uses a free service, and shows page and date with every fact. Off by default, and a profile can overrule it.
 24. **Bubbles** on the card of a place: opening hours, additional info, nice to know. Each one is only there when something was found.
 25. **Tap anything on the map.** A tap on a restaurant, a shop or anything else with a name, also without a pin, shows what it is. The app takes the name under the finger. If the AI internet search is on and finds something, the card has a short summary with its sources, and "Listen" reads it aloud. A button on every card, also of places with a pin, opens Google Maps, next to the one for the website or web search.
-26. **AI guide.** The card of every place without a Wikipedia article has the button "Guide" in place of "Listen". It asks the AI to find out more about the place. The guide tells it aloud in the style of the profile. It asks only after a tap on this button. The search uses Tavily. Without it, the AI tells only what it knows, and says when it doesn't know the place.
+26. **AI guide.** The card of every place without a Wikipedia article has the button "Guide" in place of "Listen". It asks the AI to find out more about the place. The guide tells it aloud in the style of the profile. It asks only after a tap on this button. The search uses Tavily or DeepSeek, as chosen in the settings. Without a key for it, the AI tells only what it knows, and says when it doesn't know the place.
 
 27. **Design.** Light and modern, as in the [second mockup](mockup-2/README.md), with all its elements and icons. Three small round buttons lie at the upper right of the map: red for the global settings, blue for the profiles, green for the current profile. The lower half has only the image and the text of a place, with bigger buttons "Listen" and "Ask" at the right, which reach up into the map. The name of the current profile stands small and slightly transparent at the lower edge of the map, above "© OpenStreetMap contributors".
 28. **Own position in numbers.** Coordinates, accuracy and age are in the global settings. The main screen has only the red pin, and a message when something is wrong with the position.

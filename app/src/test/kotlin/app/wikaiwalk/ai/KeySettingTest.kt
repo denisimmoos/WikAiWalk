@@ -207,6 +207,24 @@ class KeySettingTest {
     }
 
     @Test
+    fun `one key for DeepSeek is good for its AI and its search`() {
+        screen.openSettings("Stories", "AI service")
+        screen.onNodeWithText("DeepSeek").performScrollTo().performClick()
+        assertEquals(AiService.DeepSeek, app.settings.effective.value.aiService)
+        screen.onNodeWithText("Model: deepseek-flash", substring = true).assertExists()
+        app.keys.save(AiService.DeepSeek.name, null, ApiKey.of("not-a-real-key-5678")!!)
+        screen.close()
+        screen.openSettings("Places and internet", "AI internet search")
+        screen.onNodeWithText("Search the internet for current facts").performScrollTo().performClick()
+        assertEquals(AiService.Tavily, app.settings.user.value.global.searchService)
+        screen.onNodeWithText("DeepSeek, with the key and the budget of its AI").performScrollTo().performClick()
+        assertEquals(AiService.DeepSeek, app.settings.user.value.global.searchService)
+        screen.onNodeWithText("servers in China", substring = true).assertExists()
+        screen.onNodeWithText("5678", substring = true).assertExists()
+        screen.onNodeWithText("How to get a free search key").assertDoesNotExist()
+    }
+
+    @Test
     fun `woman or man filters Google's voices, and a profile can differ`() {
         app.keys.save(AiService.GoogleVoice.name, null, ApiKey.of("not-a-real-key-9999")!!)
         app.http.add(HttpAnswer(500, ""))

@@ -34,7 +34,7 @@ class ChatStoryModel(
     override val price: Price? = null,
     override val keyId: String = service.name,
     private val rulesRole: String = "system",
-    private val extras: Map<String, JsonPrimitive> = emptyMap(),
+    private val extras: Map<String, JsonElement> = emptyMap(),
 ) : StoryModel {
     override fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece> = channelFlow {
         if (name.isBlank() || !isSecureAddress(address)) throw AiException(AiProblem.NotSetUp)
@@ -178,6 +178,17 @@ class ChatStoryModel(
             "gemini-3.8-flash",
             Price(tokensIn = 2, tokensOut = 8),
             extras = mapOf("max_tokens" to JsonPrimitive(MAX_TOKENS), "reasoning_effort" to JsonPrimitive("low")),
+        )
+
+        /** Model and price from DeepSeek's pages, December 2026. It is the price of the busy hours. In the others it is half. */
+        fun deepSeek(http: HttpClient) = ChatStoryModel(
+            http,
+            AiService.DeepSeek,
+            "https://api.deepseek.com/chat/completions",
+            "deepseek-flash",
+            Price(tokensIn = 30, tokensOut = 120, parts = 100),
+            // Without this, it thinks before every story, and the user would wait.
+            extras = mapOf("max_tokens" to JsonPrimitive(MAX_TOKENS), "thinking" to buildJsonObject { put("type", "disabled") }),
         )
 
         /** The user's own one. [address] may end before or after `/chat/completions`. Nobody knows its price. */

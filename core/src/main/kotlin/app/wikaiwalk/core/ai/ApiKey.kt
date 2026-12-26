@@ -10,6 +10,9 @@ enum class AiService(
     ChatGpt("ChatGPT", "platform.openai.com"),
     Gemini("Gemini", "aistudio.google.com"),
 
+    /** Its key is also good for an internet search. */
+    DeepSeek("DeepSeek", "platform.deepseek.com"),
+
     /** Any other one that speaks OpenAI's format. The user enters its address and model. */
     Own("Your AI"),
 
@@ -24,7 +27,10 @@ enum class AiService(
     ;
 
     companion object {
-        val FOR_STORIES = listOf(Claude, ChatGpt, Gemini, Own)
+        val FOR_STORIES = listOf(Claude, ChatGpt, Gemini, DeepSeek, Own)
+
+        /** Those that can search the internet. */
+        val FOR_SEARCHES = listOf(Tavily, DeepSeek)
     }
 }
 

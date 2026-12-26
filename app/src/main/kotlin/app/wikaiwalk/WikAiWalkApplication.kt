@@ -24,10 +24,12 @@ import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.places.TappedPlaces
+import app.wikaiwalk.core.search.DeepSeekSearch
 import app.wikaiwalk.core.search.PlaceGuide
 import app.wikaiwalk.core.search.PlaceNames
 import app.wikaiwalk.core.search.TavilyClient
 import app.wikaiwalk.core.search.WebFacts
+import app.wikaiwalk.core.search.WebSearch
 import app.wikaiwalk.core.settings.AddressCheck
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.sights.GeoapifyClient
@@ -131,6 +133,7 @@ open class WikAiWalkApplication : Application() {
         val model = when (service) {
             AiService.ChatGpt -> ChatStoryModel.chatGpt(http)
             AiService.Gemini -> ChatStoryModel.gemini(http)
+            AiService.DeepSeek -> ChatStoryModel.deepSeek(http)
             AiService.Own -> settings.effective.value.let { ChatStoryModel.own(http, it.ownAiAddress, it.ownAiModel) }
             AiService.Claude, AiService.GoogleVoice, AiService.Geoapify, AiService.Tavily -> if (isQuick) quickModel else storyModel
         }
@@ -186,8 +189,12 @@ open class WikAiWalkApplication : Application() {
     }
 
     val tavily: TavilyClient by lazy { TavilyClient(http, usage.searches, usage.allowance(AiService.Tavily)) }
+    private val deepSeekSearch by lazy { DeepSeekSearch(http, usage.ai(AiService.DeepSeek).costs, usage.allowance(AiService.DeepSeek)) }
     val placeNames: PlaceNames by lazy { PlaceNames(http) }
-    val webFacts: WebFacts by lazy { WebFacts(tavily, placeNames, stories, keys, store, settings, wallClock, background) }
+    private fun webSearch(): WebSearch =
+        if (settings.user.value.global.searchService == AiService.DeepSeek) deepSeekSearch else tavily
+
+    val webFacts: WebFacts by lazy { WebFacts(::webSearch, placeNames, stories, keys, store, settings, wallClock, background) }
 
     val placeGuide: PlaceGuide by lazy { PlaceGuide(webFacts, stories) }
 

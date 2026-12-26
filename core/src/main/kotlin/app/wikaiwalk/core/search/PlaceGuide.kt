@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.search
 
+import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.GuideSources
 import app.wikaiwalk.core.ai.StoryPiece
@@ -29,7 +30,7 @@ class PlaceGuide(
         val found = facts.pages(place, neighbours, beforeSearch = stories::requireKey)
         val day = Instant.ofEpochMilli(found.foundAtMillis).atZone(zone()).toLocalDate()
         last = place.article.key to found.pages.map { "${it.text.take(LONGEST_LINE)} (${hostOf(it.url)}, read on $day)" }
-        val sources = GuideSources(found.pages.map { it.url }, found.foundAtMillis, found.failure?.problem, found.failure?.detail)
+        val sources = GuideSources(found.pages.map { it.url }, found.foundAtMillis, found.failure?.problem, found.failure?.detail, found.service ?: AiService.Tavily)
         emitAll(stories.guide(place.article, found.near, found.pages.map { "${it.url}\n${it.title}\n${it.text}" }, sources))
     }
 

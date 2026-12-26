@@ -271,6 +271,7 @@
     <string name="key_ends_in">ends in %1$s</string>
     <string name="key_lost">lost</string>
     <string name="key_lost_text">Your phone can\'t read this key any more. Please paste it again.</string>
+    <string name="key_deepseek_text">You get a key at %1$s. The service charges your account there for its use. DeepSeek keeps what it gets on servers in China: the article, your words for the profile and your questions, or the name and town of a place, never your position. The key stays encrypted on this phone.</string>
     <string name="key_gemini_text">You get a key at %1$s. With a free key, Google may use the texts to improve its products, and there is a limit for each day. The key stays encrypted on this phone.</string>
     <string name="key_own_text">The key goes only to the address above. Another address needs its own key. If your AI needs none, type any 16 letters. The key stays encrypted on this phone.</string>
     <string name="service_own">Your own AI</string>
@@ -316,7 +317,7 @@
     <string name="guide_told">Told by the AI guide for \"%1$s\". It can be wrong, because there is no Wikipedia article about this place.</string>
     <string name="guide_read">The guide has read these pages:</string>
     <string name="guide_only_ai">So the guide tells only what the AI already knows.</string>
-    <string name="guide_no_key">There is no free key for the internet search, so the guide tells only what the AI already knows. You can add the key in the global settings, under \"Places and internet\".</string>
+    <string name="guide_no_key">There is no key for the internet search, so the guide tells only what the AI already knows. You can add the key in the global settings, under \"Places and internet\".</string>
     <string name="guide_failed_title">The AI guide can\'t answer</string>
     <string name="guide_failed_text">Tap \"Guide\" to try again.</string>
     <string name="summary_off">With the AI internet search, you get a short summary of this place here.</string>
@@ -330,14 +331,17 @@
     <string name="link_reset">Use Google search</string>
     <string name="search_title">AI internet search</string>
     <string name="search_switch">Search the internet for current facts</string>
-    <string name="search_text">Switched on, the app looks for opening hours, prices, events and tips, first on the place\'s own website and never on Wikipedia. The name of the place and its town go to Tavily, never your position. Your AI sums up what it finds, which costs a little. A tap on a restaurant or shop on the map searches at once, with its address. It needs a free key from Tavily.</string>
+    <string name="search_text">Switched on, the app looks for opening hours, prices, events and tips, first on the place\'s own website and never on Wikipedia. The name of the place and its town go to %1$s, never your position. Your AI sums up what it finds, which costs a little. A tap on a restaurant or shop on the map searches at once, with its address. It needs a key from %1$s.</string>
+    <string name="search_service">Who searches</string>
+    <string name="search_tavily">Tavily, 1,000 searches a month free</string>
+    <string name="search_deepseek">DeepSeek, with the key and the budget of its AI</string>
     <string name="search_guide">How to get a free search key</string>
     <string name="search_yes">Search the internet</string>
     <string name="search_no">Don\'t search the internet</string>
     <string name="search_running">Searching the internet…</string>
     <string name="search_nothing">The internet search found nothing about this place.</string>
     <string name="search_failed">The internet search didn\'t work.</string>
-    <string name="search_no_key">For current facts from the internet, the app needs a free key from Tavily.</string>
+    <string name="search_no_key">For current facts from the internet, the app needs a key from %1$s.</string>
     <string name="search_add_key">Add the search key in the global settings</string>
     <string name="search_source">From %1$s, found on %2$s</string>
     <string name="search_check">Please check before you go. Hours can change.</string>
@@ -419,6 +423,7 @@
     <string name="usage_short_characters">%1$s, characters: %2$,d of %3$,d</string>
     <string name="usage_short_credits">%1$s, credits today: %2$,d of %3$,d</string>
     <string name="usage_percent">%1$d %%</string>
+    <string name="price_deepseek">That is the price of its busy hours, and in the others it is half. 1,000 internet searches cost %1$s.</string>
     <string name="price_ai">Prices: %1$s for a million tokens it reads, %2$s for a million it writes. A story of usual length costs about %3$s.</string>
     <string name="price_google">Price: %1$s for a million characters, after the free ones. A story of usual length has about 2,000.</string>
     <string name="price_geoapify">Price: free. A tap on a place costs up to 5 credits. With small sights, each search around you costs 5 more.</string>

@@ -72,7 +72,7 @@ class UsageScreenTest {
         screen.onNodeWithText("Characters this month: 12,345. Free from Google: 1,000,000.").assertExists()
         // The keys are read in the background.
         screen.waitUntil(15_000) {
-            screen.onAllNodes(hasText("No key yet. You add it in the global settings.")).fetchSemanticsNodes().size == 5
+            screen.onAllNodes(hasText("No key yet. You add it in the global settings.")).fetchSemanticsNodes().size == 6
         }
         screen.onNode(hasText("Prices: USD 4.00 for a million tokens it reads, USD 20.00", substring = true)).assertExists()
         screen.onNodeWithContentDescription("Used by Claude").assertExists()

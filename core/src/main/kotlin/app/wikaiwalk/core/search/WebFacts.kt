@@ -39,7 +39,7 @@ sealed interface FactsState {
 
     /** Also when there is nothing in it. */
     data class Found(val facts: Facts, val foundAtMillis: Long) : FactsState
-    data class Failed(val problem: AiProblem, val detail: String?, val service: AiService) : FactsState
+    data class Failed(val problem: AiProblem, val detail: String?, val service: AiService, val isSearch: Boolean) : FactsState
 }
 
 /**
@@ -47,7 +47,8 @@ sealed interface FactsState {
  * sums it up. Pages are kept for three days, so the same place isn't searched twice.
  */
 class WebFacts(
-    private val client: TavilyClient,
+    /** The one that the user has chosen. */
+    private val client: () -> WebSearch,
     private val names: PlaceNames,
     private val stories: AiStories,
     private val keys: KeyKeeper,
@@ -105,7 +106,7 @@ class WebFacts(
     }
 
     /** The pages about a place without an article, and where it is. */
-    data class Pages(val near: String, val pages: List<WebPage>, val foundAtMillis: Long, val failure: AiException? = null)
+    data class Pages(val near: String, val pages: List<WebPage>, val foundAtMillis: Long, val failure: AiException? = null, val service: AiService? = null)
 
     /**
      * For the guide. The tap on its button is the wish to search, so the switch doesn't matter. When
@@ -128,7 +129,7 @@ class WebFacts(
             }
             Pages(near, found.pages, found.foundAtMillis)
         } catch (e: Failure) {
-            Pages(near, emptyList(), clock.epochMillis(), e.why)
+            Pages(near, emptyList(), clock.epochMillis(), e.why, e.service)
         }
     }
 
@@ -155,7 +156,7 @@ class WebFacts(
             mutableStates.update { it - article.key }
             throw e
         } catch (e: Failure) {
-            FactsState.Failed(e.why.problem, e.why.detail, e.service)
+            FactsState.Failed(e.why.problem, e.why.detail, e.service, e.isSearch)
         }
         mutableStates.update { it + (article.key to state) }
         return state
@@ -199,7 +200,7 @@ class WebFacts(
                 if (wantsSummary) FactsPrompt.readBeginning(text, search.pages)?.let { (summary, own) -> show(FactsState.Searching(own, summary)) }
             }
         } catch (e: AiException) {
-            throw Failure(e, stories.service)
+            throw Failure(e, stories.service, isSearch = false)
         }
         val facts = FactsPrompt.read(answer, search.pages).let { if (wantsSummary) it else it.copy(summary = null, summaryUrls = emptyList()) }
         val summary = Summary(style, facts)
@@ -207,28 +208,31 @@ class WebFacts(
         return FactsState.Found(summary.facts, search.foundAtMillis)
     }
 
-    private suspend fun search(place: String, questions: suspend () -> Pair<PlaceName, List<String>>): Search = try {
-        val key = keys.key(AiService.Tavily.name, null)
-            ?: throw AiException(if (keys.has(AiService.Tavily.name, null)) AiProblem.KeyLost else AiProblem.NoKey)
-        val (name, all) = questions()
-        // At most two searches. One of them is enough when the other one fails.
-        val answers = coroutineScope {
-            all.map { words ->
-                async {
-                    try {
-                        Result.success(client.search(words, name.website, key))
-                    } catch (e: AiException) {
-                        Result.failure(e)
+    private suspend fun search(place: String, questions: suspend () -> Pair<PlaceName, List<String>>): Search {
+        val client = client()
+        return try {
+            val key = keys.key(client.service.name, null)
+                ?: throw AiException(if (keys.has(client.service.name, null)) AiProblem.KeyLost else AiProblem.NoKey)
+            val (name, all) = questions()
+            // At most two searches. One of them is enough when the other one fails.
+            val answers = coroutineScope {
+                all.map { words ->
+                    async {
+                        try {
+                            Result.success(client.search(words, name.website, key))
+                        } catch (e: AiException) {
+                            Result.failure(e)
+                        }
                     }
-                }
-            }.awaitAll()
+                }.awaitAll()
+            }
+            if (answers.all { it.isFailure }) throw checkNotNull(answers.first().exceptionOrNull())
+            val pages = answers.flatMap { it.getOrDefault(emptyList()) }.groupBy { it.url }.values
+                .map { same -> same.first().copy(text = same.map { it.text }.distinct().joinToString("\n")) }
+            Search(place, name.town.orEmpty(), name.website, pages, clock.epochMillis()).also(::save)
+        } catch (e: AiException) {
+            throw Failure(e, client.service, isSearch = true)
         }
-        if (answers.all { it.isFailure }) throw checkNotNull(answers.first().exceptionOrNull())
-        val pages = answers.flatMap { it.getOrDefault(emptyList()) }.groupBy { it.url }.values
-            .map { same -> same.first().copy(text = same.map { it.text }.distinct().joinToString("\n")) }
-        Search(place, name.town.orEmpty(), name.website, pages, clock.epochMillis()).also(::save)
-    } catch (e: AiException) {
-        throw Failure(e, AiService.Tavily)
     }
 
     /** In the language of the article, which is usually that of the place. */
@@ -248,7 +252,7 @@ class WebFacts(
         emptyList() // A broken file only costs new searches.
     }
 
-    private class Failure(val why: AiException, val service: AiService) : Exception(why)
+    private class Failure(val why: AiException, val service: AiService, val isSearch: Boolean) : Exception(why)
 
     /** What changes the words, but not the search. */
     @Serializable

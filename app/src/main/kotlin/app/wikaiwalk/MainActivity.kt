@@ -260,7 +260,7 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 aiSearch = {
-                    SearchSetting(keysOf(AiService.Tavily), global, options::changeGlobal) {
+                    SearchSetting(keysOf(global.searchService), global, options::changeGlobal) {
                         open(Intent(Intent.ACTION_VIEW, TAVILY_GUIDE.toUri()))
                     }
                 },

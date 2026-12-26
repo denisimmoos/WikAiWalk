@@ -87,6 +87,7 @@ class AllServicesTest {
             ChatStoryModel::gemini,
             HttpAnswer(400, """[{"error":{"code":400,"message":"Please pass a valid API key","status":"INVALID_ARGUMENT"}}]"""),
         ),
+        chat(AiService.DeepSeek, ChatStoryModel::deepSeek, refused),
         chat(AiService.Own, { ChatStoryModel.own(it, "https://ai.example.com/v1/", "my-model") }, refused),
     )
 
@@ -137,6 +138,15 @@ class AllServicesTest {
                 assertFalse(key.secret in failure.detail.orEmpty())
             }
         }
+    }
+
+    @Test
+    fun `DeepSeek doesn't think first, and less than a dollar for a million tokens is counted right`() = runTest {
+        val http = FakeHttpClient(HttpAnswer(200, dialects.first { it.service == AiService.DeepSeek }.let { it.start + "\n" + it.good }))
+        val model = ChatStoryModel.deepSeek(http)
+        model.write(prompt, key).toList()
+        assertTrue("\"thinking\":{\"type\":\"disabled\"}" in http.bodies.single())
+        assertEquals(2460, model.price?.of(Usage(5000, 800)))
     }
 
     @Test

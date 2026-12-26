@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.Price
+import app.wikaiwalk.core.search.DeepSeekSearch
 import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.sights.CreditMeter
@@ -240,10 +241,10 @@ private fun Prices(service: AiService, price: Price?, money: Money) {
         price == null -> return
         else -> stringResource(
             R.string.price_ai,
-            money.text(price.tokensIn * 1_000_000),
-            money.text(price.tokensOut * 1_000_000),
+            money.text(price.tokensIn * 1_000_000 / price.parts),
+            money.text(price.tokensOut * 1_000_000 / price.parts),
             money.text(price.of(USUAL_STORY)),
-        )
+        ) + if (service == AiService.DeepSeek) " " + stringResource(R.string.price_deepseek, money.text(DeepSeekSearch.MICRO_DOLLARS * 1000)) else ""
     }
     Text(text + " " + stringResource(R.string.price_date, service.site, dateText(PRICES_CHECKED)), style = MaterialTheme.typography.bodySmall)
 }

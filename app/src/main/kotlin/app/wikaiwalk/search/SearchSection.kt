@@ -119,10 +119,17 @@ fun SearchSetting(keys: KeysViewModel, global: GlobalSettings, onChange: (Global
             Text(stringResource(R.string.search_switch), Modifier.weight(1f))
             Switch(global.searchesInternet, onCheckedChange = null)
         }
-        Text(stringResource(R.string.search_text), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.search_text, global.searchService.title), style = MaterialTheme.typography.bodySmall)
         if (global.searchesInternet) {
+            Text(stringResource(R.string.search_service))
+            Column {
+                for (service in AiService.FOR_SEARCHES) {
+                    val name = if (service == AiService.DeepSeek) R.string.search_deepseek else R.string.search_tavily
+                    Choice(stringResource(name), service == global.searchService) { onChange(global.copy(searchService = service)) }
+                }
+            }
             KeySetting(keys, profile = null)
-            OutlinedButton(onOpenGuide) { Text(stringResource(R.string.search_guide)) }
+            if (global.searchService == AiService.Tavily) OutlinedButton(onOpenGuide) { Text(stringResource(R.string.search_guide)) }
         }
     }
 }
@@ -231,10 +238,10 @@ fun Source(url: String, foundAtMillis: Long) {
 
 @Composable
 private fun SearchLine(facts: FactsState?, onOpenSettings: () -> Unit) {
-    val isWithoutKey = facts is FactsState.Failed && facts.service == AiService.Tavily && facts.problem == AiProblem.NoKey
+    val isWithoutKey = facts is FactsState.Failed && facts.isSearch && facts.problem == AiProblem.NoKey
     val text = when {
         facts is FactsState.Searching -> if (facts.pages.isNotEmpty()) return else stringResource(R.string.search_running)
-        isWithoutKey -> stringResource(R.string.search_no_key)
+        isWithoutKey -> stringResource(R.string.search_no_key, facts.service.title)
         facts is FactsState.Failed -> stringResource(R.string.search_failed) + " " + problemText(facts.problem, facts.detail, facts.service)
         facts is FactsState.Found && facts.facts.facts.isEmpty() && facts.facts.summary == null -> stringResource(R.string.search_nothing)
         else -> return

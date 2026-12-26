@@ -199,7 +199,7 @@ private fun GuideSourcesText(sources: GuideSources) {
         val problem = sources.problem
         val text = when {
             problem == AiProblem.NoKey -> stringResource(R.string.guide_no_key)
-            problem != null -> stringResource(R.string.search_failed) + " " + problemText(problem, sources.detail, AiService.Tavily) + " " +
+            problem != null -> stringResource(R.string.search_failed) + " " + problemText(problem, sources.detail, sources.service) + " " +
                 stringResource(R.string.guide_only_ai)
             sources.urls.isEmpty() -> stringResource(R.string.search_nothing) + " " + stringResource(R.string.guide_only_ai)
             else -> stringResource(R.string.guide_read)
