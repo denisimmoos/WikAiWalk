@@ -11,6 +11,11 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.settings.EARLIER_PROFILES
+import app.wikaiwalk.core.search.Fact
+import app.wikaiwalk.core.search.FactKind
+import app.wikaiwalk.core.search.Facts
+import app.wikaiwalk.core.search.FactsState
+import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.StoryProblem
 import app.wikaiwalk.core.voice.StoryState
@@ -65,6 +70,25 @@ class StorySectionTest {
         screen.onNodeWithText("Now playing: Hallstatt").performClick()
         for (button in listOf("Pause", "Stop")) screen.onNodeWithContentDescription(button).performClick()
         assertEquals(listOf("open Hallstatt", "pause", "stop"), clicks)
+    }
+
+    @Test
+    fun `what the voice only sums up is there in full, with its source`() {
+        val facts = FactsState.Found(Facts(listOf(Fact(FactKind.Hours, "Daily until 18.", "https://a.example/b"), Fact(FactKind.Nice, "Bread.", "https://a.example/b")), null), 0)
+        val state = StoryState.Speaking(article)
+        val ai = AiState(isRetold = true, profile = EARLIER_PROFILES[2], details = listOf("Entry: 8 euros"))
+        screen.setContent {
+            Column { StorySection(state, ai, EARLIER_PROFILES[2], 1f, StoryWords(listOf("Am See."), 0) { 0f }, actions, HoursState.Known("Mo 09:00-13:00", 0), facts) }
+        }
+        for (text in listOf("For your visit", "Daily until 18.", "Entry: 8 euros", "From the Wikipedia article. This can be old.")) screen.onNodeWithText(text).assertExists()
+        screen.onNodeWithText("From a.example", substring = true).assertExists()
+        for (text in listOf("Bread.", "Opening hours:")) screen.onNodeWithText(text, substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `without details there is no title for them`() {
+        show(StoryState.Speaking(article), ai = AiState(isRetold = true, profile = EARLIER_PROFILES[2]))
+        screen.onNodeWithText("For your visit").assertDoesNotExist()
     }
 
     @Test

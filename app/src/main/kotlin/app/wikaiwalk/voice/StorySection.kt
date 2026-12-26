@@ -41,12 +41,15 @@ import app.wikaiwalk.ai.reason
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.GuideSources
+import app.wikaiwalk.core.search.FactsState
 import app.wikaiwalk.core.settings.Profile
+import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.StoryProblem
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.spokenSentence
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.search.Details
 import app.wikaiwalk.search.Source
 import app.wikaiwalk.settings.SpeedPills
 import app.wikaiwalk.translate.TranslatedByGoogle
@@ -89,7 +92,10 @@ class StoryWords(
 @Composable
 fun StoryNotices(state: StoryState, ai: AiState, actions: StoryActions) {
     ai.problem?.takeIf { ai.isNews }?.let { AiMessage(it, ai, readsPlainArticle = (state as? StoryState.Failed)?.problem != StoryProblem.NoAi, actions) { (state as? StoryState.About)?.let { actions.onTellAgain(it.article) } } }
-    if (state is StoryState.Failed) Failure(state, actions.onInstallVoice)
+    if (state is StoryState.Failed) {
+        Failure(state, actions.onInstallVoice)
+        if (state.text.isNotEmpty()) Details(ai.details, isFromWikipedia = state.article.facts == null, hours = null, facts = null)
+    }
 }
 
 /** While the user looks at something else, the story can be stopped from here. */
@@ -122,7 +128,16 @@ fun StoryBar(state: StoryState.About, actions: StoryActions, onOpen: (Article) -
 
 /** On the card of the place that the story is about. */
 @Composable
-fun StorySection(state: StoryState.About, ai: AiState, chosen: Profile, speed: Float, words: StoryWords, actions: StoryActions) {
+fun StorySection(
+    state: StoryState.About,
+    ai: AiState,
+    chosen: Profile,
+    speed: Float,
+    words: StoryWords,
+    actions: StoryActions,
+    hours: HoursState? = null,
+    facts: FactsState? = null,
+) {
     if (state is StoryState.Failed) return // The notices have its text.
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (words.parts.isEmpty()) {
@@ -130,6 +145,7 @@ fun StorySection(state: StoryState.About, ai: AiState, chosen: Profile, speed: F
         } else {
             SpokenText(words, isTelling = state is StoryState.Speaking || state is StoryState.Paused)
         }
+        Details(ai.details, isFromWikipedia = state.article.facts == null, hours, facts)
         if (ai.isRetold) {
             SmallText(retoldText(ai, state.article))
             ai.sources?.let { GuideSourcesText(it) }

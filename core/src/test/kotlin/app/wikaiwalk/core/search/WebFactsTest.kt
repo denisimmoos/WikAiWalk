@@ -179,6 +179,17 @@ class WebFactsTest {
     }
 
     @Test
+    fun `facts of an older version are summed up anew, without another search`() = runTest {
+        addKeys()
+        model.answer("HOURS [1] Daily.\nSAY Open from 10 to 17.")
+        facts().search(museum)
+        store.texts[WebFacts.FILE] = store.texts.getValue(WebFacts.FILE).replace("\"version\":${FactsPrompt.VERSION}", "\"version\":0")
+        model.answer("HOURS [1] Daily.\nSAY Open every day.")
+        assertEquals("Open every day.", facts().search(museum))
+        assertEquals(2, searches)
+    }
+
+    @Test
     fun `showing a place never asks anybody`() = runTest {
         addKeys()
         val facts = facts()

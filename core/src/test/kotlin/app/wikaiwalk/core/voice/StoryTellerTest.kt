@@ -125,6 +125,27 @@ class StoryTellerTest {
     }
 
     @Test
+    fun `details are shown in full and never spoken, however the story is cut into pieces`() = runTest {
+        addKey()
+        http.otherwise = { FakeHttpClient.saved("text-kursaal-en") }
+        val story = "It is open every day except Monday. This can be old.\nDETAILS:\n- Tue to Sun, 10:00 to 17:00\n**Entry:** 8 euros"
+        for (size in listOf(1, 3, 7, story.length)) {
+            store.texts.remove(AiStories.FILE)
+            model.answer(*story.chunked(size).toTypedArray())
+            val teller = teller()
+            // The second time, it is a saved one.
+            repeat(2) {
+                teller.tell(kursaal)
+                runCurrent()
+                assertEquals("It is open every day except Monday. This can be old.", narrator.played.last().parts.toList().joinToString(" "), "$size")
+                assertEquals(listOf("Tue to Sun, 10:00 to 17:00", "Entry: 8 euros"), teller.ai.value.details)
+            }
+            teller.stop()
+            assertEquals(emptyList(), teller.ai.value.details)
+        }
+    }
+
+    @Test
     fun `the guide's story is told instead of the article, and can be told again`() = runTest {
         ending = { error("The guide has searched itself.") }
         val teller = teller()
