@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.Usage
-import app.wikaiwalk.core.settings.UserSettings
+import app.wikaiwalk.core.settings.EARLIER_PROFILES
 import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.StoryProblem
 import app.wikaiwalk.core.voice.StoryState
@@ -45,7 +45,7 @@ class StorySectionTest {
     private fun show(state: StoryState.About, speed: Float = 1f, ai: AiState = AiState()) = screen.setContent {
         Column {
             StoryNotices(state, ai, actions)
-            StorySection(state, ai, UserSettings.EXAMPLES[2], speed, StoryWords(listOf("Am See."), 0) { 0f }, actions)
+            StorySection(state, ai, EARLIER_PROFILES[2], speed, StoryWords(listOf("Am See."), 0) { 0f }, actions)
         }
     }
 
@@ -68,7 +68,7 @@ class StorySectionTest {
 
     @Test
     fun `says that an AI has retold the article`() {
-        show(StoryState.Speaking(article), ai = AiState(isRetold = true, profile = UserSettings.EXAMPLES[2], firstWordsMillis = 4230, usage = Usage(5210, 812)))
+        show(StoryState.Speaking(article), ai = AiState(isRetold = true, profile = EARLIER_PROFILES[2], firstWordsMillis = 4230, usage = Usage(5210, 812)))
         screen.onNodeWithText(
             "Retold by AI for \"Mit Kindern\" from the Wikipedia article. For testing: first words after 4.2 s, tokens in: 5210, tokens out: 812.",
         ).assertIsDisplayed()
@@ -105,7 +105,7 @@ class StorySectionTest {
 
     @Test
     fun `after another profile is chosen, the story can be told again for it`() {
-        show(StoryState.Speaking(article), ai = AiState(isRetold = true, profile = UserSettings.EXAMPLES[0]))
+        show(StoryState.Speaking(article), ai = AiState(isRetold = true, profile = EARLIER_PROFILES[0]))
         screen.onNodeWithText("Tell it for \"Mit Kindern\"").performClick()
         assertEquals(listOf("again Hallstatt"), clicks)
     }

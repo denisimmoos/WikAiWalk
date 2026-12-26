@@ -6,7 +6,7 @@
 2. **Spots from GPS.** The app uses the GPS position and the Wikipedia API to find articles about places nearby.
 3. **All places, nearest first.** The app shows the real places around the user. Whole towns, districts and similar broad articles come last. Visits to an article don't count.
 4. **Speaks only after a tap.** The user taps the interesting places to hear them. The app never starts a story by itself.
-5. **Profiles.** Several profiles, each described in the user's own words, for example "surfer dude" or "very interested in history". The user chooses one.
+5. **Profiles.** Several profiles, each described in the user's own words, for example "surfer dude" or "very interested in history". The user chooses one. Three come with the app, written in English: Quick Facts (short and objective, chosen at first), History Expert (history and architecture, longer) and Hoppy the Bunny (a bewildered bunny for children). They can be changed and brought back, but not deleted. An update adds them and leaves the user's own profiles alone.
 6. **Language.** Each profile names its language, and the AI writes in it. Any language is possible.
 7. **AI story and voice.** The article goes to an AI, which rewrites it for the profile. A voice reads it aloud.
 8. **Map.** OpenStreetMap with the user's position and the spots. Comes after the profiles and AI stories.

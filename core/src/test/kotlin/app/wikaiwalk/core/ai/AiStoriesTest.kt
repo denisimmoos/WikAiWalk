@@ -4,6 +4,7 @@ package app.wikaiwalk.core.ai
 
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.settings.storeOfEarlierVersion
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
@@ -24,7 +25,7 @@ import kotlin.test.assertTrue
 
 class AiStoriesTest {
     private val model = FakeStoryModel()
-    private val store = MemoryTextStore()
+    private val store = storeOfEarlierVersion()
     private val source = MemoryKeySource()
     private val keys = KeyKeeper(store, KeyCipher(source))
     private val settings = SettingsKeeper(store) { "en" }
