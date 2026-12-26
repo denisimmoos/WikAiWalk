@@ -58,7 +58,7 @@ class KeysViewModel(
     private var test: Job? = null
 
     init {
-        viewModelScope.launch { reload() }
+        viewModelScope.launch { keeper.imports.collect { reload() } }
     }
 
     fun save(profile: Long?) {

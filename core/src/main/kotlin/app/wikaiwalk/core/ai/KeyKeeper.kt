@@ -1,7 +1,11 @@
 package app.wikaiwalk.core.ai
 
+import app.wikaiwalk.core.share.SharedKey
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -20,6 +24,11 @@ sealed interface KeyStatus {
  * so don't call this on the main thread.
  */
 class KeyKeeper(private val store: TextStore, private val cipher: KeyCipher) {
+    private val mutableImports = MutableStateFlow(0)
+
+    /** Goes up when keys came from a file, so that whoever shows them looks again. */
+    val imports: StateFlow<Int> = mutableImports
+
     fun key(service: String, profile: Long?): ApiKey? =
         load().firstOrNull { it.isOf(service, profile) }?.let { cipher.decrypt(it.encrypted) }?.let(ApiKey::of)
 
@@ -33,15 +42,31 @@ class KeyKeeper(private val store: TextStore, private val cipher: KeyCipher) {
         }
 
     /** False when the phone can't encrypt or save it. */
+    @Synchronized
     fun save(service: String, profile: Long?, key: ApiKey): Boolean {
         val encrypted = cipher.encrypt(key.secret) ?: return false
         return write(load().filterNot { it.isOf(service, profile) } + Entry(service, profile, encrypted))
     }
 
+    @Synchronized
     fun remove(service: String, profile: Long?): Boolean = write(load().filterNot { it.isOf(service, profile) })
 
     /** For a profile that is deleted. */
+    @Synchronized
     fun removeAll(profile: Long): Boolean = write(load().filterNot { it.profile == profile })
+
+    /** In the clear, for a locked file. Those that can't be read any more are left out. */
+    fun all(): List<SharedKey> = load().mapNotNull { entry -> cipher.decrypt(entry.encrypted)?.let { SharedKey(entry.service, entry.profile, it) } }
+
+    /** Saves all [new] ones together, or none. With [replacesAll], the others are gone. */
+    @Synchronized
+    fun takeOver(new: List<SharedKey>, replacesAll: Boolean): Boolean {
+        val entries = new.map { Entry(it.service, it.profile, cipher.encrypt(it.secret) ?: return false) }
+        // Encrypting can have replaced the key of the phone. Then the first ones can't be read any more.
+        if (entries.any { cipher.decrypt(it.encrypted) == null }) return false
+        val rest = if (replacesAll) emptyList() else load().filter { old -> entries.none { it.isOf(old.service, old.profile) } }
+        return write(rest + entries).also { mutableImports.update { it + 1 } }
+    }
 
     private fun write(entries: List<Entry>): Boolean {
         val text = Json.encodeToString(entries)

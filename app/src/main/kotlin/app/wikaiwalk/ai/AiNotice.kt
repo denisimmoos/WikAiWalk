@@ -10,14 +10,16 @@ import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.share.BackupProblem
 import app.wikaiwalk.core.usage.AlertKind
 import app.wikaiwalk.core.usage.UsageAlert
 import app.wikaiwalk.core.voice.AiState
+import app.wikaiwalk.share.textOf
+import app.wikaiwalk.usage.AlertText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import app.wikaiwalk.usage.AlertText
 
-/** Tells the user about a problem with the AI, or about costs, while the app isn't on the screen. Without the permission, Android drops it. */
+/** Tells the user about a problem with the AI, about costs or about a backup, while the app isn't on the screen. Without the permission, Android drops it. */
 class AiNotice(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
@@ -33,6 +35,7 @@ class AiNotice(private val context: Context) {
             mutableVisible.value = value
             if (!value) return
             manager.cancel(NOTIFICATION)
+            manager.cancel(BACKUP_NOTIFICATION)
             for (service in AiService.entries) for (kind in AlertKind.entries) manager.cancel(idOf(service, kind))
         }
 
@@ -48,6 +51,10 @@ class AiNotice(private val context: Context) {
     /** About costs and budgets. */
     fun onUsage(alert: UsageAlert, text: AlertText) {
         if (!isAppVisible) show(idOf(alert.service, alert.kind), text.title, text.text)
+    }
+
+    fun onBackupFailed(problem: BackupProblem) {
+        if (!isAppVisible) show(BACKUP_NOTIFICATION, context.getString(R.string.backup_failed_title), context.getString(textOf(problem)))
     }
 
     private fun show(id: Int, title: String, text: String) {
@@ -79,6 +86,7 @@ class AiNotice(private val context: Context) {
     private companion object {
         const val CHANNEL = "warnings"
         const val NOTIFICATION = 2
+        const val BACKUP_NOTIFICATION = 4
         const val FIRST_USAGE_NOTIFICATION = 100
     }
 }

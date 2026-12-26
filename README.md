@@ -96,6 +96,12 @@ Tell the AI if it talks to children, adults or seniors, and to how many.
 **The whole prompt**\
 In the **Global settings** under **Stories**. Shows everything that the AI gets.
 
+**Clone and share**\
+Hold a profile to copy it or to share it as a file. **Share all** puts all of them into one file. Without a password, no key goes along. With one, the file is encrypted and holds your keys too: anyone with the file and the password can use your credits.
+
+**Import**\
+Tap a `.wikaiw` file, or **Import a file** below the profiles.
+
 <img src="docs/screenshots/profiles.jpg" width="240" alt="The three profiles that come with the app" /> <img src="docs/screenshots/profile.jpg" width="240" alt="Hoppy the Bunny, a profile for children" />
 </details>
 
@@ -153,7 +159,7 @@ The app is free. You pay an AI service only for what you use with your key.
 <summary><code>Budgets, currency and Wi-Fi</code></summary>
 
 **Usage and costs**\
-At the top of the **Global settings**. A bar for each service shows what this phone has used.
+In the **Global settings**. A bar for each service shows what this phone has used.
 
 **Budget**\
 At first 5 a month in your currency for each AI. The app stops there. Google's voice stops before it costs anything, unless you set a budget.
@@ -166,9 +172,25 @@ The amounts are counted by the app. The bill of the service is what counts.
 <img src="docs/screenshots/settings.jpg" width="240" alt="Global settings with the bar for the costs on top" />
 </details>
 
+### Backup
+**Global settings**, **Backup**. Saves everything in one encrypted file, at once or every day.
+
+<details>
+<summary><code>Folder, password and import</code></summary>
+
+**Password**\
+6 to 32 characters. A longer one is safer. Nobody can open a backup when it is forgotten.
+
+**Daily backup**\
+Goes into the folder that you choose. The latest 7 are kept, or as many as you set.
+
+**Import**\
+Replaces everything, or only adds what is missing. Also the way to a new phone.
+</details>
+
 ## 🔒 Privacy and permissions
 
-There is no account, no advertising and no server of ours. Profiles, places and settings stay on your phone. Keys are encrypted there and are not part of a backup.
+There is no account, no advertising and no server of ours. Profiles, places and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a file that you lock with a password.
 
 | Who | Gets what |
 |---|---|

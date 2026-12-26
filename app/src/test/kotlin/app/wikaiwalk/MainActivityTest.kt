@@ -706,7 +706,11 @@ class MainActivityTest {
         walk(east = 0.0002)
         app.http.otherwise = { HttpAnswer(404, "") }
         tapRestaurant()
-        waitFor("Google Maps")
+        // Its button is there before the question is asked.
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            app.http.requests.any { "geoapify" in it }
+        }
         val (longitude, latitude) = Regex("circle:(-?[\\d.]+),(-?[\\d.]+)").find(java.net.URLDecoder.decode(app.http.requests.first { "geoapify" in it }, "UTF-8"))!!.destructured
         assertTrue(longitude.toDouble() > -1.9815, "in front of the user, in the east: $longitude")
         assertEquals(43.3172, latitude.toDouble(), 0.0003) // A little above the finger, where the symbol of a name is.

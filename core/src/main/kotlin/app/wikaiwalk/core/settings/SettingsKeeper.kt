@@ -19,6 +19,8 @@ class SettingsKeeper(private val store: TextStore, val phoneLanguage: () -> Stri
     private val mutableEffective = MutableStateFlow(user.value.effective(phoneLanguage()))
     val effective: StateFlow<Settings> = mutableEffective
 
+    /** An import changes it in the background, while the user may do something else. */
+    @Synchronized
     fun change(how: UserSettings.() -> UserSettings) {
         val changed = mutableUser.value.how()
         if (changed == mutableUser.value) return
@@ -45,24 +47,6 @@ class SettingsKeeper(private val store: TextStore, val phoneLanguage: () -> Stri
         }
     }
 
-    /**
-     * Version 0.37 and older also had the user's own AI. The name of a service that is gone would make the
-     * whole file unreadable, with all profiles in it.
-     */
-    private fun withoutOldServices(whole: JsonElement): JsonElement {
-        val global = (whole as? JsonObject)?.get("global") as? JsonObject ?: return whole
-        fun isKnown(name: JsonElement) = name !is JsonPrimitive || AiService.isKnown(name.content)
-        val cleaned = global.mapNotNull { (field, value) ->
-            when (field) {
-                "aiService", "searchService" -> value.takeIf(::isKnown)
-                "switchedOff" -> (value as? JsonArray)?.let { JsonArray(it.filter(::isKnown)) } ?: value
-                "budgets", "aiModels" -> (value as? JsonObject)?.let { JsonObject(it.filterKeys(AiService::isKnown)) } ?: value
-                else -> value
-            }?.let { field to it }
-        }
-        return JsonObject(whole + ("global" to JsonObject(cleaned.toMap())))
-    }
-
     companion object {
         const val FILE = "settings.json"
         const val BROKEN_FILE = "settings-broken.json"
@@ -71,6 +55,24 @@ class SettingsKeeper(private val store: TextStore, val phoneLanguage: () -> Stri
         private val json = Json {
             ignoreUnknownKeys = true
             encodeDefaults = true
+        }
+
+        /**
+         * Version 0.37 and older also had the user's own AI. The name of a service that is gone would make the
+         * whole file unreadable, with all profiles in it.
+         */
+        internal fun withoutOldServices(whole: JsonElement): JsonElement {
+            val global = (whole as? JsonObject)?.get("global") as? JsonObject ?: return whole
+            fun isKnown(name: JsonElement) = name !is JsonPrimitive || AiService.isKnown(name.content)
+            val cleaned = global.mapNotNull { (field, value) ->
+                when (field) {
+                    "aiService", "searchService" -> value.takeIf(::isKnown)
+                    "switchedOff" -> (value as? JsonArray)?.let { JsonArray(it.filter(::isKnown)) } ?: value
+                    "budgets", "aiModels" -> (value as? JsonObject)?.let { JsonObject(it.filterKeys(AiService::isKnown)) } ?: value
+                    else -> value
+                }?.let { field to it }
+            }
+            return JsonObject(whole + ("global" to JsonObject(cleaned.toMap())))
         }
     }
 }

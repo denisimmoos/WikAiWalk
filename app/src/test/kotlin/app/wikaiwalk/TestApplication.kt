@@ -7,6 +7,7 @@ import app.wikaiwalk.core.location.FakeCompass
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.ReadWord
+import app.wikaiwalk.core.share.FakeBackupFolder
 import app.wikaiwalk.core.settings.storeOfEarlierVersion
 import app.wikaiwalk.core.translate.FakeTranslator
 import app.wikaiwalk.core.walk.FakeVibrator
@@ -38,4 +39,7 @@ class TestApplication : WikAiWalkApplication() {
     public override val translator = FakeTranslator()
     override val vibrator = FakeVibrator()
     override fun phoneLanguage() = "en"
+    val backupFolder = FakeBackupFolder()
+    override fun backupFolder(address: String) = backupFolder
+    override fun keepBackupFolder(address: String) = "Documents"
 }

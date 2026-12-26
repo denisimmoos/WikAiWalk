@@ -28,7 +28,7 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | Audio | Phone voice writes each part to a sound file; Media3 ExoPlayer plays it in a media session | Pause, repeat, headphone buttons and phone calls then work the usual Android way. Paid voices can use the same path. |
 | Storage | Small JSON files behind `TextStore`, written so that a crash keeps the old file. Settings and profiles are in `settings.json`. If that file can't be read, the app keeps a copy as `settings-broken.json` and starts with the profiles of the app (`DefaultProfile`). | Survives restarts and crashes. The data is small and read as a whole, so a database (Room) would only add weight. Add it when something needs real queries. |
 | Internet | Android's own `HttpURLConnection` behind `HttpClient`, kotlinx.serialization for the answers | One request at a time needs no networking library. The serialization works in `core` without Android. |
-| Keys | Encrypted with a key from the Android Keystore, left out of backups | Keys never leave the phone except to their own AI service |
+| Keys | Encrypted with a key from the Android Keystore, left out of Android's own backups | A key goes only to its own service, or into a file that the user locks with a password |
 | Map | Own small map that draws OpenStreetMap tiles | Moving, zooming and symbols are all it needs. MapLibre would add about 5 MB of native code per processor type, which the tests here can't run. The map address stays configurable. |
 | AI | One `StoryModel` interface. `ClaudeStoryModel` for Claude, `ChatStoryModel` for ChatGPT, Gemini and DeepSeek | Decided by Denis. The others understand the same format, OpenAI's Chat Completions, so one class is enough. |
 
@@ -89,6 +89,17 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - When a Google voice fails, `PlayerNarrator` lets the phone's voice read the rest of that story. For one minute, Google isn't asked again.
 - A real key was never used in the tests. Google's answer to a wrong key was checked. That Chirp 3 HD accepts a plain API key is not in Google's documentation of the voice.
 - [Guide for the key](guides/google-voice-key.md)
+
+## How sharing and backups work
+
+- `SharedFile` writes and reads every `.wikaiw` file. The outside is JSON and says which app, version and kind it is. Without a password the profiles follow, readable, and there is no field with a key. With one, everything is compressed with GZIP and then encrypted.
+- `PasswordCipher` uses AES-256 in GCM, which also notices every change. The key comes from the password with PBKDF2-HMAC-SHA256 in 600,000 rounds, [as OWASP advises](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), because short passwords are allowed. Salt and nonce are new for each file. All of it is part of Android, so there is no new library.
+- A wrong password and a changed file look the same, so they share one message. A file that was not written by the app and one of a newer version have their own.
+- `Sharing` reads a file completely before anything changes. The keys are saved first, all or none, because only they can fail. `SharedFile` stops at 20 MB, also for what a small file unpacks to.
+- `Backups` writes into a folder that the user chooses in Android's file list, so the app needs no permission for files. It reads each file back. Only then it deletes older ones, and only those that it has written by itself, by their name.
+- `BackupJob` runs once a day through Android's `JobScheduler`, at a moment that Android chooses. The password for it is encrypted like a key.
+- Nothing readable is written on the way. A shared file lies in the cache until the next one, as it is sent.
+- Most apps hand over a `.wikaiw` file only as "some file". `MainActivity` therefore offers itself for all files without a known type, and looks inside.
 
 ## How the vibration works
 
@@ -273,6 +284,10 @@ This one is off until the user switches it on.
 | The internet search for a question fails | The reason stands below the question, and the AI says that it couldn't find it |
 | No app for speech, or no permission for the microphone | The question can be typed |
 | The translator can't load a language or fails | The original is shown and read, and a line says why, with a button to try again |
+| A shared file or a backup is damaged, too new, not readable or has another password | Nothing changes, and a message says which of these it is |
+| The phone can't save the keys of an import | Nothing changes, and a message says so |
+| A backup fails: the folder is gone, there is no space, the password is lost | The older ones stay. A message on the start screen and in the backup settings says why, with a button to repair it. The daily one also sends a notification |
+| The phone has no app to choose a file or a folder | A message says so |
 | The translator doesn't know a language, for example Basque | The original is shown and read, and a line says so |
 | No voice for the language | A message that says how to install it, with the text on screen |
 | Android ends the app | The story stops. The next start shows the list again. |

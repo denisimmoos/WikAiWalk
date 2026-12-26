@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">WikAiWalk</string>
     <string name="version">Version %1$s</string>
     <string name="open_app_settings">Open app settings</string>
@@ -152,7 +152,7 @@
 
     <string name="profile_current">Profile: %1$s</string>
     <string name="profiles_title">Profiles</string>
-    <string name="profiles_text">Tap the guide you want today.</string>
+    <string name="profiles_text">Tap the guide you want today. Hold one to clone or share it.</string>
     <string name="profile_edit">Edit</string>
     <string name="profile_edit_name">Edit %1$s</string>
     <string name="profile_new">New profile</string>
@@ -548,4 +548,115 @@
     <string name="value_automatic">Automatic</string>
     <string name="value_unknown">Unknown</string>
     <string name="location_none">The app has no position yet.</string>
+
+    <!-- Clone, share and import -->
+    <string name="profile_menu">Clone or share</string>
+    <string name="clone">Clone</string>
+    <string name="clone_text">A copy that you can change and delete</string>
+    <string name="share">Share</string>
+    <string name="share_text">As a file, with or without your keys</string>
+    <string name="share_delete_text">Its words, settings and own AI key are gone then</string>
+    <string name="share_title">Share “%1$s”</string>
+    <string name="share_password">Password (you can leave it empty)</string>
+    <string name="password_hint">6 to 32 characters</string>
+    <plurals name="password_short">
+        <item quantity="one">At least 6 characters. 1 more.</item>
+        <item quantity="other">At least 6 characters. %1$d more.</item>
+    </plurals>
+    <string name="password_show">Show the password</string>
+    <string name="password_forgotten">A forgotten password can’t be recovered.</string>
+    <string name="share_no_password">Without a password, no key goes into the file.</string>
+    <string name="share_only_profile">Only the profile</string>
+    <string name="share_only_profile_text">Its texts, language, voice, length and listeners. Everyone can open the file.</string>
+    <string name="share_all_keys">The profile and all your keys</string>
+    <string name="share_all_keys_text">Your keys for AI, Google voice, Geoapify and internet search are in this file. Anyone who gets the file and the password can import it and use your credits.</string>
+    <string name="share_all_short">Share all</string>
+    <string name="share_all">Share all profiles</string>
+    <string name="share_only_profiles">Only the profiles</string>
+    <string name="share_only_profiles_text">Their texts, languages, voices, lengths and listeners. Everyone can open the file.</string>
+    <string name="share_all_keys_many">The profiles and all your keys</string>
+    <string name="share_all_keys_in">The profiles and their keys</string>
+    <string name="share_without">Share without keys</string>
+    <string name="share_with">Share with keys</string>
+    <string name="import_file">Import a file</string>
+    <string name="import_password_title">This file has a password</string>
+    <string name="import_password">Password</string>
+    <string name="import_wrong">This password doesn’t fit. Check it and try again.</string>
+    <string name="import_open">Open</string>
+    <string name="import_add_title">Add “%1$s”?</string>
+    <string name="import_no_keys">There are no keys in this file.</string>
+    <string name="import_with_keys">The profile and its keys</string>
+    <string name="import_with_keys_text">The keys in this file are saved on this phone too.</string>
+    <string name="import_keys_here">This phone already has keys</string>
+    <string name="import_keep">Keep the keys on this phone</string>
+    <string name="import_keep_text">Only what is missing comes from the file</string>
+    <string name="import_replace">Replace them</string>
+    <string name="import_replace_text">All keys in the file are taken</string>
+    <string name="import_copy">You already have “%1$s”. The new one is called “%2$s”, and nothing is overwritten.</string>
+    <string name="import_many_title" tools:ignore="PluralsCandidate">Add %1$d of %2$d profiles?</string>
+    <string name="import_here">Already on this phone</string>
+    <string name="import_many_text">Tap a profile to leave it out.</string>
+    <string name="import_new">New</string>
+    <string name="import_renamed">You have this name. Added as “%1$s”</string>
+    <string name="import_none">Choose a profile</string>
+    <plurals name="import_add_many">
+        <item quantity="one">Add 1 profile</item>
+        <item quantity="other">Add %1$d profiles</item>
+    </plurals>
+    <string name="import_add">Add profile</string>
+    <string name="import_failed_title">This file can’t be opened</string>
+    <string name="import_damaged">It is not a file from WikAiWalk, or it is damaged. Nothing has changed.</string>
+    <string name="import_too_new">A newer version of WikAiWalk has made it. Update the app and try again. Nothing has changed.</string>
+    <string name="import_unreadable">The phone can’t read it. Save it on the phone first, and open it from there. Nothing has changed.</string>
+    <string name="import_not_saved">The phone can’t save the keys</string>
+    <string name="import_not_saved_text">Nothing has changed. Try it again.</string>
+    <string name="share_failed_title">The file can’t be made</string>
+    <string name="share_failed_text">Maybe the phone has no space left.</string>
+    <string name="one_moment">One moment…</string>
+    <string name="understood">OK</string>
+
+    <!-- Backup -->
+    <string name="backup_title">Backup</string>
+    <string name="topic_backup_text">Save everything in one file</string>
+    <string name="backup_about">All profiles, settings, keys, budgets, and your starred and heard places. Always with a password.</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_working">Backing up…</string>
+    <string name="backup_last">Last backup: %1$s</string>
+    <string name="backup_none">No backup yet</string>
+    <string name="backup_daily">Daily backup</string>
+    <string name="backup_folder">Folder</string>
+    <string name="backup_folder_none">Choose</string>
+    <string name="backup_keep">Keep the latest</string>
+    <string name="backup_fewer">Keep fewer</string>
+    <string name="backup_more">Keep more</string>
+    <string name="backup_change">Change</string>
+    <string name="backup_not_set">Not set yet</string>
+    <string name="backup_import">Import a backup</string>
+    <string name="backup_password_title">Choose a password</string>
+    <string name="backup_password_text">Your backup holds your keys, so it is always encrypted.</string>
+    <string name="backup_password">Password for backups</string>
+    <string name="backup_password_old">Older backups keep their old password.</string>
+    <string name="backup_password_forgotten">A forgotten password can’t be recovered. Without it, nobody can open the backup.</string>
+    <string name="backup_password_save">Save</string>
+    <string name="backup_password_next">Save and back up</string>
+    <string name="backup_failed_title">The last backup didn’t work</string>
+    <string name="backup_failed_folder">The folder is no longer there, or the app may not use it. Your older backups are safe.</string>
+    <string name="backup_failed_write">The file can’t be written. Maybe there is no space left. Your older backups are safe.</string>
+    <string name="backup_failed_password">The phone has lost the password. Type it again.</string>
+    <string name="backup_choose_folder">Choose a folder</string>
+    <string name="backup_restore_title">Backup of %1$s</string>
+    <string name="backup_inside">In this backup</string>
+    <string name="backup_inside_text">Settings and budgets. Profiles: %1$d. Keys: %2$d. Starred places: %3$d. Heard places: %4$d.</string>
+    <string name="backup_question">What shall happen?</string>
+    <string name="backup_add">Only add what’s missing</string>
+    <string name="backup_add_text">Everything you have now stays</string>
+    <string name="backup_replace">Replace everything</string>
+    <string name="backup_replace_text">What is in the app now is lost</string>
+    <string name="backup_add_button">Add what’s missing</string>
+    <string name="backup_password_lost">The phone can’t save the password</string>
+    <string name="backup_folder_failed_title">This folder doesn’t work</string>
+    <string name="backup_folder_failed">The app may not use it for longer. Choose another one.</string>
+    <string name="no_file_list_title">No file list</string>
+    <string name="no_file_list">This phone has no app to choose a file or a folder.</string>
+    <string name="toast_imported">The backup is imported</string>
 </resources>

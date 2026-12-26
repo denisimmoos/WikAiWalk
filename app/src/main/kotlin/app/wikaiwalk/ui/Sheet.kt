@@ -1,0 +1,145 @@
+package app.wikaiwalk.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import app.wikaiwalk.R
+
+/** White, at the lower edge of the screen and above the keyboard. A tap next to it closes it. */
+@Composable
+fun BottomSheet(
+    onClose: () -> Unit,
+    /** Stands on the edge of the sheet. */
+    above: @Composable ColumnScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    // The sheet has its own shade. Android's would lie on top of it and make it almost black.
+    (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
+    Box(
+        Modifier.fillMaxSize().background(Brand.Shade)
+            // TalkBack has a button for it.
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)
+            .statusBarsPadding().imePadding(),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Column(Modifier.widthIn(max = 560.dp).clickable(remember { MutableInteractionSource() }, indication = null) {}) {
+            above()
+            Surface(shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = Color.White) {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
+                        .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp),
+                    Arrangement.spacedBy(10.dp),
+                    content = content,
+                )
+            }
+        }
+    }
+}
+
+/** With its name and a round button to close it. */
+@Composable
+fun TitledSheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = BottomSheet(onClose) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+        RoundButton(R.drawable.ic_close, stringResource(R.string.close), onClose, color = Brand.Close, iconColor = Brand.Navy)
+    }
+    content()
+}
+
+/** One thing to do in a sheet. */
+@Composable
+fun SheetAction(@DrawableRes icon: Int, title: String, text: String, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
+    Arrangement.spacedBy(14.dp),
+    Alignment.CenterVertically,
+) {
+    Surface(Modifier.size(44.dp), shape = MaterialTheme.shapes.extraLarge, color = Brand.Close) {
+        Box(contentAlignment = Alignment.Center) { Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp), tint = Brand.Navy) }
+    }
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        SmallText(text)
+    }
+}
+
+/** What the user should know before a tap on the button below. */
+@Composable
+fun InfoBox(@DrawableRes icon: Int, title: String, text: String, color: Color, iconColor: Color) =
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = color) {
+        Row(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {
+            Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp), tint = iconColor)
+            Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(text, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+
+/** One of a few choices, with what it means. */
+@Composable
+fun ChoiceCard(title: String, text: String, isChosen: Boolean, onChoose: () -> Unit) =
+    PickCard(title, text, isChosen, Modifier.selectable(isChosen, role = Role.RadioButton, onClick = onChoose)) { RadioButton(selected = isChosen, onClick = null) }
+
+/** One of several things, of which any number can be picked. */
+@Composable
+fun CheckCard(title: String, text: String, isPicked: Boolean, onPick: (Boolean) -> Unit) =
+    PickCard(title, text, isPicked, Modifier.toggleable(isPicked, role = Role.Checkbox, onValueChange = onPick)) { Checkbox(checked = isPicked, onCheckedChange = null) }
+
+@Composable
+private fun PickCard(title: String, text: String, isPicked: Boolean, modifier: Modifier, mark: @Composable () -> Unit) = Surface(
+    Modifier.fillMaxWidth(),
+    shape = MaterialTheme.shapes.medium,
+    color = if (isPicked) Brand.BlueSoft else Color.White,
+    contentColor = Brand.Text,
+    border = if (isPicked) BorderStroke(2.dp, Brand.Blue) else BorderStroke(1.dp, Brand.Line),
+) {
+    Row(modifier.padding(14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        mark()
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            if (text.isNotBlank()) Text(text, color = Brand.SecondText, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
