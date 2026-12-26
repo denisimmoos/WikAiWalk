@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.settings
 
+import app.wikaiwalk.core.ai.Ages
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.voice.VoiceGender
 import app.wikaiwalk.core.voice.VoiceSound
@@ -9,16 +10,17 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class UserSettingsTest {
-    private val store = MemoryTextStore()
+    private val store = storeOfEarlierVersion()
     private var phone = "en"
     private fun keeper() = SettingsKeeper(store) { phone }
 
     @Test
-    fun `starts with the three examples and the language of the phone`() {
+    fun `starts with the profiles of the app and the language of the phone`() {
         phone = "fr"
-        val keeper = keeper()
-        assertEquals(listOf("Surfer dude", "History fan", "Mit Kindern"), keeper.user.value.profiles.map { it.name })
-        assertEquals(Settings(language = "fr"), keeper.effective.value)
+        val keeper = SettingsKeeper(MemoryTextStore()) { phone }
+        assertEquals(listOf("Quick Facts", "History Expert", "Hoppy the Bunny"), keeper.user.value.profiles.map { it.name })
+        assertEquals(Settings(language = "fr", storySeconds = 45), keeper.effective.value)
+        assertEquals(Ages.Kids, keeper.user.value.choose(3).effective(phone).audience.ages)
         phone = "it"
         keeper.refresh()
         assertEquals("it", keeper.effective.value.language)
@@ -101,7 +103,7 @@ class UserSettingsTest {
         }
         val again = keeper().user.value
         assertEquals("Food lover", again.chosen.name)
-        assertEquals(4, again.profiles.size)
+        assertEquals(7, again.profiles.size)
         assertEquals(GlobalSettings(language = "de", speakingSpeed = 0.875f), again.global)
         assertEquals("es", keeper().effective.value.language)
     }
@@ -112,16 +114,26 @@ class UserSettingsTest {
             """{"profiles":[{"id":7,"name":"Old","future":true}],"chosenId":7,"nextId":8,"somethingNew":{"a":1}}"""
         val user = keeper().user.value
         assertEquals(Profile(7, "Old"), user.chosen)
+        assertEquals(listOf(7L, 8L, 9L, 10L) to 11L, user.profiles.map { it.id } to user.nextId)
         assertEquals(GlobalSettings(), user.global)
     }
 
     @Test
-    fun `the last profile cannot be deleted`() {
-        val one = UserSettings().choose(2).delete(2).delete(3)
-        assertEquals(listOf(1L), one.profiles.map { it.id })
-        assertEquals(1, one.chosen.id)
-        assertFalse(one.canDelete)
-        assertEquals(one, one.delete(1))
+    fun `the profiles of the app can be changed and brought back, but not deleted`() {
+        val keeper = keeper()
+        assertEquals(EARLIER_PROFILES, keeper.user.value.profiles.take(3), "an update changes nothing that was there")
+        assertEquals("Surfer dude", keeper.user.value.chosen.name)
+        for (id in 1L..6L) keeper.change { delete(id) }
+        assertEquals(DefaultProfile.entries, keeper.user.value.profiles.map { it.origin })
+        assertEquals("Quick Facts", keeper.user.value.chosen.name)
+        val bunny = keeper.user.value.profiles.last()
+        assertEquals(bunny, bunny.original)
+        keeper.change { save(bunny.copy(name = "Hase", words = "Lauter Hasen", language = "de", storySeconds = null)) }
+        // It is still the same one, so an update doesn't add it again.
+        val again = keeper().user.value
+        assertEquals(listOf("Quick Facts", "History Expert", "Hase"), again.profiles.map { it.name })
+        assertEquals(bunny, again.profiles.last().original)
+        assertEquals(null, EARLIER_PROFILES.first().original)
     }
 
     @Test

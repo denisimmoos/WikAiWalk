@@ -18,6 +18,7 @@ import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.settings.storeOfEarlierVersion
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.translate.ArticleTranslation
 import app.wikaiwalk.core.translate.FakeTranslator
@@ -50,7 +51,7 @@ class StoryTellerTest {
     private val other = Article(2, "en", "Other", 0.0, 0.0, "https://x/2", 1)
 
     private val model = FakeStoryModel()
-    private val store = MemoryTextStore()
+    private val store = storeOfEarlierVersion()
     private val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
     private val settings = SettingsKeeper(store) { "en" }
 

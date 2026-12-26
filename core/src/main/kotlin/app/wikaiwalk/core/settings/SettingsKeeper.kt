@@ -29,7 +29,7 @@ class SettingsKeeper(private val store: TextStore, val phoneLanguage: () -> Stri
     private fun read(): UserSettings {
         val text = store.read(FILE) ?: return UserSettings()
         return try {
-            json.decodeFromString<UserSettings>(text).also { require(it.profiles.isNotEmpty()) }
+            json.decodeFromString<UserSettings>(text).also { require(it.profiles.isNotEmpty()) }.withDefaultProfiles()
         } catch (_: IllegalArgumentException) {
             // The user wrote these profiles, so the broken file is kept for a rescue by hand.
             store.write(BROKEN_FILE, text)

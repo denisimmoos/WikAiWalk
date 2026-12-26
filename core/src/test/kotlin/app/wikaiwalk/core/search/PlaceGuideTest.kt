@@ -15,6 +15,7 @@ import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.ai.StoryPiece
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.settings.storeOfEarlierVersion
 import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.usage.FakeAllowance
@@ -34,7 +35,7 @@ import kotlin.test.assertTrue
 
 class PlaceGuideTest {
     private val http = FakeHttpClient()
-    private val store = MemoryTextStore()
+    private val store = storeOfEarlierVersion()
     private val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
     private val settings = SettingsKeeper(store) { "en" }
     private val model = FakeStoryModel()

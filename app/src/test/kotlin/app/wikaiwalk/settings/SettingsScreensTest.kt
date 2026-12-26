@@ -93,12 +93,12 @@ class SettingsScreensTest {
         tap("Use all global values")
         screen.onNodeWithText("Global: English").assertExists()
         screen.close()
-        assertEquals("de", user().profiles.last().language)
+        assertEquals("de", user().profiles[2].language)
         icon("Edit Mit Kindern")
         tap("Use all global values")
         screen.onNodeWithContentDescription("Name").performTextReplacement("Family")
         save()
-        assertEquals(null to "Family", user().profiles.last().let { it.language to it.name })
+        assertEquals(null to "Family", user().profiles[2].let { it.language to it.name })
     }
 
     @Test
@@ -269,17 +269,26 @@ class SettingsScreensTest {
     }
 
     @Test
-    fun `profiles are deleted after a question, but not the last one`() {
+    fun `profiles are deleted after a question, and those of the app can only be brought back`() {
         icon("Profiles")
-        for (name in listOf("Surfer dude", "History fan")) {
+        for (name in listOf("Surfer dude", "History fan", "Mit Kindern")) {
             icon("Edit $name")
             tap("Delete this profile")
             screen.onNodeWithText("Delete $name?").assertExists()
             screen.onNodeWithText("Delete").performClick()
         }
-        icon("Edit Mit Kindern")
-        screen.onNodeWithText("Delete this profile").assertIsNotEnabled()
-        assertEquals(listOf("Mit Kindern"), user().profiles.map { it.name })
+        val names = listOf("Quick Facts", "History Expert", "Hoppy the Bunny")
+        assertEquals(names, user().profiles.map { it.name })
+        icon("Edit Hoppy the Bunny")
+        screen.onNodeWithText("Delete this profile").assertDoesNotExist()
+        screen.onNodeWithText("Bring the original back").assertDoesNotExist()
+        screen.onNodeWithContentDescription("Name").performTextReplacement("Hase")
+        save()
+        assertEquals("Hase", user().profiles.last().name)
+        icon("Edit Hase")
+        tap("Bring the original back")
+        save()
+        assertEquals(names, user().profiles.map { it.name })
     }
 
     @Test
@@ -296,7 +305,7 @@ class SettingsScreensTest {
         screen.onNodeWithText("Reset").performClick()
         assertEquals("en" to 1f, app.settings.effective.value.let { it.language to it.speakingSpeed })
         assertEquals(GlobalSettings(), user().global)
-        assertEquals(3, user().profiles.size)
+        assertEquals(6, user().profiles.size)
         // First the open topic, then the settings.
         repeat(2) { screen.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
         screen.onNodeWithText("Surfer dude").assertIsDisplayed()

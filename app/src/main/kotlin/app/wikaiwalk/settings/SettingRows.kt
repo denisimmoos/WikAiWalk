@@ -56,7 +56,7 @@ import kotlinx.coroutines.cancel
 const val SPEED_STEP = 0.125f
 const val SLOWEST = 0.5f
 const val FASTEST = 2f
-private const val LENGTH_STEP = 30
+private const val LENGTH_STEP = 15
 
 fun languageName(code: String): String = Locale.forLanguageTag(code).displayLanguage
 

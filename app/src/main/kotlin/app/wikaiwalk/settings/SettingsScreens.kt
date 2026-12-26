@@ -138,7 +138,6 @@ fun ProfileScreen(
     phoneLanguage: String,
     /** The profile of now, and not another one from the list. */
     isCurrent: Boolean,
-    canDelete: Boolean,
     onChange: (Profile) -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
@@ -231,16 +230,18 @@ fun ProfileScreen(
     if (draft.hasOwnValues) {
         TextButton({ onChange(draft.withoutOwnValues()) }) { Text(stringResource(R.string.profile_reset)) }
     }
-    if (draft.id != Profile.NEW) {
+    val original = draft.original
+    if (original != null) {
+        if (draft != original) TextButton({ onChange(original) }) { Text(stringResource(R.string.profile_original)) }
+        SmallText(stringResource(R.string.profile_of_app))
+    } else if (draft.id != Profile.NEW) {
         BigButton(
             stringResource(R.string.profile_delete),
             { isAsking = true },
             Modifier.fillMaxWidth(),
             color = Brand.RedSoft,
             textColor = Brand.RedText,
-            enabled = canDelete,
         )
-        if (!canDelete) SmallText(stringResource(R.string.profile_last))
     }
     if (isAsking) {
         Confirmation(

@@ -152,7 +152,8 @@
     <string name="profile_delete_title">Delete %1$s?</string>
     <string name="profile_delete_text">Its words, settings and own AI key are gone then.</string>
     <string name="profile_delete_yes">Delete</string>
-    <string name="profile_last">This is your last profile, so it can\'t be deleted.</string>
+    <string name="profile_original">Bring the original back</string>
+    <string name="profile_of_app">This profile came with the app. You can change it, but not delete it.</string>
 
     <string name="settings_title">Global settings</string>
     <string name="settings_text">For every profile, unless a profile has its own.</string>

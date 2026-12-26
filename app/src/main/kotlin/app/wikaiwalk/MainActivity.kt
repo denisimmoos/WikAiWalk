@@ -172,7 +172,6 @@ class MainActivity : ComponentActivity() {
                         global = user.global,
                         phoneLanguage = options.phoneLanguage(),
                         isCurrent = options.draft.id == user.chosen.id,
-                        canDelete = user.canDelete,
                         onChange = { options.draft = it },
                         onSave = options::save,
                         onDelete = {

@@ -166,7 +166,12 @@ data class Profile(
     val searchAddress: String? = null,
     val ages: Ages? = null,
     val groupSize: GroupSize? = null,
+    /** Null for a profile that the user has made. */
+    val origin: DefaultProfile? = null,
 ) {
+    /** As it came with the app, or null for a profile of the user. */
+    val original: Profile? get() = origin?.profile(id)
+
     val hasOwnValues: Boolean get() = this != withoutOwnValues()
 
     /** Name and words stay. They are what the profile is. */
@@ -184,17 +189,16 @@ data class Profile(
     }
 }
 
-/** Everything the user has set. There is always at least one profile, and one of them is chosen. */
+/** Everything the user has set. The [DefaultProfile]s are always there, and one profile is chosen. */
 @Serializable
 data class UserSettings(
     val global: GlobalSettings = GlobalSettings(),
-    val profiles: List<Profile> = EXAMPLES,
-    val chosenId: Long = EXAMPLES.first().id,
+    val profiles: List<Profile> = DEFAULTS,
+    val chosenId: Long = DEFAULTS.first().id,
     /** Never used again, so that a deleted profile can't be mistaken for a new one. */
-    val nextId: Long = EXAMPLES.size + 1L,
+    val nextId: Long = DEFAULTS.size + 1L,
 ) {
     val chosen: Profile get() = profiles.firstOrNull { it.id == chosenId } ?: profiles.first()
-    val canDelete: Boolean get() = profiles.size > 1
 
     fun effective(phoneLanguage: String): Settings {
         val language = chosen.language ?: global.language ?: phoneLanguage
@@ -236,11 +240,16 @@ data class UserSettings(
         copy(profiles = profiles.map { if (it.id == profile.id) profile else it })
     }
 
-    /** The last profile stays. */
+    /** Those that are missing come last, for example after an update from a version without them. */
+    fun withDefaultProfiles(): UserSettings =
+        DefaultProfile.entries.filter { default -> profiles.none { it.origin == default } }.fold(this) { user, default ->
+            user.copy(profiles = user.profiles + default.profile(user.nextId), nextId = user.nextId + 1)
+        }
+
+    /** The profiles of the app stay. */
     fun delete(id: Long): UserSettings {
-        if (!canDelete) return this
-        val rest = profiles.filterNot { it.id == id }
-        return copy(profiles = rest, chosenId = if (chosenId == id) rest.first().id else chosenId)
+        val rest = profiles.filterNot { it.id == id && it.origin == null }
+        return copy(profiles = rest, chosenId = if (rest.any { it.id == chosenId }) chosenId else rest.first().id)
     }
 
     /** Changes the value that is heard now: the profile's own one, or the global one if it has none. */
@@ -260,11 +269,6 @@ data class UserSettings(
     fun withDefaultGlobals() = copy(global = GlobalSettings())
 
     companion object {
-        /** The three examples of the mockup. */
-        val EXAMPLES = listOf(
-            Profile(1, "Surfer dude", "Laid back. Tell me about the city, the waves and the best surfing spots."),
-            Profile(2, "History fan", "I love history. Tell me what happened at the place where I am standing."),
-            Profile(3, "Mit Kindern", "Kurze, lustige Geschichten für zwei Kinder, mit einer kleinen Aufgabe.", language = "de", ages = Ages.Kids, groupSize = GroupSize.Two),
-        )
+        private val DEFAULTS = DefaultProfile.entries.mapIndexed { index, default -> default.profile(index + 1L) }
     }
 }

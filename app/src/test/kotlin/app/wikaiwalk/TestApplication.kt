@@ -6,7 +6,7 @@ import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.ReadWord
-import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.settings.storeOfEarlierVersion
 import app.wikaiwalk.core.translate.FakeTranslator
 import app.wikaiwalk.core.walk.FakeVibrator
 import app.wikaiwalk.core.wiki.FakeCountrySource
@@ -14,13 +14,13 @@ import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.map.NameReader
 import app.wikaiwalk.voice.SilentVoice
 
-/** The real app, but without internet and voice and with an empty memory. */
+/** The real app, but without internet and voice, and with the profiles of an earlier version. */
 class TestApplication : WikAiWalkApplication() {
     override var showsOpening = false
     override val http = FakeHttpClient()
     override val files = FakeFileSource()
     override val phoneVoice = SilentVoice()
-    override val store = MemoryTextStore()
+    override val store = storeOfEarlierVersion()
     override val keySource = MemoryKeySource()
     override val storyModel = FakeStoryModel()
     public override val quickModel = FakeStoryModel()
