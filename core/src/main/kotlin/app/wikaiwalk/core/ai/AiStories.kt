@@ -170,11 +170,13 @@ class AiStories(
         }
     }
 
-    /** A small job that is not told word by word. */
-    suspend fun sumUp(prompt: Prompt): String {
+    /** A small job. [onText] gets all that is written so far, again and again. */
+    suspend fun sumUp(prompt: Prompt, onText: (String) -> Unit = {}): String {
         val model = quickModel()
         val text = StringBuilder()
-        write(model, prompt, key(model, settings.user.value.chosen.id)).collect { if (it is AiPiece.Text) text.append(it.text) }
+        write(model, prompt, key(model, settings.user.value.chosen.id)).collect {
+            if (it is AiPiece.Text) onText(text.append(it.text).toString())
+        }
         return text.toString()
     }
 

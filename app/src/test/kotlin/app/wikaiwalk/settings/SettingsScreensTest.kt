@@ -25,6 +25,7 @@ import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.voice.VoiceResult
+import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.openSettings
 import app.wikaiwalk.openTopic
@@ -94,6 +95,15 @@ class SettingsScreensTest {
         screen.onNodeWithContentDescription("Name").performTextReplacement("Family")
         save()
         assertEquals(null to "Family", user().profiles.last().let { it.language to it.name })
+    }
+
+    @Test
+    fun `the vibration is short at first, and a tap on another one lets it be felt`() {
+        screen.openSettings("Places and internet", "Vibrate near a sight")
+        screen.onNodeWithText("Twice").performScrollTo().performClick()
+        assertEquals(Vibration.Twice, user().global.vibration)
+        assertEquals(listOf(Vibration.Twice), app.vibrator.felt)
+        assertEquals(Vibration.Short, GlobalSettings().vibration)
     }
 
     @Test

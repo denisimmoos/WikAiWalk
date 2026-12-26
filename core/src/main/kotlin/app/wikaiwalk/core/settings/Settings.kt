@@ -9,6 +9,7 @@ import app.wikaiwalk.core.voice.VoiceGender
 import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.genderOf
 import app.wikaiwalk.core.voice.isGoogleVoice
+import app.wikaiwalk.core.walk.Vibration
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -108,6 +109,8 @@ data class GlobalSettings(
     /** Null means automatic. See [Settings.wikis]. */
     val wikis: List<String>? = null,
     val country: String? = null,
+    /** When a sight from Wikipedia is near. */
+    val vibration: Vibration = Vibration.Short,
 ) {
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
         AiService.Claude, AiService.ChatGpt, AiService.Gemini -> when (aiLimitDollars) {

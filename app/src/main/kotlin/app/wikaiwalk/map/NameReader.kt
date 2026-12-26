@@ -2,6 +2,7 @@ package app.wikaiwalk.map
 
 import android.graphics.Bitmap
 import android.util.Log
+import androidx.core.graphics.createBitmap
 import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.ReadWord
 import com.google.mlkit.vision.common.InputImage
@@ -15,6 +16,9 @@ import kotlin.math.hypot
 
 /** Reads the words in a picture of the map. The positions are pixels of the picture. */
 fun interface NameReader {
+    /** Loads what the first reading needs, so that the user doesn't have to wait for it. */
+    suspend fun prepare() {}
+
     /** Never throws. Empty when nothing can be read. */
     suspend fun read(picture: Bitmap): List<ReadWord>
 }
@@ -22,6 +26,10 @@ fun interface NameReader {
 /** Google's ML Kit. Its model is in the app, so it works without internet, and the picture stays on the phone. */
 class MlKitNameReader : NameReader {
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+
+    override suspend fun prepare() {
+        read(createBitmap(64, 64))
+    }
 
     override suspend fun read(picture: Bitmap): List<ReadWord> = suspendCancellableCoroutine { waiting ->
         fun failed(e: Throwable) {

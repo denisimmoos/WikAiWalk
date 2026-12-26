@@ -20,8 +20,11 @@ class AndroidHttpClient(private val userAgent: String) : HttpClient {
         try {
             return reading.await()
         } finally {
-            reading.cancel()
-            CoroutineScope(Dispatchers.IO).launch { connection.disconnect() }
+            // After a whole answer the connection stays open, so the next question to this server is faster.
+            if (!reading.isCompleted) {
+                reading.cancel()
+                CoroutineScope(Dispatchers.IO).launch { connection.disconnect() }
+            }
         }
     }
 

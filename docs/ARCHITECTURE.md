@@ -82,6 +82,14 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - A real key was never used in the tests. Google's answer to a wrong key was checked. That Chirp 3 HD accepts a plain API key is not in Google's documentation of the voice.
 - [Guide for the key](GOOGLE_VOICE.md)
 
+## How the vibration works
+
+- `NearSights` decides: a sight from Wikipedia within 50 m, once a day for each, and at least a minute between two. Sights that stand together are one signal. Towns don't count, nor does a position that is less exact than 50 m.
+- `WalkService` runs from the moment the user opens the app, and goes on with the screen off. Android shows its notification, with a button to stop. It ends when the vibration is switched off, when the app is swiped away, or after 30 minutes in one place.
+- It asks Wikipedia for the places along the way, at most every 300 m, as the list does. Small sights are not searched with the screen off, because they cost credits.
+- `AndroidVibrator` vibrates as a notification. Android ignores all other kinds while the app isn't visible. So the phone's own settings for silence and vibration count too.
+- Tested on 26 December 2026 on a simulated phone with the screen off. The battery it needs was not measured.
+
 ## How the translation works
 
 - `Translations` decides, `MlKitTranslator` translates with [ML Kit](https://developers.google.com/ml-kit/language/translation/android) on the phone. It costs nothing, and the text stays there. AI stories need no translation, because the AI is asked for the language of the profile.
@@ -146,6 +154,7 @@ This one is off until the user switches it on.
 - The map is a picture, so the app reads the name under the finger from it. `TapPicture` cuts out the map around the tap, three times as large as on the tiles, and `MlKitNameReader` finds the words. `nameAt` puts the words of one name together and takes the one under the finger, or the one below a symbol. A pin of the app comes first.
 - The reader is [ML Kit](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) with its model in the app, so it needs no internet and costs nothing. Only names in Latin letters can be read. It is only built in for 64-bit phones, to keep the APK small. Without it, the app asks for all places near the tap.
 - `TappedPlaces` then looks for this name: first among the places on the map, then with one question to Geoapify around the tap. Names may differ in a few letters, because the reader makes mistakes. If Geoapify doesn't know the name, it is asked for the town, and the card shows the name alone.
+- The user waits, so nothing waits for the end of something else: the name shows as soon as it is read, the town is asked together with the place, the pages show before the AI has read them, and the summary shows sentence by sentence. Connections stay open for the next question, and the reader of names is loaded before the first tap. The time on a real phone with real keys was not measured.
 - Without a name, everything that Geoapify knows near the tap is offered, up to eight places. The categories are those of [its documentation](https://apidocs.geoapify.com/docs/places/), without roads, rails and mere buildings. Below zoom 15.5, the app only asks the user to zoom in.
 - Tested on 25 December 2026 on a simulated phone with real map pictures: 50 of 52 taps in a crowded old town found the right name. `MapNamesTest` keeps what the reader saw. Speed on a real phone was not measured.
 - If the AI internet search is on, the card starts one search with name, address and town. Without address and town nothing is searched, because any restaurant with this name could be found. The AI writes a summary in the tone of the profile, and must name its pages. A summary without a page is dropped. It is kept for three days, like the other pages.
@@ -194,7 +203,7 @@ This one is off until the user switches it on.
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. After a tap on "Guide", Tavily and the AI get name, address and town of that place, or the names of two places next to it. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. Translating also happens on the phone. Google only learns which languages are loaded. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone, the reading and the translating, such as model, speed and errors. Wikidata gets the number of the place.
+**Privacy.** During a walk with the vibration on, the Wikipedia server also gets the position with the screen off, about every 300 m. The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. After a tap on "Guide", Tavily and the AI get name, address and town of that place, or the names of two places next to it. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. Translating also happens on the phone. Google only learns which languages are loaded. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone, the reading and the translating, such as model, speed and errors. Wikidata gets the number of the place.
 
 ## When something fails
 
@@ -226,6 +235,7 @@ This one is off until the user switches it on.
 | Error 429 | Wait as asked. No request in between. |
 | Wikipedia gives an answer the app can't read | The list shows saved places, and the app tries again with growing pauses |
 | GPS weak or off | The accuracy is shown. A message after 60 s without a position. |
+| The phone can't vibrate, or Android doesn't allow the service | The setting says so when there is no motor. Without the service, the list still shows the sights |
 | Phone call or other audio | Pause, and go on afterwards if the interruption was short |
 | Headphones removed | Pause |
 | The chosen voice fails, for example without internet | The phone's own voice reads the rest of the story |

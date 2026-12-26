@@ -59,6 +59,7 @@ import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Confirmation
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.walk.nameOf
 
 @Composable
 fun ProfilesScreen(
@@ -266,6 +267,7 @@ class SettingsParts(
     /** Null while it is not known. */
     val position: String?,
     val positionDetails: @Composable () -> Unit,
+    val vibration: @Composable () -> Unit,
     val sights: @Composable () -> Unit,
     val aiSearch: @Composable () -> Unit,
     val sources: @Composable () -> Unit,
@@ -345,6 +347,7 @@ fun SettingsScreen(
     }
     topic(Page.PlacesSettings, R.string.topic_places, R.string.topic_places_text) {
         row(SettingsRow.Position, R.string.location_position, parts.position ?: stringResource(R.string.value_unknown)) { parts.positionDetails() }
+        row(SettingsRow.Vibration, R.string.vibration_title, stringResource(nameOf(global.vibration))) { parts.vibration() }
         row(SettingsRow.Sights, R.string.sights_title, parts.keyStatus(AiService.Geoapify).capital()) { parts.sights() }
         row(SettingsRow.WebSearch, R.string.link_title, hostOf(global.searchAddress)) {
             SearchAddressSetting(global.searchAddress) { onChange(global.copy(searchAddress = it)) }

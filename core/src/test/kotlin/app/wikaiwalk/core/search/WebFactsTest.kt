@@ -3,6 +3,7 @@
 package app.wikaiwalk.core.search
 
 import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.AiPiece
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
@@ -12,6 +13,7 @@ import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.ai.StoryPiece
+import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.sights.Sight
@@ -107,6 +109,35 @@ class WebFactsTest {
         assertTrue(bodies.all { "\"wikipedia.org\"" in it && "\"include_domains\":[\"museum.example\"]" in it })
         assertTrue((bodies + http.requests).none { "47.1" in it || "8.6" in it }, "the position stays on the phone")
         assertEquals(2, meter().used.value)
+    }
+
+    @Test
+    fun `a tapped place shows its pages at once, and the summary while it is written`() = runTest {
+        addKeys()
+        val sight = Sight(1, "Golden Fork", 47.0, 8.0, url = "https://x", seenAtMillis = 0, address = "Example Street 5", town = "Beispielstadt")
+        val place = Place(sight.toArticle(), 0.0, sight = sight)
+        val seen = mutableListOf<FactsState?>()
+        val facts = facts()
+        fun look() = seen.add(facts.states.value[place.article.key])
+        model.answer {
+            look()
+            for (text in listOf("SUMMARY [1", "] Italian food. It has", " a garden.", "\nHOURS [1] Daily.\n")) {
+                emit(AiPiece.Text(text))
+                look()
+            }
+            emit(AiPiece.Done(Usage(1, 1)))
+        }
+        facts.summarize(place)
+        val all = listOf("https://museum.example/besuch", "https://stadt.example/museum")
+        val own = all.take(1)
+        assertEquals(
+            listOf<FactsState?>(
+                FactsState.Searching(all), FactsState.Searching(all), FactsState.Searching(own, "Italian food."),
+                FactsState.Searching(own, "Italian food."), FactsState.Searching(own, "Italian food. It has a garden."),
+            ),
+            seen,
+        )
+        assertEquals("Italian food. It has a garden.", assertIs<FactsState.Found>(facts.states.value[place.article.key]).facts.summary)
     }
 
     @Test

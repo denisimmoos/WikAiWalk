@@ -282,6 +282,8 @@ private fun Introduction(state: CardState, article: Article, facts: FactsState?,
     }
     if (article.facts != null) {
         if (state.isTappedPoint) {
+            // The map knows this at once. The rest comes from the internet.
+            state.place.sight?.let { listOfNotNull(it.address, it.town) }?.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(", ")) }
             Summary(facts, actions.onSwitchOnSearch) { actions.onListen(article) }
         } else {
             // A small sight, with the little that OpenStreetMap knows about it.

@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -39,12 +40,14 @@ import app.wikaiwalk.core.map.Download
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.voice.SilentVoice
 import app.wikaiwalk.voice.StoryService
+import app.wikaiwalk.walk.WalkService
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -192,7 +195,7 @@ class MainActivityTest {
         waitFor("Giverny")
         listenTo("Giverny")
         waitForStory("Giverny")
-        assertEquals(StoryService::class.java.name, shadowOf(app).nextStartedService.component?.className)
+        assertEquals(listOf(WalkService::class.java.name, StoryService::class.java.name), generateSequence { shadowOf(app).nextStartedService }.map { it.component?.className }.toList())
         screen.onNodeWithText("Pause").performClick()
         waitForStory("Giverny", isPaused = true)
         app.storyTeller.stop()
@@ -829,7 +832,21 @@ class MainActivityTest {
     }
 
     @Test
-    fun `GPS stops when the app is closed`() {
+    fun `opening the app starts the walk, and without vibration there is none`() {
+        fun started() = generateSequence { shadowOf(app).nextStartedService }.count { it.component?.className == WalkService::class.java.name }
+        switchLocation(on = true)
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitFor("Looking for your position…")
+        assertEquals(1, started())
+        app.settings.change { copy(global = global.copy(vibration = Vibration.Off)) }
+        scenario!!.moveToState(Lifecycle.State.CREATED)
+        scenario!!.moveToState(Lifecycle.State.RESUMED)
+        waitFor("Looking for your position…")
+        assertEquals(0, started())
+    }
+
+    @Test
+    fun `GPS stops when the app is closed and no walk runs`() {
         switchLocation(on = true)
         open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         waitFor("Looking for your position…")

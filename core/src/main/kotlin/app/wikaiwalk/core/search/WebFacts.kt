@@ -33,7 +33,8 @@ import kotlin.coroutines.EmptyCoroutineContext
 
 /** What the internet search knows about a place. */
 sealed interface FactsState {
-    data object Searching : FactsState
+    /** For a tapped place, what is there already: the [pages], and then the first sentences of the [summary]. */
+    data class Searching(val pages: List<String> = emptyList(), val summary: String? = null) : FactsState
 
     /** Also when there is nothing in it. */
     data class Found(val facts: Facts, val foundAtMillis: Long) : FactsState
@@ -62,7 +63,7 @@ class WebFacts(
 
     /** Shows what was found before. It never asks anybody. */
     suspend fun show(article: Article) {
-        if (states.value[article.key] == FactsState.Searching) return
+        if (states.value[article.key] is FactsState.Searching) return
         val saved = withContext(background) { if (isOn) saved(article.key)?.found(style()) else null }
         mutableStates.update { if (saved == null) it - article.key else it + (article.key to saved) }
     }
@@ -146,7 +147,7 @@ class WebFacts(
     }
 
     private suspend fun run(article: Article, find: suspend () -> FactsState.Found): FactsState {
-        mutableStates.update { it + (article.key to FactsState.Searching) }
+        mutableStates.update { it + (article.key to FactsState.Searching()) }
         val state = try {
             withContext(background) { find() }
         } catch (e: CancellationException) {
@@ -186,8 +187,13 @@ class WebFacts(
             article.title, search.town, search.website, search.pages, style.words, style.language, dayOf(clock.epochMillis()),
             wantsSummary,
         )
+        val urls = search.pages.map { it.url }
+        fun show(state: FactsState) = mutableStates.update { it + (article.key to state) }
+        if (wantsSummary) show(FactsState.Searching(urls))
         val answer = try {
-            stories.sumUp(prompt)
+            stories.sumUp(prompt) { text ->
+                if (wantsSummary) FactsPrompt.readBeginning(text, search.pages)?.let { (summary, own) -> show(FactsState.Searching(own, summary)) }
+            }
         } catch (e: AiException) {
             throw Failure(e, stories.service)
         }

@@ -63,16 +63,30 @@ object FactsPrompt {
             Fact(KINDS.getValue(word), text.trim(), page.url)
         }.distinct().groupBy { it.kind }
         val facts = FactKind.entries.flatMap { found[it].orEmpty().take(MOST) }
-        val summary = SUMMARY.find(answer)?.destructured?.let { (numbers, text) ->
+        val summary = summary(answer, pages)
+        return Facts(facts, if (facts.isEmpty()) null else ENDING.find(answer)?.groupValues?.get(1)?.trim(), summary?.first, summary?.second.orEmpty())
+    }
+
+    /** The whole sentences of the summary that are there while the AI is still writing, with their pages. */
+    fun readBeginning(answer: String, pages: List<WebPage>): Pair<String, List<String>>? {
+        val (text, urls) = summary(answer, pages) ?: return null
+        val isWritten = '\n' in answer.substringAfter("SUMMARY")
+        val sentences = if (isWritten) text else SENTENCES.find(text)?.value ?: return null
+        return sentences to urls
+    }
+
+    private fun summary(answer: String, pages: List<WebPage>): Pair<String, List<String>>? =
+        SUMMARY.find(answer)?.destructured?.let { (numbers, text) ->
             val urls = numbers.split(',').mapNotNull { number -> number.trim().toIntOrNull()?.let { pages.getOrNull(it - 1) }?.url }.distinct()
             if (urls.isEmpty()) null else text.trim() to urls
         }
-        return Facts(facts, if (facts.isEmpty()) null else ENDING.find(answer)?.groupValues?.get(1)?.trim(), summary?.first, summary?.second.orEmpty())
-    }
 
     private const val MOST = 3
     private val KINDS = mapOf("HOURS" to FactKind.Hours, "INFO" to FactKind.Info, "NICE" to FactKind.Nice)
     private val LINE = Regex("""^[\s*-]*(HOURS|INFO|NICE)[\s:*]*\[(\d{1,2})][\s:*]*(\S.*)$""", RegexOption.MULTILINE)
     private val SUMMARY = Regex("""^[\s*-]*SUMMARY[\s:*]*\[([\d, ]+)][\s:*]*(\S.*)$""", RegexOption.MULTILINE)
+
+    /** A dot in "3. December" or "St. Martin" can end it too early. The next words then put it right. */
+    private val SENTENCES = Regex("""^.*[.!?](?=\s)""")
     private val ENDING = Regex("""^[\s*-]*SAY[\s:*]*(?:\[[\d, ]+])?[\s:*]*(\S.*)$""", RegexOption.MULTILINE)
 }

@@ -52,6 +52,7 @@ import app.wikaiwalk.core.wiki.thumbnailUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -98,6 +99,10 @@ class MapViewModel(
     private val translations: Translations,
 ) : ViewModel() {
     init {
+        viewModelScope.launch(Dispatchers.Default) {
+            delay(PREPARE_AFTER_MILLIS)
+            nameReader.prepare()
+        }
         viewModelScope.launch { settings.effective.map { it.language }.distinctUntilChanged().drop(1).collect { translate() } }
     }
 
@@ -446,6 +451,8 @@ class MapViewModel(
         /** A screen shows about 12. A tile takes 256 KB. */
         private const val MAX_PICTURES = 80
 
+        /** The map and the places come first. */
+        private const val PREPARE_AFTER_MILLIS = 2_000L
         private const val LONGEST_READING_MILLIS = 5_000L
         private const val MAX_NEIGHBOURS = 2
         private const val MAX_CARDS = 100

@@ -9,7 +9,7 @@ The app speaks only after a tap on a place. It never starts a story by itself. D
 ## Android rules
 
 - Start the service only from the user's tap, while the app is visible, with the type `mediaPlayback`. It stays until the story ends.
-- GPS runs only while the app is on the screen. Don't ask for background location.
+- With the screen off, GPS runs only in `WalkService`, of the type `location`. Start it only while the app is visible. Don't ask for background location. It vibrates and never speaks.
 - Record questions only while the app is open. The microphone is not available to a service started in the background.
 - Show a notification with the place, pause and stop during the whole story. Headphones and lock screen can pause, go on and repeat. There is no "next".
 - Android 17 silences sound in the background without any error, unless a foreground service runs that was started while the app was visible ([source](https://developer.android.com/about/versions/17/changes/bg-audio)). So never stop and restart the service between two stories. To look for silenced sound: `adb logcat | grep AudioHardening`.
