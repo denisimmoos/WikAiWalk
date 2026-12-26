@@ -6,7 +6,6 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.GuideSources
-import app.wikaiwalk.core.ai.StoryDetails
 import app.wikaiwalk.core.ai.StoryPiece
 import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.settings.Profile
@@ -19,7 +18,6 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +29,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 enum class StoryProblem {
     NoText,
@@ -86,8 +83,6 @@ data class AiState(
     val sources: GuideSources? = null,
     /** The language of the plain article, when it is translated for the user. */
     val translatedFrom: String? = null,
-    /** Opening hours, prices and the like in full. The voice only sums them up. */
-    val details: List<String> = emptyList(),
 )
 
 /**
@@ -102,8 +97,8 @@ class StoryTeller(
     private val scope: CoroutineScope,
     private val background: CoroutineContext = EmptyCoroutineContext,
     private val readsPlainArticle: () -> Boolean = { true },
-    /** Starts with the story, and says something current at its end. The story never waits for it. */
-    private val ending: suspend (Article) -> String? = { null },
+    /** Starts with the story and finds what is current, for the screen. The story never waits for it. */
+    private val search: suspend (Article) -> Unit = {},
     /** A story that is already there, so the AI isn't asked again. */
     private val ready: suspend (Article) -> Flow<StoryPiece>? = { null },
     /** For an article in another language than the user's. Null when it is read as it is. */
@@ -165,13 +160,12 @@ class StoryTeller(
     /** The AI writes faster than the voice speaks, so the parts wait in [parts] and the request ends soon. */
     private suspend fun CoroutineScope.retell(article: Article, tapped: Long) {
         val stream = SpeakableStream()
-        val details = StoryDetails()
         val parts = Channel<String>(Channel.UNLIMITED)
         val text = MutableStateFlow(emptyList<String>())
         var language = article.language
         val guide = guide
         // The guide has searched itself.
-        val last = async { if (guide == null) ending(article) else null }
+        if (guide == null) launch { search(article) }
 
         fun speak(new: List<String>) {
             if (new.isEmpty()) return
@@ -193,12 +187,8 @@ class StoryTeller(
                         language = piece.language
                         mutableAi.update { it.copy(isSaved = piece.isSaved, profile = piece.profile, sources = piece.sources) }
                     }
-                    is StoryPiece.Text -> {
-                        speak(stream.add(details.add(piece.text)))
-                        if (details.lines.isNotEmpty()) mutableAi.update { it.copy(details = details.lines) }
-                    }
+                    is StoryPiece.Text -> speak(stream.add(piece.text))
                     is StoryPiece.End -> {
-                        speak(stream.add(details.end()))
                         speak(stream.end(isCut = false))
                         if (text.value.isEmpty()) throw AiException(AiProblem.NoAnswer)
                         told.clear()
@@ -206,8 +196,6 @@ class StoryTeller(
                     }
                 }
             }
-            // The voice is still busy with the story.
-            withTimeoutOrNull(LONGEST_ENDING_WAIT_MILLIS) { last.await() }?.let { speak(SpeakableText.parts(listOf(it))) }
         } catch (e: AiException) {
             if (text.value.isEmpty()) {
                 if (guide == null && readsPlainArticle()) return readPlain(article, e, tapped)
@@ -299,9 +287,5 @@ class StoryTeller(
         mutableParts.value = emptyList()
         mutableOriginals.value = emptyList()
         narrator.stop()
-    }
-
-    private companion object {
-        const val LONGEST_ENDING_WAIT_MILLIS = 15_000L
     }
 }

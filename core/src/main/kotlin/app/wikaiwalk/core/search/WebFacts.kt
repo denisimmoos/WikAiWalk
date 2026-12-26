@@ -67,7 +67,7 @@ class WebFacts(
     /** Shows what was found before. It never asks anybody. */
     suspend fun show(article: Article) {
         if (states.value[article.key] is FactsState.Searching) return
-        val saved = withContext(background) { if (isOn) saved(article.key)?.found(style()) else null }
+        val saved = withContext(background) { if (isOn) saved(article.key)?.found(style(hasTone = false)) else null }
         mutableStates.update { if (saved == null) it - article.key else it + (article.key to saved) }
     }
 
@@ -80,7 +80,7 @@ class WebFacts(
         val where = listOfNotNull(sight.address, sight.town).joinToString(", ")
         if (!isOn) return
         val known = withContext(background) { saved(TAPPED + place.article.key)?.found(style()) }
-            ?: FactsState.Found(Facts(emptyList(), null), clock.epochMillis()).takeIf { where.isEmpty() }
+            ?: FactsState.Found(Facts(emptyList()), clock.epochMillis()).takeIf { where.isEmpty() }
         if (known != null) {
             mutableStates.update { it + (place.article.key to known) }
             return
@@ -98,7 +98,7 @@ class WebFacts(
         withTimeoutOrNull(LONGEST_WAIT_MILLIS) { states.first { it[article.key] !is FactsState.Searching } }
         val found = withContext(background) { if (isOn) saved(TAPPED + article.key)?.found(style()) else null } ?: return null
         val summary = found.facts.summary ?: return null
-        val text = listOfNotNull("${article.title}.", summary, found.facts.ending).joinToString(" ")
+        val text = "${article.title}. $summary"
         return flowOf(
             StoryPiece.Start(settings.effective.value.language, isSaved = true, settings.user.value.chosen),
             StoryPiece.Text(text),
@@ -151,22 +151,21 @@ class WebFacts(
         }
     }
 
-    /** Never throws. The words for the end of the story, or null. */
-    suspend fun search(article: Article): String? {
+    /** After "Listen", for the text on the screen. The voice tells only the story. Never throws. */
+    suspend fun search(article: Article) {
         // Without Wikidata, nobody knows in which town it is. Any castle could be found then.
-        if (!isOn || article.wikidataId == null) return null
-        // Its summary was the story, with the ending.
-        if ((states.value[article.key] as? FactsState.Found)?.facts?.summary != null) return null
-        val state = run(article) {
+        if (!isOn || article.wikidataId == null) return
+        // Its summary was the story.
+        if ((states.value[article.key] as? FactsState.Found)?.facts?.summary != null) return
+        run(article) {
             find(article, article.key, wantsSummary = false) {
                 val name = names.of(article.wikidataId, article.language) ?: throw AiException(AiProblem.NoConnection)
                 name to questions(article.language).map { "${article.title} ${name.town.orEmpty()} $it".replace("  ", " ") }
             }
         }
-        return (state as? FactsState.Found)?.facts?.ending
     }
 
-    private suspend fun run(article: Article, find: suspend () -> FactsState.Found): FactsState {
+    private suspend fun run(article: Article, find: suspend () -> FactsState.Found) {
         mutableStates.update { it + (article.key to FactsState.Searching()) }
         val state = try {
             withContext(background) { find() }
@@ -177,7 +176,6 @@ class WebFacts(
             FactsState.Failed(e.why.problem, e.why.detail, e.service, e.isSearch)
         }
         mutableStates.update { it + (article.key to state) }
-        return state
     }
 
     /** For the answers to questions. */
@@ -189,7 +187,11 @@ class WebFacts(
 
     private val isOn get() = settings.effective.value.searchesInternet
 
-    private fun style() = Style(settings.effective.value.language, listOfNotNull(settings.user.value.chosen.words.trim().ifEmpty { null }, audience()).joinToString("\n"))
+    /** Only a summary has a tone. Bare facts are the same for every profile with the same language. */
+    private fun style(hasTone: Boolean = true) = Style(
+        settings.effective.value.language,
+        if (hasTone) listOfNotNull(settings.user.value.chosen.words.trim().ifEmpty { null }, audience()).joinToString("\n") else "",
+    )
 
     /** Null for the usual one, so that what older versions have saved still counts. */
     private fun audience() = settings.effective.value.audience.takeIf { it != Audience() }?.let { it.agesText + "\n" + it.sizeText }
@@ -201,12 +203,12 @@ class WebFacts(
         wantsSummary: Boolean,
         questions: suspend () -> Pair<PlaceName, List<String>>,
     ): FactsState.Found {
-        val style = style()
+        val style = style(hasTone = wantsSummary)
         val saved = saved(key)
         saved?.found(style)?.let { return it }
         // Without the AI, nobody could sum the pages up, and the search would be paid for nothing.
         val search = saved ?: search(key, beforeSearch = ::requireAi, questions)
-        if (search.pages.isEmpty()) return FactsState.Found(Facts(emptyList(), null), search.foundAtMillis)
+        if (search.pages.isEmpty()) return FactsState.Found(Facts(emptyList()), search.foundAtMillis)
         val prompt = FactsPrompt.of(
             article.title, search.town, search.website, search.pages, style.words, style.language, dayOf(clock.epochMillis()),
             wantsSummary,
@@ -222,7 +224,7 @@ class WebFacts(
             throw Failure(e, stories.service, isSearch = false)
         }
         val facts = FactsPrompt.read(answer, search.pages).let { if (wantsSummary) it else it.copy(summary = null, summaryUrls = emptyList()) }
-        val summary = Summary(style, facts, FactsPrompt.VERSION)
+        val summary = Summary(style, facts)
         save(search.copy(summaries = (listOf(summary) + search.summaries).take(MAX_SUMMARIES)))
         return FactsState.Found(summary.facts, search.foundAtMillis)
     }
@@ -284,7 +286,7 @@ class WebFacts(
     private data class Style(val language: String, val words: String)
 
     @Serializable
-    private data class Summary(val style: Style, val facts: Facts, val version: Int = 0)
+    private data class Summary(val style: Style, val facts: Facts)
 
     @Serializable
     private data class Search(
@@ -295,7 +297,7 @@ class WebFacts(
         val foundAtMillis: Long,
         val summaries: List<Summary> = emptyList(),
     ) {
-        fun found(style: Style) = summaries.firstOrNull { it.style == style && it.version == FactsPrompt.VERSION }?.let { FactsState.Found(it.facts, foundAtMillis) }
+        fun found(style: Style) = summaries.firstOrNull { it.style == style }?.let { FactsState.Found(it.facts, foundAtMillis) }
     }
 
     companion object {

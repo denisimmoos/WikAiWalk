@@ -101,6 +101,7 @@ fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit
         if (state.phase != AnswerPhase.None) {
             Pill(stringResource(R.string.question_stop), onStop)
         } else if (state.talk.isNotEmpty() && state.problem == null) {
+            SmallText(stringResource(R.string.disclaimer))
             SmallText(stringResource(R.string.question_again))
         }
     }
