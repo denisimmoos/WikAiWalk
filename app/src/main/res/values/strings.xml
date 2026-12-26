@@ -350,7 +350,7 @@
     <string name="link_reset">Use Google search</string>
     <string name="search_title">AI internet search</string>
     <string name="search_switch">Search the internet for current facts</string>
-    <string name="search_text">Switched on, the app looks for opening hours, prices, events and tips, first on the place\'s own website and never on Wikipedia. The name of the place and its town go to %1$s, never your position. Your AI sums up what it finds, which costs a little. A tap on a restaurant or shop on the map searches at once, with its address. It needs a key from %1$s.</string>
+    <string name="search_text">Switched on, the app looks for opening hours, prices, events and tips, first on the place\'s own website and never on Wikipedia. The name of the place and its town go to %1$s, never your position. Your AI sums up what it finds, which costs a little. A tap on a restaurant or shop on the map searches at once, with its address. It needs a key from %1$s.\n\nWhen you ask a question that Wikipedia can\'t answer, the app searches too, also with this switched off. Then the words of your question are part of the search.</string>
     <string name="search_service">Who searches</string>
     <string name="search_tavily">Tavily, 1,000 searches a month free</string>
     <string name="search_deepseek">DeepSeek, with the key and the budget of its AI</string>
@@ -485,6 +485,8 @@
     <string name="read_map">See it in OpenStreetMap</string>
     <string name="guide">Guide</string>
     <string name="guide_text">There is no Wikipedia article about this place. Tap \"Guide\", and your guide finds out more and tells you.</string>
+    <string name="question_pages">From the internet. Read for this answer:</string>
+    <string name="question_no_search">Wikipedia doesn\'t say it. With a key for the internet search, the app can look there too. Tavily has free searches.</string>
     <string name="question_about">Ask about %1$s</string>
     <string name="question_hint">Speak or type, for example:</string>
     <string name="question_example">What is special about this place?</string>

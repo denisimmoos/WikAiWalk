@@ -970,6 +970,38 @@ class MainActivityTest {
     }
 
     @Test
+    fun `a question that Wikipedia can't answer is searched, and shows its pages`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        openMap()
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        app.storyModel.answer("The article does not say it.\nSEARCH:")
+        screen.onNodeWithText("Ask").performClick()
+        fun ask(question: String) {
+            screen.onNode(hasSetTextAction()).performTextInput(question)
+            screen.onNodeWithContentDescription("Send").performClick()
+        }
+        ask("Where can I park?")
+        waitFor("The article does not say it.")
+        waitFor("Add the search key in the global settings")
+
+        app.keys.save(AiService.Tavily.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.http.otherwise = { url ->
+            if ("tavily" in url) HttpAnswer(200, """{"results":[{"title":"Parking","url":"https://parking.example/mill","content":"Next to the mill."}]}""") else HttpAnswer(404, "")
+        }
+        app.storyModel.answer("I will look on the internet.\nSEARCH: Old mill parking")
+        app.storyModel.answer("Next to the mill, says parking.example.")
+        ask("Where can I park?")
+        waitFor("From the internet. Read for this answer:")
+        screen.onNode(hasText("parking.example, found on", substring = true)).assertExists()
+        screen.onNode(hasText("Next to the mill, says parking.example.", substring = true)).assertExists()
+        screen.onNode(hasText("SEARCH", substring = true)).assertDoesNotExist()
+        screen.onNodeWithText("Add the search key in the global settings").assertDoesNotExist()
+    }
+
+    @Test
     fun `without internet the position still works`() {
         repeat(3) { app.http.add(null) }
         switchLocation(on = true)

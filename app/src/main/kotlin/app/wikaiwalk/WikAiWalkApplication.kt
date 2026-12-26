@@ -214,7 +214,7 @@ open class WikAiWalkApplication : Application() {
     val questions: Questions by lazy {
         val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)
         scope.launch { settings.effective.collect { answers.setSound(it.sound) } }
-        Questions(storyTeller, stories, answers, scope, background) { webFacts.lines(it) + placeGuide.lines(it) }
+        Questions(storyTeller, stories, answers, scope, background, current = { webFacts.lines(it) + placeGuide.lines(it) }, search = webFacts)
     }
 
     val storyTeller: StoryTeller by lazy {
