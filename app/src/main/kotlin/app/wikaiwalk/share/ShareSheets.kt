@@ -147,7 +147,7 @@ fun ShareSheets(
             isBusy = model.isBusy, isOn = count > 0,
         ) { model.add(sheet) { onProfilesAdded(count) } }
     }
-    is ShareSheet.AddBackup -> TitledSheet(stringResource(R.string.backup_restore_title, momentText(sheet.content.madeAtMillis).replaceFirstChar { it.lowercase() }), model::close) {
+    is ShareSheet.AddBackup -> TitledSheet(stringResource(R.string.backup_restore_title, momentText(sheet.content.madeAtMillis, inSentence = true)), model::close) {
         val content = sheet.content
         InfoBox(
             R.drawable.ic_unlocked,
