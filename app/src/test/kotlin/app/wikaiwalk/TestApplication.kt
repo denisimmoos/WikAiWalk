@@ -3,6 +3,7 @@ package app.wikaiwalk
 import app.wikaiwalk.core.ai.FakeNetworkSource
 import app.wikaiwalk.core.ai.FakeStoryModel
 import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.location.FakeCompass
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.ReadWord
@@ -24,6 +25,7 @@ class TestApplication : WikAiWalkApplication() {
     override val keySource = MemoryKeySource()
     override val storyModel = FakeStoryModel()
     public override val quickModel = FakeStoryModel()
+    override val compass = FakeCompass()
     override val network = FakeNetworkSource()
     override val country = FakeCountrySource("US")
 

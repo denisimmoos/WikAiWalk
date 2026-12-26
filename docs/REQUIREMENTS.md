@@ -30,7 +30,7 @@
 26. **AI guide.** The card of every place without a Wikipedia article has the button "Guide" in place of "Listen". It asks the AI to find out more about the place. The guide tells it aloud in the style of the profile. It asks only after a tap on this button. The search uses Tavily or DeepSeek, as chosen in the settings. Without a key for it, the AI tells only what it knows, and says when it doesn't know the place.
 
 27. **Design.** Light and modern, as in the [second mockup](mockup-2/README.md), with all its elements and icons. Three small round buttons lie at the upper right of the map: red for the global settings, blue for the profiles, yellow with a star for "Your places". In the list of profiles, a round green button with "Edit" below it opens a profile. The lower half has only the image and the text of a place, with bigger buttons "Listen" and "Ask" at the right, which reach up into the map. The name of the current profile stands small and slightly transparent at the lower edge of the map, above "© OpenStreetMap contributors".
-28. **Own position in numbers.** Coordinates, accuracy and age are in the global settings. The main screen has only the red pin, and a message when something is wrong with the position.
+28. **Own position in numbers.** Coordinates, accuracy and age are in the global settings. The main screen has only the blue dot, and a message when something is wrong with the position.
 29. **Whole picture.** The picture of a place fills its frame. A tap shows all of it, still inside the lower half.
 30. **Translated texts.** The text of a place and the plain article appear and are read in the language of the profile, or else of the app. Names of places stay as they are on the signs. A switch shows and reads the original. Translating is free and happens on the phone. Each language is loaded once, by itself only on Wi-Fi. On mobile data the app asks first.
 31. **Vibration near a sight.** The phone vibrates when the user comes near a sight from Wikipedia, also with the screen off. It never speaks by itself. The global settings offer off, short, twice and long. Short is the default.
@@ -39,7 +39,8 @@
 34. **The whole prompt.** The global settings show what the AI gets for the current profile, one card for each building block.
 35. **Your places.** Every card has a star. "Your places" shows all starred places, and in a second list what was heard and when. A tap opens a place on the map again, also one that is far away. The lists stay on the phone.
 36. **Search in lists.** The lists of languages, Wikipedias and countries have a search field. It finds a language by its English name, its own name, its name in the language of the phone, or its code.
-37. **A map that turns.** The way the user walks is at the top of the map, and whoever stands still keeps the last direction. A button above + and − puts north at the top instead, and back. Its icon shows which one is on: a red arrow or an N. Pins and their names stay upright. After dragging the map, it no longer turns until "Back to me".
+37. **A map that turns.** What the user looks at over the phone is at the top of the map, also while standing still. A phone without a compass uses the way the user walks. A button above + and − puts north at the top instead, and back. Its icon shows which one is on: a red arrow or an N. Pins and their names stay upright. After dragging the map with one finger, it no longer turns until "Back to me". A zoom doesn't stop it.
+38. **Left and right.** The list and the card say on which side a place is, for example "250 m, on your left". It counts from where the user looks, or without a compass from the way the user walks. More than 2 km away, or when the direction is unknown, they say "north-east" instead.
 
 ## Proposed by Claude, not confirmed point by point
 
@@ -60,7 +61,7 @@ Denis tried version 0.7.1. The list showed towns and a district instead of the s
 - Denis chose Google Chirp 3 HD as the voice. The app counts the characters and changes to the phone's voice before Google's free million of the month is used up.
 - The user can choose a woman or a man as the Google voice, and the pitch of every voice. A profile can have its own.
 - A budget for each service in a currency of the user's choice, 5 of that currency a month at first for each AI and only what is free for the others. A page shows what each service has used, with a bar, a budget and a stop switch, and a message says when a service starts to cost money. A choice between Wi-Fi only and mobile data comes from the mockup.
-- The map always fills the upper half of the main screen. It shows the own position, which moves with the user, and follows it. The own position is a red pin, the sights are blue pins.
+- The map always fills the upper half of the main screen. It shows the own position, which moves with the user, and follows it. The own position is a blue dot with a beam in the direction the user looks, the sights are blue pins.
 - The first tap on a place, on the map or in the list, shows image and short text. Only "Listen" starts the audio.
 - The map comes before the AI warnings and the follow-up questions.
 

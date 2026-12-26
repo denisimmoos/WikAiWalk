@@ -1,7 +1,8 @@
 package app.wikaiwalk.core.places
 
 import app.wikaiwalk.core.location.Direction
-import app.wikaiwalk.core.location.direction
+import app.wikaiwalk.core.location.bearing
+import app.wikaiwalk.core.location.directionOf
 import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.wiki.Article
 
@@ -9,16 +10,28 @@ import app.wikaiwalk.core.wiki.Article
 data class Place(
     val article: Article,
     val distanceMeters: Double,
-    val direction: Direction? = null,
+    /** Where it is from the user, in degrees clockwise from north. Null when it is right here. */
+    val bearing: Double? = null,
     /** What OpenStreetMap knows about it. */
     val sight: Sight? = null,
-)
+) {
+    val direction: Direction? get() = bearing?.let(::directionOf)
+
+    /**
+     * Where it is for someone who walks to [way], so that north means ahead and west means on the left.
+     * Null when the way is unknown, or the place so far away that a compass direction says more.
+     */
+    fun side(way: Double?): Direction? =
+        if (way == null || bearing == null || distanceMeters > FURTHEST_SIDE_METERS) null else directionOf(bearing - way)
+}
+
+private const val FURTHEST_SIDE_METERS = 2_000
 
 /** With distance and direction from here. */
 fun Place.seenFrom(latitude: Double, longitude: Double): Place {
     val distance = article.distanceFrom(latitude, longitude)
-    val direction = direction(latitude, longitude, article.latitude, article.longitude)
-    return copy(distanceMeters = distance, direction = direction.takeIf { distance >= SHORTEST_DIRECTION_METERS })
+    val bearing = bearing(latitude, longitude, article.latitude, article.longitude)
+    return copy(distanceMeters = distance, bearing = bearing.takeIf { distance >= SHORTEST_DIRECTION_METERS })
 }
 
 /**

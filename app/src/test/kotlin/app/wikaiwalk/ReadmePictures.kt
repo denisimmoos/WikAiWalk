@@ -23,6 +23,7 @@ import app.wikaiwalk.core.ai.FakeNetworkSource
 import app.wikaiwalk.core.ai.FakeStoryModel
 import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.map.Download
+import app.wikaiwalk.core.location.FakeCompass
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.translate.FakeTranslator
@@ -53,6 +54,7 @@ class ReadmeApplication : WikAiWalkApplication() {
     override val keySource = MemoryKeySource()
     override val storyModel = FakeStoryModel()
     override val quickModel = FakeStoryModel()
+    override val compass = FakeCompass().apply { degrees.value = 30.0 }
     override val network = FakeNetworkSource()
     override val country = FakeCountrySource("US")
     override val translator = FakeTranslator()

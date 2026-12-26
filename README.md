@@ -36,13 +36,13 @@ Tap a feature to open it.
 | [Costs](#costs) | A budget for each service. | |
 
 ### Map and places
-The upper half is always the map. You are the red pin, the sights are blue.
+The upper half is always the map. You are the blue dot, and its beam shows where you look. The sights are blue pins.
 
 <details>
 <summary><code>Look around, turn the map, tap a name, vibrate near a sight</code></summary>
 
 **A pin or a row in the list**\
-Shows the place with a picture and a short text. Nothing speaks before you tap **Listen**.
+Shows the place with a picture and a short text. It also says if the place is ahead or on your left. Nothing speaks before you tap **Listen**.
 
 **Drag the map**\
 Shows the places where you look. **Back to me** returns to you.

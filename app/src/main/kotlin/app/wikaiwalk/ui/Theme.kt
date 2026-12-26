@@ -27,7 +27,7 @@ object Brand {
     val Yellow = Color(0xFFFFC933)
     val YellowSoft = Color(0xFFFFF3D1)
 
-    /** Global settings, the own position, the microphone and everything that is lost after a tap. */
+    /** Global settings, the microphone and everything that is lost after a tap. */
     val Red = Color(0xFFD8321F)
     val RedSoft = Color(0xFFFDEEEB)
     val RedText = Color(0xFFB3261A)
@@ -36,6 +36,9 @@ object Brand {
     val Blue = Color(0xFF1667E0)
     val BlueSoft = Color(0xFFE9F1FE)
     val BlueText = Color(0xFF1257C0)
+
+    /** The dot that shows where the user is. Lighter than the pins of the sights. */
+    val You = Color(0xFF2B8CFF)
 
     /** A single profile, and what is saved. */
     val Green = Color(0xFF17803F)

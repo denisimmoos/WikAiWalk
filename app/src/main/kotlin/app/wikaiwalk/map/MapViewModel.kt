@@ -17,9 +17,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.wikaiwalk.MainUiState
 import app.wikaiwalk.WikAiWalkApplication
 import app.wikaiwalk.core.ai.AiException
+import app.wikaiwalk.core.location.CompassSource
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.location.WalkingDirection
+import app.wikaiwalk.core.location.calm
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
@@ -101,6 +103,7 @@ class MapViewModel(
     private val nameReader: NameReader,
     private val translations: Translations,
     private val yourPlaces: YourPlaces,
+    private val compass: CompassSource,
 ) : ViewModel() {
     init {
         viewModelScope.launch(Dispatchers.Default) {
@@ -153,19 +156,37 @@ class MapViewModel(
         } ?: return
         position = now
         walking.on(now)
+        walksTo = if (surroundings.location is LocationStatus.Found) walking.fresh(now.timeMillis) else null
         if (!isFollowing) sort()
         if (isFollowing) view = (view?.centredOn(now.latitude, now.longitude) ?: MapView.of(now.latitude, now.longitude)).copy(turn = wantedTurn())
     }
 
     private val walking = WalkingDirection()
 
-    private fun wantedTurn() = if (settings.user.value.global.turnsMap) walking.degrees ?: 0.0 else 0.0
+    private var walksTo by mutableStateOf<Double?>(null)
+    private var looksTo by mutableStateOf<Double?>(null)
+
+    /** Where the user looks, or without a compass walks to right now. Null when that isn't sure. */
+    val way: Double? get() = looksTo ?: walksTo
+
+    /** Runs only while the map is visible, because the compass costs battery. */
+    suspend fun followCompass() = compass.directions { position }.calm().collect {
+        looksTo = it
+        if (isFollowing) view = view?.copy(turn = wantedTurn())
+    }
+
+    private fun wantedTurn() = if (settings.user.value.global.turnsMap) looksTo ?: walking.degrees ?: 0.0 else 0.0
 
     /** The map turns at once, also where the user looks around. Whether it knows a direction to turn to. */
     fun turnWithUser(isWanted: Boolean): Boolean {
         settings.change { copy(global = global.copy(turnsMap = isWanted)) }
         view = view?.copy(turn = wantedTurn())
-        return walking.degrees != null
+        return (looksTo ?: walking.degrees) != null
+    }
+
+    /** With two fingers or a double tap. While the map follows, the own position stays in the middle. */
+    fun zoomAt(factor: Double, focus: Point, screen: MapScreen) {
+        view = view?.run { if (isFollowing) zoomed(factor, screen) else zoomed(factor, focus, screen) }
     }
 
     /** By the user's fingers, so the map no longer follows the position. */
@@ -513,7 +534,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces)
+                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces, app.compass)
             }
         }
     }
