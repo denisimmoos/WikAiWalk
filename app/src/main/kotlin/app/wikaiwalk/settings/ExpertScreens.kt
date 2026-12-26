@@ -4,11 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,17 +22,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
+import app.wikaiwalk.core.ai.BlockKind
 import app.wikaiwalk.core.ai.Prompt
 import app.wikaiwalk.core.ai.StoryPrompt
 import app.wikaiwalk.core.settings.AddressProblem
 import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.ui.BigButton
+import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.Pill
 
 @Composable
-fun InstructionsScreen(text: String, preview: () -> Prompt, onChange: (String) -> Unit, onSave: () -> Unit, onClose: () -> Unit) =
+fun InstructionsScreen(text: String, profile: String, preview: () -> Prompt, onChange: (String) -> Unit, onSave: () -> Unit, onClose: () -> Unit) =
     SubScreen(
         stringResource(R.string.instructions_title),
         onClose,
@@ -52,13 +56,43 @@ fun InstructionsScreen(text: String, preview: () -> Prompt, onChange: (String) -
         TextButton({ isShown = !isShown }) {
             Text(stringResource(if (isShown) R.string.instructions_hide else R.string.instructions_show))
         }
-        if (isShown) {
-            val prompt = preview()
-            SelectionContainer {
-                Text(listOf(prompt.rules, prompt.material, prompt.task).joinToString("\n\n"), style = MaterialTheme.typography.bodySmall)
-            }
-        }
+        if (isShown) PromptBlocks(preview(), profile)
     }
+
+/** The whole prompt for the chosen profile, one card for each building block, in the order the AI gets them. */
+@Composable
+fun PromptScreen(prompt: Prompt, profile: String, onClose: () -> Unit) = SubScreen(stringResource(R.string.prompt_title), onClose) {
+    Text(stringResource(R.string.prompt_text, profile))
+    PromptBlocks(prompt, profile)
+}
+
+@Composable
+private fun PromptBlocks(prompt: Prompt, profile: String) = SelectionContainer {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (block in prompt.blocks) Block(blockTitle(block.kind, profile), block.text)
+        Block(stringResource(R.string.prompt_article), prompt.material)
+        Block(stringResource(R.string.prompt_task), prompt.task)
+    }
+}
+
+@Composable
+private fun Block(title: String, text: String) = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Brand.Card) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(4.dp)) {
+        Text(title, color = Brand.BlueText, style = MaterialTheme.typography.titleSmall)
+        Text(text, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun blockTitle(kind: BlockKind, profile: String) = when (kind) {
+    BlockKind.Instructions -> stringResource(R.string.instructions_title)
+    BlockKind.Profile -> stringResource(R.string.prompt_profile, profile)
+    BlockKind.Ages -> stringResource(R.string.ages_title)
+    BlockKind.GroupSize -> stringResource(R.string.group_title)
+    BlockKind.Place -> stringResource(R.string.prompt_place)
+    BlockKind.Length -> stringResource(R.string.prompt_length)
+    BlockKind.Rules -> stringResource(R.string.prompt_rules)
+}
 
 @Composable
 fun SourcesSetting(

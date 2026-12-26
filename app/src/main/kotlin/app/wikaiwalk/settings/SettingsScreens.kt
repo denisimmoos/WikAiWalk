@@ -208,6 +208,12 @@ fun ProfileScreen(
                     onChange(draft.copy(storySeconds = null))
                 }
             }
+            row(R.string.ages_title, inherited(stringResource(nameOf(draft.ages ?: global.ages)), draft.ages), draft.ages == null) {
+                AgesSetting(draft.ages, global.ages, onChange = { onChange(draft.copy(ages = it)) }) { onChange(draft.copy(ages = null)) }
+            }
+            row(R.string.group_title, inherited(stringResource(nameOf(draft.groupSize ?: global.groupSize)), draft.groupSize), draft.groupSize == null) {
+                GroupSizeSetting(draft.groupSize, global.groupSize, onChange = { onChange(draft.copy(groupSize = it)) }) { onChange(draft.copy(groupSize = null)) }
+            }
             // The key belongs to the number that a profile gets when it is saved.
             row(R.string.row_key, if (draft.id == Profile.NEW) null else parts.keyStatus(), isInherited = true) {
                 if (draft.id == Profile.NEW) SmallText(stringResource(R.string.key_save_first)) else parts.key()
@@ -284,6 +290,7 @@ fun SettingsScreen(
     onRow: (SettingsRow) -> Unit,
     onChange: (GlobalSettings) -> Unit,
     onInstructions: () -> Unit,
+    onPrompt: () -> Unit,
     onReset: () -> Unit,
     onClose: () -> Unit,
     parts: SettingsParts,
@@ -304,6 +311,12 @@ fun SettingsScreen(
         val service = if (global.aiService == AiService.Own) stringResource(R.string.service_own) else global.aiService.title
         row(SettingsRow.Service, R.string.row_service, service) { parts.service() }
         row(SettingsRow.Key, R.string.row_key, parts.keyStatus(global.aiService).capital()) { parts.key() }
+        row(SettingsRow.Ages, R.string.ages_title, stringResource(nameOf(global.ages))) {
+            AgesSetting(global.ages, onChange = { onChange(global.copy(ages = it)) })
+        }
+        row(SettingsRow.GroupSize, R.string.group_title, stringResource(nameOf(global.groupSize))) {
+            GroupSizeSetting(global.groupSize, onChange = { onChange(global.copy(groupSize = it)) })
+        }
         row(SettingsRow.Length, R.string.row_length, lengthText(global.storySeconds)) {
             LengthSetting(global.storySeconds, onChange = { onChange(global.copy(storySeconds = it)) })
         }
@@ -322,6 +335,8 @@ fun SettingsScreen(
             stringResource(if (global.instructions == null) R.string.value_usual else R.string.value_own),
             Modifier.clickable(role = Role.Button, onClick = onInstructions),
         )
+        HorizontalDivider()
+        ValueLine(stringResource(R.string.prompt_title), stringResource(R.string.prompt_show), Modifier.clickable(role = Role.Button, onClick = onPrompt))
     }
     topic(Page.VoiceSettings, R.string.topic_voice, R.string.topic_voice_text) {
         row(SettingsRow.Voice, R.string.row_voice, parts.voiceName(global.language ?: phoneLanguage)?.capital()) { parts.voice() }

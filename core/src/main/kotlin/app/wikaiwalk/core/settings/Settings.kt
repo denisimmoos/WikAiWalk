@@ -1,6 +1,9 @@
 package app.wikaiwalk.core.settings
 
+import app.wikaiwalk.core.ai.Ages
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.Audience
+import app.wikaiwalk.core.ai.GroupSize
 import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.usage.Budget
@@ -45,6 +48,7 @@ data class Settings(
     val wikis: List<String>? = null,
     /** Two letters, for a point whose country the app doesn't know. */
     val country: String? = null,
+    val audience: Audience = Audience(),
 ) {
     val sound: VoiceSound get() = VoiceSound(speakingSpeed, voicePitch)
 
@@ -111,6 +115,8 @@ data class GlobalSettings(
     val country: String? = null,
     /** When a sight from Wikipedia is near. */
     val vibration: Vibration = Vibration.Short,
+    val ages: Ages = Ages.Adults,
+    val groupSize: GroupSize = GroupSize.One,
 ) {
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
         AiService.Claude, AiService.ChatGpt, AiService.Gemini -> when (aiLimitDollars) {
@@ -158,6 +164,8 @@ data class Profile(
     val voicePitch: Int? = null,
     val searchesInternet: Boolean? = null,
     val searchAddress: String? = null,
+    val ages: Ages? = null,
+    val groupSize: GroupSize? = null,
 ) {
     val hasOwnValues: Boolean get() = this != withoutOwnValues()
 
@@ -165,7 +173,7 @@ data class Profile(
     fun withoutOwnValues() =
         copy(
             language = null, speakingSpeed = null, storySeconds = null, voice = null, voiceGender = null, voicePitch = null,
-            searchesInternet = null, searchAddress = null,
+            searchesInternet = null, searchAddress = null, ages = null, groupSize = null,
         )
 
     fun withGender(gender: VoiceGender?) =
@@ -211,6 +219,7 @@ data class UserSettings(
             searchAddress = chosen.searchAddress ?: global.searchAddress,
             wikis = global.wikis,
             country = global.country,
+            audience = Audience(chosen.ages ?: global.ages, chosen.groupSize ?: global.groupSize),
         )
     }
 
@@ -255,7 +264,7 @@ data class UserSettings(
         val EXAMPLES = listOf(
             Profile(1, "Surfer dude", "Laid back. Tell me about the city, the waves and the best surfing spots."),
             Profile(2, "History fan", "I love history. Tell me what happened at the place where I am standing."),
-            Profile(3, "Mit Kindern", "Kurze, lustige Geschichten für zwei Kinder, mit einer kleinen Aufgabe.", language = "de"),
+            Profile(3, "Mit Kindern", "Kurze, lustige Geschichten für zwei Kinder, mit einer kleinen Aufgabe.", language = "de", ages = Ages.Kids, groupSize = GroupSize.Two),
         )
     }
 }

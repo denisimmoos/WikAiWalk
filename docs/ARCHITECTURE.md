@@ -69,6 +69,10 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - Every request goes through `GuardedStoryModel`. It asks for the user's monthly limit ($10 at first) and for "only on Wi-Fi" before anything is sent. `CostMeter` adds a guess first and replaces it with the tokens that Claude reports. When an answer is cut off, the guess stays. The prices stand next to each model.
 - The user can replace the general instructions. The app then adds that only facts from the article count, whatever the user has written. Questions get the user's instructions too. The usual instructions are not saved with the settings, so a new version can improve them.
 
+### The building blocks
+
+`StoryPrompt` makes every prompt of blocks: story instructions, the words of the profile, `Audience` with age and number of listeners, language and length, and the fixed rules of the app. `PromptBlock` keeps them apart, so the settings can show the same text that is sent. The words of the profile win when they name other listeners. The listeners also count for the summary of a tapped place. No answer of a real AI to the different listeners was checked yet.
+
 ## How the voice works
 
 - `AllVoices` joins the voices of the phone and those of Google. With a key, a Google voice is the usual one. The user can choose any voice for each language.

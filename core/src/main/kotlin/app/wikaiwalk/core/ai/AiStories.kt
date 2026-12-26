@@ -68,10 +68,12 @@ class AiStories(
         val language = settings.effective.value.language
         val seconds = settings.effective.value.storySeconds
         val instructions = settings.effective.value.instructions
+        val audience = settings.effective.value.audience
         val question = Question(
             article.key, article.revision, profile.words.trim(), language, StoryPrompt.VERSION, model.name, seconds, instructions,
+            audience.ages, audience.size,
         )
-        tell(model, profile, question) { StoryPrompt.of(article, paragraphs(), profile, language, seconds, instructions) }
+        tell(model, profile, question) { StoryPrompt.of(article, paragraphs(), profile, language, seconds, instructions, audience) }
     }
 
     /** Ends with an [AiException] before anything is searched or paid. */
@@ -90,10 +92,10 @@ class AiStories(
         val question = Question(
             // Newly found pages are a new story.
             "guide:${article.key}", pages.hashCode().toLong(), profile.words.trim(), now.language, StoryPrompt.VERSION, model.name,
-            now.storySeconds, now.instructions,
+            now.storySeconds, now.instructions, now.audience.ages, now.audience.size,
         )
         tell(model, profile, question, sources) {
-            StoryPrompt.guide(article, near, pages, profile, now.language, now.storySeconds, now.instructions)
+            StoryPrompt.guide(article, near, pages, profile, now.language, now.storySeconds, now.instructions, now.audience)
         }
     }
 
@@ -153,6 +155,7 @@ class AiStories(
             article, paragraphs(), profile, language, story, before.takeLast(MAX_BEFORE), question, goesOn,
             settings.effective.value.instructions,
             current,
+            settings.effective.value.audience,
         )
         emit(StoryPiece.Start(language, isSaved = false, profile))
         var isEmpty = true
@@ -233,6 +236,8 @@ class AiStories(
         /** Stories from before this setting have none. */
         val seconds: Int = 0,
         val instructions: String? = null,
+        val ages: Ages = Ages.Adults,
+        val size: GroupSize = GroupSize.One,
     )
 
     @Serializable

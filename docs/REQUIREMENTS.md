@@ -35,6 +35,8 @@
 30. **Translated texts.** The text of a place and the plain article appear and are read in the language of the profile, or else of the app. Names of places stay as they are on the signs. A switch shows and reads the original. Translating is free and happens on the phone. Each language is loaded once, by itself only on Wi-Fi. On mobile data the app asks first.
 31. **Vibration near a sight.** The phone vibrates when the user comes near a sight from Wikipedia, also with the screen off. It never speaks by itself. The global settings offer off, short, twice and long. Short is the default.
 32. **Fast answers.** What is known about a tapped place appears at once. The rest is added as it arrives, and the summary while the AI writes it.
+33. **Listeners.** A slider says who is listening: kids, teens, young adults, adults or seniors. Adults is the default. A switch next to it means mixed ages. A second slider says how many: just me, two of us, or a group of three or more. Both are global, and each profile can have its own. They are building blocks of the prompt.
+34. **The whole prompt.** The global settings show what the AI gets for the current profile, one card for each building block.
 
 ## Proposed by Claude, not confirmed point by point
 

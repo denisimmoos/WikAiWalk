@@ -88,6 +88,7 @@ import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.ProfileParts
 import app.wikaiwalk.settings.ProfileScreen
 import app.wikaiwalk.settings.ProfilesScreen
+import app.wikaiwalk.settings.PromptScreen
 import app.wikaiwalk.settings.SettingsParts
 import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.SettingsScreen
@@ -188,11 +189,13 @@ class MainActivity : ComponentActivity() {
                     )
                     Page.Instructions -> InstructionsScreen(
                         text = options.instructions,
+                        profile = user.chosen.name,
                         preview = options::preview,
                         onChange = { options.instructions = it },
                         onSave = options::saveInstructions,
                         onClose = options::close,
                     )
+                    Page.Prompt -> PromptScreen(options.prompt(), user.chosen.name, options::close)
                     else -> GlobalSettings(version, user)
                 }
                 if (isOpening) OpeningScreen { isOpening = false }
@@ -223,6 +226,7 @@ class MainActivity : ComponentActivity() {
             onRow = options::toggle,
             onChange = options::changeGlobal,
             onInstructions = options::editInstructions,
+            onPrompt = options::openPrompt,
             onReset = options::resetGlobal,
             onClose = options::close,
             parts = SettingsParts(

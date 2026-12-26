@@ -5,6 +5,7 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
+import app.wikaiwalk.core.ai.Audience
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.StoryPiece
 import app.wikaiwalk.core.ai.Usage
@@ -169,7 +170,10 @@ class WebFacts(
 
     private val isOn get() = settings.effective.value.searchesInternet
 
-    private fun style() = Style(settings.effective.value.language, settings.user.value.chosen.words.trim())
+    private fun style() = Style(settings.effective.value.language, listOfNotNull(settings.user.value.chosen.words.trim().ifEmpty { null }, audience()).joinToString("\n"))
+
+    /** Null for the usual one, so that what older versions have saved still counts. */
+    private fun audience() = settings.effective.value.audience.takeIf { it != Audience() }?.let { it.agesText + "\n" + it.sizeText }
 
     /** [questions] is only asked when nothing is saved under [key]. */
     private suspend fun find(
