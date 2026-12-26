@@ -17,8 +17,8 @@ android {
         applicationId = "app.wikaiwalk"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 48
-        versionName = "0.39.0"
+        versionCode = 49
+        versionName = "0.40.0"
 
         // The reader for names on the map and the translator take 11 MB for each kind of processor. Other phones do without it.
         //noinspection ChromeOsAbiSupport
@@ -41,9 +41,15 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "shrink.pro")
-            // The test key of this computer, as for the debug build. So each of the two installs over the other,
-            // and profiles and keys stay. Issue 22 brings a key that lasts.
+            // The test key of this computer. A new version with the same key keeps profiles and keys. Issue 22 brings a
+            // key that lasts.
             signingConfig = signingConfigs.getByName("debug")
+        }
+        // "WikAiWalk-test", the same small app under another name. It installs next to the normal one, with its own data.
+        create("trial") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".test"
+            matchingFallbacks += "release"
         }
     }
 

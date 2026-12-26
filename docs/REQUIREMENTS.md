@@ -39,6 +39,7 @@
 34. **The whole prompt.** The global settings show what the AI gets for the current profile, one card for each building block.
 35. **Your places.** Every card has a star. "Your places" shows all starred places, and in a second list what was heard and when. A tap opens a place on the map again, also one that is far away. The lists stay on the phone.
 36. **Search in lists.** The lists of languages, Wikipedias and countries have a search field. It finds a language by its English name, its own name, its name in the language of the phone, or its code.
+37. **A map that turns.** The way the user walks is at the top of the map, and whoever stands still keeps the last direction. A button above + and − puts north at the top instead, and back. Its icon shows which one is on: a red arrow or an N. Pins and their names stay upright. After dragging the map, it no longer turns until "Back to me".
 
 ## Proposed by Claude, not confirmed point by point
 

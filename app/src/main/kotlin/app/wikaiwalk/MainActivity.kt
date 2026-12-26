@@ -328,7 +328,16 @@ class MainActivity : ComponentActivity() {
             map = { modifier, covered ->
                 // With another address, every part of the map is loaded anew.
                 key(user.global.mapAddress) {
-                    MapSection(map, user.chosen.name, covered, onOpenLicence = { openLink(LICENCE) }, modifier)
+                    MapSection(
+                        map, user.chosen.name, covered, user.global.turnsMap,
+                        onTurn = {
+                            val turns = !user.global.turnsMap
+                            val knowsWay = map.turnWithUser(turns)
+                            options.toast = Toast(if (!turns) R.string.toast_map_north else if (knowsWay) R.string.toast_map_turns else R.string.toast_map_turns_later)
+                        },
+                        onOpenLicence = { openLink(LICENCE) },
+                        modifier,
+                    )
                 }
             },
             onSettings = { options.open(Page.Settings) },

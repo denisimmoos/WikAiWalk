@@ -10,6 +10,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
 import android.util.Log
+import app.wikaiwalk.core.location.Course
 import app.wikaiwalk.core.location.LocationEvent
 import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.location.Position
@@ -67,11 +68,17 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
         if (!hasAccuracy()) {
             null
         } else {
-            Position(latitude, longitude, accuracy.toDouble(), elapsedRealtimeNanos / 1_000_000)
+            Position(latitude, longitude, accuracy.toDouble(), elapsedRealtimeNanos / 1_000_000, course())
         }
+
+    private fun Location.course(): Course? = if (!hasSpeed()) null else {
+        val isSure = hasBearing() && (!hasBearingAccuracy() || bearingAccuracyDegrees <= SURE_DEGREES)
+        Course(if (isSure) bearing.toDouble() else null, speed.toDouble())
+    }
 
     private companion object {
         const val TAG = "LocationSource"
+        const val SURE_DEGREES = 45f
         val REQUEST: LocationRequest = LocationRequest.Builder(2000)
             .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
             .build()

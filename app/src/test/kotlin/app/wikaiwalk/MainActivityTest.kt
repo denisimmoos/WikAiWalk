@@ -22,6 +22,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -565,6 +567,7 @@ class MainActivityTest {
 
     @Test
     fun `the map follows the position until it is moved, and again after a tap`() {
+        app.settings.change { copy(global = global.copy(turnsMap = false)) }
         openMap()
         assertEquals(-1.9821, middle(), 1e-6)
         backToMe.assertDoesNotExist()
@@ -579,6 +582,63 @@ class MainActivityTest {
         backToMe.performClick()
         screen.waitForIdle()
         assertEquals(-1.9817, middle(), 1e-6)
+    }
+
+    private fun mapModel(): MapViewModel {
+        var model: MapViewModel? = null
+        scenario!!.onActivity { model = ViewModelProvider(it)[MapViewModel::class.java] }
+        return model!!
+    }
+
+    private val topOfMap get() = screen.onNodeWithContentDescription("Top of the map")
+
+    @Test
+    fun `the map turns the way the user walks, a drag stops that, and the button puts north at the top`() {
+        openMap()
+        topOfMap.assert(hasStateDescription("Your walking direction"))
+        assertEquals(0.0, mapModel().view!!.turn)
+        walk(east = 0.0002)
+        assertEquals(90.0, mapModel().view!!.turn, 1.0)
+
+        // The pin is where the turned map shows its place.
+        val model = mapModel()
+        val place = model.places.first()
+        val tip = model.view!!.onScreen(place.article.latitude, place.article.longitude, model.screen!!)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(Offset(tip.x.toFloat(), tip.y.toFloat() - 20)) }
+        waitFor("Listen")
+        assertEquals(place.article.key, mapModel().card?.place?.article?.key)
+
+        map.performTouchInput { swipeLeft() }
+        walk(east = 0.0)
+        walk(east = -0.0002)
+        assertEquals(90.0, mapModel().view!!.turn, 1.0)
+        backToMe.performClick()
+        screen.waitForIdle()
+        assertEquals(270.0, mapModel().view!!.turn, 1.0)
+
+        topOfMap.performClick()
+        waitFor("North is at the top")
+        topOfMap.assert(hasStateDescription("North"))
+        assertEquals(0.0, mapModel().view!!.turn)
+        scenario!!.recreate()
+        topOfMap.assert(hasStateDescription("North"))
+        topOfMap.performClick()
+        waitFor("The map turns the way you walk")
+        assertEquals(270.0, mapModel().view!!.turn, 1.0)
+    }
+
+    @Test
+    fun `on a turned map, a tap asks for the point under the finger`() {
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        openMap()
+        walk(east = 0.0002)
+        app.http.otherwise = { HttpAnswer(404, "") }
+        tapRestaurant()
+        waitFor("Google Maps")
+        val (longitude, latitude) = Regex("circle:(-?[\\d.]+),(-?[\\d.]+)").find(java.net.URLDecoder.decode(app.http.requests.first { "geoapify" in it }, "UTF-8"))!!.destructured
+        assertTrue(longitude.toDouble() > -1.9815, "in front of the user, in the east: $longitude")
+        assertEquals(43.3172, latitude.toDouble(), 0.0003) // A little above the finger, where the symbol of a name is.
     }
 
     @Test

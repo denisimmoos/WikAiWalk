@@ -1,11 +1,16 @@
-# <img width="32" height="32" alt="App icon" src="docs/brand/logo/icon.png" /> WikAiWalk
-
-*Your travel guide, al gusto.*
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo/logo-on-dark.png" />
+    <img src="docs/brand/logo/logo-on-light.png" width="520" alt="WikAiWalk: Your travel guide, al gusto" />
+  </picture>
+</h1>
 
 WikAiWalk shows the places around you that have a Wikipedia article. Tap one, and an AI retells the article the way you like it, while a voice reads it to you. You look at the building, not at the phone.
 
 > [!NOTE]
 > **About this project:** this app is entirely vibe coded: it was written with AI. It is still being tested on real walks, so expect rough edges.
+
+<img src="docs/screenshots/map.jpg" width="240" alt="Map with a red pin for you and a blue pin for a sight, and the list of places below" /> <img src="docs/screenshots/place.jpg" width="240" alt="A place with its picture, a short text, Listen and Ask" />
 
 ## 🚀 Quick start
 
@@ -34,13 +39,16 @@ Tap a feature to open it.
 The upper half is always the map. You are the red pin, the sights are blue.
 
 <details>
-<summary><code>Look around, tap a name, vibrate near a sight</code></summary>
+<summary><code>Look around, turn the map, tap a name, vibrate near a sight</code></summary>
 
 **A pin or a row in the list**\
 Shows the place with a picture and a short text. Nothing speaks before you tap **Listen**.
 
 **Drag the map**\
 Shows the places where you look. **Back to me** returns to you.
+
+**Arrow or N**\
+The map turns the way you walk. A tap on the arrow puts north at the top, a tap on the **N** lets it turn again.
 
 **A name on the map**\
 A restaurant or a shop without a pin can be tapped too. This needs a [free key from Geoapify](docs/guides/geoapify-key.md).
@@ -66,6 +74,8 @@ Tap a voice to choose and hear it. The voices of your phone are free. Google's v
 
 **When the AI doesn't answer**\
 The app says why and reads the plain article. Tap the guide to ask the AI again.
+
+<img src="docs/screenshots/story.jpg" width="240" alt="A story while it is told, the current sentence in bold" />
 </details>
 
 ### Your guide
@@ -85,6 +95,8 @@ Tell the AI if it talks to children, adults or seniors, and to how many.
 
 **The whole prompt**\
 In the **Global settings** under **Stories**. Shows everything that the AI gets.
+
+<img src="docs/screenshots/profiles.jpg" width="240" alt="The three profiles that come with the app" /> <img src="docs/screenshots/profile.jpg" width="240" alt="Hoppy the Bunny, a profile for children" />
 </details>
 
 ### Questions
@@ -92,6 +104,12 @@ In the **Global settings** under **Stories**. Shows everything that the AI gets.
 
 ### Your places
 The star next to a name saves a place. The yellow button on the map opens all of them, and those you have heard.
+
+<details>
+<summary><code>Picture</code></summary>
+
+<img src="docs/screenshots/your-places.jpg" width="240" alt="Your places with three stars" />
+</details>
 
 ### Languages
 The app also searches the Wikipedia of the country you are in. Your phone translates it into the language of your profile.
@@ -144,6 +162,8 @@ At first 5 a month in your currency for each AI. The app stops there. Google's v
 Uses the AI only on Wi-Fi.
 
 The amounts are counted by the app. The bill of the service is what counts.
+
+<img src="docs/screenshots/settings.jpg" width="240" alt="Global settings with the bar for the costs on top" />
 </details>
 
 ## 🔒 Privacy and permissions
@@ -224,4 +244,4 @@ For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md),
 - [Natural Earth](https://www.naturalearthdata.com), for the borders of the countries.
 - [Figtree](https://github.com/erikdkennedy/figtree) by Erik Kennedy, for the font.
 
-[![Tests](https://img.shields.io/github/actions/workflow/status/denisimmoos/WikAiWalk/checks.yml?branch=development&label=tests)](https://github.com/denisimmoos/WikAiWalk/actions/workflows/checks.yml) [![Security](https://img.shields.io/github/actions/workflow/status/denisimmoos/WikAiWalk/security.yml?branch=development&label=security)](https://github.com/denisimmoos/WikAiWalk/actions/workflows/security.yml) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE) [![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)](#-get-the-app) [![Vibe coded](https://img.shields.io/badge/vibe%20coded-with%20AI-blueviolet)](#-wikaiwalk)
+[![Tests](https://img.shields.io/github/actions/workflow/status/denisimmoos/WikAiWalk/checks.yml?branch=development&label=tests)](https://github.com/denisimmoos/WikAiWalk/actions/workflows/checks.yml) [![Security](https://img.shields.io/github/actions/workflow/status/denisimmoos/WikAiWalk/security.yml?branch=development&label=security)](https://github.com/denisimmoos/WikAiWalk/actions/workflows/security.yml) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE) [![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)](#-get-the-app) [![Vibe coded](https://img.shields.io/badge/vibe%20coded-with%20AI-blueviolet)](#contents)

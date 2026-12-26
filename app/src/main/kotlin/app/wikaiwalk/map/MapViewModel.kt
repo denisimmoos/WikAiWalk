@@ -19,6 +19,7 @@ import app.wikaiwalk.WikAiWalkApplication
 import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.location.Position
+import app.wikaiwalk.core.location.WalkingDirection
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
@@ -151,8 +152,20 @@ class MapViewModel(
             else -> null
         } ?: return
         position = now
+        walking.on(now)
         if (!isFollowing) sort()
-        if (isFollowing) view = view?.centredOn(now.latitude, now.longitude) ?: MapView.of(now.latitude, now.longitude)
+        if (isFollowing) view = (view?.centredOn(now.latitude, now.longitude) ?: MapView.of(now.latitude, now.longitude)).copy(turn = wantedTurn())
+    }
+
+    private val walking = WalkingDirection()
+
+    private fun wantedTurn() = if (settings.user.value.global.turnsMap) walking.degrees ?: 0.0 else 0.0
+
+    /** The map turns at once, also where the user looks around. Whether it knows a direction to turn to. */
+    fun turnWithUser(isWanted: Boolean): Boolean {
+        settings.change { copy(global = global.copy(turnsMap = isWanted)) }
+        view = view?.copy(turn = wantedTurn())
+        return walking.degrees != null
     }
 
     /** By the user's fingers, so the map no longer follows the position. */
@@ -205,7 +218,7 @@ class MapViewModel(
         sorting?.cancel()
         looked = null
         if (around.places.isNotEmpty()) places = around.places
-        position?.let { view = view?.centredOn(it.latitude, it.longitude) }
+        position?.let { view = view?.centredOn(it.latitude, it.longitude)?.copy(turn = wantedTurn()) }
     }
 
     /** What is there at once, or null. */
@@ -322,10 +335,10 @@ class MapViewModel(
 
     /**
      * The user has tapped something that the map shows, but that has no pin. The name in the [picture]
-     * counts. Only without one, everything around the point is offered.
+     * counts. Only without one, everything around the point is offered. All of it is as [shown], with north
+     * at the top, because the names are level there.
      */
-    fun tapAt(tap: Point, nameReach: Double, screen: MapScreen, picture: TapPicture) {
-        val shown = view ?: return
+    fun tapAt(shown: MapView, tap: Point, nameReach: Double, screen: MapScreen, picture: TapPicture) {
         taps++
         closeCard()
         clearTapped()

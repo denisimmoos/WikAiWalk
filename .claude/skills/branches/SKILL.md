@@ -18,5 +18,5 @@ description: Which branch work goes to in WikAiWalk, how a version reaches main,
 ## Versions
 
 - Each version that Denis gets has its own number: `versionName` goes up by 0.1 for something new and by 0.0.1 for a fix, `versionCode` always by one. Both are in `app/build.gradle.kts`.
-- Denis gets two APKs in the chat, a small one and a debug one, with a test plan. See the skill `test-plans`. GitHub offers no APK, neither as a release nor as a file of the checks.
-- Both APKs are signed with the same key as the version on the phone. With another key, Android refuses the update, and removing the old app loses profiles and keys. Tell Denis before sending such an APK.
+- Denis gets two small APKs in the chat, the normal app and WikAiWalk-test, with a test plan. See the skill `test-plans`. GitHub offers no APK, neither as a release nor as a file of the checks.
+- Both APKs are signed with the same key as the versions on the phone. With another key, Android refuses the update, and removing the old app loses profiles and keys. Tell Denis before sending such an APK.

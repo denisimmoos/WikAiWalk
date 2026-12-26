@@ -10,6 +10,40 @@ class MapViewTest {
     private val screen = MapScreen(1080.0, 1500.0, 768.0)
     private val view = MapView.of(43.3172, -1.9821)
 
+    @Test
+    fun `on a turned map, the direction of walking is at the top`() {
+        val east = view.copy(turn = 90.0)
+        val ahead = east.onScreen(43.3172, -1.9771, screen)
+        assertEquals(540.0, ahead.x, 0.01)
+        assertTrue(ahead.y < 740)
+        assertTrue(east.onScreen(43.3222, -1.9821, screen).x < 530) // North is at the left.
+        assertNear(view.onScreen(43.318, -1.98, screen), east.level(east.onScreen(43.318, -1.98, screen), screen))
+        assertEquals(90.0, east.centredOn(43.0, 2.0).turn)
+    }
+
+    @Test
+    fun `a turned map follows the finger, and what is between two fingers stays`() {
+        val turned = view.copy(turn = 37.0)
+        val before = turned.onScreen(43.318, -1.98, screen)
+        assertNear(Point(before.x + 100, before.y - 50), turned.moved(100.0, -50.0, screen).onScreen(43.318, -1.98, screen))
+        assertNear(before, turned.zoomed(1.7, before, screen).onScreen(43.318, -1.98, screen))
+    }
+
+    @Test
+    fun `a turned map covers the whole screen and loads nothing that nobody sees`() {
+        for (turn in 0..350 step 10) {
+            val turned = view.copy(turn = turn.toDouble(), zoom = 16.4)
+            val tiles = turned.tiles(screen)
+            val seen = mutableSetOf<TileId>()
+            for (x in 0..1080 step 12) for (y in 0..1500 step 12) {
+                val at = turned.level(Point(x.toDouble(), y.toDouble()), screen)
+                seen += tiles.first { at.x >= it.left && at.x < it.left + it.size && at.y >= it.top && at.y < it.top + it.size }.id
+            }
+            // A corner that is only a few pixels large may be missed by the points above.
+            assertTrue(tiles.size - seen.size <= 1, "$turn: ${tiles.size} loaded, ${seen.size} seen")
+        }
+    }
+
     private fun assertNear(expected: Point, real: Point) =
         assertTrue(hypot(expected.x - real.x, expected.y - real.y) < 0.01, "$expected is not $real")
 

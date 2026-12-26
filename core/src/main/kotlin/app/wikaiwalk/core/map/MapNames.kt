@@ -2,11 +2,9 @@ package app.wikaiwalk.core.map
 
 import java.text.Normalizer
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 
 /** A word that was read in a picture of the map. [angle] is in degrees, clockwise, and 0 for a level one. */
 data class ReadWord(val text: String, val middle: Point, val width: Double, val height: Double, val angle: Double = 0.0)
@@ -36,20 +34,15 @@ fun nameAt(words: List<ReadWord>, tap: Point, reach: Double, lineSpacing: Double
 
 /** From the edge of the word, and longer when the word is above. */
 private fun ReadWord.distanceTo(tap: Point): Double {
-    val finger = tap.turned(angle)
-    val at = middle.turned(angle)
+    // Turned so that the text is level.
+    val finger = tap.turned(-angle)
+    val at = middle.turned(-angle)
     val away = max(0.0, abs(finger.y - at.y) - height / 2)
     return hypot(max(0.0, abs(finger.x - at.x) - width / 2), if (finger.y > at.y) away * ABOVE else away)
 }
 
-/** So that text with this [angle] is level. */
-private fun Point.turned(angle: Double): Point {
-    val turn = Math.toRadians(-angle)
-    return Point(x * cos(turn) - y * sin(turn), x * sin(turn) + y * cos(turn))
-}
-
 private class Turned(val word: ReadWord, angle: Double) {
-    val at = word.middle.turned(angle)
+    val at = word.middle.turned(-angle)
     val left get() = at.x - word.width / 2
     val right get() = at.x + word.width / 2
 }
