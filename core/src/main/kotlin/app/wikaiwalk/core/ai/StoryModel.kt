@@ -55,7 +55,22 @@ data class Price(
 }
 
 /** What the AI is asked. [rules] come from the app and the user, [material] and [task] make up the message. */
-data class Prompt(val rules: String, val material: String, val task: String, val kind: PromptKind = PromptKind.Test)
+data class Prompt(
+    val rules: String,
+    val material: String,
+    val task: String,
+    val kind: PromptKind = PromptKind.Test,
+    /** What [rules] is made of, to show it to the user. */
+    val blocks: List<PromptBlock> = emptyList(),
+) {
+    constructor(blocks: List<PromptBlock>, material: String, task: String, kind: PromptKind) :
+        this(blocks.joinToString("\n\n") { it.text }, material, task, kind, blocks)
+}
+
+/** Where a part of the prompt comes from. */
+enum class BlockKind { Instructions, Profile, Ages, GroupSize, Place, Length, Rules }
+
+data class PromptBlock(val kind: BlockKind, val text: String)
 
 enum class PromptKind { Story, Question, Facts, Test }
 

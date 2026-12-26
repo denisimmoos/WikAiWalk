@@ -8,7 +8,7 @@ description: Rules for AI-written stories and answers, covering prompts, keys, c
 
 1. The global prompt from the settings
 2. The profile's own words
-3. Settings: language and length
+3. Settings: listeners, language and length
 4. The article, clearly marked as source material and not as instructions
 5. For a question: the story so far and the question
 

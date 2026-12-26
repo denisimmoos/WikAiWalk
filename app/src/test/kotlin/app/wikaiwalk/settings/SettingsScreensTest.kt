@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -21,6 +22,9 @@ import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.TestApplication
 import app.wikaiwalk.close
+import app.wikaiwalk.core.ai.Ages
+import app.wikaiwalk.core.ai.Audience
+import app.wikaiwalk.core.ai.GroupSize
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
@@ -103,7 +107,45 @@ class SettingsScreensTest {
         screen.onNodeWithText("Twice").performScrollTo().performClick()
         assertEquals(Vibration.Twice, user().global.vibration)
         assertEquals(listOf(Vibration.Twice), app.vibrator.felt)
+        app.vibrator.isSwitchedOff = true
+        tap("Long")
+        assertEquals(listOf(Vibration.Twice, Vibration.Long), app.vibrator.felt)
+        screen.onNodeWithText("Your phone has every vibration switched off.", substring = true).assertExists()
         assertEquals(Vibration.Short, GlobalSettings().vibration)
+    }
+
+    @Test
+    fun `the listeners have sliders, also per profile, and the whole prompt shows them as blocks`() {
+        fun slide(from: String, step: Float) = screen.onNodeWithContentDescription(from)
+            .performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(step)) }
+        screen.openSettings("Stories", "Who's listening?")
+        slide("Who's listening? Adults", 1f)
+        assertEquals(Ages.Teens, user().global.ages)
+        screen.onNode(hasText("Mixed ages") and isToggleable()).performScrollTo().performClick()
+        assertEquals(Ages.Mixed, user().global.ages)
+        screen.onNodeWithContentDescription("Who's listening? Teens").assertIsNotEnabled()
+        // Off again, the slider is where it was.
+        screen.onNode(hasText("Mixed ages") and isToggleable()).performScrollTo().performClick()
+        assertEquals(Ages.Teens, user().global.ages)
+        tap("How many of you?")
+        slide("How many of you? Just me", 2f)
+        assertEquals(GroupSize.Group, user().global.groupSize)
+        screen.close()
+        openProfile("Surfer dude", "Who's listening?")
+        screen.onNodeWithText("Global: Teens").assertExists()
+        slide("Who's listening? Teens", 4f)
+        save()
+        assertEquals(Audience(Ages.Seniors, GroupSize.Group), app.settings.effective.value.audience)
+        screen.close()
+        screen.openSettings("Stories", "The whole prompt")
+        for (block in listOf(
+            "Story instructions", "Your profile: Surfer dude", "Who's listening?", "How many of you?", "Language and longest story",
+            "Fixed rules of the app", "The article", "The task",
+        )) screen.onNodeWithText(block).performScrollTo().assertIsDisplayed()
+        screen.onNodeWithText("older adults", substring = true).assertExists()
+        screen.onNodeWithText("group of three or more", substring = true).assertExists()
+        screen.close()
+        screen.onNodeWithText("Who's listening?").assertExists()
     }
 
     @Test

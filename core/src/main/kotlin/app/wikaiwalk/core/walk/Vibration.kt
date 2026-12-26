@@ -8,5 +8,8 @@ interface Vibrator {
     /** Some tablets have none. */
     val isThere: Boolean
 
+    /** The user has switched off every vibration in the settings of the phone. Not every phone tells it. */
+    val isSwitchedOff: Boolean
+
     fun vibrate(vibration: Vibration)
 }

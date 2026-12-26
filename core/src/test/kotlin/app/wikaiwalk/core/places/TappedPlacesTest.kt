@@ -16,12 +16,17 @@ import app.wikaiwalk.core.usage.FakeAllowance
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TappedPlacesTest {
     private val http = FakeHttpClient()
     private val meter = CreditMeter(MemoryTextStore(), WallClock { 1_800_000_000_000 })
@@ -112,5 +117,39 @@ class TappedPlacesTest {
         val alone = assertIs<TappedState.Found>(tapped.at(point.copy(name = "New Shop"), 43.3172, -1.9821, emptyList()))
         assertEquals("New Shop" to AiProblem.NoKey, alone.places.single().article.title to alone.problem?.problem)
         assertEquals(shop.article.key, alone.places.single().article.key)
+    }
+
+    @Test
+    fun `while Geoapify is slow, the name comes alone, and the answer belongs to the same card`() = runTest {
+        http.otherwise = { FakeHttpClient.restaurant() }
+        http.waitFor = { delay(10_000) }
+        val point = TappedPoint(43.3178, -1.9821, 50, "Golden Fork")
+        val early = mutableListOf<Pair<Long, Place>>()
+        val state = tapped.at(point, 43.3178, -1.9821, emptyList()) { early += currentTime to it }
+        val (time, place) = early.single()
+        assertEquals(TappedPlaces.PATIENCE_MILLIS, time)
+        val found = assertIs<TappedState.Found>(state).places.single()
+        assertEquals("Golden Fork", place.article.title)
+        assertEquals(place.article.key, found.article.key)
+        assertEquals("Example Street 5", found.sight?.address)
+        // A quick answer needs no first step.
+        http.waitFor = {}
+        tapped.at(point, 43.3178, -1.9821, emptyList()) { early += currentTime to it }
+        assertEquals(1, early.size)
+    }
+
+    @Test
+    fun `a slow or missing town doesn't hold up the place`() = runTest {
+        val point = TappedPoint(43.3178, -1.9821, 50, "New Shop")
+        http.otherwise = { FakeHttpClient.restaurant() }
+        http.waitFor = { if ("reverse" in it) delay(15_000) }
+        val slow = assertIs<TappedState.Found>(tapped.at(point, 43.3178, -1.9821, emptyList()))
+        assertEquals(TappedPlaces.LONGEST_TOWN_WAIT_MILLIS, currentTime)
+        assertNull(slow.problem)
+        http.waitFor = {}
+        http.otherwise = { if ("reverse" in it) null else FakeHttpClient.restaurant() }
+        val missing = assertIs<TappedState.Found>(tapped.at(point, 43.3178, -1.9821, emptyList()))
+        assertNull(missing.problem)
+        assertNull(missing.places.single().sight?.town)
     }
 }

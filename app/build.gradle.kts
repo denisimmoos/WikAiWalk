@@ -17,8 +17,8 @@ android {
         applicationId = "app.wikaiwalk"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 40
-        versionName = "0.32.0"
+        versionCode = 41
+        versionName = "0.33.0"
 
         // The reader for names on the map and the translator take 11 MB for each kind of processor. Other phones do without it.
         //noinspection ChromeOsAbiSupport

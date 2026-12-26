@@ -28,13 +28,13 @@ enum class Page {
     /** The topics of the global settings. They open in place, so each is the page [Settings] with one open card. */
     Usage, StorySettings, VoiceSettings, LanguageSettings, PlacesSettings, Sources,
 
-    /** Belongs to the topic [StorySettings]. */
-    Instructions,
+    /** Both belong to the topic [StorySettings]. */
+    Instructions, Prompt,
 }
 
 /** A line of a topic that opens in place. */
 enum class SettingsRow(val page: Page) {
-    Service(Page.StorySettings), Key(Page.StorySettings), Length(Page.StorySettings), Network(Page.StorySettings), Fallback(Page.StorySettings),
+    Service(Page.StorySettings), Key(Page.StorySettings), Ages(Page.StorySettings), GroupSize(Page.StorySettings), Length(Page.StorySettings), Network(Page.StorySettings), Fallback(Page.StorySettings),
     Voice(Page.VoiceSettings), Speed(Page.VoiceSettings), Pitch(Page.VoiceSettings), Google(Page.VoiceSettings),
     Wikis(Page.LanguageSettings), Translation(Page.LanguageSettings),
     Position(Page.PlacesSettings), Vibration(Page.PlacesSettings), Sights(Page.PlacesSettings), WebSearch(Page.PlacesSettings), AiSearch(Page.PlacesSettings),
@@ -117,7 +117,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     fun close() {
         page = when (page) {
             Page.Profile -> if (isProfileFromStart) Page.Start else Page.Profiles
-            Page.Instructions -> Page.StorySettings
+            Page.Instructions, Page.Prompt -> Page.StorySettings
             else -> Page.Start
         }
     }
@@ -142,7 +142,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
 
     /** Like [close], but it closes an open topic first. */
     fun back() {
-        val isTopic = page !in setOf(Page.Start, Page.Profiles, Page.Profile, Page.Settings, Page.Instructions)
+        val isTopic = page !in setOf(Page.Start, Page.Profiles, Page.Profile, Page.Settings, Page.Instructions, Page.Prompt)
         if (isTopic && !isTopicFromStart) open(Page.Settings) else close()
     }
 
@@ -160,9 +160,16 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
         page = Page.StorySettings
     }
 
+    fun openPrompt() {
+        page = Page.Prompt
+    }
+
     /** What the AI would get for the chosen profile, with the text as it is now. */
-    fun preview(): Prompt = settings.effective.value.let {
-        StoryPrompt.example(settings.user.value.chosen, it.language, it.storySeconds, instructions.trim().ifEmpty { null })
+    fun preview(): Prompt = prompt(instructions.trim().ifEmpty { null })
+
+    /** What the AI gets for the chosen profile. */
+    fun prompt(own: String? = settings.user.value.global.instructions): Prompt = settings.effective.value.let {
+        StoryPrompt.example(settings.user.value.chosen, it.language, it.storySeconds, own, it.audience)
     }
 
     /** What stands in the fields. It differs from the saved addresses until they are checked. */

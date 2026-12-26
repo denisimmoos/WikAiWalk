@@ -121,18 +121,18 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, onOpenLicence: 
         }
         Column(corner, Arrangement.spacedBy(4.dp)) {
             ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
+            ProfileName(profile)
             // The licence wants this to be always visible on the map.
             Text(
                 stringResource(R.string.map_licence),
                 Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.8f)).clickable(onClick = onOpenLicence).padding(horizontal = 6.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
             )
-            ProfileName(profile)
         }
     }
 }
 
-/** Who guides, right above the edge. The map shines through a little. */
+/** Who guides, near the edge. The map shines through a little. */
 @Composable
 private fun ProfileName(profile: String, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.profile_current, profile)

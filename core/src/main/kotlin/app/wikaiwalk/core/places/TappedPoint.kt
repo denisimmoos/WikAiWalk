@@ -10,8 +10,12 @@ import app.wikaiwalk.core.map.isSameName
 import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.Sight
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -59,10 +63,18 @@ class TappedPlaces(
 ) {
     /**
      * A place that is already one of the [known] ones is that one, with its article. Distances are from
-     * the user. When the point has a name, the answer is always the place with this name.
+     * the user. When the point has a name, the answer is always the place with this name. If Geoapify is
+     * slow then, [onSlow] gets what the map alone says. The answer that follows has the same key, unless
+     * the place has an article.
      */
-    suspend fun at(point: TappedPoint, userLatitude: Double, userLongitude: Double, known: List<Place>): TappedState = withContext(background) {
-        if (point.name != null) return@withContext named(point, point.name, known).let { (place, problem) ->
+    suspend fun at(
+        point: TappedPoint,
+        userLatitude: Double,
+        userLongitude: Double,
+        known: List<Place>,
+        onSlow: suspend (Place) -> Unit = {},
+    ): TappedState = withContext(background) {
+        if (point.name != null) return@withContext named(point, point.name, known) { onSlow(it.seenFrom(userLatitude, userLongitude)) }.let { (place, problem) ->
             TappedState.Found(point, listOf(place.seenFrom(userLatitude, userLongitude)), problem)
         }
         try {
@@ -78,7 +90,7 @@ class TappedPlaces(
         }
     }
 
-    private suspend fun named(point: TappedPoint, name: String, known: List<Place>): Pair<Place, AiException?> {
+    private suspend fun named(point: TappedPoint, name: String, known: List<Place>, onSlow: suspend (Place) -> Unit): Pair<Place, AiException?> {
         // The name can stand further away than the symbol, for example in the middle of a large house.
         val radius = point.radiusMeters * 2
         known.filter { it.article.distanceFrom(point.latitude, point.longitude) < radius && isSameName(name, it.article.title) }
@@ -87,22 +99,35 @@ class TappedPlaces(
         return try {
             val key = key() ?: throw AiException(AiProblem.NoKey)
             coroutineScope {
+                var shown: Place? = null
+                val waiting = launch {
+                    delay(PATIENCE_MILLIS)
+                    point.onlyName(name, null).let {
+                        shown = it
+                        onSlow(it)
+                    }
+                }
                 // Asked at the same time, because the user is waiting. It costs one of 3,000 free credits a day.
                 val town = async {
                     try {
-                        Result.success(client.townAt(point.latitude, point.longitude, key))
-                    } catch (e: AiException) {
-                        Result.failure(e)
+                        client.townAt(point.latitude, point.longitude, key)
+                    } catch (_: AiException) {
+                        null // The place is known without it.
                     }
                 }
                 val found = client.at(point.latitude, point.longitude, radius, key).filter { isSameName(name, it.name) }
                     .minByOrNull { it.toArticle().distanceFrom(point.latitude, point.longitude) }
                 if (found != null) {
                     town.cancel()
-                    (known.firstOrNull { isSame(it.article, found) } ?: Place(found.toArticle(), 0.0, sight = found)) to null
+                    waiting.cancelAndJoin()
+                    val article = found.toArticle().let { new -> shown?.let { new.copy(id = it.article.id) } ?: new }
+                    (known.firstOrNull { isSame(it.article, found) } ?: Place(article, 0.0, sight = found)) to null
                 } else {
                     // Streets, stops and new shops. The name is all there is, but the town helps a search.
-                    point.onlyName(name, town.await().getOrThrow()) to null
+                    val where = withTimeoutOrNull(LONGEST_TOWN_WAIT_MILLIS) { town.await() }
+                    town.cancel()
+                    waiting.cancelAndJoin()
+                    point.onlyName(name, where) to null
                 }
             }
         } catch (e: AiException) {
@@ -130,6 +155,12 @@ class TappedPlaces(
         /** From here on, the map shows the first names of buildings and restaurants. */
         const val LEAST_ZOOM = 15.5
         private const val MOST = 8
+
+        /** Then the user sees the name with its buttons, and the rest comes later. */
+        const val PATIENCE_MILLIS = 1_000L
+
+        /** After the answer about the place. */
+        const val LONGEST_TOWN_WAIT_MILLIS = 3_000L
     }
 }
 
