@@ -152,6 +152,8 @@ class EnduranceTest {
     /** 160 stories of a minute and a half. So the last ones come after every limit for saved things is reached. */
     @Test
     fun `a walk of 4 hours with 160 stories doesn't pile up anything`() {
+        // 160 real stories would take minutes.
+        app.phoneVoice.millisPerPart = 20
         val weights = mutableListOf<Weight>()
         for (stop in 1..160) {
             val east = 100 + stop

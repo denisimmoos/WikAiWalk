@@ -45,7 +45,7 @@ class WalkService : LifecycleService() {
             return START_NOT_STICKY
         }
         rest.onUsed()
-        if (!isWatching && show(null)) {
+        if (!isWatching && show()) {
             isWatching = true
             watch()
         }
@@ -58,7 +58,8 @@ class WalkService : LifecycleService() {
                 rest.onPosition(walk.position)
                 val sight = app.nearSights.at(walk.position, walk.articles) ?: return@collect
                 app.vibrator.vibrate(app.settings.user.value.global.vibration)
-                show(sight.title)
+                // Not as a new start of the service, which Android can refuse while the app isn't visible.
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(sight.title))
             }
         }
         lifecycleScope.launch {
@@ -73,8 +74,8 @@ class WalkService : LifecycleService() {
     }
 
     /** False when Android doesn't allow it, for example because the permission is gone. */
-    private fun show(sight: String?): Boolean = try {
-        startForeground(NOTIFICATION, notification(sight), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+    private fun show(): Boolean = try {
+        startForeground(NOTIFICATION, notification(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         true
     } catch (e: SecurityException) {
         fail(e)

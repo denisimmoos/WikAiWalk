@@ -94,8 +94,18 @@ class NearbyArticles(
 
     private fun wikis(settings: Settings, position: Position): Wikis {
         settings.wikis?.let { return Wikis(it, areAllWanted = true) }
-        val countries = country.at(position.latitude, position.longitude).ifEmpty { listOfNotNull(settings.country) }
+        val countries = countriesAt(position).ifEmpty { listOfNotNull(settings.country) }
         return Wikis(countries.flatMap(::languagesOf).distinct(), areAllWanted = false, isCountryUnknown = countries.isEmpty())
+    }
+
+    private var lastCountries: Pair<Position, List<String>>? = null
+
+    /** Comparing with all borders of the world for every few steps would only cost battery. */
+    private fun countriesAt(position: Position): List<String> {
+        lastCountries?.let { (there, countries) ->
+            if (distanceMeters(there.latitude, there.longitude, position.latitude, position.longitude) < SAME_COUNTRY_METERS) return countries
+        }
+        return country.at(position.latitude, position.longitude).also { lastCountries = position to it }
     }
 
     private suspend fun search(settings: Settings, position: Position, wikis: Wikis): NearbyState {
@@ -220,6 +230,7 @@ class NearbyArticles(
         const val SEARCH_AGAIN_METERS = 300.0
         const val SEARCH_AGAIN_MILLIS = 15 * 60_000L
         private const val FALLBACK_LANGUAGE = "en"
+        private const val SAME_COUNTRY_METERS = 50.0
         private const val SAME_REGION_METERS = 5_000.0
         private const val FIRST_PAUSE_MILLIS = 10_000L
         private const val LONGEST_PAUSE_MILLIS = 5 * 60_000L

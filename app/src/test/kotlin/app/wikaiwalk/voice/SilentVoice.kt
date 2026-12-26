@@ -7,12 +7,14 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Writes real sound files that hold only silence. The simulated phone plays them much faster than a real one. */
+/** Writes real sound files that hold only silence. */
 class SilentVoice(var millisPerPart: Int = 200, var result: (part: Int) -> VoiceResult = { VoiceResult.Done }) : Voice {
     val spoken = mutableListOf<String>()
     /** These take only a moment, whatever [millisPerPart] says. */
     val shortTexts = mutableSetOf<String>()
     val voices = mutableListOf<String?>()
+    /** Lets a test hold up the voice before a part. */
+    var beforePart: suspend (part: Int) -> Unit = {}
     var options = listOf(
         VoiceOption("en-us-1", "US", 400, needsInternet = false),
         VoiceOption("en-gb-1", "GB", 500, needsInternet = true),
@@ -21,6 +23,7 @@ class SilentVoice(var millisPerPart: Int = 200, var result: (part: Int) -> Voice
     override suspend fun options(language: String) = if (language == "en") options else emptyList()
 
     override suspend fun speakToFile(text: String, language: String, file: File, voice: String?): VoiceResult {
+        beforePart(spoken.size)
         val answer = result(spoken.size)
         spoken += text
         voices += voice

@@ -47,6 +47,7 @@ object Brand {
     val Card = Color(0xFFF7F8FB)
     val Bubble = Color(0xFFF0F3F9)
     val Close = Color(0xFFF4F6FA)
+    val Grip = Color(0xFFAAB3C5)
     val Line = Color(0xFFEDF0F5)
     val FieldBorder = Color(0xFF8792A8)
     val AskOpen = Color(0xFFDFE7FB)

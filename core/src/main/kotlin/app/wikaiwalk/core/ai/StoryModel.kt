@@ -100,6 +100,9 @@ interface StoryModel {
 
     val price: Price
 
+    /** Why a question wouldn't be sent right now, for example because the budget is used up. */
+    fun refusal(): AiProblem? = null
+
     /** Ends with an [AiException] when something goes wrong, also in the middle. */
     fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece>
 }

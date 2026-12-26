@@ -11,7 +11,10 @@ class FakeStoryModel : StoryModel {
     override val price = Price(4, 20)
     val prompts = mutableListOf<Prompt>()
     val keys = mutableListOf<ApiKey>()
+    var refused: AiProblem? = null
     private val answers = ArrayDeque<suspend FlowCollector<AiPiece>.() -> Unit>()
+
+    override fun refusal() = refused
 
     fun answer(what: suspend FlowCollector<AiPiece>.() -> Unit) = answers.addLast(what)
 

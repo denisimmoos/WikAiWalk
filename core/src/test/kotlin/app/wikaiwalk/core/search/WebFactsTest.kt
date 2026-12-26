@@ -381,4 +381,13 @@ class WebFactsTest {
         without.search(museum)
         assertEquals(FactsState.Failed(AiProblem.NoKey, null, AiService.DeepSeek, isSearch = true), without.states.value["de:7"])
     }
+
+    @Test
+    fun `an AI that is switched off costs no search`() = runTest {
+        addKeys()
+        model.refused = AiProblem.SwitchedOff
+        val facts = facts()
+        assertNull(facts.search(museum))
+        assertEquals(0, searches)
+    }
 }

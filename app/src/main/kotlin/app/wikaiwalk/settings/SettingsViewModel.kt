@@ -65,6 +65,17 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
 
     var toast by mutableStateOf<Toast?>(null)
 
+    /** The lower part of the start screen. Each start of the app begins with it open. */
+    var isPanelFolded by mutableStateOf(false)
+
+    private var warnings = emptySet<String>()
+
+    /** What the user has to know now is in the panel, so a new warning opens it. It can be folded again. */
+    fun onWarnings(now: Set<String>) {
+        if ((now - warnings).isNotEmpty()) isPanelFolded = false
+        warnings = now
+    }
+
     /** A message on the start screen leads right to a topic. Back then leads to the start screen. */
     private var isTopicFromStart = false
 

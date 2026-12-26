@@ -51,7 +51,9 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 - `StoryService` starts with the tap and runs until the story ends. Android 17 silences background sound without such a service, and gives no error.
 - While a story is prepared, a wake lock of at most 60 s keeps the phone awake, also while the AI writes the rest. The player has its own while it plays.
-- The app never speaks unasked. GPS runs only while the app is on the screen.
+- The app never speaks unasked. GPS runs while the app is on the screen, and during a walk for the vibration.
+- When the voice is slower than the player, the player lets the phone sleep. The wake lock is then taken again, so that the next part still comes.
+- When the app is swiped away, a story that is heard goes on. One that is paused ends.
 
 ## How the AI tells a story
 
@@ -92,6 +94,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 - `NearSights` decides: a sight from Wikipedia within 50 m, once a day for each, and at least a minute between two. Sights that stand together are one signal. Towns don't count, nor does a position that is less exact than 50 m.
 - `WalkService` runs from the moment the user opens the app, and goes on with the screen off. Android shows its notification, with a button to stop. It ends when the vibration is switched off, when the app is swiped away, or after 30 minutes in one place.
+- GPS gives a position every 2 seconds while the app is visible, and every 10 seconds in the pocket.
 - It asks Wikipedia for the places along the way, at most every 300 m, as the list does. Small sights are not searched with the screen off, because they cost credits.
 - `AndroidVibrator` vibrates as an alarm, near a sight and when the user chooses a pattern. On a simulated phone with Android 13, Do Not Disturb and "notifications don't vibrate" both held back a vibration as a notification, but not as an alarm. When the user has switched off every vibration in the phone, nothing gets through. The setting says so and opens the settings of the phone.
 - Tested on 26 December 2026 on a simulated phone with the screen off. The battery it needs was not measured.
@@ -184,7 +187,7 @@ This one is off until the user switches it on.
 
 - **Follow** is the start: the own position stays in the middle, also after a zoom, and map and list show the places around the user.
 - **Look around:** only the user moves the map. A finger on the map switches to it. `LookAround` asks Wikipedia and Geoapify for the middle of the map, once it has stood still for a second and no saved search covers it. What was found on the way stays, up to 300 places. The list starts with the places next to the middle, and the distance is always the one from the user. A tap on a place in the list moves the map there. While the map follows, it zooms out instead until both are visible.
-- **Compass:** `CompassSource` tells where the user looks. `lookingDirection` works for a phone that lies in the hand and one that is held up, and `calm` takes out the trembling. It runs only while the map is visible, because it costs battery. The map and the beam of the blue dot follow it.
+- **Compass:** `CompassSource` tells where the user looks. `lookingDirection` works for a phone that lies in the hand, one that is held up and one that is tipped to a side, and `calm` takes out the trembling. It runs only while the map is visible, because it costs battery. The map and the beam of the blue dot follow it.
 - **Turning without a compass:** `WalkingDirection` works out where the user walks to. It takes the direction that the phone reports with a position, if the user is faster than 0.6 m/s and the phone is sure of it. Otherwise it takes the way since an earlier position, once that is 12 m long and longer than the position is inexact. Changes under 10 degrees don't count, and a turn of more than 60 degrees needs a second position that agrees. Someone who stands keeps the last direction.
 - The same direction tells left from right in `Place.side`. It must be fresh there, because someone who stands may have turned round: after a minute without walking, the walking direction no longer counts.
 - `MapView.turn` is the direction at the top. Tiles are placed as if north were at the top, and the drawing is turned as a whole. Pins are placed one by one, so they stay upright. A tap next to a pin is turned back first, so names are read while they are level. Only tiles that touch the turned screen are loaded. While the user looks around, only the button turns the map.
@@ -193,7 +196,7 @@ This one is off until the user switches it on.
 ## How the screens are built
 
 - `Theme.kt` holds every colour, the shapes and the font [Figtree](https://github.com/erikdkennedy/figtree) (Open Font License, in the app, so it needs no internet). The theme is always light.
-- `StartScreen` puts a panel over the lower edge of the map, or next to it when the phone is turned. It knows nothing about places. `PlaceSection`, `StorySection` and `QuestionSection` fill it.
+- `StartScreen` puts a panel over the lower edge of the map, or next to it when the phone is turned. It knows nothing about places. `PlaceSection`, `StorySection` and `QuestionSection` fill it. The edge between both is read only while laying out, so that a moving finger doesn't build the screen again. What is folded says how high it is, so nothing is cut off with large text. `PanelFold` tells the content which of both to show.
 - The tiles of the map are drawn paler with a colour matrix. The reader of names gets the original picture.
 - `symbolOf` finds the symbol of a pin from the short description in Wikipedia, or else the title. Without a match, the pin has a general one.
 - The player doesn't say which word it speaks. `spokenSentence` estimates the sentence from the played part of the sound.
@@ -234,9 +237,9 @@ This one is off until the user switches it on.
 |---|---|
 | The phone lost the key for decrypting | The settings ask for the AI key again. The rest goes on. |
 | No AI key, wrong key, limit reached | One warning, then the plain article. While it plays, a line always says that it is the plain article, why, and what the service says. While the app is not on the screen, the warning is a notification. The user can choose silence instead of the plain article, and then the app always shows why. |
-| The budget of the AI is reached, the user has stopped it, or it is only allowed on Wi-Fi | No request. The same warning as for a missing key, with a button to the usage page or the settings |
+| The budget of the AI is reached, the user has stopped it, or it is only allowed on Wi-Fi | No request. The same warning as for a missing key, with a button to the usage page or the settings. No internet search either, because nobody could read its pages |
 | The budget of Google's voice or Geoapify is reached, or the user has stopped them | No request. The phone's voice reads, or saved sights are shown. A stopped Geoapify shows no sights |
-| A service starts to cost money, or its budget is reached | One message a month for each service, as a notification while the app is not on the screen. After a change of the budget, it comes again |
+| A service starts to cost money, or its budget is reached | One message a month for each service, or a day where the budget is for a day, as a notification while the app is not on the screen. After a change of the budget, it comes again |
 | No exchange rate | The last known one, with its date. Without any, everything is shown in dollars. Budgets go on counting |
 | The service doesn't know the model | As for a missing key, with a button to the settings |
 | The AI breaks off after the first words | The whole sentences are spoken, and a message says that the story ends early. It is not saved. |
@@ -255,7 +258,7 @@ This one is off until the user switches it on.
 | The country of the point is unknown | The own language and English are searched. A message leads to the setting for the country |
 | Error 429 | Wait as asked. No request in between. |
 | Wikipedia gives an answer the app can't read | The list shows saved places, and the app tries again with growing pauses |
-| GPS weak or off | The accuracy is shown. A message after 60 s without a position. |
+| GPS weak or off | The accuracy is shown. A message after 60 s without a position. The last places stay on the map and in the list. |
 | No compass in the phone | The map turns the way the user walks. The blue dot has a beam only while that is known. |
 | The phone can't vibrate, or Android doesn't allow the service | The setting says so when there is no motor. Without the service, the list still shows the sights |
 | Phone call or other audio | Pause, and go on afterwards if the interruption was short |

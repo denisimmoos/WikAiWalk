@@ -126,4 +126,15 @@ class GuardedStoryModelTest {
         assertEquals(AiProblem.SwitchedOff, problem())
         assertTrue(model.prompts.isEmpty())
     }
+
+    @Test
+    fun `it says beforehand why a question would be refused`() = runTest {
+        assertEquals(null, guarded.refusal())
+        meter.take(500, Long.MAX_VALUE)
+        allowance.limit = 500
+        assertEquals(AiProblem.LimitReached, guarded.refusal())
+        allowance.isOn = false
+        assertEquals(AiProblem.SwitchedOff, guarded.refusal())
+        assertTrue(model.prompts.isEmpty())
+    }
 }

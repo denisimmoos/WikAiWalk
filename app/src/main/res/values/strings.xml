@@ -481,6 +481,10 @@
     <string name="state_open">Open</string>
     <string name="state_closed">Closed</string>
     <string name="map_back_to_me">Back to me</string>
+    <string name="panel_fold">Fold down, more map</string>
+    <string name="panel_unfold">Show more</string>
+    <string name="nearby_none">There are no places here.</string>
+    <string name="nearby_nearest">Nearest place, %1$s</string>
     <string name="nearby_order">nearest first</string>
     <string name="read_map">See it in OpenStreetMap</string>
     <string name="guide">Guide</string>

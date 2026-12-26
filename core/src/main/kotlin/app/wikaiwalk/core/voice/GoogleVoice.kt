@@ -70,6 +70,11 @@ class GoogleVoice(
         return if (problem == null) VoiceResult.Done else VoiceResult.Failed
     }
 
+    /** Another voice reads from now on, so an old failure is no news any more. */
+    fun onNotWanted() {
+        mutableFailure.value = null
+    }
+
     /** Speaks one word, which also shows if billing and the service itself are switched on. */
     override suspend fun test(key: ApiKey): AiException? = try {
         val sound = ask("Hello.", TEST_VOICE, key)

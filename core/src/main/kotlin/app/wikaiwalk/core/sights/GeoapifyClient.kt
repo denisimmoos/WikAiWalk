@@ -117,7 +117,11 @@ class GeoapifyClient(
         } catch (_: IOException) {
             throw AiException(AiProblem.NoConnection) // Without the cause, which could contain the address with the key.
         }
-        if (answer.status != 200) throw problem(answer, key)
+        if (answer.status != 200) {
+            // Nothing was found, so nothing is charged. A lost answer stays in the count.
+            meter.correct(credits, 0)
+            throw problem(answer, key)
+        }
         return try {
             tolerantJson.decodeFromString<Answer>(answer.body).features.map { it.properties }
         } catch (_: IllegalArgumentException) {

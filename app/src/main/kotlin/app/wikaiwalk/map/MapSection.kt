@@ -82,6 +82,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withStarted
 import app.wikaiwalk.R
 import app.wikaiwalk.core.location.turn
 import app.wikaiwalk.core.map.MapScreen
@@ -92,6 +93,7 @@ import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.tapped
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FloatingPill
+import app.wikaiwalk.ui.LimitedFont
 import app.wikaiwalk.ui.softShadow
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -130,11 +132,13 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
             ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
             ProfileName(profile)
             // The licence wants this to be always visible on the map.
-            Text(
-                stringResource(R.string.map_licence),
-                Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.8f)).clickable(onClick = onOpenLicence).padding(horizontal = 6.dp, vertical = 2.dp),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
-            )
+            LimitedFont {
+                Text(
+                    stringResource(R.string.map_licence),
+                    Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.8f)).clickable(onClick = onOpenLicence).padding(horizontal = 6.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
+                )
+            }
         }
         // After the other buttons, so that it lies on top where a small screen has no room for all.
         val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Top)
@@ -213,12 +217,15 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen) {
     LaunchedEffect(view.turn) { turn.animateTo(turn.value + turn(turn.value.toDouble(), view.turn).toFloat(), spring(stiffness = Spring.StiffnessMediumLow)) }
     // Read only while drawing or tapping, so that a turn doesn't build the screen again for every picture.
     val drawn by rememberUpdatedState { view.copy(turn = turn.value.toDouble().mod(360.0)) }
+    val lifecycle = LocalLifecycleOwner.current
     for (tile in tiles) {
         key(tile.id) {
             // Ends when the tile leaves the screen, so nothing is loaded that nobody sees.
             LaunchedEffect(tile.id) {
                 try {
                     while (true) {
+                        // Nothing is asked for while the screen is off.
+                        lifecycle.withStarted {}
                         val picture = model.load(tile.id)
                         if (picture != null) pictures[tile.id] = picture
                         delay(if (picture == null) TRY_AGAIN_MILLIS else Long.MAX_VALUE)

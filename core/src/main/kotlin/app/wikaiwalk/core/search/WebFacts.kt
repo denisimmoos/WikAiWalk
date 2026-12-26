@@ -228,7 +228,7 @@ class WebFacts(
     }
 
     private fun requireAi() = try {
-        stories.requireKey()
+        stories.requireAi()
     } catch (e: AiException) {
         throw Failure(e, stories.service, isSearch = false)
     }

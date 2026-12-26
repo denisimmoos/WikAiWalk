@@ -16,10 +16,12 @@ sealed interface LocationStatus {
 
     /** No position for [NO_POSITION_AFTER_MILLIS]. [last] is the old one, if there was any. */
     data class Lost(val last: Position?) : LocationStatus
+    /** [ageSeconds] goes in steps of [AGE_STEP_SECONDS], so that nothing is worked out anew every second. */
     data class Found(val position: Position, val ageSeconds: Long) : LocationStatus
 }
 
 const val NO_POSITION_AFTER_MILLIS = 60_000L
+const val AGE_STEP_SECONDS = 10L
 
 internal data class LocationState(
     val waitingSinceMillis: Long,
@@ -37,7 +39,7 @@ internal data class LocationState(
         if (!switchedOn) return LocationStatus.SwitchedOff
         val age = last?.let { (nowMillis - it.timeMillis).coerceAtLeast(0) }
         return when {
-            last != null && age != null && age < NO_POSITION_AFTER_MILLIS -> LocationStatus.Found(last, age / 1000)
+            last != null && age != null && age < NO_POSITION_AFTER_MILLIS -> LocationStatus.Found(last, age / 1000 / AGE_STEP_SECONDS * AGE_STEP_SECONDS)
             nowMillis - waitingSinceMillis < NO_POSITION_AFTER_MILLIS -> LocationStatus.Searching
             else -> LocationStatus.Lost(last)
         }

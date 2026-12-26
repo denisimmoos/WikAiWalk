@@ -15,9 +15,18 @@ import java.time.ZoneOffset
 enum class AlertKind { Costs, BudgetReached }
 
 @Serializable
-data class UsageAlert(val service: AiService, val kind: AlertKind, val month: String, val isClosed: Boolean = false)
+data class UsageAlert(
+    val service: AiService,
+    val kind: AlertKind,
+    /** For Geoapify the day. */
+    val month: String,
+    val isClosed: Boolean = false,
+)
 
-/** Tells the user once a month for each service that it costs money, and that its budget is reached. */
+/**
+ * Tells the user for each service that it costs money, and that its budget is reached. Each message comes once
+ * in the time that the budget is for.
+ */
 class UsageAlerts(private val store: TextStore, private val clock: WallClock, private val onNew: (UsageAlert) -> Unit) {
     private var all = read()
     private val mutableOpen = MutableStateFlow(all.filterNot { it.isClosed })
@@ -26,7 +35,9 @@ class UsageAlerts(private val store: TextStore, private val clock: WallClock, pr
     val open: StateFlow<List<UsageAlert>> = mutableOpen
 
     fun raise(service: AiService, kind: AlertKind) {
-        val month = YearMonth.from(Instant.ofEpochMilli(clock.epochMillis()).atZone(ZoneOffset.UTC)).toString()
+        val today = Instant.ofEpochMilli(clock.epochMillis()).atZone(ZoneOffset.UTC).toLocalDate()
+        // Geoapify's budget is for a day, so its message is true again on another day.
+        val month = if (service == AiService.Geoapify) "$today" else "${YearMonth.from(today)}"
         val alert = UsageAlert(service, kind, month)
         synchronized(this) {
             // A clock that was set back brings no message twice.

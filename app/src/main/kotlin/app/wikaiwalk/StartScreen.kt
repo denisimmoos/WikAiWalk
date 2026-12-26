@@ -1,8 +1,14 @@
 package app.wikaiwalk
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -15,13 +21,15 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -32,21 +40,37 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.softShadow
-import kotlinx.coroutines.flow.map
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** What lies on the edge between the map and the panel, and what stays at the bottom of the panel. */
 class StartActions(
@@ -56,9 +80,17 @@ class StartActions(
     val footer: (@Composable () -> Unit)? = null,
 )
 
+/** How the content of the panel shows itself. */
+class PanelFold(
+    /** Only what matters most, in one low piece. */
+    val isFolded: Boolean,
+    /** From 0 for folded to 1 for open. It changes with the finger, so read it only while laying out. */
+    val open: () -> Float,
+)
+
 /**
- * The [map] always fills the upper half, or the left one when the phone is turned. A white panel with round
- * corners lies over its edge, and its content scrolls.
+ * The [map] fills the upper half, or the left one when the phone is turned. A white panel with round corners
+ * lies over its edge, and its content scrolls. In the upright phone, the panel folds down to a low piece.
  */
 @Composable
 fun StartScreen(
@@ -69,8 +101,10 @@ fun StartScreen(
     /** A short news that goes away by itself. */
     toast: String?,
     actions: StartActions,
+    isFolded: Boolean,
+    onFold: (Boolean) -> Unit,
     scroll: ScrollState = rememberScrollState(),
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.(PanelFold) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.White).imePadding()) {
     val top: @Composable BoxScope.() -> Unit = {
         Column(
@@ -82,11 +116,14 @@ fun StartScreen(
             RoundButton(R.drawable.ic_star, stringResource(R.string.places_title), onPlaces, color = Brand.Yellow, iconColor = Brand.Navy, border = 3.dp, isRaised = true)
         }
     }
-    val panel: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier) {
-            Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 20.dp), Arrangement.spacedBy(12.dp), content = content)
-            actions.footer?.invoke()
+    @Composable
+    fun Panel(modifier: Modifier, top: Dp, fold: PanelFold, onHeight: (Int) -> Unit = {}) = Column(modifier.padding(top = top)) {
+        Column(Modifier.weight(1f).verticalScroll(scroll)) {
+            Column(Modifier.onSizeChanged { onHeight(it.height) }.padding(bottom = if (fold.isFolded) 10.dp else 20.dp), Arrangement.spacedBy(12.dp)) {
+                content(fold)
+            }
         }
+        actions.footer?.invoke()
     }
     if (maxWidth > maxHeight) {
         Row {
@@ -97,19 +134,69 @@ fun StartScreen(
                     actions.buttons?.let { Box(Modifier.align(Alignment.BottomEnd).padding(12.dp)) { it() } }
                 }
             }
-            panel(Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)))
+            Panel(
+                Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)),
+                top = 10.dp,
+                PanelFold(isFolded = false) { 1f },
+            )
         }
     } else {
-        val edge = maxHeight * MAP_PART
-        map(Modifier.fillMaxWidth().height(edge + OVERLAP), OVERLAP)
-        Box(Modifier.fillMaxWidth().height(edge).statusBarsPadding(), content = top)
+        val density = LocalDensity.current
+        val whole by rememberUpdatedState(constraints.maxHeight.toFloat())
+        val open = remember { Animatable(if (isFolded) 0f else 1f) }
+        // What is folded says how high it is, so nothing is cut off with large text.
+        var foldedHeight by remember { mutableFloatStateOf(with(density) { USUAL_FOLDED.toPx() }) }
+        val folded = animateFloatAsState(foldedHeight)
+        val half = { whole * MAP_PART }
+        val lowest = { maxOf(half(), whole - folded.value) }
+        // Read only while laying out, so that a moving edge doesn't build the screen again for every picture.
+        val edge = { lerp(lowest(), half(), open.value) }
+        LaunchedEffect(isFolded) {
+            if (isFolded) launch { scroll.animateScrollTo(0) }
+            open.animateTo(if (isFolded) 0f else 1f, tween(FOLD_MILLIS))
+        }
+        map(
+            Modifier.fillMaxWidth().layout { map, limits ->
+                val height = (edge() + OVERLAP.toPx()).roundToInt()
+                val placeable = map.measure(limits.copy(minHeight = height, maxHeight = height))
+                layout(placeable.width, height) { placeable.place(0, 0) }
+            },
+            OVERLAP,
+        )
+        Box(Modifier.fillMaxWidth().statusBarsPadding(), content = top)
         Surface(
-            Modifier.fillMaxSize().padding(top = edge),
+            Modifier.fillMaxSize().layout { panel, limits ->
+                val from = edge().roundToInt()
+                val height = (limits.maxHeight - from).coerceAtLeast(0)
+                val placeable = panel.measure(limits.copy(minHeight = height, maxHeight = height))
+                layout(limits.maxWidth, limits.maxHeight) { placeable.place(0, from) }
+            },
             shape = RoundedCornerShape(topStart = OVERLAP, topEnd = OVERLAP),
             color = Color.White,
             shadowElevation = 8.dp,
-        ) { panel(Modifier.navigationBarsPadding()) }
-        actions.buttons?.let { Box(Modifier.align(Alignment.TopEnd).padding(top = edge - ABOVE_EDGE, end = 14.dp)) { it() } }
+        ) {
+            // While the finger moves it, the panel shows what is in it when it is open.
+            val isLow by remember { derivedStateOf { open.value == 0f } }
+            val navigation = WindowInsets.navigationBars.getBottom(density)
+            Panel(Modifier.navigationBarsPadding(), GRIP_ROOM, remember(isLow) { PanelFold(isLow) { open.value } }) {
+                if (isLow) foldedHeight = it + navigation + with(density) { GRIP_ROOM.toPx() }
+            }
+        }
+        Grip(
+            isFolded,
+            onFold,
+            onDrag = { delta -> open.snapTo((open.value - delta / (lowest() - half()).coerceAtLeast(1f)).coerceIn(0f, 1f)) },
+            onDrop = { velocity ->
+                val start = if (isFolded) 0f else 1f
+                val moved = abs(open.value - start) * (lowest() - half())
+                val isThrown = with(density) { (if (isFolded) -velocity else velocity) > THROWN.toPx() }
+                if (isThrown || moved > with(density) { FAR_ENOUGH.toPx() }) onFold(!isFolded) else open.animateTo(start, tween(FOLD_MILLIS))
+            },
+            Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (edge() - 12.dp.toPx()).roundToInt()) },
+        )
+        actions.buttons?.let {
+            Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (edge() - ABOVE_EDGE.toPx()).roundToInt()) }.padding(end = 14.dp)) { it() }
+        }
     }
     if (toast != null) {
         Text(
@@ -123,17 +210,46 @@ fun StartScreen(
     }
 }
 
+/** The small bar on the edge of the panel. It can be dragged, and a tap does the same. */
+@Composable
+private fun Grip(isFolded: Boolean, onFold: (Boolean) -> Unit, onDrag: suspend (Float) -> Unit, onDrop: suspend (velocity: Float) -> Unit, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    val label = stringResource(if (isFolded) R.string.panel_unfold else R.string.panel_fold)
+    Box(
+        modifier.size(100.dp, 44.dp)
+            .draggable(
+                rememberDraggableState { scope.launch { onDrag(it) } },
+                Orientation.Vertical,
+                onDragStopped = { onDrop(it) },
+            )
+            .clickable(interactionSource = null, indication = null, role = Role.Button) { onFold(!isFolded) }
+            .semantics { contentDescription = label },
+        Alignment.Center,
+    ) { Box(Modifier.size(36.dp, 5.dp).background(Brand.Grip, CircleShape)) }
+}
+
 /** The name of a list or of a screen part, with something small at its right. */
 @Composable
 fun PanelTitle(title: String, note: String? = null) = Row(
-    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp),
+    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     Text(title, Modifier.weight(1f).alignByBaseline().semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
     note?.let { Text(it, Modifier.alignByBaseline(), color = Brand.SecondText, style = MaterialTheme.typography.bodySmall) }
 }
 
-/** The mockup has 400 of 844. */
-private const val MAP_PART = 0.475f
+/** Denis wants half of the screen for the panel. */
+private const val MAP_PART = 0.5f
+private const val FOLD_MILLIS = 350
+private val GRIP_ROOM = 24.dp
+
+/** With a picture, until it is measured. */
+private val USUAL_FOLDED = 154.dp
+
+/** From here on the panel goes on by itself when the finger lets go. */
+private val FAR_ENOUGH = 40.dp
+
+/** In a second. */
+private val THROWN = 600.dp
 private val OVERLAP = 28.dp
 private val ABOVE_EDGE = 50.dp

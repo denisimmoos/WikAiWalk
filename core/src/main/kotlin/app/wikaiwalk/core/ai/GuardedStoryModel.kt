@@ -40,9 +40,20 @@ class GuardedStoryModel(
     private val allowance: Allowance,
     private val usesMobileData: () -> Boolean,
 ) : StoryModel by model {
+    /** By the user's settings. */
+    private fun forbidden(): AiProblem? = when {
+        !allowance.isOn -> AiProblem.SwitchedOff
+        !usesMobileData() && network.isMobileData() -> AiProblem.OnlyWifi
+        else -> null
+    }
+
+    override fun refusal(): AiProblem? = forbidden() ?: AiProblem.LimitReached.takeIf {
+        meters.costs.refresh()
+        meters.costs.used.value >= allowance.limit
+    }
+
     override fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece> = flow {
-        if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
-        if (!usesMobileData() && network.isMobileData()) throw AiException(AiProblem.OnlyWifi)
+        forbidden()?.let { throw AiException(it) }
         val price = model.price
         // The real number comes with the end of the answer. When the answer is cut off, the guess stays,
         // because the part before is paid as well.

@@ -13,17 +13,24 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.usage.AlertKind
 import app.wikaiwalk.core.usage.UsageAlert
 import app.wikaiwalk.core.voice.AiState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import app.wikaiwalk.usage.AlertText
 
 /** Tells the user about a problem with the AI, or about costs, while the app isn't on the screen. Without the permission, Android drops it. */
 class AiNotice(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
+    private val mutableVisible = MutableStateFlow(false)
+
+    /** The app is on the screen. */
+    val visible: StateFlow<Boolean> = mutableVisible
+
     /** While the app is on the screen, it shows the message itself. */
-    @Volatile
-    var isAppVisible = false
+    var isAppVisible: Boolean
+        get() = visible.value
         set(value) {
-            field = value
+            mutableVisible.value = value
             if (!value) return
             manager.cancel(NOTIFICATION)
             for (service in AiService.entries) for (kind in AlertKind.entries) manager.cancel(idOf(service, kind))

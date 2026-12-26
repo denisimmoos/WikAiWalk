@@ -42,6 +42,7 @@
 37. **A map that turns.** What the user looks at over the phone is at the top of the map, also while standing still. A phone without a compass uses the way the user walks. A button above + and − puts north at the top instead, and back. Its icon shows which one is on: a red arrow or an N. Pins and their names stay upright. After dragging the map with one finger, it no longer turns until "Back to me". A zoom doesn't stop it.
 38. **Left and right.** The list and the card say on which side a place is, for example "250 m, on your left". It counts from where the user looks, or without a compass from the way the user walks. More than 2 km away, or when the direction is unknown, they say "north-east" instead.
 39. **Questions beyond Wikipedia.** The AI looks for an answer in the article first. When it isn't there, or when the user asks for something current, the app searches the internet with the service chosen for it, and the AI answers from the pages. It says that the answer is from the internet, and the pages are shown. If they don't help either, it says so and doesn't guess. The user hears and sees that a search is running.
+40. **A panel that folds.** The white panel fills the lower half at every start. Its grip folds it down, by a drag or a tap, to the picture with the buttons, or to the nearest place while none is chosen. Listen and Ask stay on its edge. A question, a tap on the picture and a new warning open it again. While the app is open, it stays as the user left it.
 
 ## Proposed by Claude, not confirmed point by point
 
@@ -62,7 +63,7 @@ Denis tried version 0.7.1. The list showed towns and a district instead of the s
 - Denis chose Google Chirp 3 HD as the voice. The app counts the characters and changes to the phone's voice before Google's free million of the month is used up.
 - The user can choose a woman or a man as the Google voice, and the pitch of every voice. A profile can have its own.
 - A budget for each service in a currency of the user's choice, 5 of that currency a month at first for each AI and only what is free for the others. A page shows what each service has used, with a bar, a budget and a stop switch, and a message says when a service starts to cost money. A choice between Wi-Fi only and mobile data comes from the mockup.
-- The map always fills the upper half of the main screen. It shows the own position, which moves with the user, and follows it. The own position is a blue dot with a beam in the direction the user looks, the sights are blue pins.
+- The map fills the upper half of the main screen, and more when the panel is folded. It shows the own position, which moves with the user, and follows it. The own position is a blue dot with a beam in the direction the user looks, the sights are blue pins.
 - The first tap on a place, on the map or in the list, shows image and short text. Only "Listen" starts the audio.
 - The map comes before the AI warnings and the follow-up questions.
 

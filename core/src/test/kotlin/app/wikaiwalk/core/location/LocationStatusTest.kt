@@ -3,6 +3,10 @@
 package app.wikaiwalk.core.location
 
 import app.wikaiwalk.core.Clock
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -10,9 +14,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
 
 class LocationStatusTest {
     private var status: LocationStatus? = null
@@ -36,13 +37,13 @@ class LocationStatusTest {
         goTo(9)
         val found = assertIs<LocationStatus.Found>(status)
         assertEquals(43.31703, found.position.latitude)
-        assertEquals(1, found.ageSeconds)
+        assertEquals(0, found.ageSeconds, "in steps of ten seconds")
         goTo(10)
         assertEquals(LocationStatus.SwitchedOff, status)
         goTo(23)
         assertEquals(43.31660, assertIs<LocationStatus.Found>(status).position.latitude)
         goTo(82)
-        assertEquals(59, assertIs<LocationStatus.Found>(status).ageSeconds)
+        assertEquals(50, assertIs<LocationStatus.Found>(status).ageSeconds)
         goTo(83)
         assertEquals(43.31660, assertIs<LocationStatus.Lost>(status).last?.latitude)
         goTo(100)
@@ -74,5 +75,17 @@ class LocationStatusTest {
         assertEquals(LocationStatus.Searching, status)
         goTo(360)
         assertEquals(LocationStatus.Lost(null), status)
+    }
+
+    @Test
+    fun `while the user stands still, there is hardly ever something new`() = runTest {
+        val told = mutableListOf<LocationStatus>()
+        val source = ReplayLocationSource.ofWalk("promenade")
+        backgroundScope.launch { locationStatus(source) { currentTime }.collect { told += it } }
+        // From 23 to 83 seconds no position comes.
+        advanceTimeBy(24_000)
+        val before = told.size
+        advanceTimeBy(55_000)
+        assertTrue(told.size - before <= 6, "$told")
     }
 }

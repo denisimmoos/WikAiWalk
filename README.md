@@ -36,7 +36,7 @@ Tap a feature to open it.
 | [Costs](#costs) | A budget for each service. | |
 
 ### Map and places
-The upper half is always the map. You are the blue dot, and its beam shows where you look. The sights are blue pins.
+The upper half is the map. Pull the white panel down to see more of it. You are the blue dot, and its beam shows where you look. The sights are blue pins.
 
 <details>
 <summary><code>Look around, turn the map, tap a name, vibrate near a sight</code></summary>

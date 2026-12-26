@@ -8,7 +8,7 @@ A walk takes hours. Functions stay, each step becomes cheaper.
 
 ## What costs most
 
-1. **GPS.** With the app open, or during a walk for the vibration. `WalkService` ends after 30 minutes in one place, when the vibration is off and when the app is swiped away. Nothing else keeps GPS on.
+1. **GPS.** With the app open every 2 seconds, or during a walk for the vibration every 10. `WalkService` ends after 30 minutes in one place, when the vibration is off and when the app is swiped away. Nothing else keeps GPS on.
 2. **The screen.** Nothing keeps it on. A story goes on without it.
 3. **Radio.** Many small requests cost more than a few together. Wikipedia is asked again after 300 m or 15 minutes, map tiles are kept.
 4. **Wake locks.** Only the player's own, and at most 60 s while a story is prepared.
@@ -18,7 +18,7 @@ A walk takes hours. Functions stay, each step becomes cheaper.
 
 - Work for every position that is only needed for every 300 m
 - The same result computed twice in one step, or a list sorted again without a change
-- A loop or timer that goes on while nobody sees or hears its result. Collect flows with the lifecycle.
+- A loop or timer that goes on while nobody sees or hears its result. Collect flows with the lifecycle. `viewModelScope` goes on in the background.
 - A retry without a growing pause
 - An animation outside the visible part of the screen
 

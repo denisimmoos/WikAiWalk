@@ -22,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestMultiple
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -42,6 +43,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -62,6 +64,7 @@ import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.map.tapped
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.places.TappedState
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.settings.GlobalSettings
@@ -127,6 +130,8 @@ import app.wikaiwalk.walk.VibrationSetting
 import app.wikaiwalk.walk.WalkService
 import app.wikaiwalk.wiki.LocalWay
 import app.wikaiwalk.wiki.NearbySection
+import app.wikaiwalk.wiki.PlaceItem
+import app.wikaiwalk.wiki.whereabouts
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import kotlinx.coroutines.cancel
@@ -323,6 +328,7 @@ class MainActivity : ComponentActivity() {
             else -> map.clearTapped()
         }
         BackHandler(enabled = card != null || map.tapped != null, onBack = ::close)
+        Warnings(state, playing)
         LaunchedEffect(options.toast) {
             if (options.toast != null) {
                 delay(TOAST_MILLIS)
@@ -359,6 +365,8 @@ class MainActivity : ComponentActivity() {
                                 {
                                     if (isAsking) closeQuestion() else {
                                         asked = it.place.article.key
+                                        // The text field needs room.
+                                        options.isPanelFolded = false
                                         app.questions.open(it.place.article)
                                     }
                                 },
@@ -375,18 +383,29 @@ class MainActivity : ComponentActivity() {
                     }
                 },
             ),
+            isFolded = options.isPanelFolded,
+            onFold = {
+                options.isPanelFolded = it
+                if (it && isAsking) closeQuestion()
+            },
             scroll = scroll,
-        ) {
+        ) { fold ->
+            val hasList = state.location is LocationStatus.Found || state.places.isNotEmpty() || map.looked != null
+            fun unfold() {
+                options.isPanelFolded = false
+            }
             when {
-                card != null -> Card(card, story, isAsking, ::close)
+                card != null -> Card(card, story, isAsking, ::close, fold, ::unfold)
                 map.tapped != null -> map.tapped?.let {
-                    TappedSection(it, map::choose, ::openMaps, { options.open(SettingsRow.Sights) }, map::clearTapped)
+                    TappedSection(it, map::choose, ::openMaps, { options.open(SettingsRow.Sights) }, map::clearTapped, fold, ::unfold)
                 }
+                fold.isFolded -> FoldedList(state, playing, user.chosen)
                 else -> PanelTitle(
                     stringResource(if (map.looked == null) R.string.nearby_title else R.string.nearby_title_look),
-                    stringResource(R.string.nearby_order).takeIf { state.location is LocationStatus.Found },
+                    stringResource(R.string.nearby_order).takeIf { hasList },
                 )
             }
+            if (fold.isFolded) return@StartScreen
             Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
                 (playing as? StoryState.About)?.takeIf { story == null }?.let {
                     StoryBar(it, storyActions(user.chosen), map::show)
@@ -410,7 +429,7 @@ class MainActivity : ComponentActivity() {
                     onOpenLocationSettings = { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                 )
             }
-            if (card == null && map.tapped == null && state.location is LocationStatus.Found) {
+            if (card == null && map.tapped == null && hasList) {
                 NearbySection(
                     map.looked?.nearby ?: state.nearby,
                     map.looked?.sightsState ?: state.sights,
@@ -422,6 +441,54 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** One line of the folded panel, while no place is chosen: what is told, or what is nearest. */
+    @Composable
+    private fun FoldedList(state: MainUiState, playing: StoryState, chosen: Profile) = Box(Modifier.padding(horizontal = 20.dp)) {
+        val nearby = map.looked?.nearby ?: state.nearby
+        val nearest = (if (map.looked == null) state.places else map.places).firstOrNull()
+        when {
+            playing is StoryState.About && playing !is StoryState.Finished && playing !is StoryState.Failed ->
+                StoryBar(playing, storyActions(chosen), map::show)
+            nearest != null -> key(nearest.article.key) {
+                PlaceItem(
+                    nearest, map::selectFromList, map::thumbnail,
+                    note = stringResource(R.string.nearby_nearest, whereabouts(nearest)), imageSize = DpSize(76.dp, 56.dp),
+                )
+            }
+            else -> SmallText(
+                stringResource(
+                    when {
+                        state.location !is LocationStatus.Found -> R.string.location_none
+                        nearby.problem != null -> R.string.nearby_problem_title
+                        nearby.articles == null -> R.string.nearby_searching
+                        else -> R.string.nearby_none
+                    },
+                ),
+                Modifier.padding(vertical = 16.dp),
+            )
+        }
+    }
+
+    /** They stand in the panel, so it can't stay folded when a new one comes. */
+    @Composable
+    private fun Warnings(state: MainUiState, playing: StoryState) {
+        val ai by model.ai.collectAsStateWithLifecycle()
+        val voice by app.googleVoice.failure.collectAsStateWithLifecycle()
+        val alerts by app.usage.alerts.open.collectAsStateWithLifecycle()
+        val location = state.location
+        val now = setOfNotNull(
+            (playing as? StoryState.Failed)?.let { "story ${it.article.key} ${it.problem}" },
+            ai.problem?.takeIf { ai.isNews }?.let { "ai $it" },
+            voice?.let { "voice $it" },
+            alerts.firstOrNull()?.let { "costs $it" },
+            state.permission.takeIf { it != LocationPermission.Precise }?.let { "permission $it" },
+            if (location is LocationStatus.Lost || location == LocationStatus.SwitchedOff) "location" else null,
+            // Something to read or to choose from.
+            map.tapped?.takeIf { it !is TappedState.Asking }?.let { "tapped ${it.point}" },
+        )
+        LaunchedEffect(now) { options.onWarnings(now) }
     }
 
     /** Listen, and while the story is told, Pause. A place without an article has the guide. */
@@ -446,7 +513,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun ColumnScope.Card(card: CardState, story: StoryState.About?, isAsking: Boolean, onBack: () -> Unit) {
+    private fun ColumnScope.Card(card: CardState, story: StoryState.About?, isAsking: Boolean, onBack: () -> Unit, fold: PanelFold, onUnfold: () -> Unit) {
         val user by options.user.collectAsStateWithLifecycle()
         val facts by map.facts.collectAsStateWithLifecycle()
         val saved by map.saved.collectAsStateWithLifecycle()
@@ -490,6 +557,8 @@ class MainActivity : ComponentActivity() {
                     StorySection(story, ai, user.chosen, speed, StoryWords(parts, part, model.teller::progress), actions)
                 }
             },
+            fold = fold,
+            onUnfold = onUnfold,
         )
     }
 

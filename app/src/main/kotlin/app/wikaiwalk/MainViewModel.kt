@@ -20,12 +20,14 @@ import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.sights.SightsState
 import app.wikaiwalk.core.wiki.NearbyState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -53,14 +55,19 @@ class MainViewModel(
         .flatMapLatest { permission ->
             if (permission == LocationPermission.Precise) {
                 surroundings.now.map { (location, nearby, sights) ->
-                    val here = (location as? LocationStatus.Found)?.position
+                    // Without GPS, the last places stay in the list, as they do on the map.
+                    val here = when (location) {
+                        is LocationStatus.Found -> location.position
+                        is LocationStatus.Lost -> location.last
+                        else -> null
+                    }
                     val places = if (here == null) {
                         emptyList()
                     } else {
                         nearestFirst(nearby.articles.orEmpty(), here.latitude, here.longitude, sights.sights)
                     }
                     MainUiState(permission, location, nearby, places, sights)
-                }
+                }.flowOn(Dispatchers.Default)
             } else {
                 flowOf(MainUiState(permission))
             }

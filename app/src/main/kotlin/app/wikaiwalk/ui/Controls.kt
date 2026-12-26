@@ -16,14 +16,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
@@ -131,3 +134,10 @@ fun BigButton(
 @Composable
 fun SmallText(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, color = Brand.SecondText, style = MaterialTheme.typography.bodySmall)
+
+/** For words that stand where nothing can grow, so they can't become as large as the rest. */
+@Composable
+fun LimitedFont(content: @Composable () -> Unit) = CompositionLocalProvider(
+    LocalDensity provides LocalDensity.current.let { Density(it.density, it.fontScale.coerceAtMost(1.2f)) },
+    content = content,
+)

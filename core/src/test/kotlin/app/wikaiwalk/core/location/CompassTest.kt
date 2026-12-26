@@ -12,12 +12,15 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 
 class CompassTest {
-    /** The phone of a user who looks to [degrees]. [tilt] 0 lies flat, 90 stands upright, more leans over the user. */
-    private fun phone(degrees: Double, tilt: Double): FloatArray {
+    /** The phone of a user who looks to [degrees]. [tilt] 0 lies flat, 90 stands upright, more leans over the user. [roll] tips it to a side. */
+    private fun phone(degrees: Double, tilt: Double, roll: Double = 0.0): FloatArray {
         val a = Math.toRadians(degrees)
         val t = Math.toRadians(tilt)
-        val right = listOf(cos(a), -sin(a), 0.0)
-        val top = listOf(sin(a) * cos(t), cos(a) * cos(t), sin(t))
+        val r = Math.toRadians(roll)
+        val levelRight = listOf(cos(a), -sin(a), 0.0)
+        val levelTop = listOf(sin(a) * cos(t), cos(a) * cos(t), sin(t))
+        val right = List(3) { levelRight[it] * cos(r) + levelTop[it] * sin(r) }
+        val top = List(3) { levelTop[it] * cos(r) - levelRight[it] * sin(r) }
         val front = listOf(-sin(a) * sin(t), -cos(a) * sin(t), cos(t))
         return FloatArray(9) { listOf(right, top, front)[it % 3][it / 3].toFloat() }
     }
@@ -39,8 +42,17 @@ class CompassTest {
     }
 
     @Test
-    fun `without a level part there is no direction`() {
-        assertNull(lookingDirection(phone(30.0, 135.0 + 180.0), 0))
+    fun `an upright phone that is tipped to a side still looks the same way`() {
+        for (degrees in listOf(10.0, 200.0)) for (roll in listOf(-40.0, -15.0, 25.0, 60.0)) {
+            val seen = assertNotNull(lookingDirection(phone(degrees, 90.0, roll), 0))
+            assertEquals(0.0, turn(degrees, seen), 0.01, "$degrees tipped by $roll")
+        }
+    }
+
+    @Test
+    fun `on its side there is no direction, until the screen turns too`() {
+        assertNull(lookingDirection(phone(30.0, 90.0, 90.0), 0))
+        assertEquals(30.0, assertNotNull(lookingDirection(phone(30.0, 90.0, 90.0), 1)), 0.01)
     }
 
     @Test
