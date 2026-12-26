@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -382,6 +383,9 @@ private fun ColumnScope.KeyField(model: KeysViewModel, notice: KeyNotice?, key: 
     val browser = LocalUriHandler.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    // The keyboard would hide what came out.
+    LaunchedEffect(notice != null) { if (notice != null) focus.clearFocus() }
     Text(stringResource(R.string.start_get_key), style = MaterialTheme.typography.titleSmall)
     Surface(
         {
