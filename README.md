@@ -18,11 +18,9 @@ An Android app for walks. It finds Wikipedia articles about the places around yo
 
 ## Keys for the app
 
-The app works without any key: it finds places, and the voice of your phone reads the articles. With a key for one AI, that AI retells them for you. Each guide shows the way step by step.
+The app works without any key. With a key of your own, an AI retells the articles for you. The [guides](https://github.com/denisimmoos/WikAiWalk/blob/development/docs/guides/README.md) show the way step by step, for Claude, ChatGPT, Gemini, DeepSeek, your own AI, Google's voice, Geoapify and Tavily.
 
-| For | Guide |
-|---|---|
-| Stories and answers, one of these is enough | [Claude](docs/KEY_CLAUDE.md), [ChatGPT](docs/KEY_CHATGPT.md), [Gemini](docs/KEY_GEMINI.md), [DeepSeek](docs/KEY_DEEPSEEK.md) or [your own AI](docs/KEY_OWN_AI.md) |
-| A natural voice from Google | [Google voice](docs/GOOGLE_VOICE.md) |
-| Opening hours and small sights | [Geoapify](docs/GEOAPIFY.md), free |
-| Current facts from the internet | [Tavily](docs/TAVILY.md), free, or [DeepSeek](docs/KEY_DEEPSEEK.md) |
+## Branches
+
+- `development` holds the newest state. All work goes there, and the app opens its guides there.
+- `main` holds the released versions. It changes only when a version is released.

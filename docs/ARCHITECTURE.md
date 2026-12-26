@@ -85,7 +85,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - Another voice counts at once, also for a story that has begun. `PlayerNarrator` keeps the text, and speaks it again from the start of the current part. A paused or finished story does so when the user goes on or repeats it.
 - When a Google voice fails, `PlayerNarrator` lets the phone's voice read the rest of that story. For one minute, Google isn't asked again.
 - A real key was never used in the tests. Google's answer to a wrong key was checked. That Chirp 3 HD accepts a plain API key is not in Google's documentation of the voice.
-- [Guide for the key](GOOGLE_VOICE.md)
+- [Guide for the key](guides/google-voice-key.md)
 
 ## How the vibration works
 
@@ -120,7 +120,7 @@ Every APK for trying is a debug build. `app/shrink.pro` lets R8 remove what the 
 - A sight without an article becomes a place of its own. Its text is a few facts in English, and the AI is told that there is nothing more. Its link leads to OpenStreetMap.
 - Small memorial plates of the kind "Stolperstein" are left out, because some towns have hundreds of them.
 - The format of the answers comes from the documentation. A real key was never used.
-- [Guide for the key](GEOAPIFY.md)
+- [Guide for the key](guides/geoapify-key.md)
 
 ## How the link on the card works
 
@@ -143,7 +143,7 @@ This one is off until the user switches it on.
 - Pages are kept for three days. Another profile or language then costs only a new summary.
 - Denis chose Tavily on 25 December 2026. Google Search with Gemini [needs billing](https://aistudio.google.com/docs/pricing), and [its terms](https://ai.google.dev/gemini-api/terms) forbid saving the results or mixing them with other text. Claude's own search costs 1 US cent each.
 - The formats come from the documentation. A real key was never used.
-- [Guide for the key](TAVILY.md)
+- [Guide for the key](guides/tavily-key.md)
 
 ## How the AI guide works
 

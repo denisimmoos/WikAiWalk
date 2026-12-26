@@ -6,7 +6,7 @@ description: How to work on a WikAiWalk issue from start to finish. Use when ask
 
 1. **Pick.** Take the issue named by Denis, otherwise the lowest open step in `docs/PLAN.md` whose dependencies are closed. Check for open bugs labelled `stability` first.
 2. **Read.** The issue with its comments, the requirements it names, and the skill for its area: `wikipedia-api`, `story-playback`, `ai-stories` or `app-screens`.
-3. **Branch.** `step-<number>-<short-name>` from an up-to-date `main`.
+3. **Branch.** `step-<number>-<short-name>` from an up-to-date `development`. Pull requests go to `development`.
 4. **Test first.** Turn each line under "Done when" into a test where a machine can check it. Put the logic in `core`.
 5. **Build the smallest version** that meets "Done when". Leave out options the issue does not name. Note ideas as new issues.
 6. **Break it.** Try the rows of the failure table in `docs/ARCHITECTURE.md` that touch this step.
