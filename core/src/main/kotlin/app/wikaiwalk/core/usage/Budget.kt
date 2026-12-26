@@ -59,7 +59,7 @@ fun voiceCosts(characters: Long): Long = (characters - CharacterMeter.FREE).coer
 
 /** The most that the service may use, in the unit of its meter. */
 fun Budget.limitOf(service: AiService, rates: Rates?): Long = when (service) {
-    AiService.Claude, AiService.ChatGpt, AiService.Gemini -> if (amount == null) Long.MAX_VALUE else microDollars(rates)
+    AiService.Claude, AiService.ChatGpt, AiService.Gemini, AiService.DeepSeek -> if (amount == null) Long.MAX_VALUE else microDollars(rates)
     AiService.Own -> amount ?: Long.MAX_VALUE
     AiService.GoogleVoice -> microDollars(rates).let {
         if (it <= 0) CharacterMeter.LIMIT else CharacterMeter.FREE + it / MICRO_DOLLARS_PER_CHARACTER

@@ -35,6 +35,7 @@ fun AiServiceSetting(global: GlobalSettings, modelName: String, onChange: (Globa
         } else {
             Text(stringResource(R.string.service_model, modelName))
         }
+        KeyGuide(global.aiService)
         Text(stringResource(R.string.service_text), style = MaterialTheme.typography.bodySmall)
     }
 }

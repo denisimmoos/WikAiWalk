@@ -3,6 +3,7 @@ package app.wikaiwalk.core.search
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyTester
 import app.wikaiwalk.core.storage.Meter
@@ -22,10 +23,6 @@ import java.net.URI
 import java.net.URISyntaxException
 import java.time.ZoneOffset
 
-/** A page that a search has found. [text] is only the part that fits the question. */
-@Serializable
-data class WebPage(val title: String, val url: String, val text: String)
-
 /** Searches in a month. */
 class SearchMeter(store: TextStore, clock: WallClock) : Meter(store, clock, FILE, ZoneOffset.UTC, whenBroken = 0) {
     companion object {
@@ -36,15 +33,15 @@ class SearchMeter(store: TextStore, clock: WallClock) : Meter(store, clock, FILE
     }
 }
 
-/** Searches the internet with Tavily, with the user's own key, and always without Wikipedia. */
+/** Searches the internet with Tavily. */
 class TavilyClient(
     private val http: HttpClient,
     private val meter: SearchMeter,
     private val allowance: Allowance,
-) : KeyTester {
-    /** One search. Pages of [website] come first, if it is known. */
-    @Throws(AiException::class)
-    suspend fun search(question: String, website: String?, key: ApiKey): List<WebPage> {
+) : WebSearch, KeyTester {
+    override val service = AiService.Tavily
+
+    override suspend fun search(question: String, website: String?, key: ApiKey): List<WebPage> {
         if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
         if (!meter.take(1, allowance.limit)) {
             allowance.onBudgetReached()
@@ -65,7 +62,7 @@ class TavilyClient(
             json.decodeFromString<Results>(body.toString()).results
         } catch (_: IllegalArgumentException) {
             throw AiException(AiProblem.Unclear)
-        }.filter { page -> isWeb(page.url) && hostOf(page.url)?.let(::isOldNews) == false }
+        }.filter { isCurrentPage(it.url) }
             .map { WebPage(it.title.orEmpty(), it.url, it.content.orEmpty().take(LONGEST_TEXT)) }
     }
 
@@ -134,15 +131,6 @@ class TavilyClient(
         private const val LONGEST_DETAIL = 300
 
         private val NOT_UNDERSTOOD = setOf(400, 422)
-
-        /** Denis's rule: what is current never comes from Wikipedia. The others copy it. */
-        private val OLD_NEWS = listOf(
-            "wikipedia.org", "wikivoyage.org", "wikidata.org", "wikimedia.org", "wikiwand.com", "dbpedia.org", "alchetron.com",
-        )
-
-        private fun isOldNews(host: String) = OLD_NEWS.any { host == it || host.endsWith(".$it") }
-
-        private fun isWeb(url: String) = url.startsWith("https://") || url.startsWith("http://")
 
         private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     }

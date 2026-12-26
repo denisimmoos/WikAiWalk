@@ -50,7 +50,7 @@ class PlaceGuideTest {
         val clock = WallClock { 1_798_200_000_000 + currentTime } // 25 December 2026
         val stories = AiStories({ model }, keys, store, settings)
         val client = TavilyClient(http, SearchMeter(store, clock), FakeAllowance(SearchMeter.LIMIT))
-        return PlaceGuide(WebFacts(client, PlaceNames(http), stories, keys, store, settings, clock), stories) { ZoneOffset.UTC }
+        return PlaceGuide(WebFacts({ client }, PlaceNames(http), stories, keys, store, settings, clock), stories) { ZoneOffset.UTC }
     }
 
     private fun addKey(service: AiService) = keys.save(service.name, null, ApiKey.of("not-a-real-key-1234")!!)

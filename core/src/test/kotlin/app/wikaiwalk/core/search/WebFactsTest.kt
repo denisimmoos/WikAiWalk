@@ -3,11 +3,13 @@
 package app.wikaiwalk.core.search
 
 import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiPiece
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.ai.CostMeter
 import app.wikaiwalk.core.ai.FakeStoryModel
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
@@ -31,6 +33,7 @@ import kotlinx.coroutines.test.runTest
 import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -71,8 +74,8 @@ class WebFactsTest {
 
     private fun TestScope.clock() = WallClock { 1_798_200_000_000 + currentTime } // 25 December 2026
     private fun TestScope.meter() = SearchMeter(store, clock()).also { it.refresh() }
-    private fun TestScope.facts() = WebFacts(
-        TavilyClient(http, SearchMeter(store, clock()), allowance), PlaceNames(http), AiStories({ model }, keys, store, settings),
+    private fun TestScope.facts(search: WebSearch = TavilyClient(http, SearchMeter(store, clock()), allowance)) = WebFacts(
+        { search }, PlaceNames(http), AiStories({ model }, keys, store, settings),
         keys, store, settings, clock(), zone = { ZoneOffset.UTC },
     )
 
@@ -302,5 +305,58 @@ class WebFactsTest {
         assertEquals("https://api.tavily.com/usage", http.requests.last())
         assertEquals("Bearer not-a-real-key-1234", http.headers.last()["Authorization"])
         assertEquals(1000, meter().used.value)
+    }
+
+    @Test
+    fun `DeepSeek searches with the key and the budget of its AI`() = runTest {
+        val key = ApiKey.of("not-a-real-key-5678")!!
+        val costs = CostMeter(store, clock(), AiService.DeepSeek)
+        val budget = FakeAllowance(3 * DeepSeekSearch.MICRO_DOLLARS)
+        fun results(vararg pages: Pair<String, String>) = HttpAnswer(
+            200,
+            pages.joinToString(",", """{"type":"text","results":[""", "]}") { (url, text) ->
+                """{"rerank_score":2.1,"title":"T","url":"$url","snippet":"short","summary":"$text","content":"","date":null,"authority":-1}"""
+            },
+        )
+        keys.save(AiService.DeepSeek.name, null, key)
+        keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        http.otherwise = { url ->
+            if ("deepseek" in url) {
+                results(
+                    "https://stadt.example/museum" to "Night tour", "https://de.wikipedia.org/wiki/Museum" to "Old", "https://museum.example/besuch" to "",
+                )
+            } else HttpAnswer(200, """{"entities":{"Q1":{"labels":{"de":{"language":"de","value":"Beispielstadt"}}}}}""")
+        }
+        model.answer("HOURS [1] Tue to Sun.")
+        val search = DeepSeekSearch(http, costs, budget)
+        val facts = facts(search)
+        facts.search(museum)
+        // The own website comes first, and Wikipedia never.
+        assertEquals("https://museum.example/besuch", assertIs<FactsState.Found>(facts.states.value["de:7"]).facts.facts.single().url)
+        assertFalse("wikipedia" in model.prompts.single().material)
+        assertTrue("short" in model.prompts.single().material)
+        val asked = http.requests.indexOfLast { it == "https://api.deepseek.com/v1/tools/search" }
+        assertEquals("Bearer not-a-real-key-5678", http.headers[asked]["Authorization"])
+        assertTrue("\"query\":\"Museum Beispiel Beispielstadt" in http.bodies.first())
+        assertEquals(2 * DeepSeekSearch.MICRO_DOLLARS, costs.used.value)
+        // Nothing found and failures cost nothing.
+        http.add(results())
+        assertEquals(emptyList(), search.search("x", null, key))
+        val problems = mapOf(401 to AiProblem.Refused, 402 to AiProblem.Unpaid, 429 to AiProblem.TooManyRequests, 504 to AiProblem.ServiceDown, 400 to AiProblem.Unclear)
+        for ((status, problem) in problems) {
+            http.add(HttpAnswer(status, """{"error":{"message":"Wrong ${key.secret}","type":"x","param":null,"code":"x"}}"""))
+            val failure = assertFailsWith<AiException> { search.search("x", null, key) }
+            assertEquals(problem, failure.problem)
+            assertFalse(key.secret in failure.detail.orEmpty())
+        }
+        assertEquals(2 * DeepSeekSearch.MICRO_DOLLARS, costs.used.value)
+        search.search("x", null, key)
+        assertEquals(AiProblem.LimitReached, assertFailsWith<AiException> { search.search("x", null, key) }.problem)
+        // Without a key, the message names the right service.
+        keys.remove(AiService.DeepSeek.name, null)
+        store.texts.remove(WebFacts.FILE)
+        val without = facts(search)
+        without.search(museum)
+        assertEquals(FactsState.Failed(AiProblem.NoKey, null, AiService.DeepSeek, isSearch = true), without.states.value["de:7"])
     }
 }

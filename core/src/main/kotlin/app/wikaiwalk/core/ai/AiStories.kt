@@ -40,6 +40,8 @@ data class GuideSources(
     /** Why nothing was searched, or why the search has failed. */
     val problem: AiProblem? = null,
     val detail: String? = null,
+    /** Which one was asked, or should have been. */
+    val service: AiService = AiService.Tavily,
 )
 
 /** One question of the user and its answer. */

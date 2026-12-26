@@ -103,11 +103,13 @@ data class GlobalSettings(
     /** They need a search around the user while walking. Everything else at Geoapify needs a tap. */
     val showsSmallSights: Boolean = false,
     /**
-     * Lets Tavily search for what is current, and only after "Listen". Version 0.24 wrote down `true` as
+     * Lets [searchService] search for what is current, and only after "Listen". Version 0.24 wrote down `true` as
      * `searchesInternet` when the user had chosen nothing, so the name in the file is new.
      */
     @SerialName("usesTavily")
     val searchesInternet: Boolean = false,
+    /** One of [AiService.FOR_SEARCHES]. */
+    val searchService: AiService = AiService.Tavily,
     /** For the button on the card of a place that has no website. */
     val searchAddress: String = Settings.DEFAULT_SEARCH_ADDRESS,
     /** Null means automatic. See [Settings.wikis]. */
@@ -119,7 +121,7 @@ data class GlobalSettings(
     val groupSize: GroupSize = GroupSize.One,
 ) {
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
-        AiService.Claude, AiService.ChatGpt, AiService.Gemini -> when (aiLimitDollars) {
+        AiService.Claude, AiService.ChatGpt, AiService.Gemini, AiService.DeepSeek -> when (aiLimitDollars) {
             null -> Budget.NONE
             Settings.OLD_USUAL_AI_LIMIT -> Budget.usual(currency)
             else -> Budget.dollars(aiLimitDollars)
