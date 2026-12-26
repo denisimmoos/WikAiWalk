@@ -222,7 +222,7 @@ class WebFacts(
             throw Failure(e, stories.service, isSearch = false)
         }
         val facts = FactsPrompt.read(answer, search.pages).let { if (wantsSummary) it else it.copy(summary = null, summaryUrls = emptyList()) }
-        val summary = Summary(style, facts)
+        val summary = Summary(style, facts, FactsPrompt.VERSION)
         save(search.copy(summaries = (listOf(summary) + search.summaries).take(MAX_SUMMARIES)))
         return FactsState.Found(summary.facts, search.foundAtMillis)
     }
@@ -284,7 +284,7 @@ class WebFacts(
     private data class Style(val language: String, val words: String)
 
     @Serializable
-    private data class Summary(val style: Style, val facts: Facts)
+    private data class Summary(val style: Style, val facts: Facts, val version: Int = 0)
 
     @Serializable
     private data class Search(
@@ -295,7 +295,7 @@ class WebFacts(
         val foundAtMillis: Long,
         val summaries: List<Summary> = emptyList(),
     ) {
-        fun found(style: Style) = summaries.firstOrNull { it.style == style }?.let { FactsState.Found(it.facts, foundAtMillis) }
+        fun found(style: Style) = summaries.firstOrNull { it.style == style && it.version == FactsPrompt.VERSION }?.let { FactsState.Found(it.facts, foundAtMillis) }
     }
 
     companion object {

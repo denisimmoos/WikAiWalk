@@ -24,11 +24,14 @@ data class Facts(
 
 /** Lets the AI pick the current facts out of the pages that a search has found. */
 object FactsPrompt {
+    /** Raise it with every change here, so that saved facts are written anew. The pages stay. */
+    const val VERSION = 1
+
     fun of(title: String, town: String, website: String?, pages: List<WebPage>, words: String, language: String, today: LocalDate, wantsSummary: Boolean = false): Prompt {
         val languageName = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
         val own = website?.let(::hostOf)
         val summary = if (wantsSummary) {
-            "\n            SUMMARY [1, 3] What this place is and what it offers, for somebody who thinks about going in. Two to four sentences in one line, to be read aloud. No opinions of single guests, no praise that only the place itself gives."
+            "\n            SUMMARY [1, 3] What this place is and what it offers, for somebody who thinks about going in. Two to four sentences in one line, to be read aloud. No exact opening hours or prices, because they have their own lines. No opinions of single guests, no praise that only the place itself gives."
         } else {
             ""
         }
@@ -41,7 +44,7 @@ object FactsPrompt {
             HOURS [1] The opening hours, also special ones that count now. One line.
             INFO [2] Entrance fees, closures, coming events with their dates, important dates of the place. Up to three lines, one fact each.
             NICE [1] Something nice to know for the visit. Up to two lines, one fact each.
-            SAY One or two short sentences for the end of a guided tour, with the most useful of these facts, and that it is better to check before going.
+            SAY One or two short sentences for the end of a guided tour, to be read aloud. Only sum up the most useful of these facts, without exact times, amounts and dates, for example "It is open every day except Monday." The app shows the lines above in full. Say that it is better to check before going.
 
             Leave out every line for which the pages say nothing. Leave out events that are over. If they say nothing at all, write only NOTHING.
             Keep the words SUMMARY, HOURS, INFO, NICE and SAY as they are. Write everything else in $languageName, in short and simple sentences, without formatting or links.

@@ -579,7 +579,7 @@ class MainActivity : ComponentActivity() {
                 {
                     val parts by model.teller.parts.collectAsStateWithLifecycle()
                     val part by model.teller.part.collectAsStateWithLifecycle()
-                    StorySection(story, ai, user.chosen, speed, StoryWords(parts, part, model.teller::progress), actions)
+                    StorySection(story, ai, user.chosen, speed, StoryWords(parts, part, model.teller::progress), actions, card.hours, facts[article.key])
                 }
             },
             fold = fold,

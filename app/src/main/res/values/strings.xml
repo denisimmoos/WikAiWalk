@@ -363,6 +363,8 @@
     <string name="search_add_key">Add the search key in the global settings</string>
     <string name="search_source">From %1$s, found on %2$s</string>
     <string name="search_check">Please check before you go. Hours can change.</string>
+    <string name="details_title">For your visit</string>
+    <string name="details_wikipedia">From the Wikipedia article. This can be old.</string>
     <string name="bubble_hours">⏳ Hours</string>
     <string name="bubble_info">More info</string>
     <string name="bubble_nice">Good to know</string>

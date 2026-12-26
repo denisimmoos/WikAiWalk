@@ -137,7 +137,7 @@ class AiStories(
                     emit(StoryPiece.Text(piece.text))
                 }
                 is AiPiece.Done -> {
-                    if (text.isBlank()) throw AiException(AiProblem.NoAnswer)
+                    if (text.toString().substringBefore(StoryDetails.MARK).isBlank()) throw AiException(AiProblem.NoAnswer)
                     save(Saved(question, text.toString(), piece.usage.tokensIn, piece.usage.tokensOut))
                     emit(StoryPiece.End(piece.usage))
                 }

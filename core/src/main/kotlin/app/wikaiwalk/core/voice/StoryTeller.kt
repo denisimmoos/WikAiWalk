@@ -6,6 +6,7 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.GuideSources
+import app.wikaiwalk.core.ai.StoryDetails
 import app.wikaiwalk.core.ai.StoryPiece
 import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.settings.Profile
@@ -85,6 +86,8 @@ data class AiState(
     val sources: GuideSources? = null,
     /** The language of the plain article, when it is translated for the user. */
     val translatedFrom: String? = null,
+    /** Opening hours, prices and the like in full. The voice only sums them up. */
+    val details: List<String> = emptyList(),
 )
 
 /**
@@ -162,6 +165,7 @@ class StoryTeller(
     /** The AI writes faster than the voice speaks, so the parts wait in [parts] and the request ends soon. */
     private suspend fun CoroutineScope.retell(article: Article, tapped: Long) {
         val stream = SpeakableStream()
+        val details = StoryDetails()
         val parts = Channel<String>(Channel.UNLIMITED)
         val text = MutableStateFlow(emptyList<String>())
         var language = article.language
@@ -189,8 +193,12 @@ class StoryTeller(
                         language = piece.language
                         mutableAi.update { it.copy(isSaved = piece.isSaved, profile = piece.profile, sources = piece.sources) }
                     }
-                    is StoryPiece.Text -> speak(stream.add(piece.text))
+                    is StoryPiece.Text -> {
+                        speak(stream.add(details.add(piece.text)))
+                        if (details.lines.isNotEmpty()) mutableAi.update { it.copy(details = details.lines) }
+                    }
                     is StoryPiece.End -> {
+                        speak(stream.add(details.end()))
                         speak(stream.end(isCut = false))
                         if (text.value.isEmpty()) throw AiException(AiProblem.NoAnswer)
                         told.clear()
