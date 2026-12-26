@@ -4,6 +4,7 @@ import android.content.pm.ApplicationInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -29,9 +30,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import org.xmlpull.v1.XmlPullParser
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -204,6 +207,19 @@ class KeySettingTest {
         waitFor("Ends in 1234")
         tap("AI key")
         waitFor("Claude key: ends in 1234")
+    }
+
+    @Test
+    fun `every AI has a link to its steps in the README`() {
+        val readme = File("../README.md").readLines()
+        screen.openSettings("Stories", "AI service")
+        for ((name, heading) in listOf("Claude", "ChatGPT", "Gemini", "DeepSeek", "Your own AI").map { it to "### $it" }) {
+            assertTrue(heading in readme, heading)
+            screen.onNode(hasText(name) and isSelectable()).performScrollTo().performClick()
+            screen.onNodeWithText("How to get a key: $name").performScrollTo().performClick()
+            val address = shadowOf(app).nextStartedActivity.dataString
+            assertEquals("https://github.com/denisimmoos/WikAiWalk#" + name.lowercase().replace(' ', '-'), address)
+        }
     }
 
     @Test

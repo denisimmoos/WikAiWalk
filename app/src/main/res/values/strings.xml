@@ -285,6 +285,7 @@
     <string name="own_unpaid">%1$s says that there is a payment problem. Please check your account there.</string>
     <string name="ai_not_found">%1$s doesn\'t know this address or this model. Please check both in the settings.</string>
     <string name="ai_not_set_up">Please enter the address and the model of your own AI in the settings. The address must start with https://.</string>
+    <string name="key_guide">How to get a key: %1$s</string>
     <string name="key_text">You get a key at %1$s. The service charges your account there for its use. The key stays encrypted on this phone.</string>
     <string name="sights_title">Opening hours and small sights</string>
     <string name="sights_small">Also show small sights that Wikipedia doesn\'t have</string>

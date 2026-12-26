@@ -1,5 +1,6 @@
 package app.wikaiwalk.ai
 
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -59,6 +61,7 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
             }
             Text(stringResource(text, service.site))
         }
+        if (profile == null && service in AiService.FOR_STORIES) KeyGuide(service)
         val notice = state.notices[profile]
         if (notice != null) {
             Text(noticeText(notice, service), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -125,6 +128,26 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
             onNo = { isRemoving = false },
         )
     }
+}
+
+/** Opens the steps to a key for an AI. They stand in the README, so they can change without a new version of the app. */
+@Composable
+fun KeyGuide(service: AiService) {
+    val browser = LocalUriHandler.current
+    val name = if (service == AiService.Own) stringResource(R.string.service_own) else service.title
+    OutlinedButton({
+        try {
+            browser.openUri(guideOf(service))
+        } catch (e: IllegalArgumentException) {
+            Log.w("KeyGuide", "This phone has no browser", e)
+        }
+    }) { Text(stringResource(R.string.key_guide, name)) }
+}
+
+/** The headings of the README. */
+private fun guideOf(service: AiService) = "https://github.com/denisimmoos/WikAiWalk#" + when (service) {
+    AiService.Own -> "your-own-ai"
+    else -> service.title.lowercase()
 }
 
 /** The end of the key that counts, for a line of the settings. */
