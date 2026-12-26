@@ -20,7 +20,8 @@ A profile's own service, key, voice, speed or length replaces the global one; an
 
 - Everything goes through `StoryModel`. Tests use `FakeStoryModel`. No test needs a key or the internet.
 - Look up the service's current API documentation and model names before writing the client. For Claude, use the `claude-api` skill if it is available.
-- A story ends with a short sentence that the information can be old. Opening hours, prices, events and closures are shown in full on the screen with their source, and the voice only sums them up. With a key for the search, answers take them only from the internet.
+- The voice tells only the story from the article. Opening hours, prices, events and closures come from the internet search and OpenStreetMap, never from Wikipedia, and are only on the screen, with source and date. So is the small note that information can be old. Only an answer to a question names them.
+- Keep the prompts short: every extra rule makes the stories of cheap models worse. Never send a text from one story with another.
 - Only facts from the article. If it does not cover a question, the answer says so.
 - Limit 20 seconds. Retry once for a network error, never for a refused key.
 - Tell these apart, because the user needs different help: no key, key refused, spending limit, too many requests, no internet, empty or cut-off answer. After any of them, the fallback from the settings applies.

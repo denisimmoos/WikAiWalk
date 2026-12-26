@@ -39,7 +39,6 @@ import app.wikaiwalk.ai.aiMessage
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.ai.reason
 import app.wikaiwalk.core.ai.AiProblem
-import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.GuideSources
 import app.wikaiwalk.core.search.FactsState
 import app.wikaiwalk.core.settings.Profile
@@ -92,10 +91,7 @@ class StoryWords(
 @Composable
 fun StoryNotices(state: StoryState, ai: AiState, actions: StoryActions) {
     ai.problem?.takeIf { ai.isNews }?.let { AiMessage(it, ai, readsPlainArticle = (state as? StoryState.Failed)?.problem != StoryProblem.NoAi, actions) { (state as? StoryState.About)?.let { actions.onTellAgain(it.article) } } }
-    if (state is StoryState.Failed) {
-        Failure(state, actions.onInstallVoice)
-        if (state.text.isNotEmpty()) Details(ai.details, isFromWikipedia = state.article.facts == null, hours = null, facts = null)
-    }
+    if (state is StoryState.Failed) Failure(state, actions.onInstallVoice)
 }
 
 /** While the user looks at something else, the story can be stopped from here. */
@@ -145,7 +141,8 @@ fun StorySection(
         } else {
             SpokenText(words, isTelling = state is StoryState.Speaking || state is StoryState.Paused)
         }
-        Details(ai.details, isFromWikipedia = state.article.facts == null, hours, facts)
+        Details(hours, facts)
+        if (words.parts.isNotEmpty()) SmallText(stringResource(R.string.disclaimer))
         if (ai.isRetold) {
             SmallText(retoldText(ai, state.article))
             ai.sources?.let { GuideSourcesText(it) }

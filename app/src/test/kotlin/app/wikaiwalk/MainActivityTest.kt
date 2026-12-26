@@ -784,7 +784,7 @@ class MainActivityTest {
         app.settings.change { copy(global = global.copy(searchesInternet = true)) }
         app.http.placeName = { HttpAnswer(200, """{"claims":{}}""") }
         app.storyModel.answer("An old mill stands here.")
-        app.quickModel.answer("HOURS [1] Daily until 18.\nNICE [1] The miller sells bread.\nSAY It is open until six.")
+        app.quickModel.answer("HOURS [1] Daily until 18.\nNICE [1] The miller sells bread.")
         openMap(
             page = """{"pageid":9,"title":"Old mill","fullurl":"https://x/9","pageprops":{"wikibase_item":"Q9"},"coordinates":[{"lat":43.3172,"lon":-1.9821}]}""",
         )
@@ -809,7 +809,7 @@ class MainActivityTest {
         screen.onNodeWithText("⏳ Hours").performScrollTo().performClick()
         waitFor("Daily until 18.")
         screen.onNodeWithText("The miller sells bread.").assertDoesNotExist()
-        assertEquals("An old mill stands here. It is open until six.", app.storyTeller.text)
+        assertEquals("An old mill stands here.", app.storyTeller.text)
         // On a slow computer, the voice may still be busy, or the story over by now.
         screen.waitUntil(15_000) {
             shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))

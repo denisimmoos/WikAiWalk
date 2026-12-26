@@ -134,7 +134,7 @@ In the **Global settings** under **Languages**. Choose which ones the app search
 </details>
 
 ### Current facts
-Opening hours and prices come from the internet and the map, always with their source, and from Wikipedia when its article names them. The voice only sums them up, and **For your visit** below the story shows them in full. A story ends with a hint that its information can be old.
+Opening hours and prices come from the internet and the map, always with their source. The voice tells only the story. **For your visit** below it shows the facts. A small note reminds you to check before you go.
 
 <details>
 <summary><code>Website, Google Maps, opening hours and the AI guide</code></summary>

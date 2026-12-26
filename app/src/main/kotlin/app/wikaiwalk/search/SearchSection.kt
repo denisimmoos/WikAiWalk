@@ -155,7 +155,7 @@ fun Bubbles(place: String, hours: HoursState?, facts: FactsState?, onOpenSetting
         byKind[kind].orEmpty().forEach { FactText(it, checkNotNull(found).foundAtMillis) }
         if (kind == FactKind.Hours) {
             if (hours is HoursState.Known) HoursSection(hours) { onOpenSettings(SettingsRow.Sights) }
-            SmallText(stringResource(R.string.search_check))
+            SmallText(stringResource(R.string.disclaimer))
         }
     }
     // The reason is only interesting while there are no hours at all.
@@ -163,26 +163,18 @@ fun Bubbles(place: String, hours: HoursState?, facts: FactsState?, onOpenSetting
     SearchLine(facts) { onOpenSettings(SettingsRow.AiSearch) }
 }
 
-/**
- * Below a story, in full what the voice only sums up: [lines] from the story itself, and what the search
- * and the map have found.
- */
+/** Below a story, in full what the voice only sums up: what the search and the map have found. */
 @Composable
-fun Details(lines: List<String>, isFromWikipedia: Boolean, hours: HoursState?, facts: FactsState?) {
+fun Details(hours: HoursState?, facts: FactsState?) {
     val found = facts as? FactsState.Found
     val current = found?.facts?.facts.orEmpty().filter { it.kind != FactKind.Nice }
     // The place's own page is usually newer than the map.
     val mapped = (hours as? HoursState.Known)?.takeIf { current.none { it.kind == FactKind.Hours } }
-    if (lines.isEmpty() && current.isEmpty() && mapped == null) return
+    if (current.isEmpty() && mapped == null) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.details_title), style = MaterialTheme.typography.titleSmall)
         current.forEach { FactText(it, checkNotNull(found).foundAtMillis) }
         mapped?.let { HoursSection(it) {} }
-        if (lines.isNotEmpty()) Column {
-            for (line in lines) Text(line)
-            if (isFromWikipedia) SmallText(stringResource(R.string.details_wikipedia))
-        }
-        SmallText(stringResource(R.string.search_check))
     }
 }
 
@@ -207,6 +199,7 @@ fun Summary(facts: FactsState?, onSwitchOn: (() -> Unit)?, onListen: () -> Unit)
     Column {
         Text(summary)
         for (url in found.facts.summaryUrls) Source(url, found.foundAtMillis)
+        SmallText(stringResource(R.string.disclaimer))
         Pill(stringResource(R.string.listen), onListen, color = Brand.Yellow)
     }
 }

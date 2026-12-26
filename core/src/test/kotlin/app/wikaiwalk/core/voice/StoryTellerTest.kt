@@ -19,7 +19,6 @@ import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.storeOfEarlierVersion
-import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.translate.ArticleTranslation
 import app.wikaiwalk.core.translate.FakeTranslator
 import app.wikaiwalk.core.translate.Translator
@@ -55,7 +54,7 @@ class StoryTellerTest {
     private val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
     private val settings = SettingsKeeper(store) { "en" }
 
-    private var ending: suspend (Article) -> String? = { null }
+    private var search: suspend (Article) -> Unit = {}
 
     private fun TestScope.teller() = StoryTeller(
         ArticleTexts(WikipediaClient(http), store) { Settings() },
@@ -63,7 +62,7 @@ class StoryTellerTest {
         narrator,
         { currentTime },
         backgroundScope,
-        ending = { ending(it) },
+        search = { search(it) },
         translation = { translation },
     )
 
@@ -104,50 +103,25 @@ class StoryTellerTest {
     }
 
     @Test
-    fun `current facts come at the end, and the story never waits for them`() = runTest {
+    fun `the search runs next to the story, which neither waits for it nor says what it finds`() = runTest {
         addKey()
         http.otherwise = { FakeHttpClient.saved("text-kursaal-en") }
-        suspend fun told(millis: Long): Pair<Long, List<String>> {
-            model.answer("Two cubes of glass.")
-            store.texts.remove(AiStories.FILE)
-            ending = { delay(millis); "Open until six." }
-            val teller = teller()
-            val start = currentTime
-            teller.tell(kursaal)
-            runCurrent()
-            assertEquals(StoryState.Speaking(kursaal), teller.state.value)
-            assertEquals("Two cubes of glass.", teller.text)
-            val parts = narrator.played.last().parts.toList()
-            return currentTime - start to parts
-        }
-        assertEquals(5_000L to listOf("Two cubes of glass.", "Open until six."), told(5_000))
-        assertEquals(15_000L to listOf("Two cubes of glass."), told(60_000), "too late")
-    }
-
-    @Test
-    fun `details are shown in full and never spoken, however the story is cut into pieces`() = runTest {
-        addKey()
-        http.otherwise = { FakeHttpClient.saved("text-kursaal-en") }
-        val story = "It is open every day except Monday. This can be old.\nDETAILS:\n- Tue to Sun, 10:00 to 17:00\n**Entry:** 8 euros"
-        for (size in listOf(1, 3, 7, story.length)) {
-            store.texts.remove(AiStories.FILE)
-            model.answer(*story.chunked(size).toTypedArray())
-            val teller = teller()
-            // The second time, it is a saved one.
-            repeat(2) {
-                teller.tell(kursaal)
-                runCurrent()
-                assertEquals("It is open every day except Monday. This can be old.", narrator.played.last().parts.toList().joinToString(" "), "$size")
-                assertEquals(listOf("Tue to Sun, 10:00 to 17:00", "Entry: 8 euros"), teller.ai.value.details)
-            }
-            teller.stop()
-            assertEquals(emptyList(), teller.ai.value.details)
-        }
+        model.answer("Two cubes of glass.")
+        var isFound = false
+        search = { delay(5_000); isFound = true }
+        val teller = teller()
+        teller.tell(kursaal)
+        runCurrent()
+        assertEquals(StoryState.Speaking(kursaal), teller.state.value)
+        assertEquals(listOf("Two cubes of glass."), narrator.played.last().parts.toList())
+        assertEquals(0, currentTime)
+        delay(5_001)
+        assertTrue(isFound)
     }
 
     @Test
     fun `the guide's story is told instead of the article, and can be told again`() = runTest {
-        ending = { error("The guide has searched itself.") }
+        search = { error("The guide has searched itself.") }
         val teller = teller()
         var asked = 0
         val guide = {

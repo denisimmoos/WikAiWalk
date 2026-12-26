@@ -90,9 +90,9 @@ class WebFactsTest {
     @Test
     fun `finds current facts, each with its page, and never on Wikipedia`() = runTest {
         addKeys()
-        model.answer("HOURS [1] Tue to Sun, 10 to 17.\nINFO [2] Night tour on 28 December.\n", "INFO [9] Invented.\nSAY Better check first, dude.")
+        model.answer("HOURS [1] Tue to Sun, 10 to 17.\nINFO [2] Night tour on 28 December.\n", "INFO [9] Invented.")
         val facts = facts()
-        assertEquals("Better check first, dude.", facts.search(museum))
+        facts.search(museum)
         val found = assertIs<FactsState.Found>(facts.states.value["de:7"])
         assertEquals(
             listOf(
@@ -165,28 +165,19 @@ class WebFactsTest {
     @Test
     fun `the same place is searched once in three days, also for another profile and after a restart`() = runTest {
         addKeys()
-        model.answer("HOURS [1] Tue to Sun.\nSAY One.")
+        model.answer("HOURS [1] Tue to Sun.")
         facts().search(museum)
-        assertEquals("One.", facts().search(museum))
         settings.change { choose(2) }
-        model.answer("HOURS [1] Tue to Sun.\nSAY Two.")
-        assertEquals("Two.", facts().search(museum))
-        assertEquals(2, searches)
+        facts().search(museum)
+        assertEquals(1, model.prompts.size, "facts have no tone")
+        settings.change { save(chosen.copy(language = "fr")) }
+        model.answer("HOURS [1] Mardi à dimanche.")
+        facts().search(museum)
+        assertEquals(2 to 2, searches to model.prompts.size)
         advanceTimeBy(WebFacts.KEEP_MILLIS)
         model.answer("NOTHING")
-        assertNull(facts().search(museum))
-        assertEquals(4, searches)
-    }
-
-    @Test
-    fun `facts of an older version are summed up anew, without another search`() = runTest {
-        addKeys()
-        model.answer("HOURS [1] Daily.\nSAY Open from 10 to 17.")
         facts().search(museum)
-        store.texts[WebFacts.FILE] = store.texts.getValue(WebFacts.FILE).replace("\"version\":${FactsPrompt.VERSION}", "\"version\":0")
-        model.answer("HOURS [1] Daily.\nSAY Open every day.")
-        assertEquals("Open every day.", facts().search(museum))
-        assertEquals(2, searches)
+        assertEquals(4, searches)
     }
 
     @Test
@@ -202,7 +193,7 @@ class WebFactsTest {
         assertEquals("Free on Sundays.", (facts.states.value["de:7"] as FactsState.Found).facts.facts.single().text)
         settings.change { copy(global = global.copy(searchesInternet = false)) }
         facts.show(museum)
-        assertNull(facts.search(museum))
+        facts.search(museum)
         assertTrue(facts.states.value.isEmpty())
         settings.change { save(chosen.copy(searchesInternet = true)) }
         facts.show(museum)
@@ -214,20 +205,20 @@ class WebFactsTest {
     fun `nothing found is not made up, and without its town a place is not searched`() = runTest {
         addKeys()
         searched = pages("https://de.wikipedia.org/wiki/Museum" to "Di-So 9-12 Uhr")
-        assertNull(facts().search(museum))
+        facts().search(museum)
         assertTrue(model.prompts.isEmpty(), "the AI has nothing to read")
         val facts = facts()
-        assertNull(facts.search(museum.copy(id = 8, wikidataId = null)))
+        facts.search(museum.copy(id = 8, wikidataId = null))
         assertTrue(facts.states.value.isEmpty())
-        assertEquals(Facts(emptyList(), null), FactsPrompt.read("NOTHING\nSAY Have fun.", listOf(WebPage("", "https://x", ""))))
-        assertEquals(Facts(emptyList(), null), FactsPrompt.read("HOURS Always open.\nHOURS [0] Open.", listOf(WebPage("", "https://x", ""))))
+        assertEquals(Facts(emptyList()), FactsPrompt.read("NOTHING", listOf(WebPage("", "https://x", ""))))
+        assertEquals(Facts(emptyList()), FactsPrompt.read("HOURS Always open.\nHOURS [0] Open.", listOf(WebPage("", "https://x", ""))))
     }
 
     @Test
     fun `every failure has its reason and its service, and the next try is not blocked`() = runTest {
         val facts = facts()
         suspend fun failure(): Pair<AiProblem, AiService> {
-            assertNull(facts.search(museum))
+            facts.search(museum)
             return assertIs<FactsState.Failed>(facts.states.value["de:7"]).let { it.problem to it.service }
         }
         assertEquals(AiProblem.NoKey to AiService.Tavily, failure())
@@ -269,7 +260,7 @@ class WebFactsTest {
     @Test
     fun `a tapped restaurant is searched once and summed up, and the summary is its story`() = runTest {
         addKeys()
-        model.answer("HOURS [1] Tue to Sun.\nSUMMARY [1, 2, 9] An Italian restaurant with a garden.\nSAY Better check first.")
+        model.answer("HOURS [1] Tue to Sun.\nSUMMARY [1, 2, 9] An Italian restaurant with a garden.")
         val facts = facts()
         assertNull(facts.story(restaurant.article))
         facts.summarize(restaurant)
@@ -279,12 +270,13 @@ class WebFactsTest {
         assertTrue("SUMMARY [1, 3]" in model.prompts.single().rules)
         assertTrue("(museum.example, stadt.example, read on 2026-12-25)" in facts.lines(restaurant.article).first())
 
-        assertNull(facts.search(restaurant.article), "the story has it already")
+        facts.search(restaurant.article)
+        assertEquals(1, searches, "the story has it already")
         val again = facts()
         again.summarize(restaurant)
         assertEquals(facts.found, again.found)
         val pieces = again.story(restaurant.article)!!.toList()
-        assertEquals("Golden Fork. An Italian restaurant with a garden. Better check first.", pieces.filterIsInstance<StoryPiece.Text>().single().text)
+        assertEquals("Golden Fork. An Italian restaurant with a garden.", pieces.filterIsInstance<StoryPiece.Text>().single().text)
         assertEquals(1 to 1, searches to model.prompts.size)
 
         settings.change { choose(2) }
@@ -307,7 +299,7 @@ class WebFactsTest {
         switchOn()
         store.texts.remove(WebFacts.FILE)
         other.summarize(nowhere)
-        assertEquals(Facts(emptyList(), null), other.found)
+        assertEquals(Facts(emptyList()), other.found)
         assertEquals(1, searches)
     }
 
@@ -398,7 +390,7 @@ class WebFactsTest {
         addKeys()
         model.refused = AiProblem.SwitchedOff
         val facts = facts()
-        assertNull(facts.search(museum))
+        facts.search(museum)
         assertEquals(0, searches)
     }
 }

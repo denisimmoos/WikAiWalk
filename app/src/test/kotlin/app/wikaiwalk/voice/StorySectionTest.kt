@@ -74,13 +74,13 @@ class StorySectionTest {
 
     @Test
     fun `what the voice only sums up is there in full, with its source`() {
-        val facts = FactsState.Found(Facts(listOf(Fact(FactKind.Hours, "Daily until 18.", "https://a.example/b"), Fact(FactKind.Nice, "Bread.", "https://a.example/b")), null), 0)
+        val facts = FactsState.Found(Facts(listOf(Fact(FactKind.Hours, "Daily until 18.", "https://a.example/b"), Fact(FactKind.Nice, "Bread.", "https://a.example/b"))), 0)
         val state = StoryState.Speaking(article)
-        val ai = AiState(isRetold = true, profile = EARLIER_PROFILES[2], details = listOf("Entry: 8 euros"))
+        val ai = AiState(isRetold = true, profile = EARLIER_PROFILES[2])
         screen.setContent {
             Column { StorySection(state, ai, EARLIER_PROFILES[2], 1f, StoryWords(listOf("Am See."), 0) { 0f }, actions, HoursState.Known("Mo 09:00-13:00", 0), facts) }
         }
-        for (text in listOf("For your visit", "Daily until 18.", "Entry: 8 euros", "From the Wikipedia article. This can be old.")) screen.onNodeWithText(text).assertExists()
+        for (text in listOf("For your visit", "Daily until 18.", "This information can be old. Please check before you go.")) screen.onNodeWithText(text).assertExists()
         screen.onNodeWithText("From a.example", substring = true).assertExists()
         for (text in listOf("Bread.", "Opening hours:")) screen.onNodeWithText(text, substring = true).assertDoesNotExist()
     }

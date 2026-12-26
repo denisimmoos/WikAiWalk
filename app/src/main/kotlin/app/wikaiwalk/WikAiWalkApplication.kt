@@ -246,7 +246,7 @@ open class WikAiWalkApplication : Application() {
             scope,
             background,
             readsPlainArticle = { settings.effective.value.readsPlainArticle },
-            ending = webFacts::search,
+            search = webFacts::search,
             ready = webFacts::story,
             translation = { translations.of(it.language) },
         ).also { teller ->

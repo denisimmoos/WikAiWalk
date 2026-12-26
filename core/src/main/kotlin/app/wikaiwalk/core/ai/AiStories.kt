@@ -83,7 +83,7 @@ class AiStories(
             article.key, article.revision, profile.words.trim(), language, StoryPrompt.VERSION, model.name, seconds, instructions,
             audience.ages, audience.size,
         )
-        tell(model, profile, question) { StoryPrompt.of(article, paragraphs(), profile, language, seconds, instructions, audience) }
+        tell(model, profile, question) { StoryPrompt.of(article, paragraphs(), profile, language, seconds, instructions, audience, nextOpening()) }
     }
 
     /** Ends with an [AiException] before anything is searched or paid. */
@@ -107,9 +107,14 @@ class AiStories(
             now.storySeconds, now.instructions, now.audience.ages, now.audience.size,
         )
         tell(model, profile, question, sources) {
-            StoryPrompt.guide(article, near, pages, profile, now.language, now.storySeconds, now.instructions, now.audience)
+            StoryPrompt.guide(article, near, pages, profile, now.language, now.storySeconds, now.instructions, now.audience, nextOpening())
         }
     }
+
+    @Volatile
+    private var opening: Opening? = null
+
+    private fun nextOpening(): String = Opening.after(opening).also { opening = it }.text
 
     /** From the saved stories, or from the AI. */
     private suspend fun FlowCollector<StoryPiece>.tell(
@@ -137,7 +142,7 @@ class AiStories(
                     emit(StoryPiece.Text(piece.text))
                 }
                 is AiPiece.Done -> {
-                    if (text.toString().substringBefore(StoryDetails.MARK).isBlank()) throw AiException(AiProblem.NoAnswer)
+                    if (text.isBlank()) throw AiException(AiProblem.NoAnswer)
                     save(Saved(question, text.toString(), piece.usage.tokensIn, piece.usage.tokensOut))
                     emit(StoryPiece.End(piece.usage))
                 }

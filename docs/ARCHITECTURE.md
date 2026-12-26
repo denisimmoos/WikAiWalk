@@ -162,11 +162,13 @@ This one is off until the user switches it on.
 - `TavilyClient` makes two searches: one for opening hours and prices, one for events and tips. The place's own website is preferred. Wikipedia and its copies are excluded in the question, and once more when the answer is read.
 - `WebSearch` is the interface of both searches. `DeepSeekSearch` asks [DeepSeek's Search API](https://api-docs.deepseek.com/guides/search/), which costs 0.75 dollars for 1,000 searches. It uses key, budget and switch of the AI DeepSeek. It can't exclude Wikipedia in the question, so the app asks for ten pages and keeps five others. The AI that the user has chosen sums them up, as with Tavily. Built from the documentation, no real key was tried.
 - The AI of the user picks the facts out of the pages, with the prompt in `FactsPrompt`. It always uses the cheapest model of the service, also when the user has chosen another for the stories. Each line must name the number of its page. Lines without one are dropped, so every fact on the screen has a source.
-- The bubbles on the card show the facts with page and date. They come below the buttons, so they don't move "Listen". One or two sentences come at the end of the story, if the search is ready at most 15 s after the text of the story.
+- The bubbles on the card show the facts with page and date. They come below the buttons, so they don't move "Listen".
 - **Questions:** the AI gets the article first. When it has no answer there, it says one short sentence, which is spoken at once, and ends with a line `SEARCH:` and search words. `SearchWish` takes this line out. `WebFacts` then makes one search, and the AI answers from the pages. This second question has only the beginning of the article, to save money. The switch doesn't matter, because the question is the wish to know. Without a key, the line only brings up a hint. Whether each AI follows this well was never tried with a real key.
-- Questions get the facts of the place too. With a key for the search, answers never take opening hours, prices or events from Wikipedia. A story may, and ends with a sentence that the information can be old.
-- The voice only sums such facts up. The AI writes them in full below the mark `DETAILS:` at the end of the story. `StoryDetails` takes them out of the spoken text, and `Details` shows them below the story, together with what the search and the map have found.
-- Pages are kept for three days. Another profile or language then costs only a new summary.
+- Questions get the facts of the place too. Stories and answers never take opening hours, prices or events from Wikipedia.
+- The voice tells only the story. `Details` shows below it what the search and the map have found.
+- `Opening` gives each new story another kind of beginning. Only this is sent, and never a text from another story, so that no two stories get mixed.
+- The voice never says that information can be old. The screen shows it once, in small letters below the text.
+- Pages are kept for three days. Another language, or another profile for a tapped place, then costs only a new summary.
 - Denis chose Tavily on 25 December 2026. Google Search with Gemini [needs billing](https://aistudio.google.com/docs/pricing), and [its terms](https://ai.google.dev/gemini-api/terms) forbid saving the results or mixing them with other text. Claude's own search costs 1 US cent each.
 - The formats come from the documentation. A real key was never used.
 - [Guide for the key](guides/tavily-key.md)
