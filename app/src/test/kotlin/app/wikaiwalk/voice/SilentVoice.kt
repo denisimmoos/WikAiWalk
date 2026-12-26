@@ -34,7 +34,9 @@ class SilentVoice(var millisPerPart: Int = 200, var result: (part: Int) -> Voice
     }
 
     private fun silence(millis: Int): ByteArray {
-        val rate = 16_000
+        // Small files. The simulated speaker takes all sound at once, so with bigger ones the player sometimes
+        // waits for ever: it has used up what is loaded, and the loader thinks there is plenty ahead.
+        val rate = 4_000
         val bytes = rate / 1000 * 2 * millis
         return ByteBuffer.allocate(44 + bytes).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray()).putInt(36 + bytes).put("WAVEfmt ".toByteArray()).putInt(16)
