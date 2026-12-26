@@ -110,6 +110,21 @@ fun TopicCard(
     }
 }
 
+/** Leads to a page of its own. */
+@Composable
+fun LinkCard(@DrawableRes icon: Int, title: String, text: String, onClick: () -> Unit) = Surface(onClick, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Brand.Card) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).background(Brand.RedSoft, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp), tint = Brand.Red)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            SmallText(text)
+        }
+        Icon(painterResource(R.drawable.ic_open_topic), contentDescription = null, Modifier.size(20.dp).rotate(-90f), tint = Brand.Navy)
+    }
+}
+
 private fun Modifier.opens(isOpen: Boolean, onToggle: () -> Unit) = composed {
     val state = stringResource(if (isOpen) R.string.state_open else R.string.state_closed)
     clickable(role = Role.Button, onClick = onToggle).semantics { stateDescription = state }

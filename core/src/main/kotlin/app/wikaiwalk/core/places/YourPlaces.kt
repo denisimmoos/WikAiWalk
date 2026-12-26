@@ -26,7 +26,7 @@ data class YourPlace(
     fun isAbout(other: Article) = article.key == other.key || (article.wikidataId != null && article.wikidataId == other.wikidataId)
 }
 
-/** The starred and the heard places. Nothing of it leaves the phone. */
+/** The starred and the heard places. Nothing of it leaves the phone, except in a backup of the user. */
 class YourPlaces(private val store: TextStore, private val clock: WallClock) {
     private val mutablePlaces = MutableStateFlow(read())
     val places: StateFlow<List<YourPlace>> = mutablePlaces
@@ -43,11 +43,20 @@ class YourPlaces(private val store: TextStore, private val clock: WallClock) {
     fun onHeard(article: Article) =
         change(opened?.takeIf { it.isAbout(article) } ?: YourPlace(article, isTappedPoint = article.facts != null)) { copy(heardAtMillis = clock.epochMillis()) }
 
+    @Synchronized
     private fun change(place: YourPlace, how: YourPlace.() -> YourPlace) {
         val before = places.value.firstOrNull { it.isAbout(place.article) }
         val after = place.copy(starredAtMillis = before?.starredAtMillis, heardAtMillis = before?.heardAtMillis).how()
         val rest = places.value.filter { it !== before }
-        val all = if (after.isStarred || after.heardAtMillis != null) rest + after else rest
+        save(if (after.isStarred || after.heardAtMillis != null) rest + after else rest)
+    }
+
+    /** From a backup. What is here stays, unless it [replacesAll]. */
+    @Synchronized
+    fun takeOver(new: List<YourPlace>, replacesAll: Boolean) =
+        save(if (replacesAll) new else places.value + new.filter { place -> places.value.none { it.isAbout(place.article) } })
+
+    private fun save(all: List<YourPlace>) {
         // A star is never dropped, only what was heard long ago.
         val tooOld = all.filter { !it.isStarred }.sortedByDescending { it.heardAtMillis }.drop(MAX_HEARD).toSet()
         mutablePlaces.value = all.filter { it !in tooOld }

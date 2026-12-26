@@ -58,6 +58,9 @@ import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.CountrySource
 import app.wikaiwalk.core.wiki.HttpClient
 import app.wikaiwalk.core.wiki.NearbyArticles
+import app.wikaiwalk.core.share.BackupFolder
+import app.wikaiwalk.core.share.Backups
+import app.wikaiwalk.core.share.Sharing
 import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.core.wiki.thumbnailUrl
 import app.wikaiwalk.location.AndroidCompass
@@ -65,6 +68,8 @@ import app.wikaiwalk.location.AndroidLocationSource
 import app.wikaiwalk.map.AndroidFileSource
 import app.wikaiwalk.map.MlKitNameReader
 import app.wikaiwalk.map.NameReader
+import app.wikaiwalk.share.AndroidBackupFolder
+import app.wikaiwalk.share.SharedFiles
 import app.wikaiwalk.storage.FileTextStore
 import app.wikaiwalk.translate.MlKitTranslator
 import app.wikaiwalk.usage.alertText
@@ -154,7 +159,7 @@ open class WikAiWalkApplication : Application() {
         return GuardedStoryModel(model, usage.ai(model.service), network, usage.allowance(model.service)) { settings.effective.value.usesMobileData }
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** One thing at a time, so that saved files are never written twice at once. */
     val background: CoroutineContext = Dispatchers.Default.limitedParallelism(1)
@@ -167,6 +172,19 @@ open class WikAiWalkApplication : Application() {
     val notice: AiNotice by lazy { AiNotice(this) }
     val heard: HeardPlaces by lazy { HeardPlaces(store) }
     val yourPlaces: YourPlaces by lazy { YourPlaces(store, wallClock) }
+
+    val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces) }
+    val sharedFiles: SharedFiles by lazy { SharedFiles(this) }
+    val backups: Backups by lazy { Backups(store, KeyCipher(keySource), sharing, wallClock, folderOf = ::backupFolder) }
+    protected open fun backupFolder(address: String): BackupFolder = AndroidBackupFolder(this, address)
+
+    /** Its name, or null when the app may not go on using it after the next start of the phone. */
+    open fun keepBackupFolder(address: String): String? = AndroidBackupFolder(this, address).run { if (keep()) title() else null }
+
+    /** For Android's daily job. */
+    suspend fun dailyBackup() = withContext(Dispatchers.IO) {
+        backups.backUpIfDue()?.let(notice::onBackupFailed)
+    }
 
     val addressCheck: AddressCheck by lazy { AddressCheck(http, files) }
     val wikipedia by lazy { WikipediaClient(http) }

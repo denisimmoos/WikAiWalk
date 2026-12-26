@@ -1,10 +1,12 @@
 package app.wikaiwalk.settings
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,11 +15,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -49,6 +51,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,6 +80,10 @@ fun ProfilesScreen(
     onChoose: (Profile) -> Unit,
     onEdit: (Profile) -> Unit,
     onCreate: () -> Unit,
+    /** To clone it or share it. */
+    onMenu: (Profile) -> Unit,
+    onImport: () -> Unit,
+    onShareAll: () -> Unit,
     onClose: () -> Unit,
 ) = SubScreen(stringResource(R.string.profiles_title), onClose, R.drawable.ic_profiles, Brand.Blue, Brand.BlueSoft) {
     SmallText(stringResource(R.string.profiles_text))
@@ -85,9 +93,18 @@ fun ProfilesScreen(
             Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
             color = if (isChosen) Brand.BlueSoft else Color.White,
+            contentColor = Brand.Text,
             border = if (isChosen) BorderStroke(2.dp, Brand.Blue) else BorderStroke(1.dp, Brand.Line),
         ) {
-            Row(Modifier.selectable(isChosen, role = Role.RadioButton) { onChoose(profile) }, verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.combinedClickable(
+                    role = Role.RadioButton,
+                    // TalkBack offers it by this name.
+                    onLongClickLabel = stringResource(R.string.profile_menu),
+                    onLongClick = { onMenu(profile) },
+                ) { onChoose(profile) }.semantics { selected = isChosen },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f).padding(start = 16.dp, top = 12.dp, bottom = 14.dp), Arrangement.spacedBy(4.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(profile.name, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
@@ -107,23 +124,52 @@ fun ProfilesScreen(
             }
         }
     }
-    Surface(
-        onCreate,
-        Modifier.fillMaxWidth().drawBehind {
-            val line = 1.5.dp.toPx()
-            drawRoundRect(
-                Brand.Blue,
-                topLeft = Offset(line, line),
-                size = Size(size.width - 2 * line, size.height - 2 * line),
-                cornerRadius = CornerRadius(16.dp.toPx()),
-                style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
-            )
-        },
-        shape = MaterialTheme.shapes.medium,
-        color = Color.Transparent,
-        contentColor = Brand.BlueText,
-    ) {
-        Text(stringResource(R.string.profile_new), Modifier.padding(16.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+    NewProfileButton(onCreate, Modifier.fillMaxWidth())
+    val shareAll: @Composable (Modifier) -> Unit = { ListButton(R.drawable.ic_share, R.string.share_all_short, onShareAll, it) }
+    val import: @Composable (Modifier) -> Unit = { ListButton(R.drawable.ic_file, R.string.import_file, onImport, it) }
+    if (LocalDensity.current.fontScale > 1.3f) {
+        shareAll(Modifier.fillMaxWidth())
+        import(Modifier.fillMaxWidth())
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            shareAll(Modifier.weight(1f))
+            import(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ListButton(@DrawableRes icon: Int, @StringRes text: Int, onClick: () -> Unit, modifier: Modifier) =
+    Surface(onClick, modifier, shape = MaterialTheme.shapes.medium, color = Brand.Bubble, contentColor = Brand.Navy) {
+        Row(
+            Modifier.heightIn(min = 52.dp).padding(12.dp),
+            Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp))
+            Text(stringResource(text), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+
+@Composable
+private fun NewProfileButton(onCreate: () -> Unit, modifier: Modifier) = Surface(
+    onCreate,
+    modifier.drawBehind {
+        val line = 1.5.dp.toPx()
+        drawRoundRect(
+            Brand.Blue,
+            topLeft = Offset(line, line),
+            size = Size(size.width - 2 * line, size.height - 2 * line),
+            cornerRadius = CornerRadius(16.dp.toPx()),
+            style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
+        )
+    },
+    shape = MaterialTheme.shapes.medium,
+    color = Color.Transparent,
+    contentColor = Brand.BlueText,
+) {
+    Box(Modifier.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+        Text(stringResource(R.string.profile_new), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -320,6 +366,7 @@ fun SettingsScreen(
     onInstructions: () -> Unit,
     onPrompt: () -> Unit,
     onReset: () -> Unit,
+    onBackup: () -> Unit,
     onClose: () -> Unit,
     parts: SettingsParts,
 ) = SubScreen(stringResource(R.string.settings_title), onClose) {
@@ -334,6 +381,7 @@ fun SettingsScreen(
         SettingRow(stringResource(title), value, openRow == row, { onRow(row) }, content = content)
 
     SmallText(stringResource(R.string.settings_text))
+    LinkCard(R.drawable.ic_save, stringResource(R.string.backup_title), stringResource(R.string.topic_backup_text), onBackup)
     topic(Page.Usage, R.string.usage_title, R.string.topic_usage_text, summary = { if (openTopic != Page.Usage) parts.usageBars() }) { parts.usage() }
     topic(Page.StorySettings, R.string.topic_story, R.string.topic_story_text) {
         row(SettingsRow.Service, R.string.row_service, global.aiService.title) { parts.service() }

@@ -10,6 +10,7 @@ import android.graphics.Color.TRANSPARENT
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.util.Log
@@ -19,6 +20,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +105,15 @@ import app.wikaiwalk.settings.SettingsViewModel
 import app.wikaiwalk.settings.SourcesSetting
 import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.settings.UsualAddressButton
+import app.wikaiwalk.share.BackupActions
+import app.wikaiwalk.share.BackupJob
+import app.wikaiwalk.share.BackupMessage
+import app.wikaiwalk.share.BackupScreen
+import app.wikaiwalk.share.BackupStep
+import app.wikaiwalk.share.ShareSheet
+import app.wikaiwalk.share.ShareSheets
+import app.wikaiwalk.share.SharedFiles
+import app.wikaiwalk.share.SharingViewModel
 import app.wikaiwalk.sights.SightsSetting
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
@@ -153,6 +165,10 @@ class MainActivity : ComponentActivity() {
     private val voices: VoicesViewModel by viewModels { VoicesViewModel.Factory }
     private val options: SettingsViewModel by viewModels { SettingsViewModel.Factory }
 
+    private val sharing: SharingViewModel by viewModels { SharingViewModel.Factory }
+    private val fileQuestion = registerForActivityResult(OpenDocument()) { if (it != null) sharing.openFile(it) }
+    private val folderQuestion = registerForActivityResult(OpenDocumentTree()) { sharing.onFolder(it) }
+
     private val locationQuestion = registerForActivityResult(RequestMultiplePermissions()) {
         model.onPermissionAnswered()
         checkLocationPermission()
@@ -167,6 +183,8 @@ class MainActivity : ComponentActivity() {
         // Always light, so the icons of the phone are always dark.
         enableEdgeToEdge(SystemBarStyle.light(TRANSPARENT, TRANSPARENT), SystemBarStyle.light(TRANSPARENT, TRANSPARENT))
         startWalks()
+        BackupJob.schedule(this, app.backups.plan.value.isDaily)
+        if (savedInstanceState == null) openFileOf(intent)
         // Only for a real start, not when the phone was turned.
         var isOpening by mutableStateOf(savedInstanceState == null && app.showsOpening)
         val version = AppVersion(name = BuildConfig.VERSION_NAME, code = BuildConfig.VERSION_CODE)
@@ -177,7 +195,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalWay provides map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP }) {
                     when (options.page) {
                         Page.Start -> Start()
-                        Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, options::close)
+                        Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, ::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)
                         Page.Places -> YourPlaces()
                         Page.Profile -> ProfileScreen(
                             draft = options.draft,
@@ -206,10 +224,12 @@ class MainActivity : ComponentActivity() {
                             onSave = options::saveInstructions,
                             onClose = options::close,
                         )
+                        Page.Backup -> Backup()
                         Page.Prompt -> PromptScreen(options.prompt(), user.chosen.name, options::close)
                         else -> GlobalSettings(version, user)
                     }
                 }
+                Sharing(user)
                 if (isOpening) OpeningScreen { isOpening = false }
             }
         }
@@ -238,6 +258,7 @@ class MainActivity : ComponentActivity() {
             onInstructions = options::editInstructions,
             onPrompt = options::openPrompt,
             onReset = options::resetGlobal,
+            onBackup = { options.open(Page.Backup) },
             onClose = options::close,
             parts = SettingsParts(
                 usageBars = { UsageSummary(app.usage, global, rates, hasKey = { hasKey(it) }) },
@@ -412,6 +433,8 @@ class MainActivity : ComponentActivity() {
                     StoryProblems(it, user.chosen)
                 }
                 UsageAlertMessage(user.global)
+                val plan by sharing.plan.collectAsStateWithLifecycle()
+                plan.problem?.takeIf { plan.isDaily }?.let { BackupMessage(it, sharing::repair) }
                 if (map.isMapMissing) {
                     SmallText(stringResource(R.string.map_missing))
                     UsualAddressButton(user.global, DataSource.Map, options::resetAddress)
@@ -477,12 +500,14 @@ class MainActivity : ComponentActivity() {
         val ai by model.ai.collectAsStateWithLifecycle()
         val voice by app.googleVoice.failure.collectAsStateWithLifecycle()
         val alerts by app.usage.alerts.open.collectAsStateWithLifecycle()
+        val backup by sharing.plan.collectAsStateWithLifecycle()
         val location = state.location
         val now = setOfNotNull(
             (playing as? StoryState.Failed)?.let { "story ${it.article.key} ${it.problem}" },
             ai.problem?.takeIf { ai.isNews }?.let { "ai $it" },
             voice?.let { "voice $it" },
             alerts.firstOrNull()?.let { "costs $it" },
+            backup.problem?.takeIf { backup.isDaily }?.let { "backup $it" },
             state.permission.takeIf { it != LocationPermission.Precise }?.let { "permission $it" },
             if (location is LocationStatus.Lost || location == LocationStatus.SwitchedOff) "location" else null,
             // Something to read or to choose from.
@@ -695,13 +720,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun speak(start: () -> Unit) {
-        // Android shows this question at most twice. The story doesn't wait for the answer.
+        askForWarnings()
+        start()
+        StoryService.start(this)
+    }
+
+    /** Android shows this question at most twice. Nothing waits for the answer. */
+    private fun askForWarnings() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && checkSelfPermission(POST_NOTIFICATIONS) != PERMISSION_GRANTED && !hasAskedForWarnings) {
             hasAskedForWarnings = true
             warningQuestion.launch(POST_NOTIFICATIONS)
         }
-        start()
-        StoryService.start(this)
     }
 
     /** Every time the user opens the app, a walk begins. The service ends by itself. */
@@ -711,6 +740,80 @@ class MainActivity : ComponentActivity() {
                 state.permission == LocationPermission.Precise && user.global.vibration != Vibration.Off
             }.distinctUntilChanged().collect { if (it) WalkService.start(this@MainActivity) }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFileOf(intent)
+    }
+
+    /** The user has tapped a file in another app. From the list of recent apps, it is an old tap. */
+    private fun openFileOf(intent: Intent) {
+        if (intent.action != Intent.ACTION_VIEW || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        intent.data?.let(sharing::openFile)
+    }
+
+    /** Any type, because Android doesn't know the ending. */
+    private fun chooseFile() = askForFile { fileQuestion.launch(arrayOf("*/*")) }
+
+    private fun askForFile(how: () -> Unit) = try {
+        how()
+    } catch (e: ActivityNotFoundException) {
+        Log.w("MainActivity", "This phone has no file list", e)
+        sharing.onNoFileList()
+    }
+
+    @Composable
+    private fun Sharing(user: UserSettings) {
+        ShareSheets(
+            sharing,
+            onDelete = {
+                keysOf(user.global.aiService).onProfileDeleted(it.id)
+                options.delete(it)
+            },
+            onProfilesAdded = {
+                if (it == 1) options.onImported(Toast(R.string.toast_guide, options.user.value.chosen.name)) else options.onProfilesImported()
+            },
+            onBackupImported = { options.onImported(Toast(R.string.toast_imported)) },
+        )
+        LaunchedEffect(sharing.outgoing) {
+            sharing.outgoing?.let {
+                sharing.onOutgoing()
+                open(SharedFiles.intentFor(it))
+            }
+        }
+        LaunchedEffect(sharing.wantsFolder) {
+            if (sharing.wantsFolder) {
+                sharing.onFolderAsked()
+                askForFile { folderQuestion.launch(DOCUMENTS) }
+            }
+        }
+    }
+
+    @Composable
+    private fun Backup() {
+        val plan by sharing.plan.collectAsStateWithLifecycle()
+        BackupScreen(
+            plan,
+            sharing.isBusy,
+            BackupActions(
+                onNow = { sharing.backUp(BackupStep.Now) },
+                onDaily = {
+                    if (it) {
+                        askForWarnings()
+                        sharing.backUp(BackupStep.Daily)
+                    } else {
+                        sharing.switchDaily(false)
+                    }
+                },
+                onFolder = { sharing.chooseFolder() },
+                onKeep = sharing::keep,
+                onPassword = sharing::changePassword,
+                onImport = ::chooseFile,
+                onRepair = sharing::repair,
+            ),
+            options::close,
+        )
     }
 
     override fun onStart() {
@@ -755,6 +858,10 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TOAST_MILLIS = 2_500L
+
+        /** Where the file list opens. Android refuses the folder above it and the downloads. */
+        val DOCUMENTS: Uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
+
         /** The list doesn't change with every degree. */
         const val WAY_STEP = 10.0
         const val LICENCE = "https://www.openstreetmap.org/copyright"

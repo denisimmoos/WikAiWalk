@@ -22,6 +22,9 @@
     <!-- For warnings while the screen is off. The controls of a story don't need it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- The daily backup goes on after the phone was off. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- Lets the app see the voice engine and its installer. -->
     <queries>
         <intent>
@@ -29,7 +32,7 @@
         </intent>
     </queries>
 
-    <!-- No backups: the app will hold AI keys and positions, which stay on the phone. -->
+    <!-- No backups by Android: the app holds AI keys and positions. The user makes backups in the app, with a password. -->
     <application
         android:name=".WikAiWalkApplication"
         android:allowBackup="false"
@@ -41,7 +44,32 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTask">
+            <!-- A shared profile or a backup, on a tap in any other app. Most only say that it is some file, so any of
+                 those can be opened, and the app looks inside. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <!-- Some say nothing at all about it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+            </intent-filter>
+            <!-- Others guess a wrong type, but give the name. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:host="*"
+                    android:mimeType="*/*"
+                    android:pathSuffix=".wikaiw"
+                    android:scheme="content" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -58,5 +86,22 @@
             android:exported="false"
             android:foregroundServiceType="location"
             android:stopWithTask="true" />
+
+        <!-- Once a day, when the user wants it. -->
+        <service
+            android:name=".share.BackupJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Gives a shared file to the app that the user chooses, and nothing else. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
     </application>
 </manifest>

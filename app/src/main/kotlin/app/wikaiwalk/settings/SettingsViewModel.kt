@@ -32,6 +32,9 @@ enum class Page {
 
     /** Both belong to the topic [StorySettings]. */
     Instructions, Prompt,
+
+    /** Opened from the global settings. */
+    Backup,
 }
 
 /** A line of a topic that opens in place. */
@@ -131,12 +134,24 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
         page = when (page) {
             Page.Profile -> if (isProfileFromStart) Page.Start else Page.Profiles
             Page.Instructions, Page.Prompt -> Page.StorySettings
+            Page.Backup -> Page.Settings
             else -> Page.Start
         }
     }
 
-    fun delete() {
-        settings.change { delete(draft.id) }
+    /** After an import: the first look at the app as it is now. */
+    fun onImported(news: Toast) {
+        toast = news
+        page = Page.Start
+    }
+
+    /** The user chooses one of them, or none. */
+    fun onProfilesImported() {
+        page = Page.Profiles
+    }
+
+    fun delete(profile: Profile = draft) {
+        settings.change { delete(profile.id) }
         page = Page.Profiles
     }
 
@@ -155,7 +170,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
 
     /** Like [close], but it closes an open topic first. */
     fun back() {
-        val isTopic = page !in setOf(Page.Start, Page.Profiles, Page.Profile, Page.Places, Page.Settings, Page.Instructions, Page.Prompt)
+        val isTopic = page !in setOf(Page.Start, Page.Profiles, Page.Profile, Page.Places, Page.Settings, Page.Instructions, Page.Prompt, Page.Backup)
         if (isTopic && !isTopicFromStart) open(Page.Settings) else close()
     }
 

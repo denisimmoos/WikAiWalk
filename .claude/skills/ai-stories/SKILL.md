@@ -26,4 +26,4 @@ A profile's own service, key, voice, speed or length replaces the global one; an
 - Tell these apart, because the user needs different help: no key, key refused, spending limit, too many requests, no internet, empty or cut-off answer. After any of them, the fallback from the settings applies.
 - Save each story with article revision, profile, prompt version and language. The same request is never paid for twice.
 - Count the tokens reported by the service and stop at the monthly limit.
-- Keys: encrypted with the Android Keystore, shown only as the last 4 characters, never in logs, error messages, backups or test files.
+- Keys: encrypted with the Android Keystore, shown only as the last 4 characters, never in logs, error messages or test files. Outside the phone only in a file with a password (`SharedFile`).
