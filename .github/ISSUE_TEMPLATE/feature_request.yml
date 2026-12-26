@@ -1,0 +1,17 @@
+name: Idea
+description: Something new, or a change.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What you would like
+      description: English or German.
+      placeholder: A list of the places I have heard.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: When it would help you
+      placeholder: After a walk, when I want to read more about a place.

@@ -1,0 +1,79 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everybody can read this page. Please leave out your keys, your address and where you are. A place far away with the same problem is just as good.
+  - type: textarea
+    id: what-happens
+    attributes:
+      label: What happens
+      description: English or German. What went wrong, and what did you expect?
+      placeholder: 'The story about the cathedral stopped when I locked the phone.'
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: Phone settings > Apps > WikAiWalk, at the very bottom.
+      placeholder: 0.39.0
+    validations:
+      required: true
+  - type: dropdown
+    id: android-version
+    attributes:
+      label: Android version
+      description: Phone settings > About phone.
+      options:
+        - Android 17
+        - Android 16
+        - Android 15
+        - Android 14
+        - Android 13
+        - Android 12 / 12L
+    validations:
+      required: true
+  - type: dropdown
+    id: phone-brand
+    attributes:
+      label: Phone brand
+      options:
+        - Samsung
+        - Xiaomi / Redmi / POCO
+        - Huawei / Honor
+        - OnePlus / OPPO / Realme
+        - Google Pixel
+        - Motorola
+        - Sony
+        - Nokia
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: services
+    attributes:
+      label: Which keys have you added?
+      description: Only the names of the services, never the keys.
+      multiple: true
+      options:
+        - None
+        - Claude
+        - ChatGPT
+        - Gemini
+        - DeepSeek
+        - Google voice
+        - Geoapify
+        - Tavily
+  - type: dropdown
+    id: how-often
+    attributes:
+      label: How often does it happen?
+      options:
+        - Always
+        - Sometimes
+        - Once
+    validations:
+      required: true

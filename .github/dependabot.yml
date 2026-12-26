@@ -1,0 +1,21 @@
+# Once a week, one pull request with all updates: Gradle, the libraries and the GitHub Actions.
+# Nothing is merged by itself. GitHub reads this file only on the default branch.
+
+version: 2
+
+multi-ecosystem-groups:
+  all-updates:
+    schedule:
+      interval: "weekly"
+      day: "friday"
+
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    patterns: ["*"]
+    multi-ecosystem-group: "all-updates"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    patterns: ["*"]
+    multi-ecosystem-group: "all-updates"

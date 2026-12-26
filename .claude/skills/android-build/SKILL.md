@@ -10,7 +10,8 @@ Correct this file in the same change whenever a command differs.
 ./gradlew :core:test                 # logic, takes seconds; run after every change
 ./gradlew :app:testDebugUnitTest     # Android parts with fakes
 ./gradlew lint
-./gradlew :app:assembleDebug         # makes the installable APK
+./gradlew :app:assembleDebug         # the plain APK, for finding bugs
+./gradlew :app:assembleRelease       # the small APK, shrunk with R8 and app/shrink.pro
 ```
 
 ## Set-up on a machine without Android Studio
@@ -22,7 +23,7 @@ Correct this file in the same change whenever a command differs.
 
 ## Checks on GitHub
 
-`.github/workflows/checks.yml` runs the same four commands for every pull request and every change on `development` and `main`. The run page offers the installable app as `app-debug.apk`. Each run signs it with a new test key, so remove the old app from the phone before installing the next one.
+`.github/workflows/checks.yml` runs the same commands for every pull request and every change on `development` and `main`. It offers no APK. `security.yml` looks for risky code, unsafe libraries and keys after each change on `development` and every Monday. Dependabot proposes new library versions every week in one pull request; merge it only with green checks, and after trying the small APK, see `emulator-testing`.
 
 ## Rules
 
