@@ -210,15 +210,14 @@ class KeySettingTest {
     }
 
     @Test
-    fun `every AI has a link to its steps in the README`() {
-        val readme = File("../README.md").readLines()
+    fun `every AI has a link to its own guide`() {
         screen.openSettings("Stories", "AI service")
-        for ((name, heading) in listOf("Claude", "ChatGPT", "Gemini", "DeepSeek", "Your own AI").map { it to "### $it" }) {
-            assertTrue(heading in readme, heading)
+        for (name in listOf("Claude", "ChatGPT", "Gemini", "DeepSeek", "Your own AI")) {
             screen.onNode(hasText(name) and isSelectable()).performScrollTo().performClick()
             screen.onNodeWithText("How to get a key: $name").performScrollTo().performClick()
-            val address = shadowOf(app).nextStartedActivity.dataString
-            assertEquals("https://github.com/denisimmoos/WikAiWalk#" + name.lowercase().replace(' ', '-'), address)
+            val address = checkNotNull(shadowOf(app).nextStartedActivity.dataString)
+            val file = address.removePrefix("https://github.com/denisimmoos/WikAiWalk/blob/main/")
+            assertTrue(File("../$file").readText().startsWith("# A key for ${name.replace("Your", "your")}\n"), address)
         }
     }
 

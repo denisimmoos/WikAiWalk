@@ -29,6 +29,7 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.ui.Confirmation
 import kotlinx.coroutines.cancel
+import java.util.Locale
 
 /** The global key when [profile] is null, otherwise the own key of that profile. Changes count at once. */
 @Composable
@@ -130,7 +131,7 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
     }
 }
 
-/** Opens the steps to a key for an AI. They stand in the README, so they can change without a new version of the app. */
+/** Opens the steps to a key for an AI. They stand in the repository, so they can change without a new version of the app. */
 @Composable
 fun KeyGuide(service: AiService) {
     val browser = LocalUriHandler.current
@@ -144,10 +145,9 @@ fun KeyGuide(service: AiService) {
     }) { Text(stringResource(R.string.key_guide, name)) }
 }
 
-/** The headings of the README. */
-private fun guideOf(service: AiService) = "https://github.com/denisimmoos/WikAiWalk#" + when (service) {
-    AiService.Own -> "your-own-ai"
-    else -> service.title.lowercase()
+private fun guideOf(service: AiService): String {
+    val name = if (service == AiService.Own) "OWN_AI" else service.title.uppercase(Locale.ROOT)
+    return "https://github.com/denisimmoos/WikAiWalk/blob/main/docs/KEY_$name.md"
 }
 
 /** The end of the key that counts, for a line of the settings. */
