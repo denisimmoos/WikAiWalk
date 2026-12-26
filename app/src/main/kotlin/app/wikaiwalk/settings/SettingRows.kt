@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.settings.Settings
+import app.wikaiwalk.core.settings.namesOfLanguage
 import app.wikaiwalk.core.wiki.offeredLanguages
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Pill
@@ -101,11 +101,9 @@ private fun LanguageDialog(own: String?, elsewhere: String, onChange: (String?) 
         confirmButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.setting_language_choose)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Choice(elsewhere, own == null) { choose(null) }
-                for (language in offeredLanguages.sortedBy(::languageName)) {
-                    Choice(languageName(language), language == own) { choose(language) }
-                }
+            val languages = remember { offeredLanguages.sortedBy(::languageName) }
+            SearchList(languages, { namesOfLanguage(it) }, first = { Choice(elsewhere, own == null) { choose(null) } }) { language ->
+                Choice(languageName(language), language == own) { choose(language) }
             }
         },
     )

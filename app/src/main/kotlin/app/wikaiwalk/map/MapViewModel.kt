@@ -30,6 +30,8 @@ import app.wikaiwalk.core.places.LookedAt
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.TappedPlaces
 import app.wikaiwalk.core.places.TappedState
+import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.places.nearestToMiddle
 import app.wikaiwalk.core.places.seenFrom
 import app.wikaiwalk.core.places.tappedPoint
@@ -52,8 +54,8 @@ import app.wikaiwalk.core.wiki.thumbnailUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -97,6 +99,7 @@ class MapViewModel(
     private val tappedPlaces: TappedPlaces,
     private val nameReader: NameReader,
     private val translations: Translations,
+    private val yourPlaces: YourPlaces,
 ) : ViewModel() {
     init {
         viewModelScope.launch(Dispatchers.Default) {
@@ -234,6 +237,7 @@ class MapViewModel(
         summarizing?.cancel()
         card = CardState(place, isTappedPoint = isTappedPoint)
         shown.put(place.article.key, place to isTappedPoint)
+        yourPlaces.onOpened(place, isTappedPoint)
         if (step == Step.Early) card = card?.copy(hours = HoursState.Asking) else loadHours()
         loadName(place.article)
         // Without the town, the search could find another place with this name.
@@ -402,6 +406,25 @@ class MapViewModel(
         select(known?.first ?: places.firstOrNull { it.article.key == article.key } ?: Place(article, 0.0), known?.second ?: (article.facts != null))
     }
 
+    val saved: StateFlow<List<YourPlace>> = yourPlaces.places
+
+    fun star(card: CardState, isStarred: Boolean) = star(YourPlace(card.place.article, card.place.sight, card.isTappedPoint), isStarred)
+
+    fun star(place: YourPlace, isStarred: Boolean) = yourPlaces.star(place, isStarred)
+
+    /** As seen from here, or without a distance while the position is unknown. */
+    fun placeOf(saved: YourPlace): Place = Place(saved.article, 0.0, sight = saved.sight)
+        .let { place -> position?.let { place.seenFrom(it.latitude, it.longitude) } ?: place }
+
+    /** One of "Your places", which can be far away. Then the map goes there and shows what is around it. */
+    fun show(saved: YourPlace) {
+        val place = placeOf(saved)
+        if (position != null && places.any { it.article.key == saved.article.key }) return selectFromList(place)
+        look()
+        view = (view ?: MapView.of(saved.article.latitude, saved.article.longitude)).centredOn(saved.article.latitude, saved.article.longitude)
+        select(place, saved.isTappedPoint)
+    }
+
     /** From the list, where the user doesn't see which pin it is. So the map shows it. */
     fun selectFromList(place: Place) {
         select(place)
@@ -477,7 +500,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations)
+                MapViewModel(app.tiles, app.images, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces)
             }
         }
     }

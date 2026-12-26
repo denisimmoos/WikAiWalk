@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -16,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +26,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.settings.GlobalSettings
+import app.wikaiwalk.core.settings.namesOfCountry
+import app.wikaiwalk.core.settings.namesOfLanguage
 import app.wikaiwalk.core.wiki.languageOfWiki
 import app.wikaiwalk.core.wiki.offeredWikis
 import java.util.Locale
@@ -62,19 +61,17 @@ fun WikisSetting(global: GlobalSettings, onChange: (GlobalSettings) -> Unit) {
         confirmButton = { TextButton({ isChoosing = false }) { Text(stringResource(R.string.done)) } },
         title = { Text(stringResource(R.string.wikis_choose)) },
         text = {
-            LazyColumn {
-                items(offered, key = { it }) { wiki ->
-                    val isOn = wiki in chosen
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(isOn, role = Role.Checkbox) {
-                            onChange(global.copy(wikis = if (isOn) chosen - wiki else chosen + wiki))
-                        },
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(isOn, onCheckedChange = null)
-                        Text(wikiName(wiki))
-                    }
+            SearchList(offered, { namesOfLanguage(languageOfWiki(it)) }) { wiki ->
+                val isOn = wiki in chosen
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(isOn, role = Role.Checkbox) {
+                        onChange(global.copy(wikis = if (isOn) chosen - wiki else chosen + wiki))
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(isOn, onCheckedChange = null)
+                    Text(wikiName(wiki))
                 }
             }
         },
@@ -98,9 +95,8 @@ private fun CountrySetting(country: String?, onChange: (String?) -> Unit) {
         confirmButton = { TextButton({ isOpen = false }) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.country_choose)) },
         text = {
-            LazyColumn {
-                item { Choice(none, country == null) { choose(null) } }
-                items(offered, key = { it }) { code -> Choice(countryName(code), code == country) { choose(code) } }
+            SearchList(offered, { namesOfCountry(it) }, first = { Choice(none, country == null) { choose(null) } }) { code ->
+                Choice(countryName(code), code == country) { choose(code) }
             }
         },
     )

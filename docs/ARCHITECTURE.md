@@ -109,7 +109,9 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 ## The size of the app
 
-Every APK for trying is a debug build. `app/shrink.pro` lets R8 remove what the app never uses from the libraries, without renaming anything. The unit tests don't see this step. After a new library or a change to that file, start the APK on a phone or an emulator, open a place and translate it.
+There are two APKs of each version, only for Denis. The small one is the build type `release`: `app/shrink.pro` lets R8 remove what the app never uses from the libraries, without renaming anything. The debug one keeps everything. Both have the same name for Android and the same test key, so each installs over the other, and profiles and keys stay.
+
+The unit tests don't see what R8 removes. After a new library or a change to that file, start the small APK on a phone or an emulator, open a place and translate it.
 
 ## How opening hours and small sights work
 
@@ -122,6 +124,13 @@ Every APK for trying is a debug build. `app/shrink.pro` lets R8 remove what the 
 - Small memorial plates of the kind "Stolperstein" are left out, because some towns have hundreds of them.
 - The format of the answers comes from the documentation. A real key was never used.
 - [Guide for the key](guides/geoapify-key.md)
+
+## How "Your places" works
+
+- `YourPlaces` keeps each place with all that its card needs in `your-places.json`. So a starred place opens without internet and from far away. Pictures come from the usual cache, or are loaded again.
+- The same place in another language is one place, when its number in Wikidata is the same.
+- A star is never dropped. Of the places that were only heard, the last 500 stay.
+- A file that can't be read is kept as `your-places-broken.json`, and the lists start empty.
 
 ## How the link on the card works
 

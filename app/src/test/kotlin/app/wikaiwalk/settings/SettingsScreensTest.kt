@@ -59,6 +59,8 @@ class SettingsScreensTest {
     }
     private fun tap(text: String) = screen.onNodeWithText(text).performScrollTo().performClick()
 
+    private fun search(text: String) = screen.onNodeWithText("Search").performTextReplacement(text)
+
     /** This one doesn't scroll with the page. */
     private fun save(button: String = "Save profile") = screen.onNodeWithText(button).performClick()
     private fun user() = app.settings.user.value
@@ -72,6 +74,9 @@ class SettingsScreensTest {
         screen.onNodeWithContentDescription("Name").performTextInput("Food lover")
         screen.onNodeWithContentDescription("Describe your guide in your own words").performTextInput("What do people eat here?")
         tap("Global: English")
+        search("xyzzy")
+        screen.onNodeWithText("Nothing found.").assertIsDisplayed()
+        search("espanol")
         tap("Spanish")
         tap("Speed")
         tap("Faster")
@@ -296,7 +301,9 @@ class SettingsScreensTest {
         screen.openSettings("Voice", "Speed", "Slower")
         screen.openTopic("Stories", "When the AI can't tell a story", "Stay silent and show why")
         assertEquals(false, app.settings.effective.value.readsPlainArticle)
-        screen.openTopic("Languages", "Language", "French")
+        screen.openTopic("Languages", "Language")
+        search("fr")
+        tap("French")
         assertEquals("fr" to 0.875f, app.settings.effective.value.let { it.language to it.speakingSpeed })
         app.settings.change {
             copy(global = global.copy(instructions = "Own", wikiAddress = "https://a.example", mapAddress = "https://b.example"))
@@ -321,7 +328,8 @@ class SettingsScreensTest {
             screen.onNodeWithText(text).performClick()
         }
         pick("Basque")
-        pick("Spanish")
+        search("es")
+        tap("Spanish")
         screen.onNode(hasText("Done") and hasAnyAncestor(isDialog())).performClick()
         screen.onNodeWithText("Basque, Spanish").assertExists()
         assertEquals(setOf("es", "eu"), app.settings.effective.value.wikis?.toSet())

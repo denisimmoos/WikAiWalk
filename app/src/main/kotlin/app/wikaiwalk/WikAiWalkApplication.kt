@@ -7,9 +7,9 @@ import app.wikaiwalk.ai.AndroidKeySource
 import app.wikaiwalk.ai.AndroidNetworkSource
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.AiModels
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
-import app.wikaiwalk.core.ai.AiModels
 import app.wikaiwalk.core.ai.ChatStoryModel
 import app.wikaiwalk.core.ai.ClaudeStoryModel
 import app.wikaiwalk.core.ai.GuardedStoryModel
@@ -25,6 +25,7 @@ import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.places.TappedPlaces
+import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.search.DeepSeekSearch
 import app.wikaiwalk.core.search.PlaceGuide
 import app.wikaiwalk.core.search.PlaceNames
@@ -62,9 +63,9 @@ import app.wikaiwalk.map.AndroidFileSource
 import app.wikaiwalk.map.MlKitNameReader
 import app.wikaiwalk.map.NameReader
 import app.wikaiwalk.storage.FileTextStore
+import app.wikaiwalk.translate.MlKitTranslator
 import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.AndroidVoice
-import app.wikaiwalk.translate.MlKitTranslator
 import app.wikaiwalk.voice.PlayerNarrator
 import app.wikaiwalk.voice.VoiceSamples
 import app.wikaiwalk.walk.AndroidVibrator
@@ -160,6 +161,7 @@ open class WikAiWalkApplication : Application() {
     val images: WebFiles by lazy { WebFiles(files, File(cacheDir, "images"), wallClock, maxBytes = 50_000_000) }
     val notice: AiNotice by lazy { AiNotice(this) }
     val heard: HeardPlaces by lazy { HeardPlaces(store) }
+    val yourPlaces: YourPlaces by lazy { YourPlaces(store, wallClock) }
 
     val addressCheck: AddressCheck by lazy { AddressCheck(http, files) }
     val wikipedia by lazy { WikipediaClient(http) }
@@ -230,7 +232,14 @@ open class WikAiWalkApplication : Application() {
                     ai.problem?.takeIf { ai.isNews }?.let { notice.onProblem(it, ai, settings.effective.value.readsPlainArticle) }
                 }
             }
-            scope.launch { teller.state.collect { if (it is StoryState.Speaking) heard.add(it.article) } }
+            scope.launch {
+                teller.state.collect {
+                    if (it is StoryState.Speaking) {
+                        heard.add(it.article)
+                        yourPlaces.onHeard(it.article)
+                    }
+                }
+            }
         }
     }
 

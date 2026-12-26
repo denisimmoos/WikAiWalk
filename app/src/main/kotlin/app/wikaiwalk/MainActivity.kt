@@ -83,6 +83,7 @@ import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.map.PlaceActions
 import app.wikaiwalk.map.PlaceSection
 import app.wikaiwalk.map.TappedSection
+import app.wikaiwalk.map.YourPlacesScreen
 import app.wikaiwalk.search.SearchSetting
 import app.wikaiwalk.settings.InstructionsScreen
 import app.wikaiwalk.settings.Page
@@ -95,6 +96,7 @@ import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.SettingsScreen
 import app.wikaiwalk.settings.SettingsViewModel
 import app.wikaiwalk.settings.SourcesSetting
+import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.settings.UsualAddressButton
 import app.wikaiwalk.sights.SightsSetting
 import app.wikaiwalk.ui.Brand
@@ -167,6 +169,7 @@ class MainActivity : ComponentActivity() {
                 when (options.page) {
                     Page.Start -> Start()
                     Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, options::close)
+                    Page.Places -> YourPlaces()
                     Page.Profile -> ProfileScreen(
                         draft = options.draft,
                         global = user.global,
@@ -261,6 +264,23 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun YourPlaces() {
+        val places by map.saved.collectAsStateWithLifecycle()
+        YourPlacesScreen(
+            places,
+            map::placeOf,
+            hasPosition = map.position != null,
+            map::thumbnail,
+            onOpen = {
+                options.close()
+                map.show(it)
+            },
+            onStar = map::star,
+            onClose = options::close,
+        )
+    }
+
+    @Composable
     private fun hasKey(service: AiService): Boolean {
         val keys by keysOf(service).state.collectAsStateWithLifecycle()
         return keys.statuses.isNotEmpty()
@@ -313,8 +333,8 @@ class MainActivity : ComponentActivity() {
             },
             onSettings = { options.open(Page.Settings) },
             onProfiles = { options.open(Page.Profiles) },
-            onProfile = { options.edit(user.chosen) },
-            toast = options.toast?.let { stringResource(if (it.isSaved) R.string.toast_saved else R.string.toast_guide, it.profile) },
+            onPlaces = { options.open(Page.Places) },
+            toast = options.toast?.let { stringResource(it.text, it.name) },
             actions = StartActions(
                 buttons = card?.let {
                     {
@@ -415,6 +435,7 @@ class MainActivity : ComponentActivity() {
     private fun ColumnScope.Card(card: CardState, story: StoryState.About?, isAsking: Boolean, onBack: () -> Unit) {
         val user by options.user.collectAsStateWithLifecycle()
         val facts by map.facts.collectAsStateWithLifecycle()
+        val saved by map.saved.collectAsStateWithLifecycle()
         val talk by app.questions.state.collectAsStateWithLifecycle()
         val ai by model.ai.collectAsStateWithLifecycle()
         val speed by model.speed.collectAsStateWithLifecycle()
@@ -423,6 +444,7 @@ class MainActivity : ComponentActivity() {
         PlaceSection(
             state = card,
             place = map.placeOf(card),
+            isStarred = saved.any { it.isStarred && it.isAbout(article) },
             facts = facts[article.key],
             link = map.linkOf(card),
             actions = PlaceActions(
@@ -433,6 +455,10 @@ class MainActivity : ComponentActivity() {
                 onSwitchOnSearch = { options.open(SettingsRow.AiSearch) }.takeIf { !(user.chosen.searchesInternet ?: user.global.searchesInternet) },
                 onOpenSettings = options::open,
                 onBack = onBack,
+                onStar = {
+                    map.star(card, it)
+                    options.toast = Toast(if (it) R.string.toast_star else R.string.toast_star_gone)
+                },
                 onOriginal = map::showOriginal,
                 onTranslate = { map.translate(mayUseMobileData = true) },
             ),

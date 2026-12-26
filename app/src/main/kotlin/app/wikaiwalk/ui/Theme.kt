@@ -22,7 +22,10 @@ object Brand {
     val Text = Color(0xFF10252F)
     val SecondText = Color(0xFF4B5A70)
     val Navy = Color(0xFF16204A)
+
+    /** The one thing to do next, and the starred places. */
     val Yellow = Color(0xFFFFC933)
+    val YellowSoft = Color(0xFFFFF3D1)
 
     /** Global settings, the own position, the microphone and everything that is lost after a tap. */
     val Red = Color(0xFFD8321F)
@@ -34,7 +37,7 @@ object Brand {
     val BlueSoft = Color(0xFFE9F1FE)
     val BlueText = Color(0xFF1257C0)
 
-    /** The current profile, and what is saved. */
+    /** A single profile, and what is saved. */
     val Green = Color(0xFF17803F)
     val GreenSoft = Color(0xFFE7F5EC)
 
