@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -71,6 +72,7 @@ import app.wikaiwalk.ui.GuideFace
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.StarButton
 import app.wikaiwalk.ui.softShadow
 import app.wikaiwalk.wiki.whereabouts
 import kotlin.math.min
@@ -187,6 +189,7 @@ class PlaceActions(
     val onSwitchOnSearch: (() -> Unit)?,
     val onOpenSettings: (SettingsRow) -> Unit,
     val onBack: () -> Unit,
+    val onStar: (Boolean) -> Unit,
     val onOriginal: (Boolean) -> Unit,
     /** The user has asked for it, so it may use mobile data. */
     val onTranslate: () -> Unit,
@@ -200,6 +203,7 @@ fun PlaceSection(
     state: CardState,
     /** With the distance of now. */
     place: Place,
+    isStarred: Boolean,
     /** Null when nothing was searched. */
     facts: FactsState?,
     link: WebLink,
@@ -237,7 +241,11 @@ fun PlaceSection(
             return@Texts
         }
         Column {
-            Text(article.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(article.title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                // Its picture ends where the text ends.
+                StarButton(isStarred, article.title, actions.onStar, Modifier.offset(x = 10.dp))
+            }
             // The switch moves to its own line when there is no room.
             FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
                 SmallText(listOfNotNull(whereabouts(place), place.sight?.kind).joinToString(" · "), Modifier.padding(end = 8.dp))

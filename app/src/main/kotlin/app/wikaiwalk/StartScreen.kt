@@ -65,7 +65,7 @@ fun StartScreen(
     map: @Composable (Modifier, covered: Dp) -> Unit,
     onSettings: () -> Unit,
     onProfiles: () -> Unit,
-    onProfile: () -> Unit,
+    onPlaces: () -> Unit,
     /** A short news that goes away by itself. */
     toast: String?,
     actions: StartActions,
@@ -79,7 +79,7 @@ fun StartScreen(
         ) {
             RoundButton(R.drawable.ic_global_settings, stringResource(R.string.settings_title), onSettings, color = Brand.Red, border = 3.dp, isRaised = true)
             RoundButton(R.drawable.ic_profiles, stringResource(R.string.profiles_title), onProfiles, color = Brand.Blue, border = 3.dp, isRaised = true)
-            RoundButton(R.drawable.ic_current_profile, stringResource(R.string.profile_title), onProfile, color = Brand.Green, border = 3.dp, isRaised = true)
+            RoundButton(R.drawable.ic_star, stringResource(R.string.places_title), onPlaces, color = Brand.Yellow, iconColor = Brand.Navy, border = 3.dp, isRaised = true)
         }
     }
     val panel: @Composable (Modifier) -> Unit = { modifier ->

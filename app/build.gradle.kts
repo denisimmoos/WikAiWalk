@@ -17,8 +17,8 @@ android {
         applicationId = "app.wikaiwalk"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 47
-        versionName = "0.38.0"
+        versionCode = 48
+        versionName = "0.39.0"
 
         // The reader for names on the map and the translator take 11 MB for each kind of processor. Other phones do without it.
         //noinspection ChromeOsAbiSupport
@@ -36,12 +36,14 @@ android {
     }
 
     buildTypes {
-        debug {
-            // Every version that is sent is a debug build. This keeps it small enough to open from the chat.
-            // The images stay as they are: they take little room.
-            //noinspection NotShrinkingResources
+        // For everyday use: without the parts of the libraries that the app never uses.
+        release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "shrink.pro")
+            // The test key of this computer, as for the debug build. So each of the two installs over the other,
+            // and profiles and keys stay. Issue 22 brings a key that lasts.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

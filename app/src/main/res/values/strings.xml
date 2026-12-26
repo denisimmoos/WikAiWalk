@@ -230,6 +230,8 @@
     <string name="country_unknown_title">Which country is this?</string>
     <string name="country_unknown">The app can\'t find out the country here, so it doesn\'t know the local Wikipedia. Please choose the country once. You can change it in the global settings.</string>
     <string name="country_open">Choose the country</string>
+    <string name="list_search">Search</string>
+    <string name="list_search_nothing">Nothing found.</string>
     <string name="setting_language_choose">Choose language</string>
     <string name="setting_language_phone">Same as the phone (%1$s)</string>
     <string name="setting_length">Longest AI story: %1$d:%2$02d min</string>
@@ -475,6 +477,17 @@
     <string name="question_again">Ask again, or go back to the place.</string>
     <string name="profile_other">Profile</string>
     <string name="instructions_save">Save</string>
+    <string name="places_title">Your places</string>
+    <string name="places_starred">Starred</string>
+    <string name="places_heard">Heard</string>
+    <string name="places_no_star">Nothing starred yet. Tap the star on a place.</string>
+    <string name="places_not_heard">Nothing heard yet. Tap Listen on a place.</string>
+    <string name="place_star">Star for %1$s</string>
+    <string name="toast_star">Saved in Your places</string>
+    <string name="toast_star_gone">Star taken away</string>
+    <string name="today_at">Today, %1$s</string>
+    <string name="yesterday_at">Yesterday, %1$s</string>
+    <string name="date_at">%1$s, %2$s</string>
     <string name="toast_guide">%1$s guides you now</string>
     <string name="toast_saved">%1$s is saved</string>
     <string name="topic_usage_text">What each service has used, its price and your budget</string>

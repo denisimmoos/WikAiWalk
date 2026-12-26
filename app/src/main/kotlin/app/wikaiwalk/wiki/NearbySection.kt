@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.problemText
@@ -104,7 +105,16 @@ fun NearbySection(
 }
 
 @Composable
-private fun PlaceItem(place: Place, onSelect: (Place) -> Unit, thumbnail: suspend (Article) -> ImageBitmap?) {
+fun PlaceItem(
+    place: Place,
+    onSelect: (Place) -> Unit,
+    thumbnail: suspend (Article) -> ImageBitmap?,
+    /** Stands below the name, in place of distance and language. */
+    note: String? = null,
+    imageSize: DpSize = DpSize(108.dp, 80.dp),
+    /** At the right of the name. */
+    end: (@Composable () -> Unit)? = null,
+) {
     val article = place.article
     val distance = whereabouts(place)
     val locale = LocalConfiguration.current.locales[0]
@@ -121,16 +131,16 @@ private fun PlaceItem(place: Place, onSelect: (Place) -> Unit, thumbnail: suspen
     ) {
         val picture = image
         if (picture != null) {
-            Image(picture, contentDescription = null, Modifier.size(108.dp, 80.dp).clip(IMAGE_SHAPE), contentScale = ContentScale.Crop)
+            Image(picture, contentDescription = null, Modifier.size(imageSize).clip(IMAGE_SHAPE), contentScale = ContentScale.Crop)
         } else {
-            Canvas(Modifier.size(108.dp, 80.dp).background(Brand.Bubble, IMAGE_SHAPE)) {
+            Canvas(Modifier.size(imageSize).background(Brand.Bubble, IMAGE_SHAPE)) {
                 drawPin(Offset(size.width / 2, size.height * 0.8f), 36.dp, Brand.Blue, symbol = article.symbol)
             }
         }
         Column(Modifier.weight(1f)) {
             Text(article.title, style = MaterialTheme.typography.titleMedium)
             SmallText(
-                if (article.facts != null) {
+                note ?: if (article.facts != null) {
                     listOfNotNull(distance, place.sight?.kind).joinToString(" · ")
                 } else if (article.language == locale.language) {
                     distance
@@ -140,6 +150,7 @@ private fun PlaceItem(place: Place, onSelect: (Place) -> Unit, thumbnail: suspen
                 },
             )
         }
+        end?.invoke()
     }
 }
 

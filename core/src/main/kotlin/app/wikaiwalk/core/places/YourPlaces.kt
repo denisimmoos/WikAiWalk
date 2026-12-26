@@ -1,0 +1,73 @@
+package app.wikaiwalk.core.places
+
+import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.sights.Sight
+import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.saved
+import app.wikaiwalk.core.wiki.Article
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** A place that the user has starred, heard about, or both. It holds all that its card needs, also far away and without internet. */
+@Serializable
+data class YourPlace(
+    val article: Article,
+    val sight: Sight? = null,
+    /** The user has tapped it on the map, where it has no pin of its own. */
+    val isTappedPoint: Boolean = false,
+    val starredAtMillis: Long? = null,
+    val heardAtMillis: Long? = null,
+) {
+    val isStarred: Boolean get() = starredAtMillis != null
+
+    /** Also in another language, because the user may change the profile. */
+    fun isAbout(other: Article) = article.key == other.key || (article.wikidataId != null && article.wikidataId == other.wikidataId)
+}
+
+/** The starred and the heard places. Nothing of it leaves the phone. */
+class YourPlaces(private val store: TextStore, private val clock: WallClock) {
+    private val mutablePlaces = MutableStateFlow(read())
+    val places: StateFlow<List<YourPlace>> = mutablePlaces
+
+    /** The last card, which knows more about a place than the story about it does. */
+    private var opened: YourPlace? = null
+
+    fun onOpened(place: Place, isTappedPoint: Boolean) {
+        opened = YourPlace(place.article, place.sight, isTappedPoint)
+    }
+
+    fun star(place: YourPlace, isStarred: Boolean) = change(place) { copy(starredAtMillis = if (isStarred) clock.epochMillis() else null) }
+
+    fun onHeard(article: Article) =
+        change(opened?.takeIf { it.isAbout(article) } ?: YourPlace(article, isTappedPoint = article.facts != null)) { copy(heardAtMillis = clock.epochMillis()) }
+
+    private fun change(place: YourPlace, how: YourPlace.() -> YourPlace) {
+        val before = places.value.firstOrNull { it.isAbout(place.article) }
+        val after = place.copy(starredAtMillis = before?.starredAtMillis, heardAtMillis = before?.heardAtMillis).how()
+        val rest = places.value.filter { it !== before }
+        val all = if (after.isStarred || after.heardAtMillis != null) rest + after else rest
+        // A star is never dropped, only what was heard long ago.
+        val tooOld = all.filter { !it.isStarred }.sortedByDescending { it.heardAtMillis }.drop(MAX_HEARD).toSet()
+        mutablePlaces.value = all.filter { it !in tooOld }
+        store.write(FILE, Json.encodeToString(places.value))
+    }
+
+    private fun read(): List<YourPlace> = store.saved<List<YourPlace>>(FILE) ?: emptyList<YourPlace>().also {
+        // The user has chosen these places, so a broken file is kept for a rescue by hand.
+        store.read(FILE)?.let { store.write(BROKEN_FILE, it) }
+    }
+
+    companion object {
+        const val FILE = "your-places.json"
+        const val BROKEN_FILE = "your-places-broken.json"
+        const val MAX_HEARD = 500
+    }
+}
+
+/** The newest star first. */
+fun List<YourPlace>.starred(): List<YourPlace> = filter { it.isStarred }.sortedByDescending { it.starredAtMillis }
+
+/** The last story first. */
+fun List<YourPlace>.heard(): List<YourPlace> = filter { it.heardAtMillis != null }.sortedByDescending { it.heardAtMillis }

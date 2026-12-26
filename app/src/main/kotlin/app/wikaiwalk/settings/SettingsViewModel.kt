@@ -1,5 +1,6 @@
 package app.wikaiwalk.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.wikaiwalk.R
 import app.wikaiwalk.WikAiWalkApplication
 import app.wikaiwalk.core.ai.Prompt
 import app.wikaiwalk.core.ai.StoryPrompt
@@ -23,7 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 enum class Page {
-    Start, Profiles, Profile, Settings,
+    Start, Profiles, Profile, Places, Settings,
 
     /** The topics of the global settings. They open in place, so each is the page [Settings] with one open card. */
     Usage, StorySettings, VoiceSettings, LanguageSettings, PlacesSettings, Sources,
@@ -41,7 +43,7 @@ enum class SettingsRow(val page: Page) {
 }
 
 /** A short line on the start screen after something was done. */
-data class Toast(val profile: String, val isSaved: Boolean)
+data class Toast(@StringRes val text: Int, val name: String = "")
 
 data class AddressState(
     val text: String,
@@ -66,7 +68,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     /** A message on the start screen leads right to a topic. Back then leads to the start screen. */
     private var isTopicFromStart = false
 
-    /** The round green button leads right to the profile. */
+    /** A message on the start screen can lead right to the profile. */
     private var isProfileFromStart = false
 
     /** Not saved until the user says so. */
@@ -94,7 +96,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     /** The user goes on with the new guide right away. */
     fun choose(profile: Profile) {
         settings.change { choose(profile.id) }
-        toast = Toast(profile.name, isSaved = false)
+        toast = Toast(R.string.toast_guide, profile.name)
         page = Page.Start
     }
 
@@ -109,7 +111,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     fun save() {
         val saved = draft.copy(name = draft.name.trim(), words = draft.words.trim())
         settings.change { save(saved) }
-        if (isProfileFromStart) toast = Toast(saved.name, isSaved = true)
+        if (isProfileFromStart) toast = Toast(R.string.toast_saved, saved.name)
         page = if (isProfileFromStart) Page.Start else Page.Profiles
     }
 
@@ -142,7 +144,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
 
     /** Like [close], but it closes an open topic first. */
     fun back() {
-        val isTopic = page !in setOf(Page.Start, Page.Profiles, Page.Profile, Page.Settings, Page.Instructions, Page.Prompt)
+        val isTopic = page !in setOf(Page.Start, Page.Profiles, Page.Profile, Page.Places, Page.Settings, Page.Instructions, Page.Prompt)
         if (isTopic && !isTopicFromStart) open(Page.Settings) else close()
     }
 

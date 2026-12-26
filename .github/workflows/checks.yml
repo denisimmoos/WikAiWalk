@@ -26,15 +26,9 @@ jobs:
           java-version: 21
           cache: gradle
 
+      # Both APKs are only built to see that it works. Nothing is offered for download.
       - name: Tests, lint and build
-        run: ./gradlew :core:test :app:testDebugUnitTest lint :app:assembleDebug --continue
-
-      - name: Offer the app for download
-        uses: actions/upload-artifact@v7
-        with:
-          path: app/build/outputs/apk/debug/app-debug.apk
-          archive: false
-          if-no-files-found: error
+        run: ./gradlew :core:test :app:testDebugUnitTest lint :app:assembleDebug :app:assembleRelease --continue
 
       - name: Keep the reports when something failed
         if: failure()

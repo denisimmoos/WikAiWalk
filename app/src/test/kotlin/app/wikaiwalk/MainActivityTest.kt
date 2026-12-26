@@ -15,6 +15,8 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
@@ -39,6 +41,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.map.Download
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.WebFiles
+import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.wiki.Countries
@@ -266,6 +269,45 @@ class MainActivityTest {
         waitForStory("Old mill")
         assertEquals(setOf("en:9"), app.heard.keys.value)
         app.storyTeller.stop()
+    }
+
+    @Test
+    fun `starred and heard places are kept in Your places, and a tap opens them on the map`() {
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        app.http.add(FakeHttpClient.saved("giverny-en"))
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        switchLocation(on = true)
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitFor("Looking for your position…")
+        simulatePosition()
+        waitFor("Giverny")
+        screen.onNodeWithContentDescription("Your places").performClick()
+        screen.onNodeWithText("Nothing starred yet. Tap the star on a place.").assertIsDisplayed()
+        screen.onNodeWithText("Heard").performClick()
+        screen.onNodeWithText("Nothing heard yet. Tap Listen on a place.").assertIsDisplayed()
+        screen.close()
+        listenTo("Giverny")
+        waitForStory("Giverny")
+        app.storyTeller.stop()
+        val star = screen.onNodeWithContentDescription("Star for Giverny")
+        star.assertIsOff().performClick().assertIsOn()
+        screen.onNodeWithText("Saved in Your places").assertIsDisplayed()
+
+        // The place is far away now, and nothing else is known.
+        app.http.otherwise = { HttpAnswer(404, "") }
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        simulatePosition(east = 3.0)
+        screen.onNodeWithContentDescription("Your places").performClick()
+        // A star that is taken away can be given back.
+        star.performClick().assertIsOff()
+        star.performClick().assertIsOn()
+        screen.onNodeWithText("Heard").performClick()
+        waitForPart("Today, ")
+        screen.onNodeWithText("Giverny").performClick()
+        screen.onNodeWithText("Listen").assertIsDisplayed()
+        star.assertIsOn()
+        val saved = YourPlaces(app.store) { 0 }.places.value.single()
+        assertTrue(saved.isStarred && saved.heardAtMillis != null, "$saved")
     }
 
     private fun opened() = shadowOf(app).nextStartedActivity?.dataString

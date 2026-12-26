@@ -2,9 +2,11 @@ package app.wikaiwalk.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -14,8 +16,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,7 +31,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -35,12 +42,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,7 +87,7 @@ fun ProfilesScreen(
             color = if (isChosen) Brand.BlueSoft else Color.White,
             border = if (isChosen) BorderStroke(2.dp, Brand.Blue) else BorderStroke(1.dp, Brand.Line),
         ) {
-            Row(Modifier.selectable(isChosen, role = Role.RadioButton) { onChoose(profile) }) {
+            Row(Modifier.selectable(isChosen, role = Role.RadioButton) { onChoose(profile) }, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(start = 16.dp, top = 12.dp, bottom = 14.dp), Arrangement.spacedBy(4.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(profile.name, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
@@ -95,10 +103,7 @@ fun ProfilesScreen(
                         )
                     }
                 }
-                val description = stringResource(R.string.profile_edit_name, profile.name)
-                TextButton({ onEdit(profile) }, Modifier.semantics { contentDescription = description }) {
-                    Text(stringResource(R.string.profile_edit))
-                }
+                EditButton(profile.name) { onEdit(profile) }
             }
         }
     }
@@ -119,6 +124,27 @@ fun ProfilesScreen(
         contentColor = Brand.BlueText,
     ) {
         Text(stringResource(R.string.profile_new), Modifier.padding(16.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** Large, so that it is easy to hit while walking. */
+@Composable
+private fun EditButton(profile: String, onClick: () -> Unit) {
+    val description = stringResource(R.string.profile_edit_name, profile)
+    Column(
+        Modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).widthIn(min = 80.dp).padding(vertical = 12.dp)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                onClick { onClick(); true }
+            },
+        Arrangement.spacedBy(4.dp),
+        Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(52.dp).background(Brand.Green, CircleShape), Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_current_profile), contentDescription = null, Modifier.size(26.dp), tint = Color.White)
+        }
+        Text(stringResource(R.string.profile_edit), color = Brand.Green, style = MaterialTheme.typography.titleSmall)
     }
 }
 

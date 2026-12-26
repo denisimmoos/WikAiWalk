@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,10 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.wikaiwalk.R
 
 /** A soft one in navy, because a grey one looks dirty on white. */
 fun Modifier.softShadow(height: Dp = 6.dp): Modifier =
@@ -51,6 +54,15 @@ fun RoundButton(
 ) {
     Box(contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp), tint = iconColor)
+    }
+}
+
+/** Keeps a place in "Your places". */
+@Composable
+fun StarButton(isStarred: Boolean, place: String, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.place_star, place)
+    IconToggleButton(isStarred, onChange, modifier.size(48.dp).semantics { contentDescription = label }) {
+        Icon(painterResource(if (isStarred) R.drawable.ic_star_on else R.drawable.ic_star), contentDescription = null, Modifier.size(28.dp), tint = Color.Unspecified)
     }
 }
 
