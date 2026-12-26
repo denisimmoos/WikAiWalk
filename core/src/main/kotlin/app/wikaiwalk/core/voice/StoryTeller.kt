@@ -153,8 +153,9 @@ class StoryTeller(
         }
     }
 
-    /** The same once more, for the profile of now. */
+    /** The same once more, for the profile of now. The user has asked for it, so an old problem is news again. */
     fun tellAgain() {
+        told.clear()
         (state.value as? StoryState.About)?.let { tell(it.article, guide) }
     }
 

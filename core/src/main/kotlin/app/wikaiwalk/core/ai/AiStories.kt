@@ -7,6 +7,7 @@ import app.wikaiwalk.core.wiki.Article
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.catch
@@ -191,20 +192,23 @@ class AiStories(
         return keys.key(model.keyId, owner) ?: throw AiException(AiProblem.KeyLost)
     }
 
-    /** One more try after a hiccup, but only as long as nothing has been told. */
+    /** Tries again after a hiccup, but only as long as nothing has been told. A busy service gets a little time. */
     private fun write(model: StoryModel, prompt: Prompt, key: ApiKey): Flow<AiPiece> = flow {
         var hasStarted = false
         suspend fun attempt() = answer(model, prompt, key).collect {
             hasStarted = true
             emit(it)
         }
-        val failure = try {
-            return@flow attempt()
-        } catch (e: AiException) {
-            e
+        var tries = 0
+        while (true) {
+            try {
+                return@flow attempt()
+            } catch (e: AiException) {
+                val pause = PAUSES[e.problem]?.getOrNull(tries++)
+                if (hasStarted || pause == null) throw e
+                delay(pause)
+            }
         }
-        if (hasStarted || failure.problem !in WORTH_ANOTHER_TRY) throw failure
-        attempt()
     }
 
     /** A failure travels as a value through [timeout], which would otherwise lose the words right before it. */
@@ -250,6 +254,11 @@ class AiStories(
         const val MAX_SAVED = 100
         private const val MAX_BEFORE = 10
         val LONGEST_WAIT = 20.seconds
-        private val WORTH_ANOTHER_TRY = setOf(AiProblem.NoConnection, AiProblem.ServiceDown)
+
+        /** Before each new try. */
+        private val PAUSES = mapOf(
+            AiProblem.NoConnection to listOf(0.seconds),
+            AiProblem.ServiceDown to listOf(2.seconds, 5.seconds),
+        )
     }
 }

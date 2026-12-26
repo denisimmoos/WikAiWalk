@@ -101,15 +101,19 @@ class AiStoriesTest {
     }
 
     @Test
-    fun `one more try after a hiccup, but never with a refused key or after the first words`() = runTest {
+    fun `tries again after a hiccup, but never with a refused key or after the first words`() = runTest {
         keys.save(AiService.Claude.name, null, global)
         model.fail(AiProblem.Refused)
         assertEquals(AiProblem.Refused, problem())
         model.fail(AiProblem.NoConnection, "One")
         assertEquals(AiProblem.NoConnection, problem())
-        repeat(2) { model.fail(AiProblem.ServiceDown) }
+        repeat(3) { model.fail(AiProblem.ServiceDown) }
         assertEquals(AiProblem.ServiceDown, problem())
-        assertEquals(4, model.prompts.size)
+        assertEquals(7000, currentTime)
+        assertEquals(5, model.prompts.size)
+        model.fail(AiProblem.ServiceDown)
+        model.answer("Now.")
+        assertEquals(StoryPiece.Text("Now."), tell(article.copy(id = 9))[1])
         model.fail(AiProblem.NoConnection)
         model.answer("Fine.")
         assertEquals(StoryPiece.Text("Fine."), tell()[1])

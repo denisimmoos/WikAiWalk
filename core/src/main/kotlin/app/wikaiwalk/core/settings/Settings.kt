@@ -1,6 +1,8 @@
 package app.wikaiwalk.core.settings
 
 import app.wikaiwalk.core.ai.Ages
+import app.wikaiwalk.core.ai.AiModel
+import app.wikaiwalk.core.ai.AiModels
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.Audience
 import app.wikaiwalk.core.ai.GroupSize
@@ -37,6 +39,8 @@ data class Settings(
     /** False when the AI may only be asked on Wi-Fi. */
     val usesMobileData: Boolean = true,
     val aiService: AiService = AiService.Claude,
+    /** By service, only where the user doesn't want the usual one. */
+    val aiModels: Map<AiService, String> = emptyMap(),
     val ownAiAddress: String = "",
     val ownAiModel: String = "",
     /** Of the usual voice, when Google reads. Null means any. */
@@ -89,6 +93,8 @@ data class GlobalSettings(
     val aiLimitDollars: Int? = Settings.OLD_USUAL_AI_LIMIT,
     val usesMobileData: Boolean = true,
     val aiService: AiService = AiService.Claude,
+    /** Only those that the user has changed, so the usual ones may get better with a new version. */
+    val aiModels: Map<AiService, String> = emptyMap(),
     /** For [AiService.Own]. */
     val ownAiAddress: String = "",
     val ownAiModel: String = "",
@@ -131,6 +137,12 @@ data class GlobalSettings(
         AiService.Geoapify -> Budget(CreditMeter.LIMIT)
         AiService.Tavily -> Budget(SearchMeter.LIMIT)
     }
+
+    fun model(service: AiService): AiModel = AiModels.find(service, aiModels[service])
+
+    /** The usual one is not written down. */
+    fun withModel(service: AiService, id: String) =
+        copy(aiModels = if (id == AiModels.usual(service).id) aiModels - service else aiModels + (service to id))
 
     /** The choice counts at once, so voices that don't fit are no longer chosen. */
     fun withGender(gender: VoiceGender?) =
@@ -213,6 +225,7 @@ data class UserSettings(
             switchedOff = global.switchedOff,
             usesMobileData = global.usesMobileData,
             aiService = global.aiService,
+            aiModels = global.aiModels,
             ownAiAddress = global.ownAiAddress,
             ownAiModel = global.ownAiModel,
             language = language,

@@ -9,6 +9,7 @@ import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
+import app.wikaiwalk.core.ai.AiModels
 import app.wikaiwalk.core.ai.ChatStoryModel
 import app.wikaiwalk.core.ai.ClaudeStoryModel
 import app.wikaiwalk.core.ai.GuardedStoryModel
@@ -128,14 +129,19 @@ open class WikAiWalkApplication : Application() {
 
     private fun isOn(service: AiService) = usage.allowance(service).isOn
 
-    /** The own AI is built anew every time, because the user can change its address. */
+    /** Built anew every time, because the user can change the model and the address. */
     fun modelOf(service: AiService, isQuick: Boolean = false): StoryModel {
+        val chosen = settings.effective.value.aiModels[service]
         val model = when (service) {
-            AiService.ChatGpt -> ChatStoryModel.chatGpt(http)
-            AiService.Gemini -> ChatStoryModel.gemini(http)
-            AiService.DeepSeek -> ChatStoryModel.deepSeek(http)
+            AiService.ChatGpt -> ChatStoryModel.chatGpt(http, AiModels.find(service, chosen))
+            AiService.Gemini -> ChatStoryModel.gemini(http, AiModels.find(service, chosen))
+            AiService.DeepSeek -> ChatStoryModel.deepSeek(http, AiModels.find(service, chosen))
             AiService.Own -> settings.effective.value.let { ChatStoryModel.own(http, it.ownAiAddress, it.ownAiModel) }
-            AiService.Claude, AiService.GoogleVoice, AiService.Geoapify, AiService.Tavily -> if (isQuick) quickModel else storyModel
+            AiService.Claude, AiService.GoogleVoice, AiService.Geoapify, AiService.Tavily -> when {
+                isQuick -> quickModel
+                chosen == null -> storyModel
+                else -> ClaudeStoryModel(http, AiModels.find(AiService.Claude, chosen))
+            }
         }
         return GuardedStoryModel(model, usage.ai(model.service), network, usage.allowance(model.service)) { settings.effective.value.usesMobileData }
     }

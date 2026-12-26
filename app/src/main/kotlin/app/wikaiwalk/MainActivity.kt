@@ -51,6 +51,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.wikaiwalk.ai.AiServiceSetting
 import app.wikaiwalk.ai.KeySetting
 import app.wikaiwalk.ai.KeysViewModel
+import app.wikaiwalk.ai.ModelSetting
 import app.wikaiwalk.ai.guideOf
 import app.wikaiwalk.ai.keyStatus
 import app.wikaiwalk.core.AppVersion
@@ -241,7 +242,8 @@ class MainActivity : ComponentActivity() {
                         onChange = options::changeGlobal,
                     )
                 },
-                service = { AiServiceSetting(global, app.modelOf(global.aiService).name, options::changeGlobal) },
+                service = { AiServiceSetting(global, options::changeGlobal) },
+                model = { ModelSetting(global, app.money, options::changeGlobal) },
                 keyStatus = { keyStatus(keysOf(it), profile = null) },
                 key = { KeySetting(aiKeys, profile = null) },
                 voiceName = { shortVoiceName(voices, it, global.voices[it], global.voiceGender) },

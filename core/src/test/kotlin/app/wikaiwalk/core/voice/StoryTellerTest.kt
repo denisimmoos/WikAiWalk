@@ -254,14 +254,38 @@ class StoryTellerTest {
         assertEquals(AiState(problem = AiProblem.NoKey, isNews = false, firstWordsMillis = 0), teller.ai.value)
         addKey()
         for (problem in AiProblem.entries - setOf(AiProblem.NoKey, AiProblem.KeyLost)) {
-            val tries = if (problem in setOf(AiProblem.NoConnection, AiProblem.ServiceDown)) 2 else 1
+            val tries = when (problem) {
+                AiProblem.NoConnection -> 2
+                AiProblem.ServiceDown -> 3
+                else -> 1
+            }
             repeat(tries) { model.fail(problem) }
             teller.tell(kursaal)
             runCurrent()
+            if (problem == AiProblem.ServiceDown) advanceTimeBy(7001)
             assertEquals(problem, teller.ai.value.problem)
             assertEquals(StoryState.Speaking(kursaal), teller.state.value)
             assertTrue(narrator.played.last().parts.toList().first().startsWith("The Kursaal"))
         }
+    }
+
+    @Test
+    fun `after a problem, the same AI can be asked again, and its story replaces the plain article`() = runTest {
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        addKey()
+        model.fail(AiProblem.TooManyRequests)
+        val teller = teller()
+        teller.tell(kursaal)
+        runCurrent()
+        model.fail(AiProblem.TooManyRequests)
+        teller.tellAgain()
+        runCurrent()
+        assertTrue(teller.ai.value.isNews, "a second time, because the user has asked")
+        model.answer("Two cubes.")
+        teller.tellAgain()
+        runCurrent()
+        assertEquals("Two cubes.", teller.text)
+        assertEquals(null, teller.ai.value.problem)
     }
 
     @Test

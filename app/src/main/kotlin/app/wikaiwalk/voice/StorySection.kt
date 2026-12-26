@@ -85,7 +85,7 @@ class StoryWords(
 /** Why there is no story, or another one than expected. */
 @Composable
 fun StoryNotices(state: StoryState, ai: AiState, actions: StoryActions) {
-    ai.problem?.takeIf { ai.isNews }?.let { AiMessage(it, ai, readsPlainArticle = (state as? StoryState.Failed)?.problem != StoryProblem.NoAi, actions) }
+    ai.problem?.takeIf { ai.isNews }?.let { AiMessage(it, ai, readsPlainArticle = (state as? StoryState.Failed)?.problem != StoryProblem.NoAi, actions) { (state as? StoryState.About)?.let { actions.onTellAgain(it.article) } } }
     if (state is StoryState.Failed) Failure(state, actions.onInstallVoice)
 }
 
@@ -137,6 +137,7 @@ fun StorySection(state: StoryState.About, ai: AiState, chosen: Profile, speed: F
             ai.translatedFrom?.let { TranslatedByGoogle(it, state.article.facts == null, actions.onOpenGoogleTranslate) }
             ai.problem?.takeIf { !ai.isNews }?.let {
                 SmallText(stringResource(R.string.ai_still_plain) + " " + problemText(it, ai.detail, ai.service))
+                Pill(stringResource(R.string.ai_again), { actions.onTellAgain(state.article) }, color = Brand.Yellow)
             }
         }
         if (state is StoryState.Preparing) return@Column
@@ -210,11 +211,12 @@ private fun GuideSourcesText(sources: GuideSources) {
 }
 
 @Composable
-private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean, actions: StoryActions) {
+private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean, actions: StoryActions, onAgain: () -> Unit) {
     val reason = problemText(problem, ai.detail, ai.service)
     val texts = aiMessage(ai.isRetold, readsPlainArticle, ai.isGuide)
     val isAboutKey = problem in setOf(AiProblem.NoKey, AiProblem.KeyLost, AiProblem.Refused, AiProblem.NotAllowed)
     val isAboutSettings = problem in setOf(AiProblem.OnlyWifi, AiProblem.NotFound, AiProblem.NotSetUp)
+    val again = MessageAction(stringResource(R.string.ai_again), onAgain)
     Message(
         stringResource(texts.title),
         reason + " " + stringResource(texts.text),
@@ -225,6 +227,8 @@ private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolea
             isAboutSettings -> MessageAction(stringResource(R.string.ai_open_costs), actions.onOpenSettings)
             else -> null
         },
+        again,
+        onGuide = again.copy(label = stringResource(R.string.ai_again_guide)),
     )
 }
 
