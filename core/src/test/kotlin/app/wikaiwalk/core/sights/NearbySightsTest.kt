@@ -217,4 +217,12 @@ class NearbySightsTest {
         assertEquals(listOf("Apr-Oct: Tue, Sun 10:00+ Mo und Fr mit Anmeldung"), readableHours("Apr-Oct: Tu,Su 10:00+ \"Mo und Fr mit Anmeldung\""))
         assertEquals(emptyList(), readableHours(" ; "))
     }
+
+    @Test
+    fun `a refused question gives its credits back`() = runTest {
+        val meter = CreditMeter(store, time())
+        http.add(HttpAnswer(401, "{}"))
+        assertEquals(AiProblem.Refused, GeoapifyClient(http, meter, allowance, time()).test(key!!)?.problem)
+        assertEquals(0, meter.used.value)
+    }
 }

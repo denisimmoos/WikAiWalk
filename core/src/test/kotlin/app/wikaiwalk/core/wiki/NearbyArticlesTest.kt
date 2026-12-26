@@ -222,7 +222,7 @@ class NearbyArticlesTest {
         country.code = "FR"
         http.add(places("Q1 Bridge"))
         http.add(places("Q4 Tour"))
-        assertEquals(listOf("en Bridge", "fr Tour"), nearby.at(0.0).titles(), "what the app knows wins")
+        assertEquals(listOf("en Bridge", "fr Tour"), nearby.at(100.0).titles(), "what the app knows wins")
     }
 
     @Test
@@ -245,5 +245,14 @@ class NearbyArticlesTest {
     fun `every country code is known by its two letters`() {
         assertEquals(listOf("de", "fr", "it"), languagesOf("ch"))
         assertEquals(listOf("en"), languagesOf("US"))
+    }
+
+    @Test
+    fun `a few steps don't look for the country again`() = runTest {
+        country.code = "DE"
+        repeat(2) { http.add(places("Q1 Bridge")) }
+        val nearby = nearby()
+        for (north in 0..40 step 5) nearby.at(north.toDouble())
+        assertEquals(1, country.asked)
     }
 }

@@ -148,7 +148,7 @@ class MapViewModel(
 
     fun onSurroundings(surroundings: MainUiState) {
         around = surroundings
-        if (isFollowing && surroundings.places.isNotEmpty()) places = surroundings.places
+        if (isFollowing && surroundings.hasNews) places = surroundings.places
         val now = when (val location = surroundings.location) {
             is LocationStatus.Found -> location.position
             is LocationStatus.Lost -> location.last
@@ -160,6 +160,9 @@ class MapViewModel(
         if (!isFollowing) sort()
         if (isFollowing) view = (view?.centredOn(now.latitude, now.longitude) ?: MapView.of(now.latitude, now.longitude)).copy(turn = wantedTurn())
     }
+
+    /** Also that there is nothing here any more. While the app only starts, or has no position, the last places stay. */
+    private val MainUiState.hasNews get() = places.isNotEmpty() || location is LocationStatus.Found && nearby.articles != null
 
     private val walking = WalkingDirection()
 
@@ -238,7 +241,7 @@ class MapViewModel(
         looking?.cancel()
         sorting?.cancel()
         looked = null
-        if (around.places.isNotEmpty()) places = around.places
+        if (around.hasNews) places = around.places
         position?.let { view = view?.centredOn(it.latitude, it.longitude)?.copy(turn = wantedTurn()) }
     }
 

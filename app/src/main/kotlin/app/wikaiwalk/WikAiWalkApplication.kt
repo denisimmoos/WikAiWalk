@@ -44,6 +44,7 @@ import app.wikaiwalk.core.translate.Translator
 import app.wikaiwalk.core.usage.ExchangeRates
 import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.usage.Usage
+import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.voice.AllVoices
 import app.wikaiwalk.core.voice.GoogleVoice
 import app.wikaiwalk.core.voice.Questions
@@ -89,7 +90,7 @@ open class WikAiWalkApplication : Application() {
 
     open val clock: Clock = Clock { SystemClock.elapsedRealtime() }
     open val wallClock: WallClock = WallClock { System.currentTimeMillis() }
-    open val locationSource: LocationSource by lazy { AndroidLocationSource(this) }
+    open val locationSource: LocationSource by lazy { AndroidLocationSource(this, notice.visible) }
     open val compass: CompassSource by lazy { AndroidCompass(this) }
     open val http: HttpClient by lazy { AndroidHttpClient(USER_AGENT) }
     open val store: TextStore by lazy { FileTextStore(filesDir) }
@@ -111,6 +112,7 @@ open class WikAiWalkApplication : Application() {
 
     private suspend fun voiceFor(language: String): String? =
         settings.effective.value.let { it.voices[language] ?: voice.usual(language, it.voiceGender) }
+            .also { if (it == null || !isGoogleVoice(it)) googleVoice.onNotWanted() }
 
     val settings: SettingsKeeper by lazy { SettingsKeeper(store, ::phoneLanguage) }
 
@@ -246,7 +248,7 @@ open class WikAiWalkApplication : Application() {
         }
     }
 
-    val lookAround: LookAround by lazy { LookAround(nearbyArticles, nearbySights, background) }
+    val lookAround: LookAround by lazy { LookAround(nearbyArticles, nearbySights, background, notice.visible) }
     val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, nearbySights, scope, background) }
     open val vibrator: Vibrator by lazy { AndroidVibrator(this) }
     val nearSights: NearSights by lazy { NearSights(store, wallClock) }

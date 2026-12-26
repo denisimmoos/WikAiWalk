@@ -117,4 +117,14 @@ class PlaceGuideTest {
         assertTrue("\"query\":\"Golden Fork Old mill, Castle\"" in http.bodies.single())
         assertTrue("Where: Old mill, Castle" in model.prompts.single().material)
     }
+
+    @Test
+    fun `an AI that would refuse costs no search`() = runTest {
+        addKey(AiService.Tavily)
+        addKey(AiService.Claude)
+        model.refused = AiProblem.LimitReached
+        val failure = assertFailsWith<AiException> { guide().about(place(), emptyList()).toList() }
+        assertEquals(AiProblem.LimitReached, failure.problem)
+        assertTrue(http.requests.isEmpty())
+    }
 }

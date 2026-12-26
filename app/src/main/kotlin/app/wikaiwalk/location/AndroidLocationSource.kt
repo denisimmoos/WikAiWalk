@@ -16,9 +16,12 @@ import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.location.Position
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 
-class AndroidLocationSource(private val context: Context) : LocationSource {
+/** Every two seconds while [isVisible]. In the pocket less often, so that the GPS can rest in between. */
+class AndroidLocationSource(private val context: Context, private val isVisible: StateFlow<Boolean>) : LocationSource {
     private val manager = context.getSystemService(LocationManager::class.java)
 
     // The permission can disappear at any time, so it is caught instead of checked before.
@@ -49,11 +52,16 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
         if (provider == null) {
             Log.w(TAG, "This phone has no location provider")
         } else {
-            try {
-                manager.requestLocationUpdates(provider, REQUEST, context.mainExecutor, listener)
-            } catch (e: SecurityException) {
-                // The status turns to "no position" by itself, and the screen checks the permission again.
-                Log.w(TAG, "No permission for the location", e)
+            launch {
+                isVisible.collect {
+                    try {
+                        // The same listener again replaces its request.
+                        manager.requestLocationUpdates(provider, if (it) ON_SCREEN else IN_POCKET, context.mainExecutor, listener)
+                    } catch (e: SecurityException) {
+                        // The status turns to "no position" by itself, and the screen checks the permission again.
+                        Log.w(TAG, "No permission for the location", e)
+                    }
+                }
             }
         }
 
@@ -79,8 +87,11 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
     private companion object {
         const val TAG = "LocationSource"
         const val SURE_DEGREES = 45f
-        val REQUEST: LocationRequest = LocationRequest.Builder(2000)
-            .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
-            .build()
+        val ON_SCREEN = every(2_000)
+
+        /** Someone who walks does 15 m in this time, and a sight is near from 50 m. */
+        val IN_POCKET = every(10_000)
+
+        fun every(millis: Long): LocationRequest = LocationRequest.Builder(millis).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
     }
 }

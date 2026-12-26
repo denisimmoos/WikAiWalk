@@ -147,4 +147,17 @@ class UsageTest {
         store.texts[UsageAlerts.FILE] = "broken"
         assertEquals(emptyList(), alerts().open.value)
     }
+
+    @Test
+    fun `the budget of a day is told again on another day`() {
+        val told = mutableListOf<UsageAlert>()
+        val alerts = UsageAlerts(store, clock) { told += it }
+        time = Instant.parse("2026-12-25T10:00:00Z")
+        repeat(2) { alerts.raise(AiService.Geoapify, AlertKind.BudgetReached) }
+        assertEquals(1, told.size)
+        time = Instant.parse("2026-12-26T10:00:00Z")
+        repeat(2) { alerts.raise(AiService.Geoapify, AlertKind.BudgetReached) }
+        assertEquals(listOf("2026-12-25", "2026-12-26"), told.map { it.month })
+        assertEquals(1, alerts.open.value.size, "the old one is over")
+    }
 }

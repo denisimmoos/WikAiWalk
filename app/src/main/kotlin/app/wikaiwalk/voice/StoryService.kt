@@ -15,6 +15,7 @@ import androidx.annotation.OptIn
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
@@ -71,6 +72,7 @@ class StoryService : LifecycleService() {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WikAiWalk:preparing")
             .apply { setReferenceCounted(false) }
+        app.narrator.player.addListener(gap)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.story_channel), NotificationManager.IMPORTANCE_LOW),
         )
@@ -123,7 +125,21 @@ class StoryService : LifecycleService() {
         startForeground(NOTIFICATION, notification(teller.state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
     }
 
+    /** The app was swiped away. A story that is heard goes on, but one that waits is forgotten. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (teller.state.value is StoryState.Paused && questions.state.value.phase == AnswerPhase.None) teller.stop()
+    }
+
+    /** The player lets the phone sleep when it has nothing more to play, but the voice may still speak the next part. */
+    private val gap = object : Player.Listener {
+        override fun onPlaybackStateChanged(state: Int) {
+            if (state == Player.STATE_ENDED && isStoryActive()) wakeLock.acquire(PREPARING_MILLIS)
+        }
+    }
+
     override fun onDestroy() {
+        (application as WikAiWalkApplication).narrator.player.removeListener(gap)
         // Without this service nothing may go on in the background.
         if (isStoryActive()) {
             questions.stop()

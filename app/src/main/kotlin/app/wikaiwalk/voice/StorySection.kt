@@ -31,6 +31,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.aiMessage
 import app.wikaiwalk.ai.problemText
@@ -156,10 +159,14 @@ private fun SpokenText(words: StoryWords, isTelling: Boolean) {
     var spoken by remember { mutableStateOf(IntRange.EMPTY) }
     val part = words.parts.getOrNull(words.part).orEmpty()
     // The player doesn't say where it is, so it is asked. This ends with the screen.
-    LaunchedEffect(part, isTelling) {
-        while (isTelling) {
-            spoken = spokenSentence(part, words.progress())
-            delay(LOOK_MILLIS)
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(part, isTelling, lifecycle) {
+        // Not while the screen is off and the story goes on.
+        if (isTelling) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                spoken = spokenSentence(part, words.progress())
+                delay(LOOK_MILLIS)
+            }
         }
     }
     val text = buildAnnotatedString {

@@ -27,7 +27,7 @@ class PlaceGuide(
     /** [neighbours] are the names of places next to it, for one whose town nobody knows. */
     fun about(place: Place, neighbours: List<String>): Flow<StoryPiece> = flow {
         // Without the AI, a search would be wasted.
-        val found = facts.pages(place, neighbours, beforeSearch = stories::requireKey)
+        val found = facts.pages(place, neighbours, beforeSearch = stories::requireAi)
         val day = Instant.ofEpochMilli(found.foundAtMillis).atZone(zone()).toLocalDate()
         last = place.article.key to found.pages.map { "${it.text.take(LONGEST_LINE)} (${hostOf(it.url)}, read on $day)" }
         val sources = GuideSources(found.pages.map { it.url }, found.foundAtMillis, found.failure?.problem, found.failure?.detail, found.service ?: AiService.Tavily)

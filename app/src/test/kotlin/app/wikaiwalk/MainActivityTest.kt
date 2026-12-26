@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -23,7 +24,6 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -34,7 +34,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -46,6 +49,7 @@ import app.wikaiwalk.core.map.Download
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.YourPlaces
+import app.wikaiwalk.core.usage.AlertKind
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.wiki.Countries
@@ -56,6 +60,7 @@ import app.wikaiwalk.voice.SilentVoice
 import app.wikaiwalk.voice.StoryService
 import app.wikaiwalk.walk.WalkService
 import java.time.Duration
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -564,6 +569,11 @@ class MainActivityTest {
     private fun walk(east: Double) {
         shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(3))
         simulatePosition(east)
+        // The places are sorted in the background.
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idle()
+            abs((mapModel().position?.longitude ?: 0.0) - (-1.9821 + east)) < 1e-9
+        }
         screen.waitForIdle()
     }
 
@@ -1122,5 +1132,85 @@ class MainActivityTest {
         }
         screen.onNodeWithText("Beach of La Concha").assertExists()
         screen.onNode(hasText("Statue of a whale") and hasClickAction()).assertExists() // in the list
+    }
+
+    private fun grip(isFolded: Boolean) = screen.onNodeWithContentDescription(if (isFolded) "Show more" else "Fold down, more map")
+
+    private fun waitForPanel(isFolded: Boolean) = screen.waitUntil(15_000) {
+        shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+        screen.onAllNodes(hasContentDescription(if (isFolded) "Show more" else "Fold down, more map")).fetchSemanticsNodes().isNotEmpty() &&
+            screen.onAllNodes(hasText("Places around you")).fetchSemanticsNodes().isEmpty() == isFolded
+    }
+
+    @Test
+    fun `the panel starts open, folds down to the nearest place, and a tap opens it again`() {
+        openMap()
+        fun edge(isFolded: Boolean) = grip(isFolded).fetchSemanticsNode().boundsInRoot.center.y
+        val open = edge(isFolded = false)
+        assertEquals(map.fetchSemanticsNode().boundsInRoot.bottom, open, 100f)
+        grip(isFolded = false).performClick()
+        waitForPanel(isFolded = true)
+        screen.waitForIdle()
+        val folded = edge(isFolded = true)
+        assertTrue(folded > open * 1.3f, "$folded and $open")
+        screen.onNodeWithText("Old mill").assertIsDisplayed()
+        // After the phone is turned it stays as it was.
+        scenario!!.recreate()
+        waitForPanel(isFolded = true)
+        grip(isFolded = true).performClick()
+        waitForPanel(isFolded = false)
+        // A new start begins open.
+        grip(isFolded = false).performClick()
+        waitForPanel(isFolded = true)
+        scenario!!.close()
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        waitForPanel(isFolded = false)
+    }
+
+    @Test
+    fun `the panel follows a finger, and a short pull changes nothing`() {
+        openMap()
+        grip(isFolded = false).performTouchInput { swipeDown(centerY, centerY + 35.dp.toPx(), 1000) }
+        screen.waitForIdle()
+        grip(isFolded = false).assertExists()
+        grip(isFolded = false).performTouchInput { swipeDown(centerY, centerY + 200.dp.toPx(), 600) }
+        waitForPanel(isFolded = true)
+        grip(isFolded = true).performTouchInput { swipeUp(centerY, centerY - 200.dp.toPx(), 600) }
+        waitForPanel(isFolded = false)
+    }
+
+    @Test
+    fun `a folded place keeps its buttons, a question opens the panel, and folding ends the question`() {
+        openMap()
+        grip(isFolded = false).performClick()
+        waitForPanel(isFolded = true)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("Listen")
+        grip(isFolded = true).assertExists()
+        screen.onNodeWithText("Google Maps").assertIsDisplayed()
+        screen.onNodeWithText("Listen").assertIsDisplayed()
+        screen.onNodeWithText("Ask").performClick()
+        screen.waitUntil(15_000) { screen.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        grip(isFolded = false).performClick()
+        screen.waitUntil(15_000) { screen.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
+        grip(isFolded = true).assertExists()
+    }
+
+    @Test
+    fun `a new warning opens the panel`() {
+        openMap()
+        grip(isFolded = false).performClick()
+        waitForPanel(isFolded = true)
+        app.usage.alerts.raise(AiService.Claude, AlertKind.Costs)
+        waitForPanel(isFolded = false)
+    }
+
+    @Test
+    fun `without GPS for a while, the places stay in the list`() {
+        openMap()
+        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(70))
+        waitFor("No position")
+        screen.onNodeWithText("Old mill").assertExists()
     }
 }

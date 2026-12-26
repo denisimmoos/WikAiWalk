@@ -5,12 +5,14 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaStyleNotificationHelper
 import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
+import kotlinx.coroutines.awaitCancellation
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -149,5 +151,30 @@ class StoryServiceTest {
         app.storyTeller.tell(article.copy(id = 2))
         waitUntil { app.storyTeller.state.value is StoryState.Speaking }
         assertEquals(0, warnings().size)
+    }
+
+    @Test
+    fun `the phone stays awake while the player waits for the next part`() {
+        app.phoneVoice.beforePart = { if (it > 0) awaitCancellation() }
+        tell()
+        waitUntil { app.storyTeller.state.value is StoryState.Speaking }
+        val lock = ShadowPowerManager.getLatestWakeLock()
+        lock.release()
+        waitUntil { app.narrator.player.playbackState == Player.STATE_ENDED }
+        assertTrue(lock.isHeld)
+    }
+
+    @Test
+    fun `when the app is swiped away, a story goes on, but not one that waits`() {
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        tell()
+        waitUntil { app.storyTeller.state.value is StoryState.Speaking }
+        service.get().onTaskRemoved(null)
+        assertTrue(app.storyTeller.state.value is StoryState.Speaking)
+        app.storyTeller.pause()
+        waitUntil { app.storyTeller.state.value is StoryState.Paused }
+        service.get().onTaskRemoved(null)
+        assertEquals(StoryState.Idle, app.storyTeller.state.value)
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
     }
 }

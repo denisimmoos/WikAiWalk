@@ -18,29 +18,31 @@ import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.WikiProblem
 import app.wikaiwalk.core.wiki.WikipediaClient
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 class LookAroundTest {
     private val http = FakeHttpClient()
     private val store = MemoryTextStore()
     private val middles = MutableSharedFlow<Position>(extraBufferCapacity = 1000)
     private var seen = LookedAt()
+    private val isWatched = MutableStateFlow(true)
 
     private fun TestScope.look() {
         val time = WallClock { 1_800_000_000_000 + currentTime }
         val sights = NearbySights(GeoapifyClient(http, CreditMeter(store, time), FakeAllowance(), time), store, { currentTime }, time) { null }
         val articles = NearbyArticles(WikipediaClient(http), store, { currentTime }, time, FakeCountrySource()) { Settings() }
-        backgroundScope.launch { LookAround(articles, sights).at(middles).collect { seen = it } }
+        backgroundScope.launch { LookAround(articles, sights, isWatched = isWatched).at(middles).collect { seen = it } }
         runCurrent()
     }
 
@@ -98,5 +100,21 @@ class LookAroundTest {
         val view = MapView.of(47.55, 7.79)
         assertEquals(47.55, view.latitude, 1e-9)
         assertEquals(7.79, view.longitude, 1e-9)
+    }
+
+    @Test
+    fun `with the screen off nothing is asked, and it goes on afterwards`() = runTest {
+        look()
+        repeat(3) { http.add(null) }
+        middles.emit(at(47.0))
+        advanceTimeBy(10_000)
+        val asked = http.requests.size
+        isWatched.value = false
+        advanceTimeBy(3_600_000)
+        assertEquals(asked, http.requests.size)
+        http.add(answer(1, 47.0))
+        isWatched.value = true
+        advanceTimeBy(LookAround.TRY_AGAIN_MILLIS)
+        assertEquals(listOf(1L), seen.articles.map { it.id })
     }
 }

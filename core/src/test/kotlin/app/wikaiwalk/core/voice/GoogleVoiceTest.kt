@@ -218,4 +218,13 @@ class GoogleVoiceTest {
         assertEquals(mapOf("de" to kore), user.global.voices)
         assertEquals(listOf(null, kore), user.profiles.map { it.voice })
     }
+
+    @Test
+    fun `its failure is no news any more when another voice reads`() = runTest {
+        http.add(error(403, "API_KEY_INVALID"))
+        google.speakToFile("Hallo.", file, kore)
+        assertTrue(google.failure.value != null)
+        google.onNotWanted()
+        assertEquals(null, google.failure.value)
+    }
 }

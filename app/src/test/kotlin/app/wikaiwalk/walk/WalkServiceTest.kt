@@ -2,6 +2,7 @@ package app.wikaiwalk.walk
 
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -68,7 +69,10 @@ class WalkServiceTest {
         },
     )
 
-    private fun title() = shadowOf(shadowOf(service.get()).lastForegroundNotification).contentTitle.toString()
+    private fun title(): String {
+        val shown = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.single { it.channelId == "walk" }
+        return shadowOf(shown).contentTitle.toString()
+    }
 
     @Test
     fun `with the screen off, the phone vibrates near a sight and stays silent`() {
@@ -81,6 +85,20 @@ class WalkServiceTest {
         assertEquals(listOf(Vibration.Short), app.vibrator.felt)
         waitUntil { title() == "Near you: Kursaal Congress Centre and Auditorium" }
         assertEquals(StoryState.Idle, app.storyTeller.state.value)
+        // Android can refuse a second start while the app isn't visible.
+        assertEquals("Your walk", shadowOf(shadowOf(service.get()).lastForegroundNotification).contentTitle.toString())
+    }
+
+    @Test
+    fun `in the pocket GPS is asked less often`() {
+        start()
+        fun interval() = shadowOf(manager).getLocationRequests(LocationManager.FUSED_PROVIDER).single().intervalMillis
+        waitUntil { shadowOf(manager).getLocationRequests(LocationManager.FUSED_PROVIDER).size == 1 }
+        assertEquals(10_000, interval())
+        app.notice.isAppVisible = true
+        waitUntil { interval() == 2_000L }
+        app.notice.isAppVisible = false
+        waitUntil { interval() == 10_000L }
     }
 
     @Test

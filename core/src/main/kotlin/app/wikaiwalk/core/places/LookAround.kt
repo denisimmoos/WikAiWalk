@@ -12,7 +12,10 @@ import app.wikaiwalk.core.wiki.NearbyState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.runningFold
@@ -33,6 +36,8 @@ class LookAround(
     private val nearbyArticles: NearbyArticles,
     private val nearbySights: NearbySights,
     private val background: CoroutineContext = EmptyCoroutineContext,
+    /** Nothing is asked while nobody looks. */
+    private val isWatched: StateFlow<Boolean> = MutableStateFlow(true),
 ) {
     /**
      * Asks only after the map has stood still, so a long way over the map costs no requests. What was
@@ -42,6 +47,7 @@ class LookAround(
         val still = middles.transformLatest {
             delay(STILL_MILLIS)
             while (true) {
+                isWatched.first { isWatched -> isWatched }
                 emit(it)
                 // Costs nothing when the answer is saved. After a failure it is another try.
                 delay(TRY_AGAIN_MILLIS)

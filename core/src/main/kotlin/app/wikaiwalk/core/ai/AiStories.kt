@@ -87,8 +87,10 @@ class AiStories(
     }
 
     /** Ends with an [AiException] before anything is searched or paid. */
-    fun requireKey() {
-        key(model(), settings.user.value.chosen.id)
+    fun requireAi() {
+        val model = model()
+        key(model, settings.user.value.chosen.id)
+        model.refusal()?.let { throw AiException(it) }
     }
 
     /**
