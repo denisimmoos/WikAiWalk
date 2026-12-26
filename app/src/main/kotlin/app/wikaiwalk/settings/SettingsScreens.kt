@@ -429,6 +429,9 @@ fun SettingsScreen(
             elsewhere = stringResource(R.string.setting_language_phone, languageName(phoneLanguage)),
             onChange = { onChange(global.copy(language = it)) },
         )
+        row(SettingsRow.MapNames, R.string.map_names_title, mapLanguageText(global)) {
+            MapLanguageSetting(global, onChange)
+        }
         row(SettingsRow.Wikis, R.string.wikis_title, stringResource(if (global.wikis == null) R.string.value_automatic else R.string.value_own)) {
             WikisSetting(global, onChange)
         }

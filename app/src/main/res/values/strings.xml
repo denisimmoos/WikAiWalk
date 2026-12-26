@@ -36,9 +36,16 @@
     <string name="toast_map_turns">The map turns with you</string>
     <string name="toast_map_turns_later">The map turns as soon as you walk</string>
     <string name="toast_map_north">North is at the top</string>
-    <string name="map_licence">© OpenStreetMap contributors</string>
     <string name="map_description">Map. Places on it: %1$d. The list shows the same places.</string>
     <string name="map_missing">The map can\'t be loaded right now. The app tries again by itself. You can still tap the places.</string>
+    <string name="map_language_impossible">Your phone can\'t draw the map in another language. The names are as on the signs.</string>
+    <string name="map_usual">Use the usual map</string>
+    <string name="map_names_title">Names on the map</string>
+    <string name="map_names_signs">As on the signs</string>
+    <string name="map_names_profile">Language of the profile</string>
+    <string name="map_names_other">Another language</string>
+    <string name="map_names_chosen">Another language: %1$s</string>
+    <string name="map_names_text">All are free. In your language you see the map of OpenFreeMap, which looks a little different and is made from OpenStreetMap too. A place without a name in your language has its local one, in letters you can read where possible.</string>
     <string name="map_no_card">There is no introduction right now. You can still listen.</string>
     <string name="map_image_source">Image: %1$s</string>
     <string name="translation_original">Original</string>
@@ -230,7 +237,7 @@
     <string name="sources_map_reset">Use the usual address of the map</string>
     <string name="settings_reset">Reset all settings</string>
     <string name="settings_reset_title">Reset all settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the top of the map, budgets, switches, currency, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the names and the top of the map, budgets, switches, currency, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="wikis_title">Wikipedias</string>
     <string name="wikis_text">Where the app looks for places. The Wikipedia in your own language is always one of them.</string>
@@ -513,7 +520,7 @@
     <string name="toast_saved">%1$s is saved</string>
     <string name="topic_usage_text">What each service has used, its price and your budget</string>
     <string name="topic_languages">Languages</string>
-    <string name="topic_languages_text">Your language and Wikipedia</string>
+    <string name="topic_languages_text">Your language, the names on the map and Wikipedia</string>
     <string name="row_service">AI service</string>
     <string name="row_model">AI model</string>
     <string name="row_key">AI key</string>

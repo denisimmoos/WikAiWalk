@@ -101,7 +101,7 @@ fun LanguageField(
 }
 
 @Composable
-private fun LanguageDialog(own: String?, elsewhere: String, onChange: (String?) -> Unit, onClose: () -> Unit) {
+fun LanguageDialog(own: String?, elsewhere: String?, onChange: (String?) -> Unit, offered: List<String> = offeredLanguages, onClose: () -> Unit) {
     fun choose(language: String?) {
         onClose()
         onChange(language)
@@ -111,8 +111,8 @@ private fun LanguageDialog(own: String?, elsewhere: String, onChange: (String?) 
         confirmButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.setting_language_choose)) },
         text = {
-            val languages = remember { offeredLanguages.sortedBy(::languageName) }
-            SearchList(languages, { namesOfLanguage(it) }, first = { Choice(elsewhere, own == null) { choose(null) } }) { language ->
+            val languages = remember(offered) { offered.sortedBy(::languageName) }
+            SearchList(languages, { namesOfLanguage(it) }, first = elsewhere?.let { { Choice(it, own == null) { choose(null) } } }) { language ->
                 Choice(languageName(language), language == own) { choose(language) }
             }
         },

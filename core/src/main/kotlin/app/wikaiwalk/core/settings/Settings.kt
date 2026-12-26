@@ -28,6 +28,8 @@ data class Settings(
     /** The names of the voices the user has chosen, by language. For the others, the phone chooses. */
     val voices: Map<String, String> = emptyMap(),
     val mapAddress: String = DEFAULT_MAP_ADDRESS,
+    /** For the names on the map. Null means as on the signs, on the map of [mapAddress]. */
+    val mapLanguage: String? = null,
     /** What happens when the AI can't tell a story: the plain article, or silence. */
     val readsPlainArticle: Boolean = true,
     /** How the AI behaves in general, in the user's words. Null means the usual instructions of the app. */
@@ -84,6 +86,8 @@ data class GlobalSettings(
     val voices: Map<String, String> = emptyMap(),
     val wikiAddress: String = Settings.DEFAULT_WIKI_ADDRESS,
     val mapAddress: String = Settings.DEFAULT_MAP_ADDRESS,
+    /** Null means that the names on the map are as on the signs. [PROFILE_LANGUAGE] follows the profile. */
+    val mapLanguage: String? = null,
     val readsPlainArticle: Boolean = true,
     /** Null means the usual ones, which may get better with a new version. */
     val instructions: String? = null,
@@ -156,6 +160,11 @@ data class GlobalSettings(
         DataSource.Wiki -> copy(wikiAddress = address)
         DataSource.Map -> copy(mapAddress = address)
     }
+
+    companion object {
+        /** For [mapLanguage]. */
+        const val PROFILE_LANGUAGE = "profile"
+    }
 }
 
 /** A guide in the user's own words. A value that is null comes from the global settings. */
@@ -215,6 +224,7 @@ data class UserSettings(
         return Settings(
             wikiAddress = global.wikiAddress,
             mapAddress = global.mapAddress,
+            mapLanguage = if (global.mapLanguage == GlobalSettings.PROFILE_LANGUAGE) language else global.mapLanguage,
             readsPlainArticle = global.readsPlainArticle,
             instructions = global.instructions,
             budgets = AiService.entries.associateWith(global::budget),

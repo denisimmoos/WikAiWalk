@@ -26,7 +26,7 @@ interface FileSource {
 }
 
 /**
- * Pictures from the web, saved in [folder]. A saved one is used as long as its server allows, and
+ * Pictures or other files from the web, saved in [folder]. A saved one is used as long as its server allows, and
  * longer when there is no connection. After a failure, that server is not asked for a while.
  */
 class WebFiles(
@@ -35,6 +35,7 @@ class WebFiles(
     private val clock: WallClock,
     private val maxBytes: Long,
     private val disk: CoroutineDispatcher = Dispatchers.IO,
+    private val isRight: (ByteArray) -> Boolean = ::isPicture,
 ) {
     private val few = Semaphore(PARALLEL)
 
@@ -72,7 +73,7 @@ class WebFiles(
         return when {
             answer.status == 304 && old != null -> old.bytes.also { save(file, Saved(until, answer.etag ?: old.etag, it)) }
             // A hotel's login page also comes with status 200.
-            answer.status == 200 && isPicture(answer.bytes) ->
+            answer.status == 200 && isRight(answer.bytes) ->
                 answer.bytes.also { save(file, Saved(until, answer.etag, it)) }
             answer.status == 404 -> old?.bytes
             else -> {

@@ -50,6 +50,9 @@ Shows the places where you look. **Back to me** returns to you.
 **Arrow or N**\
 The map turns the way you walk. A tap on the arrow puts north at the top, a tap on the **N** lets it turn again.
 
+**Names in your language**\
+In the **Global settings** under **Languages**, **Names on the map**. As on the signs at first. 58 languages are free, or the map follows your profile.
+
 **A name on the map**\
 A restaurant or a shop without a pin can be tapped too. This needs a [free key from Geoapify](docs/guides/geoapify-key.md).
 
@@ -194,7 +197,7 @@ There is no account, no advertising and no server of ours. Profiles, places and 
 
 | Who | Gets what |
 |---|---|
-| Wikipedia, OpenStreetMap | The place around which you search, and the part of the map you see |
+| Wikipedia, OpenStreetMap, OpenFreeMap | The place around which you search, and the part of the map you see |
 | The AI you choose | The article, your profile and your questions, never your position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
 | Geoapify, Tavily | Only with a key: the place you tap, or its name and town. For a question that Wikipedia can't answer, search words made from it |
@@ -262,7 +265,7 @@ For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md),
 ## 🏅 Credits
 
 - [Wikipedia](https://www.wikipedia.org) and its authors, for the articles. They are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and each story links to its article.
-- [OpenStreetMap](https://www.openstreetmap.org/copyright) and its contributors, for the map.
+- [OpenStreetMap](https://www.openstreetmap.org/copyright) and its contributors, for the map. [OpenFreeMap](https://openfreemap.org) and [OpenMapTiles](https://www.openmaptiles.org), for the one with names in your language.
 - [Natural Earth](https://www.naturalearthdata.com), for the borders of the countries.
 - [Figtree](https://github.com/erikdkennedy/figtree) by Erik Kennedy, for the font.
 

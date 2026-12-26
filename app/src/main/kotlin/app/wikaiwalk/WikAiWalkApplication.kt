@@ -22,6 +22,7 @@ import app.wikaiwalk.core.location.CompassSource
 import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.map.FileSource
 import app.wikaiwalk.core.map.HeardPlaces
+import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Surroundings
@@ -67,6 +68,8 @@ import app.wikaiwalk.core.wiki.thumbnailUrl
 import app.wikaiwalk.location.AndroidCompass
 import app.wikaiwalk.location.AndroidLocationSource
 import app.wikaiwalk.map.AndroidFileSource
+import app.wikaiwalk.map.LanguageMaps
+import app.wikaiwalk.map.MapLibreMaps
 import app.wikaiwalk.map.MlKitNameReader
 import app.wikaiwalk.map.NameReader
 import app.wikaiwalk.share.AndroidBackupFolder
@@ -172,6 +175,8 @@ open class WikAiWalkApplication : Application() {
     /** Android may empty the cache folder when the phone is full. */
     val tiles: WebFiles by lazy { WebFiles(files, File(cacheDir, "map"), wallClock, maxBytes = 100_000_000) }
     val images: WebFiles by lazy { WebFiles(files, File(cacheDir, "images"), wallClock, maxBytes = 50_000_000) }
+    val styles: WebFiles by lazy { WebFiles(files, File(cacheDir, "style"), wallClock, maxBytes = 1_000_000, isRight = LanguageMap::isStyle) }
+    open val languageMaps: LanguageMaps by lazy { MapLibreMaps(USER_AGENT) }
     val notice: AiNotice by lazy { AiNotice(this) }
     val heard: HeardPlaces by lazy { HeardPlaces(store) }
     val yourPlaces: YourPlaces by lazy { YourPlaces(store, wallClock) }

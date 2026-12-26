@@ -17,8 +17,8 @@ android {
         applicationId = "app.wikaiwalk"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 56
-        versionName = "0.46.0"
+        versionCode = 57
+        versionName = "0.47.0"
 
         // The reader for names on the map and the translator take 11 MB for each kind of processor. Other phones do without it.
         //noinspection ChromeOsAbiSupport
@@ -33,6 +33,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
+    }
+
+    lint {
+        // A rule that comes with the logger of MapLibre. The app doesn't use that logger.
+        disable += "LogNotTimber"
     }
 
     buildTypes {
@@ -89,12 +94,14 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
+    // Draws the map whose names can be in many languages. The one with OpenGL, because it runs on every phone.
+    implementation(libs.maplibre)
     implementation(libs.mlkit.text.recognition)
     implementation(libs.mlkit.translate)
-    // The translator and the player bring old versions along, with known security holes.
+    implementation(libs.okhttp)
+    // The translator and the player bring an old version along, with known security holes.
     constraints {
         implementation(libs.guava)
-        implementation(libs.okhttp)
     }
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
