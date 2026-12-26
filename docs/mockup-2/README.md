@@ -10,6 +10,23 @@ How the app looks, chosen by Denis on 25 December 2026: light and modern. Places
 | ![](screens/20-translated.png) The text in the user's language | ![](screens/21-original.png) The original | ![](screens/22-waiting.png) While it translates |
 | ![](screens/10-answer.png) The answer | ![](screens/11-reset.png) The guide asks first | ![](screens/12-look.png) Looking around on the map |
 
+## Share profiles and make backups
+
+Drawn on 26 December 2026 for [issue 85](https://github.com/denisimmoos/WikAiWalk/issues/85). Files, names and the password are made up.
+
+| | | |
+|---|---|---|
+| ![](screens/50-hold.png) Hold a profile | ![](screens/51-share.png) Share without a password | ![](screens/52-share-with-keys.png) Share with a password |
+| ![](screens/53-short-password.png) The password is too short | ![](screens/54-files.png) Choose a file | ![](screens/55-wrong-password.png) Wrong password |
+| ![](screens/56-import-keys.png) The phone already has keys | ![](screens/57-import-free.png) A file without a password |  |
+
+| | | |
+|---|---|---|
+| ![](screens/58-settings.png) Backup in the global settings | ![](screens/61-backup-first-time.png) The first backup needs a password | ![](screens/59-backup.png) The daily backup is on |
+| ![](screens/60-backup-failed.png) A daily backup failed | ![](screens/62-backup-import.png) Import: add what is missing | ![](screens/63-backup-replace.png) Import: replace everything |
+
+## In the code
+
 The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
 
 ## Added in the app
