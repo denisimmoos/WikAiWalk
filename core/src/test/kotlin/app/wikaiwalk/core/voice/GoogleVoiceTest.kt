@@ -80,6 +80,8 @@ class GoogleVoiceTest {
             assertEquals(VoiceResult.Failed, google.speakToFile("Hi", file, kore))
             assertEquals(problem, google.failure.value?.problem)
         }
+        // Two answers without a sound and a lost one. Google refused all others, so they cost nothing.
+        assertEquals(6L, meter.used.value)
         now += GoogleVoice.PAUSE_MILLIS
         key = null
         assertEquals(VoiceResult.Failed, google.speakToFile("Hi", file, kore))
@@ -117,6 +119,18 @@ class GoogleVoiceTest {
         time = Instant.parse("2026-12-25T12:00:00Z")
         assertTrue(meter.take(1, CharacterMeter.LIMIT))
         assertEquals(9L, meter.used.value)
+    }
+
+    @Test
+    fun `a clock that was far ahead doesn't stop the count from starting again`() {
+        time = Instant.parse("2031-05-01T12:00:00Z")
+        assertTrue(meter.take(7, CharacterMeter.LIMIT))
+        time = Instant.parse("2026-12-25T12:00:00Z")
+        assertTrue(meter.take(1, CharacterMeter.LIMIT))
+        assertEquals(8L, meter.used.value)
+        time = Instant.parse("2027-01-25T12:00:00Z")
+        meter.refresh()
+        assertEquals(0L, meter.used.value)
     }
 
     @Test

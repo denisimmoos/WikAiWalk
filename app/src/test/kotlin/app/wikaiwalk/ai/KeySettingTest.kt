@@ -165,7 +165,7 @@ class KeySettingTest {
         app.http.add(HttpAnswer(200, """{"audioContent":"AAAA"}"""))
         tap("Test key")
         waitFor("The key works. From now on, Google reads the stories.")
-        assertEquals(12L, app.usage.characters.used.value)
+        assertEquals(6L, app.usage.characters.used.value) // Only for the test that Google has answered.
         screen.openTopic("Voice") // closes it
         screen.openTopic("Voice", "Voice")
         waitFor("Voice for English: Google Kore, woman")

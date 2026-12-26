@@ -8,6 +8,7 @@ import android.util.Log
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.VoiceOption
 import app.wikaiwalk.core.voice.VoiceResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -69,7 +70,12 @@ class AndroidVoice(private val context: Context) : Voice {
     private suspend fun start(): TextToSpeech? {
         val ready = CompletableDeferred<Int>()
         val started = withContext(Dispatchers.Main) { TextToSpeech(context) { ready.complete(it) } }
-        val status = withTimeoutOrNull(START_TIMEOUT_MILLIS) { ready.await() }
+        val status = try {
+            withTimeoutOrNull(START_TIMEOUT_MILLIS) { ready.await() }
+        } catch (e: CancellationException) {
+            started.shutdown() // Nobody waits for it any more, and it would stay in memory.
+            throw e
+        }
         if (status != TextToSpeech.SUCCESS) {
             Log.w(TAG, "The voice engine doesn't start: $status")
             started.shutdown()

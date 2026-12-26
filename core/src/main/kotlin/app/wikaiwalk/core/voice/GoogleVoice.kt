@@ -104,7 +104,11 @@ class GoogleVoice(
         } catch (e: IOException) {
             throw AiException(AiProblem.NoConnection, cause = e)
         }
-        if (answer.status != 200) throw problem(answer.status, answer.body, key)
+        if (answer.status != 200) {
+            // Google charges only for what it has spoken. Nobody knows if a lost answer was charged, so that one stays in the count.
+            withContext(background) { meter.correct(text.length.toLong(), 0) }
+            throw problem(answer.status, answer.body, key)
+        }
         if (meter.used.value > CharacterMeter.FREE) allowance.onCosts()
         return withContext(background) {
             try {
