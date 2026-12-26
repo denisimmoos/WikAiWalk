@@ -22,7 +22,7 @@ import app.wikaiwalk.settings.Choice
 
 /** Which AI tells the stories. Its key is asked for below. */
 @Composable
-fun AiServiceSetting(global: GlobalSettings, modelName: String, onChange: (GlobalSettings) -> Unit) {
+fun AiServiceSetting(global: GlobalSettings, onChange: (GlobalSettings) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column {
             for (service in AiService.FOR_STORIES) {
@@ -30,11 +30,7 @@ fun AiServiceSetting(global: GlobalSettings, modelName: String, onChange: (Globa
                 Choice(name, service == global.aiService) { onChange(global.copy(aiService = service)) }
             }
         }
-        if (global.aiService == AiService.Own) {
-            OwnAi(global, onChange)
-        } else {
-            Text(stringResource(R.string.service_model, modelName))
-        }
+        if (global.aiService == AiService.Own) OwnAi(global, onChange)
         KeyGuide(global.aiService)
         Text(stringResource(R.string.service_text), style = MaterialTheme.typography.bodySmall)
     }

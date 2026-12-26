@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,8 @@ fun Message(
     first: MessageAction? = null,
     second: MessageAction? = null,
     face: GuideFace = GuideFace.Warning,
+    /** What a tap on the guide does. */
+    onGuide: MessageAction? = null,
 ) = Surface(
     Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
     shape = MaterialTheme.shapes.large,
@@ -63,7 +66,11 @@ fun Message(
 ) {
     Column(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Image(painterResource(face.picture), contentDescription = null, Modifier.size(56.dp))
+            Image(
+                painterResource(face.picture),
+                contentDescription = onGuide?.label,
+                if (onGuide == null) Modifier.size(56.dp) else Modifier.size(56.dp).clickable(role = Role.Button, onClick = onGuide.onClick),
+            )
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(text, style = MaterialTheme.typography.bodyMedium)

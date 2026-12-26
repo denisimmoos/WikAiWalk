@@ -50,7 +50,8 @@ class ClaudeStoryModel private constructor(
 ) : StoryModel {
     override val service = AiService.Claude
 
-    constructor(http: HttpClient) : this(http, "claude-opus-5-6", Price(tokensIn = 4, tokensOut = 20), hasFallback = true)
+    constructor(http: HttpClient, model: AiModel = AiModels.usual(AiService.Claude)) :
+        this(http, model.id, model.price, hasFallback = model.id in WITH_FALLBACK)
 
     override fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece> = channelFlow {
         var tokensIn = 0
@@ -153,9 +154,11 @@ class ClaudeStoryModel private constructor(
     private data class Error(val type: String? = null, val message: String? = null)
 
     companion object {
-        /** For small jobs. Prices from Anthropic's list, December 2026, for up to 100,000 tokens in. */
-        fun quick(http: HttpClient) =
-            ClaudeStoryModel(http, "claude-haiku-5-5", Price(tokensIn = 1, tokensOut = 5, parts = 10), hasFallback = false)
+        /** For small jobs. */
+        fun quick(http: HttpClient) = ClaudeStoryModel(http, AiModels.find(AiService.Claude, "claude-haiku-5-5"))
+
+        /** The others refuse a request that asks for a fallback. */
+        private val WITH_FALLBACK = setOf("claude-opus-5-6", "claude-fable-5-2", "claude-sonnet-5-6")
 
         private const val DATA = "data:"
         private const val LONGEST_DETAIL = 300

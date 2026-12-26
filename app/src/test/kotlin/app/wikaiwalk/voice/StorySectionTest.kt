@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.settings.EARLIER_PROFILES
 import app.wikaiwalk.core.voice.AiState
@@ -79,6 +80,15 @@ class StorySectionTest {
         show(StoryState.Failed(article, StoryProblem.NoAi, emptyList()), ai = AiState(problem = AiProblem.TooSlow, isNews = true))
         screen.onNodeWithText("The AI can't tell this story").assertIsDisplayed()
         screen.onNodeWithText("Claude took too long to answer. The app stays silent", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a tap on the guide asks the AI again`() {
+        show(StoryState.Speaking(article), ai = AiState(problem = AiProblem.ServiceDown, service = AiService.Gemini, isNews = true))
+        screen.onNodeWithText("Gemini has a problem right now", substring = true).assertIsDisplayed()
+        screen.onNodeWithContentDescription("Ask the AI again").performClick()
+        screen.onNodeWithText("Try again").performClick()
+        assertEquals(listOf("again Hallstatt", "again Hallstatt"), clicks)
     }
 
     @Test

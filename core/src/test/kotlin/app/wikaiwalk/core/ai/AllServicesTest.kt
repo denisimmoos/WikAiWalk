@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.ai
 
+import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.Article
@@ -137,6 +138,33 @@ class AllServicesTest {
                 assertEquals(problem, failure.problem, "${it.service} $answer")
                 assertFalse(key.secret in failure.detail.orEmpty())
             }
+        }
+    }
+
+    @Test
+    fun `every service has models to choose from, and a typed one counts like the dearest`() {
+        for (service in AiService.FOR_STORIES - AiService.Own) {
+            val models = AiModels.of(service)
+            assertEquals(ModelNote.Usual, models.first().note)
+            assertEquals(models.size, models.map { it.id }.distinct().size)
+            assertEquals(models.first(), AiModels.find(service, null))
+            assertEquals(dialects.first { it.service == service }.model(FakeHttpClient()).name, models.first().id)
+            for (model in models) assertEquals(model, AiModels.find(service, model.id))
+            val typed = AiModels.find(service, "brand-new")
+            assertEquals("brand-new", typed.id)
+            assertTrue(models.all { it.price.of(Usage(5000, 800)) <= typed.price.of(Usage(5000, 800)) })
+        }
+        val global = GlobalSettings().withModel(AiService.Gemini, "gemini-helium")
+        assertEquals("Gemini Helium", global.model(AiService.Gemini).title)
+        assertEquals(GlobalSettings(), global.withModel(AiService.Gemini, "gemini-3.8-flash"))
+    }
+
+    @Test
+    fun `Claude gets a fallback only for the models that know it`() = runTest {
+        for (model in AiModels.of(AiService.Claude) + AiModels.find(AiService.Claude, "brand-new")) {
+            val http = FakeHttpClient(HttpAnswer(200, dialects.first().let { it.start + "\n" + it.good }))
+            ClaudeStoryModel(http, model).write(prompt, key).toList()
+            assertEquals(model.id !in setOf("claude-haiku-5-5", "brand-new"), "fallbacks" in http.bodies.single())
         }
     }
 

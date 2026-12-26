@@ -265,6 +265,7 @@ class SettingsParts(
     val usageBars: @Composable () -> Unit,
     val usage: @Composable () -> Unit,
     val service: @Composable () -> Unit,
+    val model: @Composable () -> Unit,
     val keyStatus: @Composable (AiService) -> String,
     val key: @Composable () -> Unit,
     val voiceName: @Composable (language: String) -> String?,
@@ -311,6 +312,8 @@ fun SettingsScreen(
     topic(Page.StorySettings, R.string.topic_story, R.string.topic_story_text) {
         val service = if (global.aiService == AiService.Own) stringResource(R.string.service_own) else global.aiService.title
         row(SettingsRow.Service, R.string.row_service, service) { parts.service() }
+        // The own AI has only the one that the user has typed next to its address.
+        if (global.aiService != AiService.Own) row(SettingsRow.Model, R.string.row_model, global.model(global.aiService).title) { parts.model() }
         row(SettingsRow.Key, R.string.row_key, parts.keyStatus(global.aiService).capital()) { parts.key() }
         row(SettingsRow.Ages, R.string.ages_title, stringResource(nameOf(global.ages))) {
             AgesSetting(global.ages, onChange = { onChange(global.copy(ages = it)) })

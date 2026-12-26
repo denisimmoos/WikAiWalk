@@ -34,7 +34,7 @@ enum class Page {
 
 /** A line of a topic that opens in place. */
 enum class SettingsRow(val page: Page) {
-    Service(Page.StorySettings), Key(Page.StorySettings), Ages(Page.StorySettings), GroupSize(Page.StorySettings), Length(Page.StorySettings), Network(Page.StorySettings), Fallback(Page.StorySettings),
+    Service(Page.StorySettings), Model(Page.StorySettings), Key(Page.StorySettings), Ages(Page.StorySettings), GroupSize(Page.StorySettings), Length(Page.StorySettings), Network(Page.StorySettings), Fallback(Page.StorySettings),
     Voice(Page.VoiceSettings), Speed(Page.VoiceSettings), Pitch(Page.VoiceSettings), Google(Page.VoiceSettings),
     Wikis(Page.LanguageSettings), Translation(Page.LanguageSettings),
     Position(Page.PlacesSettings), Vibration(Page.PlacesSettings), Sights(Page.PlacesSettings), WebSearch(Page.PlacesSettings), AiSearch(Page.PlacesSettings),

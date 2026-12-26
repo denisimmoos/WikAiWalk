@@ -250,7 +250,7 @@ private fun Prices(service: AiService, price: Price?, money: Money) {
 }
 
 /** A guess for a long article. A token is a piece of a word. */
-private val USUAL_STORY = app.wikaiwalk.core.ai.Usage(tokensIn = 5000, tokensOut = 800)
+val USUAL_STORY = app.wikaiwalk.core.ai.Usage(tokensIn = 5000, tokensOut = 800)
 
 @Composable
 private fun BudgetSetting(

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import app.wikaiwalk.R
+import app.wikaiwalk.core.ai.AiModels
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 
@@ -54,5 +55,6 @@ fun problemText(problem: AiProblem, detail: String?, service: AiService): String
         else -> reason(problem)
     }
     val reason = stringResource(text, service.title, service.site)
-    return if (detail == null) reason else reason + " " + stringResource(R.string.ai_detail, service.title, detail)
+    val advice = if (problem == AiProblem.ServiceDown && AiModels.of(service).isNotEmpty()) stringResource(R.string.model_advice) else null
+    return listOfNotNull(reason, detail?.let { stringResource(R.string.ai_detail, service.title, it) }, advice).joinToString(" ")
 }

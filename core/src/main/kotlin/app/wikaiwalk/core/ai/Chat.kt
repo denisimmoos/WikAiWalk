@@ -159,34 +159,31 @@ class ChatStoryModel(
             coerceInputValues = true
         }
 
-        /** Model and price from OpenAI's pages, December 2026. */
-        fun chatGpt(http: HttpClient) = ChatStoryModel(
+        fun chatGpt(http: HttpClient, model: AiModel = AiModels.usual(AiService.ChatGpt)) = ChatStoryModel(
             http,
             AiService.ChatGpt,
             "https://api.openai.com/v1/chat/completions",
-            "gpt-6.2-sol",
-            Price(tokensIn = 2, tokensOut = 10),
+            model.id,
+            model.price,
             rulesRole = "developer",
             extras = mapOf("max_completion_tokens" to JsonPrimitive(MAX_TOKENS), "reasoning_effort" to JsonPrimitive("low")),
         )
 
-        /** Model and price from Google's pages, December 2026. The price is rounded up from $1.50 and $7.50. */
-        fun gemini(http: HttpClient) = ChatStoryModel(
+        fun gemini(http: HttpClient, model: AiModel = AiModels.usual(AiService.Gemini)) = ChatStoryModel(
             http,
             AiService.Gemini,
             "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-            "gemini-3.8-flash",
-            Price(tokensIn = 2, tokensOut = 8),
+            model.id,
+            model.price,
             extras = mapOf("max_tokens" to JsonPrimitive(MAX_TOKENS), "reasoning_effort" to JsonPrimitive("low")),
         )
 
-        /** Model and price from DeepSeek's pages, December 2026. It is the price of the busy hours. In the others it is half. */
-        fun deepSeek(http: HttpClient) = ChatStoryModel(
+        fun deepSeek(http: HttpClient, model: AiModel = AiModels.usual(AiService.DeepSeek)) = ChatStoryModel(
             http,
             AiService.DeepSeek,
             "https://api.deepseek.com/chat/completions",
-            "deepseek-flash",
-            Price(tokensIn = 30, tokensOut = 120, parts = 100),
+            model.id,
+            model.price,
             // Without this, it thinks before every story, and the user would wait.
             extras = mapOf("max_tokens" to JsonPrimitive(MAX_TOKENS), "thinking" to buildJsonObject { put("type", "disabled") }),
         )
