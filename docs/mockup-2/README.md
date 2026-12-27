@@ -37,6 +37,15 @@ Drawn on 26 December 2026 for [issue 90](https://github.com/denisimmoos/WikAiWal
 | ![](screens/75-start-search.png) Internet search key | ![](screens/76-start-geoapify.png) Geoapify key | ![](screens/77-start-done.png) What is ready |
 | ![](screens/78-start-import.png) Import: choose a file | ![](screens/79-start-import-backup.png) Import: the password | ![](screens/81-settings.png) Start it again from the global settings |
 
+## Clear the Heard list
+
+Drawn on 27 December 2026 for [issue 95](https://github.com/denisimmoos/WikAiWalk/issues/95).
+
+| | | |
+|---|---|---|
+| ![](screens/82-heard.png) Heard, with Clear all | ![](screens/83-heard-swipe.png) Swipe to the left | ![](screens/84-heard-removed.png) Removed, with Undo |
+| ![](screens/85-heard-clear-all.png) Clear all asks first | ![](screens/86-heard-empty.png) The empty list |  |
+
 ## In the code
 
 The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
