@@ -42,10 +42,10 @@ class AiStoriesTest {
     fun `the same story is never paid for twice, and every change makes a new one`() = runTest {
         keys.save(AiService.Claude.name, null, global)
         model.answer("Hi. ", "Look!")
-        assertEquals(StoryPiece.Start("en", isSaved = false, settings.user.value.chosen), tell().first())
+        assertEquals(StoryPiece.Start("en", isSaved = false, settings.user.value.chosen, writer = "Claude, fake"), tell().first())
         val saved = AiStories({ model }, keys, store, settings).tell(article) { error("Not needed") }.toList()
         assertEquals(
-            listOf(StoryPiece.Start("en", isSaved = true, settings.user.value.chosen), StoryPiece.Text("Hi. Look!"), StoryPiece.End(Usage(1000, 500))),
+            listOf(StoryPiece.Start("en", isSaved = true, settings.user.value.chosen, writer = "Claude, fake"), StoryPiece.Text("Hi. Look!"), StoryPiece.End(Usage(1000, 500))),
             saved,
         )
         assertEquals(1, model.prompts.size)

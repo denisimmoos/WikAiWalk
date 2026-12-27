@@ -58,63 +58,49 @@ class SharingTest {
     private fun profileIn(text: String, password: String? = null) = assertIs<Shared.Profiles>(assertIs<FileResult.Read>(SharedFile.read(text, password)).content)
     private fun backupIn(text: String) = assertIs<Shared.Everything>(assertIs<FileResult.Read>(SharedFile.read(text, password)).content)
 
+    /** As version 0.48 and older wrote it, with keys. */
+    private fun oldFile(password: String): String {
+        val plain = Json.encodeToString(Shared.Profiles(listOf(phone.chosen))).dropLast(1) + ""","keys":[{"service":"Claude","profile":null,"secret":"$global"}]}"""
+        val zipped = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(plain.encodeToByteArray()) } }.toByteArray()
+        return """{"app":"WikAiWalk","version":1,"kind":"profiles","locked":${Json.encodeToString(PasswordCipher.lock(zipped, password, "WikAiWalk 1 profiles"))}}"""
+    }
+
     @Test
-    fun `without a password a profile travels, but never a key`() {
-        val text = phone.sharing.write(listOf(phone.chosen), password = null)
+    fun `a profile travels, but never a key`() {
+        val text = SharedFile.write(listOf(phone.chosen))
         assertFalse("not-a-real-key" in text)
         assertTrue("Talk like a surfer." in text)
-        val other = Phone()
-        assertTrue(other.sharing.import(profileIn(text), replacesKeys = true))
+        val other = Phone().apply { key(AiService.Claude, "not-a-real-key-of-the-other") }
+        other.sharing.import(profileIn(text))
         assertEquals("Talk like a surfer.", other.chosen.words)
         assertEquals(60, other.chosen.storySeconds)
-        assertNull(other.secret(AiService.Claude))
+        assertEquals("not-a-real-key-of-the-other", other.secret(AiService.Claude))
+        assertEquals(1, other.keys.all().size)
     }
 
     @Test
-    fun `with a password all keys come along, and nothing can be read without it`() {
-        val text = phone.sharing.write(listOf(phone.chosen), password)
-        for (secret in listOf("not-a-real-key", "surfer", "Surfer", password)) assertFalse(secret in text)
+    fun `a file with keys from an older version still opens, and its keys are left out`() {
+        val text = oldFile(password)
         assertEquals(FileResult.NeedsPassword, SharedFile.read(text))
         assertEquals(FileResult.WrongPassword, SharedFile.read(text, "Größe2"))
-        val content = profileIn(text, password)
-        assertFalse("not-a-real-key" in content.toString(), "no key in a log")
-        val other = Phone().apply { key(AiService.Claude, "not-a-real-key-of-the-other") }
-        assertEquals(listOf("Claude"), other.sharing.keysInTheWay(content))
-        assertTrue(other.sharing.import(content, replacesKeys = false))
-        assertEquals("not-a-real-key-of-the-other", other.secret(AiService.Claude))
-        assertEquals(own, other.secret(AiService.Claude, other.chosen.id))
-        assertTrue(other.sharing.import(content, replacesKeys = true))
-        assertEquals(global, other.secret(AiService.Claude))
-        assertEquals(emptyList(), other.sharing.keysInTheWay(content))
-        assertEquals(listOf("Surfer", "Surfer (copy)"), other.names.takeLast(2))
-    }
-
-    @Test
-    fun `the AI whose key comes along tells the stories, if there was none`() {
-        val content = Shared.Profiles(listOf(phone.chosen), listOf(SharedKey(AiService.Gemini.name, null, global)))
         val other = Phone()
-        assertTrue(other.sharing.import(content, replacesKeys = false))
-        assertEquals(AiService.Gemini, other.settings.user.value.global.aiService)
-        assertTrue(phone.sharing.import(content, replacesKeys = false))
-        assertEquals(AiService.Claude, phone.settings.user.value.global.aiService)
+        other.sharing.import(profileIn(text, password))
+        assertEquals("Surfer", other.chosen.name)
+        assertEquals(emptyList(), other.keys.all())
     }
 
     @Test
     fun `all profiles travel in one file, and only the picked ones are added`() {
         val all = phone.settings.user.value.profiles
-        val open = phone.sharing.write(all, password = null)
-        assertFalse("not-a-real-key" in open)
         assertEquals("WikAiWalk profiles.json.wikaiw", SharedFile.nameOf(all))
-        val content = profileIn(phone.sharing.write(all, password), password)
+        val content = profileIn(SharedFile.write(all))
         val other = Phone().apply { add(Profile(name = "Surfer")) }
         val before = other.settings.user.value
         // The three that come with the app are on every phone.
         assertEquals(listOf("Surfer"), content.profiles.filterNot(other.sharing::isHere).map { it.name })
-        assertTrue(other.sharing.import(content.only(all.takeLast(2).map { it.id }.toSet()), replacesKeys = false))
+        other.sharing.import(content.only(all.takeLast(2).map { it.id }.toSet()))
         assertEquals(before.profiles.map { it.name } + listOf("${all[2].name} (copy)", "Surfer (copy)"), other.names)
         assertEquals(before.chosenId, other.chosen.id, "the guide of now stays")
-        assertEquals(own, other.secret(AiService.Claude, other.settings.user.value.profiles.last().id))
-        assertEquals(global, other.secret(AiService.Claude))
     }
 
     @Test
@@ -160,7 +146,7 @@ class SharingTest {
 
     @Test
     fun `the letters of a password count, not how the keyboard writes them`() {
-        val text = phone.sharing.write(listOf(phone.chosen), "Gr\u00f6\u00dfe1")
+        val text = oldFile("Gr\u00f6\u00dfe1")
         assertIs<FileResult.Read>(SharedFile.read(text, "Gro\u0308\u00dfe1"))
     }
 
@@ -173,8 +159,8 @@ class SharingTest {
 
     @Test
     fun `damaged, foreign and newer files are told apart`() {
-        val open = phone.sharing.write(listOf(phone.chosen), password = null)
-        val locked = phone.sharing.write(listOf(phone.chosen), password)
+        val open = SharedFile.write(listOf(phone.chosen))
+        val locked = oldFile(password)
         for (text in listOf("", "x", "{}", "[]", "null", open.dropLast(20), locked.take(100), open.replace("WikAiWalk", "Other"), open.replace("\"profiles\":[", "\"p\":["))) {
             assertEquals(FileResult.Damaged, SharedFile.read(text, password), text.take(80))
         }

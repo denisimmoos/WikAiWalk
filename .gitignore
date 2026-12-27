@@ -5,3 +5,5 @@ local.properties
 build/
 .idea/
 .kotlin/
+# The imprint and the place for reports, see docs/ARCHITECTURE.md
+legal.properties

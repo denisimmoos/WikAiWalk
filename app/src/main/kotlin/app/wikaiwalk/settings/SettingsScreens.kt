@@ -64,6 +64,7 @@ import app.wikaiwalk.core.search.hostOf
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.UserSettings
+import app.wikaiwalk.legal.MinorsNotice
 import app.wikaiwalk.search.ProfileSearchAddressSetting
 import app.wikaiwalk.search.ProfileSearchSetting
 import app.wikaiwalk.search.SearchAddressSetting
@@ -136,6 +137,7 @@ fun ProfilesScreen(
             import(Modifier.weight(1f))
         }
     }
+    MinorsNotice()
 }
 
 @Composable
@@ -299,6 +301,7 @@ fun ProfileScreen(
             }
         }
     }
+    MinorsNotice()
     if (draft.hasOwnValues) {
         TextButton({ onChange(draft.withoutOwnValues()) }) { Text(stringResource(R.string.profile_reset)) }
     }
@@ -368,6 +371,7 @@ fun SettingsScreen(
     onReset: () -> Unit,
     onBackup: () -> Unit,
     onGuidedStart: () -> Unit,
+    onLegal: () -> Unit,
     onClose: () -> Unit,
     parts: SettingsParts,
 ) = SubScreen(stringResource(R.string.settings_title), onClose) {
@@ -452,6 +456,7 @@ fun SettingsScreen(
     topic(Page.Sources, R.string.sources_title, R.string.topic_sources_text) { parts.sources() }
     LinkCard(icon = null, stringResource(R.string.start_again), stringResource(R.string.start_again_text), onGuidedStart)
     BigButton(stringResource(R.string.settings_reset), { isAsking = true }, Modifier.fillMaxWidth(), color = Brand.RedSoft, textColor = Brand.RedText)
+    LinkCard(icon = null, stringResource(R.string.legal_title), stringResource(R.string.legal_text), onLegal)
     SmallText(stringResource(R.string.app_name) + " · " + stringResource(R.string.version, version.label))
     if (isAsking) {
         Confirmation(

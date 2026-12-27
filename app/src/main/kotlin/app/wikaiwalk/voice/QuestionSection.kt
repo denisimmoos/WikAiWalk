@@ -40,9 +40,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.problemText
+import app.wikaiwalk.core.ai.Exchange
 import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.QuestionState
 import app.wikaiwalk.core.wiki.androidLanguageOf
+import app.wikaiwalk.legal.ReportLine
 import app.wikaiwalk.search.Source
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
@@ -54,7 +56,7 @@ import kotlinx.coroutines.launch
 
 /** What was asked and answered about a place, in place of its text. */
 @Composable
-fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit, onStop: () -> Unit, onAddSearchKey: () -> Unit) {
+fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit, onStop: () -> Unit, onAddSearchKey: () -> Unit, onReport: ((Exchange) -> Unit)? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.question_about, place), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
         if (state.talk.isEmpty()) {
@@ -103,7 +105,7 @@ fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit
             Pill(stringResource(R.string.question_stop), onStop)
         } else if (state.talk.isNotEmpty() && state.problem == null) {
             SmallText(stringResource(R.string.disclaimer))
-            SmallText(stringResource(R.string.question_again))
+            ReportLine(stringResource(R.string.question_again), R.string.report_answer, onReport?.let { { it(state.talk.last()) } })
         }
     }
 }

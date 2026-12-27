@@ -29,11 +29,11 @@ data class SharedKey(val service: String, val profile: Long?, val secret: String
 
 /** What a file holds, read completely and checked. */
 sealed interface Shared {
-    /** Without a password, [keys] is always empty. */
+    /** Only settings. Up to version 0.48, a file with a password also had keys. They are not read. */
     @Serializable
-    data class Profiles(val profiles: List<Profile>, val keys: List<SharedKey> = emptyList()) : Shared {
-        /** Only what the user has picked, with the keys that belong to it. */
-        fun only(ids: Set<Long>) = Profiles(profiles.filter { it.id in ids }, keys.filter { it.profile == null || it.profile in ids })
+    data class Profiles(val profiles: List<Profile>) : Shared {
+        /** What the user has picked. */
+        fun only(ids: Set<Long>) = Profiles(profiles.filter { it.id in ids })
     }
 
     @Serializable
@@ -69,7 +69,7 @@ fun InputStream.readUpTo(bytes: Int): ByteArray {
 
 /**
  * The files `<profile name>.json.wikaiw` and the backups. The outside is always readable and says what it is.
- * With a password, everything else is compressed and then locked. The other way round, it would not get smaller.
+ * Profiles are readable. A backup is compressed and then locked. The other way round, it would not get smaller.
  */
 object SharedFile {
     const val ENDING = ".json.wikaiw"
@@ -92,17 +92,12 @@ object SharedFile {
         val label get() = "$app $version $kind"
     }
 
-    /** Without keys, whatever the user has. */
     fun write(profiles: List<Profile>): String =
         json.encodeToString(Outside(APP, VERSION, PROFILES, open = json.encodeToJsonElement(Shared.Profiles(profiles))))
 
-    fun write(content: Shared, password: String): String {
-        val (kind, text) = when (content) {
-            is Shared.Profiles -> PROFILES to json.encodeToString(content)
-            is Shared.Everything -> BACKUP to json.encodeToString(content)
-        }
-        val outside = Outside(APP, VERSION, kind)
-        return json.encodeToString(outside.copy(locked = PasswordCipher.lock(text.zipped(), password, outside.label)))
+    fun write(content: Shared.Everything, password: String): String {
+        val outside = Outside(APP, VERSION, BACKUP)
+        return json.encodeToString(outside.copy(locked = PasswordCipher.lock(json.encodeToString(content).zipped(), password, outside.label)))
     }
 
     fun read(text: String, password: String? = null): FileResult {
@@ -130,7 +125,7 @@ object SharedFile {
             kind == PROFILES -> FileResult.Read(
                 json.decodeFromJsonElement<Shared.Profiles>(element).run {
                     require(profiles.isNotEmpty())
-                    copy(profiles = profiles.map { it.usable() }, keys = keys.known())
+                    copy(profiles = profiles.map { it.usable() })
                 },
             )
             kind == BACKUP -> FileResult.Read(

@@ -25,6 +25,12 @@ import kotlin.math.roundToInt
 class WorldApplication : WikAiWalkApplication() {
     override val showsOpening = false
     val world = MadeUpWorld()
+
+    override fun onCreate() {
+        super.onCreate()
+        consent.give()
+    }
+
     override val http get() = world
     override val files = object : FileSource {
         override suspend fun get(url: String, etag: String?): Download = world.picture()

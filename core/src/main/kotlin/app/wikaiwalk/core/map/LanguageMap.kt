@@ -15,6 +15,9 @@ import kotlinx.serialization.json.contentOrNull
 object LanguageMap {
     const val STYLE_ADDRESS = "https://tiles.openfreemap.org/styles/liberty"
 
+    /** In place of a language: as on the signs. */
+    const val LOCAL = "local"
+
     /** One zoom step here is one less there, because its parts are twice as large. */
     const val ZOOM_DIFFERENCE = 1.0
 
@@ -48,6 +51,7 @@ object LanguageMap {
     /** What the map shows for a place with these [fields]. It says the same as [nameField]. */
     fun shownName(fields: Map<String, String>, language: String): String? {
         val local = fields["name"]
+        if (language == LOCAL) return local ?: fields["name:latin"]
         return fields["name:$language"]
             ?: local?.takeIf { name -> scriptsOf(language).any { name >= it.first && name < it.second } }
             ?: fields["name:latin"]
@@ -61,6 +65,7 @@ object LanguageMap {
     private fun nameField(language: String): JsonElement {
         fun list(vararg parts: Any): JsonArray = JsonArray(parts.map { it as? JsonElement ?: JsonPrimitive(it as String) })
         fun field(name: String) = list("get", name)
+        if (language == LOCAL) return list("coalesce", field("name"), field("name:latin"), "")
         val otherwise = list("coalesce", field("name:latin"), field("name"), "")
         val name = list("coalesce", field("name"), "")
         val scripts = scriptsOf(language).flatMap { (first, last) -> listOf(list("all", list(">=", name, first), list("<", name, last)), name) }

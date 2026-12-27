@@ -2,6 +2,7 @@ package app.wikaiwalk.core.settings
 
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.Ages
+import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.voice.VoiceGender
 import app.wikaiwalk.core.voice.VoiceSound
@@ -25,6 +26,20 @@ class UserSettingsTest {
         phone = "it"
         keeper.refresh()
         assertEquals("it", keeper.effective.value.language)
+    }
+
+    @Test
+    fun `everyone gets the usual map, but an own address and a language still count`() {
+        fun language(global: GlobalSettings) = UserSettings(global).effective("en").mapLanguage
+        val own = GlobalSettings(mapAddress = "https://maps.example/{z}/{x}/{y}.png")
+        assertEquals(LanguageMap.LOCAL, language(GlobalSettings()))
+        assertEquals("en", language(GlobalSettings(mapLanguage = GlobalSettings.PROFILE_LANGUAGE)))
+        assertEquals(null, language(own))
+        assertEquals("fr", language(own.copy(mapLanguage = "fr")))
+        assertEquals(LanguageMap.LOCAL, language(own.withMapPictures(false)))
+        assertEquals(null, language(GlobalSettings(mapLanguage = "fr").withMapPictures(true)))
+        assertEquals(null, language(GlobalSettings(mapLanguage = "fr").withAddress(DataSource.Map, own.mapAddress)))
+        assertEquals(LanguageMap.LOCAL, language(GlobalSettings().withMapPictures(true).withAddress(DataSource.Map, Settings.DEFAULT_MAP_ADDRESS)))
     }
 
     @Test

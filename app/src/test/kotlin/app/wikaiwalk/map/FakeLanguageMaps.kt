@@ -10,7 +10,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** Draws nothing, but remembers what it should show. */
 class FakeLanguageMaps : LanguageMaps {
     override val isMissing = MutableStateFlow(false)
-    var isPossible = true
+
+    /** Most tests look at the map of pictures, as phones do that can only draw that one. */
+    var isPossible = false
 
     /** The one that is open now. */
     var opened: Drawn? = null

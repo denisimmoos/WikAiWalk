@@ -44,13 +44,14 @@ class LanguageMapTest {
         assertEquals("المتحف", LanguageMap.shownName(museum, "ar"))
         assertEquals("المتحف", LanguageMap.shownName(museum, "fa"))
         assertEquals("Café", LanguageMap.shownName(mapOf("name" to "Café"), "ja"))
+        assertEquals("المتحف", LanguageMap.shownName(museum, LanguageMap.LOCAL))
         assertNull(LanguageMap.shownName(emptyMap(), "de"))
     }
 
     @Test
     fun `the map writes the name that a tap takes`() {
         val names = listOf("Café", "المتحف", "Музей", "博物館", "ミュージアム", "박물관", "Μουσείο", "מוזיאון", "พิพิธภัณฑ์", "1. Mai")
-        for (language in LanguageMap.LANGUAGES) {
+        for (language in LanguageMap.LANGUAGES + LanguageMap.LOCAL) {
             val field = layers(language)[1]["layout"]!!.jsonObject["text-field"]!!
             for (local in names) {
                 for (fields in listOf(mapOf("name" to local), mapOf("name" to local, "name:latin" to "Latin"), mapOf("name" to local, "name:$language" to "Own"))) {

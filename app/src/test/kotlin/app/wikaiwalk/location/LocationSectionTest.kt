@@ -31,6 +31,17 @@ class LocationSectionTest {
     }
 
     @Test
+    fun `the first question says what for, also in the background, and can wait`() {
+        show(LocationPermission.NotAsked)
+        screen.onNodeWithText("while the screen is off", substring = true).assertIsDisplayed()
+        screen.onNodeWithText("Not now").performClick()
+        assertEquals(emptyList(), clicks)
+        screen.onNodeWithText("Allow location").performClick()
+        screen.onNodeWithText("Continue").performClick()
+        assertEquals(listOf("ask"), clicks)
+    }
+
+    @Test
     fun `denied can be asked again`() {
         show(LocationPermission.Denied)
         screen.onNodeWithText("No access to your location").assertIsDisplayed()

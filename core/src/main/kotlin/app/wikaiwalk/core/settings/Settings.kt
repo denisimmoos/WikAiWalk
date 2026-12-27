@@ -6,6 +6,7 @@ import app.wikaiwalk.core.ai.AiModels
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.Audience
 import app.wikaiwalk.core.ai.GroupSize
+import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.usage.Budget
@@ -29,8 +30,8 @@ data class Settings(
     /** The names of the voices the user has chosen, by language. For the others, the phone chooses. */
     val voices: Map<String, String> = emptyMap(),
     val mapAddress: String = DEFAULT_MAP_ADDRESS,
-    /** For the names on the map. Null means as on the signs, on the map of [mapAddress]. */
-    val mapLanguage: String? = null,
+    /** For the names on the map, or [LanguageMap.LOCAL]. Null means the pictures of [mapAddress]. */
+    val mapLanguage: String? = LanguageMap.LOCAL,
     /** What happens when the AI can't tell a story: the plain article, or silence. */
     val readsPlainArticle: Boolean = true,
     /** How the AI behaves in general, in the user's words. Null means the usual instructions of the app. */
@@ -91,6 +92,8 @@ data class GlobalSettings(
     val mapAddress: String = Settings.DEFAULT_MAP_ADDRESS,
     /** Null means that the names on the map are as on the signs. [PROFILE_LANGUAGE] follows the profile. */
     val mapLanguage: String? = null,
+    /** The map is made of the pictures of OpenStreetMap, as up to version 0.48. Null means only with an own address. */
+    val usesMapPictures: Boolean? = null,
     val readsPlainArticle: Boolean = true,
     /** Null means the usual ones, which may get better with a new version. */
     val instructions: String? = null,
@@ -154,6 +157,11 @@ data class GlobalSettings(
     /** The voices that also count for a profile with its own [gender]. */
     fun voicesFor(gender: VoiceGender?) = if (gender == null) voices else voices.filterValues { genderOf(it) == gender }
 
+    /** Whoever has typed an own address wants to see that map. A chosen language needs the other one. */
+    val showsMapPictures: Boolean get() = mapLanguage == null && (usesMapPictures ?: (mapAddress != Settings.DEFAULT_MAP_ADDRESS))
+
+    fun withMapPictures(isOn: Boolean) = copy(mapLanguage = null, usesMapPictures = isOn)
+
     fun address(source: DataSource) = when (source) {
         DataSource.Wiki -> wikiAddress
         DataSource.Map -> mapAddress
@@ -161,7 +169,7 @@ data class GlobalSettings(
 
     fun withAddress(source: DataSource, address: String) = when (source) {
         DataSource.Wiki -> copy(wikiAddress = address)
-        DataSource.Map -> copy(mapAddress = address)
+        DataSource.Map -> copy(mapAddress = address, mapLanguage = null, usesMapPictures = null)
     }
 
     companion object {
@@ -230,7 +238,11 @@ data class UserSettings(
         return Settings(
             wikiAddress = global.wikiAddress,
             mapAddress = global.mapAddress,
-            mapLanguage = if (global.mapLanguage == GlobalSettings.PROFILE_LANGUAGE) language else global.mapLanguage,
+            mapLanguage = when {
+                global.showsMapPictures -> null
+                global.mapLanguage == GlobalSettings.PROFILE_LANGUAGE -> language
+                else -> global.mapLanguage ?: LanguageMap.LOCAL
+            },
             readsPlainArticle = global.readsPlainArticle,
             instructions = global.instructions,
             budgets = AiService.entries.associateWith(global::budget),

@@ -100,7 +100,7 @@ Tell the AI if it talks to children, adults or seniors, and to how many.
 In the **Global settings** under **Stories**. Shows everything that the AI gets.
 
 **Clone and share**\
-Hold a profile to copy it or to share it as a file. **Share all** puts all of them into one file. Without a password, no key goes along. With one, the file is encrypted and holds your keys too: anyone with the file and the password can use your credits.
+Hold a profile to copy it or to share its settings as a file. **Share all** puts all of them into one file. Your keys never go into it. For a new phone, use a [backup](#backup).
 
 **Import**\
 Tap a `.wikaiw` file, or **Import a file** below the profiles. On a new phone, **Import** is on the first screen.
@@ -193,16 +193,16 @@ Replaces everything, or only adds what is missing. Also the way to a new phone.
 
 ## 🔒 Privacy and permissions
 
-There is no account, no advertising and no server of ours. Profiles, places and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a file that you lock with a password.
+There is no account, no advertising and no server of ours. Profiles, places and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password.
 
 | Who | Gets what |
 |---|---|
-| Wikipedia, OpenStreetMap, OpenFreeMap | The place around which you search, and the part of the map you see |
+| Wikipedia, OpenFreeMap | The place around which you search, and the part of the map you see |
 | The AI you choose | The article, your profile and your questions, never your position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
 | Geoapify, Tavily | Only with a key: the place you tap, or its name and town. For a question that Wikipedia can't answer, search words made from it |
 
-More details are in the [architecture](docs/ARCHITECTURE.md#limits-of-the-outside-services).
+The app has the full text in the **Global settings** under **Legal**, with the terms and all licences. More details are in the [architecture](docs/ARCHITECTURE.md#limits-of-the-outside-services).
 
 <details>
 <summary><code>Permissions of the app</code></summary>
@@ -265,7 +265,7 @@ For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md),
 ## 🏅 Credits
 
 - [Wikipedia](https://www.wikipedia.org) and its authors, for the articles. They are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and each story links to its article.
-- [OpenStreetMap](https://www.openstreetmap.org/copyright) and its contributors, for the map. [OpenFreeMap](https://openfreemap.org) and [OpenMapTiles](https://www.openmaptiles.org), for the one with names in your language.
+- [OpenStreetMap](https://www.openstreetmap.org/copyright) and its contributors, [OpenMapTiles](https://www.openmaptiles.org) and [OpenFreeMap](https://openfreemap.org), for the map
 - [Natural Earth](https://www.naturalearthdata.com), for the borders of the countries.
 - [Figtree](https://github.com/erikdkennedy/figtree) by Erik Kennedy, for the font.
 

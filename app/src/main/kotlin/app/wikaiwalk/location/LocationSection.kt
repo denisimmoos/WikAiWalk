@@ -3,6 +3,10 @@ package app.wikaiwalk.location
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -27,8 +31,21 @@ fun LocationSection(
     val ask = MessageAction(stringResource(R.string.location_allow), onAskPermission)
     val settings = MessageAction(stringResource(R.string.open_app_settings), onOpenAppSettings)
     when (permission) {
-        LocationPermission.NotAsked ->
-            Message(stringResource(R.string.location_ask_title), stringResource(R.string.location_ask_text), ask, face = GuideFace.Hello)
+        LocationPermission.NotAsked -> {
+            // Google wants the user to know what for, also in the background, and to be able to say no before Android asks.
+            var isLater by rememberSaveable { mutableStateOf(false) }
+            if (isLater) {
+                Message(stringResource(R.string.location_denied_title), stringResource(R.string.location_denied_text), MessageAction(ask.label) { isLater = false })
+            } else {
+                Message(
+                    stringResource(R.string.location_ask_title),
+                    stringResource(R.string.location_ask_text),
+                    MessageAction(stringResource(R.string.start_continue), onAskPermission),
+                    MessageAction(stringResource(R.string.location_later)) { isLater = true },
+                    face = GuideFace.Hello,
+                )
+            }
+        }
         LocationPermission.Denied ->
             Message(stringResource(R.string.location_denied_title), stringResource(R.string.location_denied_text), ask)
         LocationPermission.Blocked ->

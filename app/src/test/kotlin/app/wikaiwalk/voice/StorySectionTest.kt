@@ -50,7 +50,7 @@ class StorySectionTest {
 
     private fun show(state: StoryState.About, speed: Float = 1f, ai: AiState = AiState()) = screen.setContent {
         Column {
-            StoryNotices(state, ai, actions)
+            StoryNotices(state, ai, actions) { clicks += "report ${it.joinToString()}" }
             StorySection(state, ai, EARLIER_PROFILES[2], speed, StoryWords(listOf("Am See."), 0) { 0f }, actions)
         }
     }
@@ -152,5 +152,14 @@ class StorySectionTest {
         screen.onNodeWithText("Hallstatt ist eine Marktgemeinde.").assertIsDisplayed()
         screen.onNodeWithText("Install a voice").performClick()
         assertEquals(listOf("install"), clicks)
+        screen.onNodeWithText("Report").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a story of the AI without a voice still says who wrote it, and can be reported`() {
+        show(StoryState.Failed(article, StoryProblem.VoiceFailed, listOf("Hallstatt ist alt.")), ai = AiState(isRetold = true, profile = EARLIER_PROFILES[0]))
+        screen.onNodeWithText("Retold by AI", substring = true).assertExists()
+        screen.onNodeWithText("Report").performClick()
+        assertEquals(listOf("report Hallstatt ist alt."), clicks)
     }
 }

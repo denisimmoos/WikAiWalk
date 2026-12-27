@@ -3,6 +3,9 @@ package app.wikaiwalk
 import app.wikaiwalk.core.ai.FakeNetworkSource
 import app.wikaiwalk.core.ai.FakeStoryModel
 import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.legal.FakeReportSender
+import app.wikaiwalk.core.legal.Provider
+import app.wikaiwalk.core.legal.ReportForm
 import app.wikaiwalk.core.location.FakeCompass
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.Point
@@ -20,6 +23,18 @@ import app.wikaiwalk.voice.SilentVoice
 /** The real app, but without internet and voice, and with the profiles of an earlier version. */
 open class TestApplication : WikAiWalkApplication() {
     override var showsOpening = false
+
+    /** The first page has its own test. */
+    protected open val hasConsent = true
+    override val provider: Provider? = null
+    override val reportForm: ReportForm? = null
+    override val reportSender = FakeReportSender()
+
+    override fun onCreate() {
+        super.onCreate()
+        if (hasConsent) consent.give()
+    }
+
     override val http = FakeHttpClient()
     override val files = FakeFileSource()
     override val phoneVoice = SilentVoice()

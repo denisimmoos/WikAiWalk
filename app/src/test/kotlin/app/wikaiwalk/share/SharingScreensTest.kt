@@ -8,7 +8,6 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -18,7 +17,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
@@ -31,7 +29,6 @@ import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.share.FileResult
 import app.wikaiwalk.core.share.Shared
 import app.wikaiwalk.core.share.SharedFile
-import app.wikaiwalk.core.share.SharedKey
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -113,55 +110,40 @@ class SharingScreensTest {
     }
 
     @Test
-    fun `a profile is shared without keys, or with all of them and a password`() {
+    fun `profiles are shared without keys and without a password`() {
         saveKey()
         icon("Profiles")
         hold("Surfer dude")
         tap("Share")
-        tap("Share without keys")
+        screen.onNodeWithText("Only the settings of this profile").assertExists()
+        tap("Share")
         val (name, open) = shared()
         assertEquals("Surfer dude.json.wikaiw", name)
         assertFalse(key in open)
-        assertIs<FileResult.Read>(SharedFile.read(open))
 
         tap("Share all")
-        password("Password (you can leave it empty)").performTextInput("walk")
-        screen.onNodeWithText("At least 6 characters. 2 more.").assertExists()
-        screen.onNodeWithText("Share with keys").assertIsNotEnabled()
-        password("Password (you can leave it empty)").performTextReplacement("walk2026")
-        tap("Share with keys")
-        val (nameOfAll, locked) = shared()
+        screen.onNodeWithText("Only the settings of the ${profiles.size} profiles").assertExists()
+        tap("Share")
+        val (nameOfAll, all) = shared()
         assertEquals("WikAiWalk profiles.json.wikaiw", nameOfAll)
-        assertFalse(key in locked)
-        val content = assertIs<Shared.Profiles>(assertIs<FileResult.Read>(SharedFile.read(locked, "walk2026")).content)
-        assertEquals(profiles, content.profiles)
-        assertEquals(key, content.keys.single().secret)
+        assertFalse(key in all)
+        assertEquals(profiles, assertIs<Shared.Profiles>(assertIs<FileResult.Read>(SharedFile.read(all)).content).profiles)
     }
 
     @Test
-    fun `a file from another app asks for its password, and then what to do with the keys`() {
+    fun `of a file from another app only the picked profiles are added, and no key changes`() {
         saveKey()
-        val content = Shared.Profiles(
-            listOf(Profile(id = 1, name = "Surfer dude", words = "New words"), Profile(id = 2, name = "Night owl"), Profile(id = 3, name = "Food lover")),
-            listOf(SharedKey(AiService.Claude.name, null, "not-a-real-key-new")),
-        )
         val before = profiles
-        openFromAnotherApp(SharedFile.write(content, "walk2026"))
-        awaitText("This file has a password")
-        password("Password").performTextInput("walk2025")
-        tap("Open")
-        awaitText("This password doesn’t fit. Check it and try again.")
-        password("Password").performTextReplacement("walk2026")
-        tap("Open")
+        openFromAnotherApp(SharedFile.write(listOf(Profile(id = 1, name = "Surfer dude", words = "New words"), Profile(id = 2, name = "Night owl"), Profile(id = 3, name = "Food lover"))))
         awaitText("Add 3 of 3 profiles?")
         assertEquals(before, profiles, "nothing changes before the last tap")
         screen.onNodeWithText("You have this name. Added as “Surfer dude (copy)”").assertExists()
+        screen.onNodeWithText("There are no keys in this file. Yours stay as they are.").assertExists()
         tap("Night owl")
-        tap("Replace them")
         tap("Add 2 profiles")
         await("two more") { profiles.size == before.size + 2 }
         assertEquals(listOf("Surfer dude (copy)", "Food lover"), profiles.takeLast(2).map { it.name })
-        assertEquals("not-a-real-key-new", app.keys.key(AiService.Claude.name, null)?.secret)
+        assertEquals(key, app.keys.key(AiService.Claude.name, null)?.secret)
     }
 
     @Test

@@ -28,8 +28,8 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | Audio | Phone voice writes each part to a sound file; Media3 ExoPlayer plays it in a media session | Pause, repeat, headphone buttons and phone calls then work the usual Android way. Paid voices can use the same path. |
 | Storage | Small JSON files behind `TextStore`, written so that a crash keeps the old file. Settings and profiles are in `settings.json`. If that file can't be read, the app keeps a copy as `settings-broken.json` and starts with the profiles of the app (`DefaultProfile`). | Survives restarts and crashes. The data is small and read as a whole, so a database (Room) would only add weight. Add it when something needs real queries. |
 | Internet | Android's own `HttpURLConnection` behind `HttpClient`, kotlinx.serialization for the answers | One request at a time needs no networking library. The serialization works in `core` without Android. |
-| Keys | Encrypted with a key from the Android Keystore, left out of Android's own backups | A key goes only to its own service, or into a file that the user locks with a password |
-| Map | Own small map that draws OpenStreetMap tiles. For names in the user's language, [MapLibre](https://maplibre.org) draws the map of [OpenFreeMap](https://openfreemap.org) below the same pins | Tiles are finished pictures, so nobody can change their names. MapLibre adds about 5 MB to the APK, and is only started for this choice. The tests here can't run its native code, so it sits behind `LanguageMaps`. The address of the tiles stays configurable. |
+| Keys | Encrypted with a key from the Android Keystore, left out of Android's own backups | A key goes only to its own service, or into a backup, which is always locked with a password |
+| Map | [MapLibre](https://maplibre.org) draws the map of [OpenFreeMap](https://openfreemap.org), and the app draws the pins on it. A small map of our own draws the pictures of OpenStreetMap for those who choose them, and on a phone that can't draw the other one | OpenFreeMap allows every use and sets no limit. Its names can be in many languages. MapLibre adds about 5 MB to the APK. The tests here can't run its native code, so it sits behind `LanguageMaps` with a fake |
 | AI | One `StoryModel` interface. `ClaudeStoryModel` for Claude, `ChatStoryModel` for ChatGPT, Gemini and DeepSeek | Decided by Denis. The others understand the same format, OpenAI's Chat Completions, so one class is enough. |
 
 ## Which places are shown
@@ -92,14 +92,32 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 ## How sharing and backups work
 
-- `SharedFile` writes and reads every `.wikaiw` file. The outside is JSON and says which app, version and kind it is. Without a password the profiles follow, readable, and there is no field with a key. With one, everything is compressed with GZIP and then encrypted.
+- `SharedFile` writes and reads every `.wikaiw` file. The outside is JSON and says which app, version and kind it is. Profiles follow, readable, and there is no field with a key. A backup is compressed with GZIP and then encrypted. Up to version 0.48, profiles could be encrypted too, together with keys. Such a file still opens, and its keys are ignored.
 - `PasswordCipher` uses AES-256 in GCM, which also notices every change. The key comes from the password with PBKDF2-HMAC-SHA256 in 600,000 rounds, [as OWASP advises](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), because short passwords are allowed. Salt and nonce are new for each file. All of it is part of Android, so there is no new library.
 - A wrong password and a changed file look the same, so they share one message. A file that was not written by the app and one of a newer version have their own.
-- `Sharing` reads a file completely before anything changes. The keys are saved first, all or none, because only they can fail. `SharedFile` stops at 20 MB, also for what a small file unpacks to.
+- `Sharing` reads a file completely before anything changes. The keys of a backup are saved first, all or none, because only they can fail. `SharedFile` stops at 20 MB, also for what a small file unpacks to.
 - `Backups` writes into a folder that the user chooses in Android's file list, so the app needs no permission for files. It reads each file back. Only then it deletes older ones, and only those that it has written by itself, by their name.
 - `BackupJob` runs once a day through Android's `JobScheduler`, at a moment that Android chooses. The password for it is encrypted like a key.
 - Nothing readable is written on the way. A shared file lies in the cache until the next one, as it is sent.
 - Most apps hand over a `.wikaiw` file only as "some file". `MainActivity` therefore offers itself for all files without a known type, and looks inside.
+
+## How the legal part works
+
+- `Consent` keeps the number of the terms that were accepted on this phone, in a file of its own that no backup has. `MainActivity` shows nothing else before. Raise `Consent.TERMS` only when everybody has to accept the terms again.
+- The texts stand in `res/values/legal.xml`. No lawyer has checked them. They say what the app really does, so whoever changes what a service gets changes the privacy page too.
+- `collect…Licences` in `app/build.gradle.kts` puts the texts of the licences and a list of all libraries into the app. A test fails when `Software` doesn't know one of them.
+- What must not stand in this public repository comes from a file `legal.properties` next to `gradlew`, which Git ignores. Without it, the app is complete. GitHub is then the only contact, also for what is wrong in a story.
+
+| Name | Meaning |
+|---|---|
+| `providerName`, `providerAddress`, `providerEmail` | For the imprint, besides GitHub. Only shown when all three are there. `\n` begins a new line of the address |
+| `providerNumber` | Company number, may be missing |
+| `reportAddress` | `https://` address that takes a form |
+| `reportFields` | Names of its six fields, with commas: story or answer, reason, text, place, AI, version of the app |
+| `reportReceipt` | Words that its answer has only when the report is saved |
+| `reportReceiver` | Who stores the reports, for the privacy page |
+
+- `FormReportSender` believes only the receipt, because a page that asks to sign in also answers without an error. It was tried with a stand-in, not yet with a real form.
 
 ## How the guided start works
 
@@ -204,14 +222,14 @@ This one is off until the user switches it on.
 - The button for Google Maps is on every card, from the first moment. `MapsLink` opens [its app](https://developer.android.com/guide/components/google-maps-intents) with the name around the point, or with the point alone. Without the app, [a web address](https://developers.google.com/maps/documentation/urls/get-started) opens in the browser. Neither needs a key or costs anything, and nothing comes back from Google.
 - The formats come from the documentation. No real key was used.
 
-## How the map writes names in the user's language
+## How the usual map works
 
-- The setting "Names on the map" has three choices: as on the signs, in the language of the profile, or in a fixed one. As on the signs is the usual map with its tiles.
-- For a language, `LanguageMap` takes the style "Liberty" of OpenFreeMap and changes only what the names say. First comes the name in this language, then the local name if the user can read its letters, then one in Latin letters. OpenStreetMap has the names of sights and large places in many languages, and those of streets rarely.
+- The setting "Names on the map" has four choices: as on the signs, in the language of the profile, in a fixed one, or the pictures of OpenStreetMap, whose names are always as on the signs. The first is the usual one. An address of the user's own for pictures counts at once.
+- `LanguageMap` takes the style "Liberty" of OpenFreeMap and changes only what the names say. For a language, first comes the name in this language, then the local name if the user can read its letters, then one in Latin letters. OpenStreetMap has the names of sights and large places in many languages, and those of streets rarely.
 - High houses are drawn flat, because they hide names and cost battery.
 - `DrawnMap` only shows. Fingers, pins, following and turning stay in the app, so both maps behave the same. The map is redrawn only when something changes, and not while the screen is off.
 - A tap needs no reader here, because the map knows its names. `nameAt` takes the nearest place, and a street only without one. The search at Geoapify also gets the local, the Latin and the English name, and the card keeps the name that the map shows.
-- Checked in December 2026: OpenFreeMap needs no key, sets no limit and allows apps. It promises nothing about being reachable, so the usual map is one tap away. The [German](https://openstreetmap.de/germanstyle/) and the [French](https://www.openstreetmap.fr/usage/) tile servers have one language each and only allow uses without profit. Others need an account or cover one country.
+- Checked in December 2026: OpenFreeMap needs no key, sets no limit and allows apps. It promises nothing about being reachable, so the pictures of OpenStreetMap are one tap away. The [German](https://openstreetmap.de/germanstyle/) and the [French](https://www.openstreetmap.fr/usage/) tile servers have one language each and only allow uses without profit. Others need an account or cover one country.
 
 ## How the map follows and turns
 
@@ -253,7 +271,7 @@ This one is off until the user switches it on.
 
 **Wikipedia.** Requests that identify the app properly get 200 per minute, unidentified ones only 10 [4]. The `User-Agent` must name the app, its version and a contact. On error 429, wait as long as `Retry-After` says, or at least 5 seconds. Nearby search covers a radius of 10 to 10,000 m and returns up to 500 results [5].
 
-**Map tiles.** The standard OpenStreetMap server requires an own `User-Agent`, visible attribution and caching for at least 7 days when the server's caching headers can't be read. It forbids loading areas in advance and offline downloads, and can block an app without notice [6]. `WebFiles` keeps each tile as long as the server's headers allow, or 7 days, and then asks with its `ETag`. Only visible tiles are loaded. It is fine for our tests. Choose another tile provider before the app has many users. The map of [OpenFreeMap](https://openfreemap.org) has no such limit. It wants the names of OpenFreeMap, OpenMapTiles and OpenStreetMap on the map.
+**Map tiles.** The standard OpenStreetMap server requires an own `User-Agent`, visible attribution and caching for at least 7 days when the server's caching headers can't be read. It forbids loading areas in advance and offline downloads, and can block an app without notice [6]. `WebFiles` keeps each tile as long as the server's headers allow, or 7 days, and then asks with its `ETag`. Only visible tiles are loaded. So it is no longer the usual map. That of [OpenFreeMap](https://openfreemap.org) has no such limit. It wants the names of OpenFreeMap, OpenMapTiles and OpenStreetMap on the map.
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
@@ -297,8 +315,9 @@ This one is off until the user switches it on.
 | Google's voice fails or its free characters are used up | The phone's own voice reads, and a line says why |
 | A new address for Wikipedia or the map doesn't work | It is tried once before it is saved. If it fails, the old one stays, and a message says why |
 | An own address stops working later | The usual message, with a button that brings the usual address back. The app then asks the new server at once |
-| The map can't be loaded | Saved tiles, and a message. The symbols can still be tapped, and stories go on. The app tries again after 15 s. The map with names in a language asks again by itself, at once when a network is back, and a button brings the usual map back |
-| The phone can't draw the map with names in a language | The usual map, and a line that says so |
+| The map can't be loaded | Saved tiles, and a message. The symbols can still be tapped, and stories go on. The app tries again after 15 s. The map of OpenFreeMap asks again by itself, at once when a network is back. A button changes to the other map |
+| The phone can't draw the map of OpenFreeMap | The pictures of OpenStreetMap. If the user has chosen a language, a line says why it isn't there |
+| A report can't be sent, or nothing confirms it | A message, and the sheet stays open for another try. Never a thank you |
 | No introduction or image for a place | The card says so and still has "Listen" |
 | A question gets no answer, or only a part | The reason stands below the question, and the story goes on |
 | The beginning of the cut sentence can't be found | The story goes on from an earlier sentence of the same part, so nothing is left out |

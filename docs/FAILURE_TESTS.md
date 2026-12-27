@@ -36,6 +36,8 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | A new address doesn't work | `a wrong address is not saved, a working one is, and one tap resets it` | |
 | An own address stops working | `when an own address stops working, one tap on the start screen resets it` | |
 | The map can't be loaded | `without the map and Wikipedia, a place can still be heard from its card`, `without a connection an old file is good enough, and the app doesn't ask all the time` | |
+| The usual map can't be drawn or loaded | `a phone that can't draw the other map shows the usual one and says why`, `the map can have names in a language, and a tap takes the name from it` | Smooth on a real phone |
+| A report can't be sent | `a report has its six fields, and counts only with a receipt`, `with a key the AI tells the story, in the language of the profile` | |
 | No introduction or image | `without the map and Wikipedia, a place can still be heard from its card` | |
 | A question gets no answer | `without an answer there is a reason, and the story goes on`, `an answer that breaks off is spoken as far as it goes` | |
 | The beginning of the cut sentence isn't found | `a sentence without a pause before it belongs to the one before`, `odd files don't break it` | |

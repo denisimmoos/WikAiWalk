@@ -253,23 +253,7 @@ class GuidedStartScreenTest {
     }
 
     @Test
-    fun `a shared profile is chosen, and its key is tested on the way`() {
-        app.http.add(HttpAnswer(400, """{"error":{"message":"API key not valid.","status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}"""))
-        import(other.sharing.write(listOf(other.settings.user.value.chosen), "walk2026"))
-        waitFor("This file has a password")
-        screen.onNodeWithContentDescription("Password").performTextInput("walk2026")
-        tap("Open")
-        waitFor("Add “Surfer”?")
-        addProfile()
-        screen.onNodeWithText("Surfer").performScrollTo().assertIsSelected()
-        tap("Continue")
-        screen.onNodeWithText("Gemini").assertIsSelected()
-        waitFor("Gemini doesn't accept this key")
-        screen.onNodeWithText("Skip").assertIsEnabled()
-    }
-
-    @Test
-    fun `a file without a password needs none`() {
+    fun `a shared profile is chosen, and the steps to the keys follow`() {
         import(SharedFile.write(listOf(Profile(id = 1, name = "Night owl", words = "Ghost stories"))))
         waitFor("Add “Night owl”?")
         addProfile()

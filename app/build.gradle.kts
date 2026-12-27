@@ -1,8 +1,16 @@
+import java.io.StringReader
+import java.util.Properties
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+/** The imprint and the place for reports. The file isn't in the repository, which is public. See docs/ARCHITECTURE.md. */
+val legal = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("legal.properties")).asText.orNull?.let { load(StringReader(it)) }
 }
 
 android {
@@ -17,12 +25,17 @@ android {
         applicationId = "app.wikaiwalk"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 58
-        versionName = "0.48.0"
+        versionCode = 59
+        versionName = "0.49.0"
 
         // The reader for names on the map and the translator take 11 MB for each kind of processor. Other phones do without it.
         //noinspection ChromeOsAbiSupport
         ndk.abiFilters += "arm64-v8a"
+
+        for (name in listOf("providerName", "providerAddress", "providerEmail", "providerNumber", "reportAddress", "reportFields", "reportReceipt", "reportReceiver")) {
+            val text = legal.getProperty(name).orEmpty().replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+            buildConfigField("String", name.replace(Regex("[A-Z]"), "_$0").uppercase(), "\"$text\"")
+        }
     }
 
     buildFeatures {
@@ -81,6 +94,41 @@ kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.fromTarget(libs.versions.jvmTarget.get())
     }
+}
+
+/** For the page "Sources and licences": the texts of the licences, and which libraries are really in the app. */
+abstract class CollectLicences : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val texts: ConfigurableFileCollection
+
+    @get:Input
+    abstract val libraries: SetProperty<String>
+
+    @get:OutputDirectory
+    abstract val folder: DirectoryProperty
+
+    @TaskAction
+    fun collect() {
+        val target = folder.get().asFile.resolve("licences").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        texts.forEach { it.copyTo(target.resolve(it.name)) }
+        target.resolve("libraries.txt").writeText(libraries.get().sorted().joinToString("\n"))
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val task = tasks.register<CollectLicences>("collect${variant.name.replaceFirstChar { it.uppercase() }}Licences") {
+        texts.from(rootProject.file("LICENSE"), rootProject.file("docs/brand/font/OFL.txt"), file("licences/maplibre.txt"))
+        libraries.set(
+            variant.runtimeConfiguration.incoming.artifacts.resolvedArtifacts.map { all ->
+                all.mapNotNull { (it.id.componentIdentifier as? ModuleComponentIdentifier)?.run { "$group:$module" } }.toSet()
+            },
+        )
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(task, CollectLicences::folder)
 }
 
 dependencies {

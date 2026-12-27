@@ -13,37 +13,24 @@ import app.wikaiwalk.core.settings.withServiceThatHasKey
 
 /** Writes and takes over [Shared] content. It is slow because of the keys, so never use it on the main thread. */
 class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper, private val places: YourPlaces, private val heard: HeardPlaces) {
-    /** Only the [profiles] without a [password]. With one, also every global key and those of these profiles. */
-    fun write(profiles: List<Profile>, password: String?): String = if (password == null) {
-        SharedFile.write(profiles)
-    } else {
-        SharedFile.write(Shared.Profiles(profiles, keys.all()).only(profiles.map { it.id }.toSet()), password)
-    }
-
     fun writeEverything(password: String, nowMillis: Long): String =
         SharedFile.write(Shared.Everything(settings.user.value, keys.all(), places.places.value, nowMillis), password)
 
     /** A copy with its own keys. The guide of now stays. */
     fun clone(profile: Profile): Boolean = add(listOf(profile), keys.all().filter { it.profile == profile.id })
 
-    /** The services that have another key on this phone, so the user must be asked first. */
-    fun keysInTheWay(content: Shared.Profiles): List<String> = content.keys.filter { it.profile == null }
-        .filter { new -> keys.has(new.service, null) && keys.key(new.service, null)?.secret != new.secret }.map { it.service }
-
     /** What the profile will be called here. */
     fun nameFor(profile: Profile): String = settings.user.value.freeName(profile.name)
 
     fun isHere(profile: Profile): Boolean = settings.user.value.profiles.any { it.isSameAs(profile) }
 
-    /** Adds the profiles. A single one is chosen at once. False when the phone can't save the keys, and then nothing has changed. */
-    fun import(content: Shared.Profiles, replacesKeys: Boolean): Boolean {
-        if (!add(content.profiles, content.keys.filter { it.profile != null || replacesKeys || !keys.has(it.service, null) })) return false
+    /** Adds the profiles. A single one is chosen at once. No key changes. */
+    fun import(content: Shared.Profiles) {
+        add(content.profiles, emptyList())
         if (content.profiles.size == 1) settings.change { choose(profiles.last().id) }
-        useNewKeys(content.keys)
-        return true
     }
 
-    /** Everything on the phone is as in the backup afterwards. False as in [import]. */
+    /** Everything on the phone is as in the backup afterwards. False when the phone can't save the keys, and then nothing has changed. */
     fun replaceAll(content: Shared.Everything): Boolean {
         if (!saveKeys(content.keys, replacesAll = true)) return false
         settings.change { content.settings }

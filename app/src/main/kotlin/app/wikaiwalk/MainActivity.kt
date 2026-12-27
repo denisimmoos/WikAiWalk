@@ -64,6 +64,7 @@ import app.wikaiwalk.ai.keyStatus
 import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.Exchange
 import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.location.LocationStatus
@@ -76,12 +77,18 @@ import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.core.usage.Money
+import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.of
 import app.wikaiwalk.core.voice.usual
 import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.legal.ConsentScreen
+import app.wikaiwalk.legal.LegalFacts
+import app.wikaiwalk.legal.LegalScreens
+import app.wikaiwalk.legal.ReportSheet
+import app.wikaiwalk.legal.ReportViewModel
 import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.location.PositionDetails
 import app.wikaiwalk.location.coordinates
@@ -170,6 +177,7 @@ class MainActivity : ComponentActivity() {
     private val voices: VoicesViewModel by viewModels { VoicesViewModel.Factory }
     private val options: SettingsViewModel by viewModels { SettingsViewModel.Factory }
 
+    private val reports: ReportViewModel by viewModels { ReportViewModel.Factory }
     private val sharing: SharingViewModel by viewModels { SharingViewModel.Factory }
     private val fileQuestion = registerForActivityResult(OpenDocument()) { if (it != null) sharing.openFile(it) }
     private val folderQuestion = registerForActivityResult(OpenDocumentTree()) { sharing.onFolder(it) }
@@ -201,7 +209,10 @@ class MainActivity : ComponentActivity() {
                 // The compass changes all the time, and only a new step builds the screen again.
                 val way by remember { derivedStateOf { map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP } } }
                 CompositionLocalProvider(LocalWay provides way) {
-                    if (guided.step != null) GuidedStart(user) else when (options.page) {
+                    val isReady by app.consent.isGiven.collectAsStateWithLifecycle()
+                    // A file that the user has opened waits until then.
+                    if (isReady) Sharing(user)
+                    if (!isReady) ConsentScreen(legalFacts(version), app.consent::give) else if (guided.step != null) GuidedStart(user) else when (options.page) {
                         Page.Start -> Start()
                         Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, ::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)
                         Page.Places -> YourPlaces()
@@ -233,11 +244,11 @@ class MainActivity : ComponentActivity() {
                             onClose = options::close,
                         )
                         Page.Backup -> Backup()
+                        Page.Legal -> LegalScreens(legalFacts(version), options::close)
                         Page.Prompt -> PromptScreen(options.prompt(), user.chosen.name, options::close)
                         else -> GlobalSettings(version, user)
                     }
                 }
-                Sharing(user)
                 if (isOpening) OpeningScreen { isOpening = false }
             }
         }
@@ -280,6 +291,7 @@ class MainActivity : ComponentActivity() {
             onReset = options::resetGlobal,
             onBackup = { options.open(Page.Backup) },
             onGuidedStart = app.guidedStart::startAgain,
+            onLegal = { options.open(Page.Legal) },
             onClose = options::close,
             parts = SettingsParts(
                 usageBars = { UsageSummary(app.usage, global, rates, hasKey = { hasKey(it) }) },
@@ -371,6 +383,7 @@ class MainActivity : ComponentActivity() {
         }
         BackHandler(enabled = card != null || map.tapped != null, onBack = ::close)
         Warnings(state, playing)
+        ReportSheet(reports) { options.toast = Toast(R.string.toast_reported) }
         LaunchedEffect(options.toast) {
             if (options.toast != null) {
                 delay(TOAST_MILLIS)
@@ -458,13 +471,11 @@ class MainActivity : ComponentActivity() {
                 plan.problem?.takeIf { plan.isDaily }?.let { BackupMessage(it, sharing::repair) }
                 if (map.isMapMissing) {
                     SmallText(stringResource(R.string.map_missing))
-                    if (user.global.mapLanguage == null) {
-                        UsualAddressButton(user.global, DataSource.Map, options::resetAddress)
-                    } else {
-                        Pill(stringResource(R.string.map_usual), { options.changeGlobal(user.global.copy(mapLanguage = null)) })
-                    }
+                    // Whichever map doesn't come, there is the other one.
+                    val hasPictures = user.global.showsMapPictures
+                    if (!map.isLanguageMapImpossible) Pill(stringResource(if (hasPictures) R.string.map_usual else R.string.map_use_pictures), { options.changeGlobal(user.global.withMapPictures(!hasPictures)) })
                 }
-                if (map.isLanguageMapImpossible) SmallText(stringResource(R.string.map_language_impossible))
+                if (map.isLanguageMapImpossible && user.global.mapLanguage != null) SmallText(stringResource(R.string.map_language_impossible))
                 if ((map.looked?.nearby ?: state.nearby).problem != null) UsualAddressButton(user.global, DataSource.Wiki, options::resetAddress)
                 LocationSection(
                     permission = state.permission,
@@ -573,6 +584,9 @@ class MainActivity : ComponentActivity() {
         val speed by model.speed.collectAsStateWithLifecycle()
         val article = card.place.article
         val actions = storyActions(user.chosen)
+        val onReport: ((Exchange) -> Unit)? = if (!reports.isPossible) null else {
+            { reports.open(isAnswer = true, it.answer, article.title, it.writer) }
+        }
         PlaceSection(
             state = card,
             place = map.placeOf(card),
@@ -598,14 +612,17 @@ class MainActivity : ComponentActivity() {
             original = model.teller.originals.collectAsStateWithLifecycle().value,
             isToldInOriginal = story != null && story !is StoryState.Preparing && story !is StoryState.Failed && !ai.isRetold && ai.translatedFrom == null,
             talk = if (!isAsking) null else {
-                { QuestionSection(article.title, talk, ::ask, app.questions::cancel) { options.open(SettingsRow.AiSearch) } }
+                { QuestionSection(article.title, talk, ::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, onReport) }
             },
             notices = { if (story != null) StoryProblems(story, user.chosen) },
             story = if (story == null || story is StoryState.Failed) null else {
                 {
                     val parts by model.teller.parts.collectAsStateWithLifecycle()
                     val part by model.teller.part.collectAsStateWithLifecycle()
-                    StorySection(story, ai, user.chosen, speed, StoryWords(parts, part, model.teller::progress), actions, card.hours, facts[article.key])
+                    StorySection(
+                        story, ai, user.chosen, speed, StoryWords(parts, part, model.teller::progress), actions, card.hours, facts[article.key],
+                        onReport = storyReport(article, ai)?.let { { it(parts) } },
+                    )
                 }
             },
             fold = fold,
@@ -613,12 +630,17 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /** Null while there is no place for reports. */
+    private fun storyReport(article: Article, ai: AiState): ((List<String>) -> Unit)? = if (!reports.isPossible) null else {
+        { reports.open(isAnswer = false, it.joinToString(" "), article.title, ai.writer) }
+    }
+
     /** What went wrong with the current story, also when the user already looks at another place. */
     @Composable
     private fun StoryProblems(story: StoryState.About, chosen: Profile) {
         val ai by model.ai.collectAsStateWithLifecycle()
         val googleFailure by app.googleVoice.failure.collectAsStateWithLifecycle()
-        StoryNotices(story, ai, storyActions(chosen))
+        StoryNotices(story, ai, storyActions(chosen), storyReport(story.article, ai))
         googleFailure?.let { GoogleVoiceProblem(it) }
     }
 
@@ -870,6 +892,10 @@ class MainActivity : ComponentActivity() {
     )
 
     private fun openLink(url: String) = open(Intent(Intent.ACTION_VIEW, url.toUri()))
+
+    private fun legalFacts(version: AppVersion) = LegalFacts(version.label, app.provider, app.reportForm?.receiver, ::openLink) {
+        open(Intent(Intent.ACTION_SENDTO, "mailto:$it".toUri()))
+    }
 
     private fun openMaps(link: MapsLink) = try {
         startActivity(Intent(Intent.ACTION_VIEW, link.app.toUri()).setPackage("com.google.android.apps.maps"))

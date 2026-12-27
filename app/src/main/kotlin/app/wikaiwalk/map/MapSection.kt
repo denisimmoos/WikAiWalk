@@ -171,7 +171,7 @@ private fun Licence(parts: List<Pair<String, String>>, onOpen: (String) -> Unit)
             withLink(LinkAnnotation.Clickable(part.second, TextLinkStyles(SpanStyle())) { onOpen(part.second) }) { append(part.first) }
         }
     },
-    Modifier.widthIn(max = 240.dp).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.8f)).padding(horizontal = 6.dp, vertical = 2.dp),
+    Modifier.widthIn(max = 190.dp).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.8f)).padding(horizontal = 6.dp, vertical = 2.dp),
     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
 )
 

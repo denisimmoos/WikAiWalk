@@ -233,7 +233,7 @@ class StoryTellerTest {
         assertEquals("de", narrator.played.single().language)
         advanceTimeBy(1000)
         assertEquals(listOf("Schaut mal!", "Zwei große Würfel.", "Und das Meer."), narrator.played.single().parts.toList())
-        assertEquals(AiState(isRetold = true, profile = settings.user.value.chosen, firstWordsMillis = 2000, usage = Usage(5000, 700)), teller.ai.value)
+        assertEquals(AiState(isRetold = true, profile = settings.user.value.chosen, firstWordsMillis = 2000, usage = Usage(5000, 700), writer = "Claude, fake"), teller.ai.value)
     }
 
     @Test

@@ -48,6 +48,7 @@ import app.wikaiwalk.core.voice.StoryProblem
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.spokenSentence
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.legal.ReportLine
 import app.wikaiwalk.search.Details
 import app.wikaiwalk.search.Source
 import app.wikaiwalk.settings.SpeedPills
@@ -89,9 +90,9 @@ class StoryWords(
 
 /** Why there is no story, or another one than expected. */
 @Composable
-fun StoryNotices(state: StoryState, ai: AiState, actions: StoryActions) {
+fun StoryNotices(state: StoryState, ai: AiState, actions: StoryActions, onReport: ((List<String>) -> Unit)? = null) {
     ai.problem?.takeIf { ai.isNews }?.let { AiMessage(it, ai, readsPlainArticle = (state as? StoryState.Failed)?.problem != StoryProblem.NoAi, actions) { (state as? StoryState.About)?.let { actions.onTellAgain(it.article) } } }
-    if (state is StoryState.Failed) Failure(state, actions.onInstallVoice)
+    if (state is StoryState.Failed) Failure(state, ai, actions.onInstallVoice, onReport)
 }
 
 /** While the user looks at something else, the story can be stopped from here. */
@@ -133,6 +134,8 @@ fun StorySection(
     actions: StoryActions,
     hours: HoursState? = null,
     facts: FactsState? = null,
+    /** Null while reports can't be sent. */
+    onReport: (() -> Unit)? = null,
 ) {
     if (state is StoryState.Failed) return // The notices have its text.
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -144,7 +147,7 @@ fun StorySection(
         Details(hours, facts)
         if (words.parts.isNotEmpty()) SmallText(stringResource(R.string.disclaimer))
         if (ai.isRetold) {
-            SmallText(retoldText(ai, state.article))
+            ReportLine(retoldText(ai, state.article), R.string.report_story, onReport.takeIf { words.parts.isNotEmpty() })
             ai.sources?.let { GuideSourcesText(it) }
             if (chosen.id != ai.profile?.id) {
                 Pill(stringResource(R.string.story_tell_for, chosen.name), { actions.onTellAgain(state.article) }, color = Brand.Yellow)
@@ -253,7 +256,7 @@ private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolea
 }
 
 @Composable
-private fun Failure(state: StoryState.Failed, onInstallVoice: () -> Unit) {
+private fun Failure(state: StoryState.Failed, ai: AiState, onInstallVoice: () -> Unit, onReport: ((List<String>) -> Unit)?) {
     when (state.problem) {
         StoryProblem.NoText -> Message(
             stringResource(R.string.story_no_text_title, state.article.title),
@@ -274,6 +277,7 @@ private fun Failure(state: StoryState.Failed, onInstallVoice: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(state.article.title, style = MaterialTheme.typography.titleMedium)
             for (paragraph in state.text) Text(paragraph)
+            if (ai.isRetold) ReportLine(retoldText(ai, state.article), R.string.report_story, onReport?.let { { it(state.text) } })
         }
     }
 }
