@@ -5,6 +5,12 @@
   </picture>
 </h1>
 
+<p align="center">
+  <img src="docs/video/WikAiWalk-presentation.gif" width="320" alt="The WikAiWalk story: a stick figure called Denis walks through an old town, his phone buzzes near a clock tower, one tap and his guide tells the story" />
+  <br />
+  🔊 With sound: <a href="docs/video/WikAiWalk-presentation.mp4">watch the video</a> (2 min)
+</p>
+
 WikAiWalk shows the places around you that have a Wikipedia article. Tap one, and an AI retells the article the way you like it, while a voice reads it to you. You look at the building, not at the phone.
 
 > [!NOTE]
