@@ -14,6 +14,8 @@ description: Rules for AI-written stories and answers, covering prompts, keys, c
 
 The position, the route and the user's name are never sent.
 
+A photo goes to the AI only after a tap on "Ask the AI", small and written anew, with the names of the places nearby (`PhotoPrompt`). The user confirms the answer.
+
 A profile's own service, key, voice, speed or length replaces the global one; anything it does not set comes from the global settings. A key belongs to one service. When the service changes, the key does not carry over.
 
 ## Rules

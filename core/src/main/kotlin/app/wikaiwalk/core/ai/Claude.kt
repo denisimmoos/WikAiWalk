@@ -95,7 +95,22 @@ class ClaudeStoryModel private constructor(
         putJsonArray("messages") {
             addJsonObject {
                 put("role", "user")
-                put("content", "${prompt.material}\n\n${prompt.task}")
+                val text = "${prompt.material}\n\n${prompt.task}"
+                val picture = prompt.picture
+                if (picture == null) put("content", text) else putJsonArray("content") {
+                    addJsonObject {
+                        put("type", "image")
+                        putJsonObject("source") {
+                            put("type", "base64")
+                            put("media_type", "image/jpeg")
+                            put("data", picture.base64)
+                        }
+                    }
+                    addJsonObject {
+                        put("type", "text")
+                        put("text", text)
+                    }
+                }
             }
         }
     }.toString()

@@ -250,6 +250,8 @@ fun PlaceSection(
     isToldInOriginal: Boolean,
     fold: PanelFold,
     onUnfold: () -> Unit,
+    /** The photos of the user. */
+    photos: @Composable () -> Unit = {},
 ) {
     val article = place.article
     val translation = state.translation
@@ -292,6 +294,7 @@ fun PlaceSection(
             }
         }
         notices()
+        photos()
         Bubbles(article.key, state.hours, facts, actions.onOpenSettings) {
             when {
                 story == null -> Introduction(state, article, facts, isOriginal, actions)
@@ -378,3 +381,8 @@ fun ActionButton(
         }
     }
 }
+
+/** Smaller than its neighbours, and a little higher, so that it stays away from the picture below. */
+@Composable
+fun CameraButton(onClick: () -> Unit) =
+    RoundButton(R.drawable.ic_camera, stringResource(R.string.photo_take), onClick, Modifier.softShadow(8.dp), Brand.Navy, size = 54.dp, border = 4.dp)

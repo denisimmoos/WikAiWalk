@@ -2,15 +2,19 @@ package app.wikaiwalk.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -99,3 +103,14 @@ fun GuideHeading(title: String, text: String? = null) = Row(horizontalArrangemen
         if (text != null) SmallText(text)
     }
 }
+
+/** A short news above everything, which goes away by itself. */
+@Composable
+fun BoxScope.ToastLine(text: String) = Text(
+    text,
+    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp).softShadow()
+        .background(Brand.Navy, CircleShape).padding(horizontal = 20.dp, vertical = 12.dp)
+        .semantics { liveRegion = LiveRegionMode.Polite },
+    color = Color.White,
+    style = MaterialTheme.typography.titleSmall,
+)

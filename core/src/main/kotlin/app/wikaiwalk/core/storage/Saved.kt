@@ -14,3 +14,7 @@ internal inline fun <reified T> TextStore.saved(name: String): T? = try {
 } catch (_: IllegalArgumentException) {
     null
 }
+
+/** Like [saved], for what the user has chosen or made. A broken file is kept as [broken], for a rescue by hand. */
+internal inline fun <reified T> TextStore.savedByUser(name: String, broken: String): T? =
+    saved<T>(name) ?: null.also { read(name)?.let { write(broken, it) } }

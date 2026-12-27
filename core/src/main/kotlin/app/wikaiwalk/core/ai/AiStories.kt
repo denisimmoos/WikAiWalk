@@ -68,6 +68,8 @@ class AiStories(
     private val settings: SettingsKeeper,
     /** Of the same service, for small jobs that a cheaper one does well enough. */
     private val quickModel: () -> StoryModel = model,
+    /** Of the same service. It understands photos. */
+    private val photoModel: () -> StoryModel = model,
 ) {
     val service: AiService get() = model().service
 
@@ -205,8 +207,12 @@ class AiStories(
     }
 
     /** A small job. [onText] gets all that is written so far, again and again. */
-    suspend fun sumUp(prompt: Prompt, onText: (String) -> Unit = {}): String {
-        val model = quickModel()
+    suspend fun sumUp(prompt: Prompt, onText: (String) -> Unit = {}): String = whole(quickModel(), prompt, onText)
+
+    /** What the AI says about the photo in the [prompt]. */
+    suspend fun look(prompt: Prompt): String = whole(photoModel(), prompt)
+
+    private suspend fun whole(model: StoryModel, prompt: Prompt, onText: (String) -> Unit = {}): String {
         val text = StringBuilder()
         write(model, prompt, key(model, settings.user.value.chosen.id)).collect {
             if (it is AiPiece.Text) onText(text.append(it.text).toString())

@@ -29,6 +29,8 @@ import app.wikaiwalk.core.map.FileSource
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.map.WebFiles
+import app.wikaiwalk.core.photo.PhotoFinder
+import app.wikaiwalk.core.photo.Photos
 import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.places.TappedPlaces
@@ -78,6 +80,8 @@ import app.wikaiwalk.map.LanguageMaps
 import app.wikaiwalk.map.MapLibreMaps
 import app.wikaiwalk.map.MlKitNameReader
 import app.wikaiwalk.map.NameReader
+import app.wikaiwalk.photo.AndroidPhotoFiles
+import app.wikaiwalk.photo.PhotoFiles
 import app.wikaiwalk.share.AndroidBackupFolder
 import app.wikaiwalk.share.SharedFiles
 import app.wikaiwalk.storage.FileTextStore
@@ -165,10 +169,11 @@ open class WikAiWalkApplication : Application() {
 
     /**
      * Built anew every time, because the user can change the model. A small job, which only sums up pages, always
-     * gets the usual and cheapest one.
+     * gets the usual and cheapest one. So does a photo, when the chosen model can't see.
      */
-    fun modelOf(service: AiService, isQuick: Boolean = false): StoryModel {
+    fun modelOf(service: AiService, isQuick: Boolean = false, isForPhotos: Boolean = false): StoryModel {
         val chosen = settings.effective.value.aiModels[service]?.takeUnless { isQuick }
+            ?.let { if (isForPhotos) AiModels.forPhotos(service, it).id else it }
         val model = when (service) {
             AiService.ChatGpt -> ChatStoryModel.chatGpt(http, AiModels.find(service, chosen))
             AiService.Gemini -> ChatStoryModel.gemini(http, AiModels.find(service, chosen))
@@ -197,6 +202,9 @@ open class WikAiWalkApplication : Application() {
     val notice: AiNotice by lazy { AiNotice(this) }
     val heard: HeardPlaces by lazy { HeardPlaces(store) }
     val yourPlaces: YourPlaces by lazy { YourPlaces(store, wallClock) }
+    val photos: Photos by lazy { Photos(store) }
+    open val photoFiles: PhotoFiles by lazy { AndroidPhotoFiles(this, wallClock) }
+    val photoFinder: PhotoFinder by lazy { PhotoFinder(stories, wikipedia, settings) }
 
     val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard) }
     val sharedFiles: SharedFiles by lazy { SharedFiles(this) }
@@ -241,9 +249,11 @@ open class WikAiWalkApplication : Application() {
     val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample")) }
 
     private val stories by lazy {
-        AiStories({ modelOf(settings.effective.value.aiService) }, keys, store, settings) {
-            modelOf(settings.effective.value.aiService, isQuick = true)
-        }
+        AiStories(
+            { modelOf(settings.effective.value.aiService) }, keys, store, settings,
+            quickModel = { modelOf(settings.effective.value.aiService, isQuick = true) },
+            photoModel = { modelOf(settings.effective.value.aiService, isForPhotos = true) },
+        )
     }
 
     val tavily: TavilyClient by lazy { TavilyClient(http, usage.searches, usage.allowance(AiService.Tavily)) }

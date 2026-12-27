@@ -8,6 +8,7 @@ import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiModels
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.ui.MessageAction
 
 /** The reason in simple words, with places for the name and the site of the service. */
 @StringRes
@@ -55,4 +56,13 @@ fun problemText(problem: AiProblem, detail: String?, service: AiService): String
     val reason = stringResource(text, service.title, service.site)
     val advice = if (problem == AiProblem.ServiceDown && AiModels.of(service).isNotEmpty()) stringResource(R.string.model_advice) else null
     return listOfNotNull(reason, detail?.let { stringResource(R.string.ai_detail, service.title, it) }, advice).joinToString(" ")
+}
+
+/** Where the user can do something about it, or null when only another try helps. */
+@Composable
+fun problemAction(problem: AiProblem, onOpenKey: () -> Unit, onOpenUsage: () -> Unit, onOpenSettings: () -> Unit): MessageAction? = when (problem) {
+    AiProblem.NoKey, AiProblem.KeyLost, AiProblem.Refused, AiProblem.NotAllowed -> MessageAction(stringResource(R.string.ai_open_key), onOpenKey)
+    AiProblem.LimitReached, AiProblem.SwitchedOff -> MessageAction(stringResource(R.string.usage_title), onOpenUsage)
+    AiProblem.OnlyWifi, AiProblem.NotFound -> MessageAction(stringResource(R.string.ai_open_costs), onOpenSettings)
+    else -> null
 }

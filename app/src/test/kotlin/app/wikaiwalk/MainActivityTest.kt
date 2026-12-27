@@ -504,7 +504,7 @@ class MainActivityTest {
         screen.waitUntil(15_000) { drawn.style != null }
         assertTrue("name:de" in drawn.style!! && drawn.isRunning)
         assertEquals(43.3172, drawn.place!!.latitude, 0.001)
-        screen.onNodeWithText("OpenFreeMap © OpenMapTiles Data from OpenStreetMap").assertIsDisplayed()
+        screen.onNodeWithText("OpenFreeMap\n© OpenMapTiles\nData from OpenStreetMap").assertIsDisplayed()
         assertTrue(app.files.requests.none { "tile.openstreetmap.org" in it.first })
         app.languageMaps.spots = listOf(NamedSpot(mapOf("name" to "New Shop", "name:de" to "Neuer Laden"), Point(0.0, 0.0)))
         tapRestaurant()
@@ -526,7 +526,7 @@ class MainActivityTest {
         // And the way back, to the names as on the signs.
         waitFor("Use the usual map")
         screen.onNodeWithText("Use the usual map").performScrollTo().performClick()
-        waitFor("OpenFreeMap © OpenMapTiles Data from OpenStreetMap")
+        waitFor("OpenFreeMap\n© OpenMapTiles\nData from OpenStreetMap")
         screen.waitUntil(15_000) { app.languageMaps.opened?.style?.let { "name:de" !in it && "name:latin" in it } == true }
     }
 

@@ -12,6 +12,8 @@ data class AiModel(
     val note: ModelNote? = null,
     /** Google gives some models only to those who pay. */
     val needsBilling: Boolean = false,
+    /** Its service says that it understands photos. */
+    val seesPhotos: Boolean = true,
 )
 
 /**
@@ -36,14 +38,14 @@ object AiModels {
     private val gemini = listOf(
         AiModel("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", Price(30, 250, parts = 100), ModelNote.Usual),
         AiModel("gemini-3.8-flash", "Gemini 3.8 Flash", Price(150, 750, parts = 100), ModelNote.Better),
-        AiModel("gemini-helium", "Gemini Helium", Price(150, 750, parts = 100), ModelNote.Better),
-        AiModel("gemini-4-carbon", "Gemini 4 Carbon", Price(4, 20), ModelNote.Strongest, needsBilling = true),
+        AiModel("gemini-helium", "Gemini Helium", Price(150, 750, parts = 100), ModelNote.Better, seesPhotos = false),
+        AiModel("gemini-4-carbon", "Gemini 4 Carbon", Price(4, 20), ModelNote.Strongest, needsBilling = true, seesPhotos = false),
     )
 
     /** The prices of the busy hours. In the others they are half. */
     private val deepSeek = listOf(
         AiModel("deepseek-flash", "DeepSeek Flash", Price(30, 120, parts = 100), ModelNote.Usual),
-        AiModel("deepseek-v4-pro", "DeepSeek V4 Pro", Price(132, 396, parts = 100), ModelNote.Strongest),
+        AiModel("deepseek-v4-pro", "DeepSeek V4 Pro", Price(132, 396, parts = 100), ModelNote.Strongest, seesPhotos = false),
     )
 
     /** Empty where there is nothing to choose. */
@@ -66,4 +68,7 @@ object AiModels {
         if (chosen.isNullOrBlank()) return models.first()
         return models.firstOrNull { it.id == chosen } ?: AiModel(chosen, chosen, models.maxBy { it.price.of(Usage(1000, 1000)) }.price)
     }
+
+    /** The one the user has [chosen] if it surely understands photos, otherwise the usual one. Every usual one does. */
+    fun forPhotos(service: AiService, chosen: String?): AiModel = of(service).firstOrNull { it.id == chosen && it.seesPhotos } ?: usual(service)
 }

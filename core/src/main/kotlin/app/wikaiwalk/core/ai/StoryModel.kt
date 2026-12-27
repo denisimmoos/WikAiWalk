@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.ai
 
 import kotlinx.coroutines.flow.Flow
+import java.util.Base64
 
 /** Why an AI service can't help. The user needs different help for each. */
 enum class AiProblem {
@@ -72,9 +73,16 @@ data class Prompt(
     val kind: PromptKind = PromptKind.Test,
     /** What [rules] is made of, to show it to the user. */
     val blocks: List<PromptBlock> = emptyList(),
+    /** A photo of the user, which stands before the [material]. */
+    val picture: Picture? = null,
 ) {
     constructor(blocks: List<PromptBlock>, material: String, task: String, kind: PromptKind) :
         this(blocks.joinToString("\n\n") { it.text }, material, task, kind, blocks)
+}
+
+/** A small JPEG that holds nothing but what is to be seen, so no position and no time. */
+class Picture(val jpeg: ByteArray) {
+    val base64: String get() = Base64.getEncoder().encodeToString(jpeg)
 }
 
 /** Where a part of the prompt comes from. */
@@ -82,7 +90,7 @@ enum class BlockKind { Instructions, Profile, Ages, GroupSize, Place, Length, Ru
 
 data class PromptBlock(val kind: BlockKind, val text: String)
 
-enum class PromptKind { Story, Question, Facts, Test }
+enum class PromptKind { Story, Question, Facts, Photo, Test }
 
 sealed interface AiPiece {
     data class Text(val text: String) : AiPiece

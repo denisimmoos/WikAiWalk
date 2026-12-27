@@ -4,6 +4,7 @@ import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.graphics.Color.TRANSPARENT
@@ -11,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.util.Log
@@ -22,35 +24,45 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,9 +81,12 @@ import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.map.tapped
+import app.wikaiwalk.core.photo.albums
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.TappedState
+import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.search.MapsLink
+import app.wikaiwalk.core.search.webSearch
 import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
@@ -93,6 +108,7 @@ import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.location.PositionDetails
 import app.wikaiwalk.location.coordinates
 import app.wikaiwalk.map.ActionButton
+import app.wikaiwalk.map.CameraButton
 import app.wikaiwalk.map.CardState
 import app.wikaiwalk.map.MapSection
 import app.wikaiwalk.map.MapViewModel
@@ -100,6 +116,16 @@ import app.wikaiwalk.map.PlaceActions
 import app.wikaiwalk.map.PlaceSection
 import app.wikaiwalk.map.TappedSection
 import app.wikaiwalk.map.YourPlacesScreen
+import app.wikaiwalk.photo.Gallery
+import app.wikaiwalk.photo.Look
+import app.wikaiwalk.photo.PhotoActions
+import app.wikaiwalk.photo.PhotoScreen
+import app.wikaiwalk.photo.PhotoSheet
+import app.wikaiwalk.photo.PhotoSheets
+import app.wikaiwalk.photo.PhotoViewModel
+import app.wikaiwalk.photo.ShownPhoto
+import app.wikaiwalk.photo.WhichPlaceActions
+import app.wikaiwalk.photo.WhichPlaceScreen
 import app.wikaiwalk.search.SearchSetting
 import app.wikaiwalk.settings.GuidedStartActions
 import app.wikaiwalk.settings.GuidedStartScreen
@@ -132,6 +158,7 @@ import app.wikaiwalk.ui.MessageAction
 import app.wikaiwalk.ui.OpeningScreen
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.ToastLine
 import app.wikaiwalk.ui.WikAiWalkTheme
 import app.wikaiwalk.usage.UsageDetails
 import app.wikaiwalk.usage.UsageSummary
@@ -182,6 +209,11 @@ class MainActivity : ComponentActivity() {
     private val fileQuestion = registerForActivityResult(OpenDocument()) { if (it != null) sharing.openFile(it) }
     private val folderQuestion = registerForActivityResult(OpenDocumentTree()) { sharing.onFolder(it) }
 
+    private val photos: PhotoViewModel by viewModels { PhotoViewModel.Factory }
+    private val cameraQuestion = registerForActivityResult(StartActivityForResult()) { photos.onCamera(it.resultCode == RESULT_OK) }
+    private val photoQuestion = registerForActivityResult(PickVisualMedia()) { photos.onChosen(listOfNotNull(it)) }
+    private val photosQuestion = registerForActivityResult(PickMultipleVisualMedia(MOST_PHOTOS)) { photos.onChosen(it) }
+
     private val locationQuestion = registerForActivityResult(RequestMultiplePermissions()) {
         model.onPermissionAnswered()
         checkLocationPermission()
@@ -212,10 +244,14 @@ class MainActivity : ComponentActivity() {
                     val isReady by app.consent.isGiven.collectAsStateWithLifecycle()
                     // A file that the user has opened waits until then.
                     if (isReady) Sharing(user)
-                    if (!isReady) ConsentScreen(legalFacts(version), app.consent::give) else if (guided.step != null) GuidedStart(user) else when (options.page) {
+                    // It lies over the page from which it was opened, and that one is as before when the user comes back.
+                    val pages = rememberSaveableStateHolder()
+                    LaunchedEffect(options.page) { if (options.page != Page.Places) pages.removeState(Page.Places) }
+                    val hasPhoto = photos.page != null && (options.page == Page.Start || options.page == Page.Places)
+                    if (!isReady) ConsentScreen(legalFacts(version), app.consent::give) else if (guided.step != null) GuidedStart(user) else if (hasPhoto) PhotoPages() else when (options.page) {
                         Page.Start -> Start()
                         Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, ::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)
-                        Page.Places -> YourPlaces()
+                        Page.Places -> pages.SaveableStateProvider(Page.Places) { YourPlaces() }
                         Page.Profile -> ProfileScreen(
                             draft = options.draft,
                             global = user.global,
@@ -248,6 +284,8 @@ class MainActivity : ComponentActivity() {
                         Page.Prompt -> PromptScreen(options.prompt(), user.chosen.name, options::close)
                         else -> GlobalSettings(version, user)
                     }
+                    if (isReady && guided.step == null) PhotoSheets(photos, ::takePhoto, ::choosePhoto)
+                    News()
                 }
                 if (isOpening) OpeningScreen { isOpening = false }
             }
@@ -341,7 +379,133 @@ class MainActivity : ComponentActivity() {
             },
             onStar = map::star,
             onClose = options::close,
+            gallery = photos.all.collectAsStateWithLifecycle().value.takeIf { it.isNotEmpty() }?.let { all ->
+                { Gallery(remember(all) { all.albums() }, photos::thumbnail, photos::open) { photos.openSheet(PhotoSheet.Add(it)) } }
+            },
         )
+    }
+
+    /** One photo, or the question where it was taken. */
+    @Composable
+    private fun PhotoPages() {
+        val page = photos.page ?: return
+        val all by photos.all.collectAsStateWithLifecycle()
+        val photo = all.firstOrNull { it.id == page.id }
+        if (photo == null) {
+            LaunchedEffect(page) { photos.closeIfGone() }
+            return
+        }
+        if (!page.isAsking) {
+            BackHandler(onBack = photos::close)
+            LightIcons()
+            PhotoScreen(
+                remember(all, photo.place) { all.filter { it.isOf(photo.place) } },
+                photo,
+                photos::picture,
+                PhotoActions(
+                    onShown = photos::onShown,
+                    onOpenPlace = ::openPlaceOfPhoto,
+                    onFindPlace = photos::askForPlace,
+                    onRemove = { photos.openSheet(PhotoSheet.Remove(it)) },
+                    onClose = photos::close,
+                ),
+            )
+            return
+        }
+        fun back() = photos.leaveQuestion(photo)
+        BackHandler(onBack = ::back)
+        val state by model.state.collectAsStateWithLifecycle()
+        val user by options.user.collectAsStateWithLifecycle()
+        val storyActions = storyActions(user.chosen)
+        // Around the user, and where the user has looked on the map.
+        val places = remember(state.places, map.places) { (state.places + map.places).distinctBy { it.article.key } }
+        val shown by produceState(ShownPhoto(), photo.address) { value = photos.picture(photo) }
+        // The place whose card is open on the map, because the photo is probably of it.
+        val open = map.card?.takeIf { options.page == Page.Start && photo.place == null }?.let(map::placeOf)
+        fun choose(place: Place) {
+            val isTappedPoint = map.card?.takeIf { it.place.article.key == place.article.key }?.isTappedPoint
+                ?: (place.article.facts != null && places.none { it.article.key == place.article.key })
+            val chosen = YourPlace(place.article, place.sight, isTappedPoint)
+            photos.give(photo, chosen)
+            if (photo.place == null) openPlaceOfPhoto(chosen)
+        }
+        WhichPlaceScreen(
+            shown, photos.look, open, places, photos.service, hasKey(photos.service), map::thumbnail,
+            WhichPlaceActions(
+                onAsk = { photos.askAi(photo, places, (state.location as? LocationStatus.Found)?.position) },
+                onChooseYourself = photos::chooseYourself,
+                onChoose = ::choose,
+                onBack = ::back,
+                onKeep = photos::keep.takeIf { photo.place == null },
+                onTakeAnother = { photos.takeAnother(photo) },
+                onOpenMaps = { openLink(MapsLink.search(it.words)) },
+                onWebSearch = { openLink(webSearch(it.words, user.effective(options.phoneLanguage())).url) },
+                onOpenKey = storyActions.onOpenKey,
+                onOpenUsage = storyActions.onOpenUsage,
+                onOpenSettings = { options.open(if ((photos.look as? Look.Failed)?.why?.problem == AiProblem.OnlyWifi) SettingsRow.Network else SettingsRow.Service) },
+            ),
+        )
+    }
+
+    private fun openPlaceOfPhoto(place: YourPlace) {
+        photos.close()
+        if (options.page == Page.Places) options.close()
+        options.isPanelFolded = false
+        map.show(place)
+    }
+
+    /** The icons of the phone are dark on all other pages. */
+    @Composable
+    private fun LightIcons() = DisposableEffect(Unit) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.isAppearanceLightStatusBars = false
+        bars.isAppearanceLightNavigationBars = false
+        onDispose {
+            bars.isAppearanceLightStatusBars = true
+            bars.isAppearanceLightNavigationBars = true
+        }
+    }
+
+    /** The camera app of the phone, so WikAiWalk needs no permission for it. Only that app may write to the new file. */
+    private fun takePhoto(place: YourPlace?) {
+        val file = photos.forCamera(place) ?: return
+        val camera = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, file)
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        camera.clipData = ClipData.newRawUri(null, file)
+        askForPhoto { cameraQuestion.launch(camera) }
+    }
+
+    /** Android's own list of photos. The app only gets the ones that are chosen there. */
+    private fun choosePhoto(place: YourPlace?) {
+        photos.expect(place)
+        val images = PickVisualMediaRequest(PickVisualMedia.ImageOnly)
+        askForPhoto { if (place == null) photoQuestion.launch(images) else photosQuestion.launch(images) }
+    }
+
+    private fun askForPhoto(how: () -> Unit) = try {
+        how()
+    } catch (e: ActivityNotFoundException) {
+        Log.w("MainActivity", "This phone has no app for photos", e)
+        photos.onNoCamera()
+    } catch (e: SecurityException) {
+        Log.w("MainActivity", "The app for photos can't be opened", e)
+        photos.onNoCamera()
+    }
+
+    /** A short line at the bottom, whatever page is open. */
+    @Composable
+    private fun News() {
+        LaunchedEffect(photos.news) {
+            photos.news?.let { options.toast = it }
+            photos.news = null
+        }
+        LaunchedEffect(options.toast) {
+            if (options.toast != null) {
+                delay(TOAST_MILLIS)
+                options.toast = null
+            }
+        }
+        options.toast?.let { Box(Modifier.fillMaxSize()) { ToastLine(stringResource(it.text, it.name)) } }
     }
 
     @Composable
@@ -384,12 +548,6 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled = card != null || map.tapped != null, onBack = ::close)
         Warnings(state, playing)
         ReportSheet(reports) { options.toast = Toast(R.string.toast_reported) }
-        LaunchedEffect(options.toast) {
-            if (options.toast != null) {
-                delay(TOAST_MILLIS)
-                options.toast = null
-            }
-        }
         StartScreen(
             map = { modifier, covered ->
                 // With another address, every part of the map is loaded anew.
@@ -409,20 +567,20 @@ class MainActivity : ComponentActivity() {
             onSettings = { options.open(Page.Settings) },
             onProfiles = { options.open(Page.Profiles) },
             onPlaces = { options.open(Page.Places) },
-            toast = options.toast?.let { stringResource(it.text, it.name) },
             actions = StartActions(
-                buttons = card?.let {
-                    {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            StoryButton(it, story) { if (isAsking) asked = null }
+                buttons = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CameraButton { photos.openSheet(PhotoSheet.Add(null)) }
+                        if (card != null) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
+                            StoryButton(card, story) { if (isAsking) asked = null }
                             ActionButton(
                                 stringResource(R.string.question_open),
                                 {
                                     if (isAsking) closeQuestion() else {
-                                        asked = it.place.article.key
+                                        asked = card.place.article.key
                                         // The text field needs room.
                                         options.isPanelFolded = false
-                                        app.questions.open(it.place.article)
+                                        app.questions.open(card.place.article)
                                     }
                                 },
                                 R.drawable.ic_ask,
@@ -627,6 +785,12 @@ class MainActivity : ComponentActivity() {
             },
             fold = fold,
             onUnfold = onUnfold,
+            photos = {
+                val own = YourPlace(article, card.place.sight, card.isTappedPoint)
+                val all by photos.all.collectAsStateWithLifecycle()
+                val here = remember(all, article.key) { all.filter { it.isOf(own) } }
+                if (here.isNotEmpty()) Pill(pluralStringResource(R.plurals.photo_stack, here.size, here.size), { photos.open(here.first()) })
+            },
         )
     }
 
@@ -915,6 +1079,9 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TOAST_MILLIS = 2_500L
+
+        /** At once, from the gallery of the phone. */
+        const val MOST_PHOTOS = 20
 
         /** Where the file list opens. Android refuses the folder above it and the downloads. */
         val DOCUMENTS: Uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")

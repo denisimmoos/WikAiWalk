@@ -9,6 +9,7 @@ import app.wikaiwalk.core.wiki.HttpAnswer
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -110,6 +111,21 @@ class AllServicesTest {
             assertTrue(http.requests.single().startsWith("https://"))
             assertEquals(model.name, Json.parseToJsonElement(http.bodies.single()).jsonObject.getValue("model").jsonPrimitive.content)
             for (part in listOf("Rules", "Article", "Task")) assertTrue(part in http.bodies.single())
+        }
+    }
+
+    @Test
+    fun `a photo goes along in the format of the service, before the words`() = runTest {
+        for (it in dialects) {
+            val http = FakeHttpClient(HttpAnswer(200, it.start + "\n" + it.good))
+            it.model(http).write(prompt.copy(picture = Picture(byteArrayOf(1, 2, 3))), key).toList()
+            val message = Json.parseToJsonElement(http.bodies.single()).jsonObject.getValue("messages").jsonArray.last()
+            val expected = if (it.service == AiService.Claude) {
+                """{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"AQID"}}"""
+            } else {
+                """{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,AQID"}}"""
+            }
+            assertEquals("""{"role":"user","content":[$expected,{"type":"text","text":"Article\n\nTask"}]}""", message.toString())
         }
     }
 

@@ -111,13 +111,21 @@ class GuardedStoryModelTest {
     }
 
     @Test
-    fun `a test and facts are neither a story nor a question, but they cost`() = runTest {
-        for (kind in listOf(PromptKind.Test, PromptKind.Facts)) {
+    fun `a test, facts and a photo are neither a story nor a question, but they cost`() = runTest {
+        for (kind in listOf(PromptKind.Test, PromptKind.Facts, PromptKind.Photo)) {
             model.answer("Hi.")
             guarded.write(prompt.copy(kind = kind), key).toList()
         }
         assertEquals(0L to 0L, meters.stories.used.value to meters.questions.used.value)
         assertTrue(meter.used.value > 0)
+    }
+
+    @Test
+    fun `a photo counts before it is sent`() = runTest {
+        model.fail(AiProblem.TooSlow)
+        assertFailsWith<AiException> { guarded.write(prompt.copy(picture = Picture(byteArrayOf(1))), key).toList() }
+        // 2,000 tokens for 4 dollars a million.
+        assertEquals(guess + 8_000, meter.used.value)
     }
 
     @Test
