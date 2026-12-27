@@ -50,12 +50,14 @@ private fun samples(extractor: MediaExtractor, codec: MediaCodec): Sound? {
     var isRead = false
     val end = System.nanoTime() + LONGEST_NANOS
     while (System.nanoTime() < end) {
-        val input = if (isRead) -1 else codec.dequeueInputBuffer(WAIT_MICROS)
-        if (input >= 0) {
+        // The sound comes in hundreds of small pieces. Waiting for each one would take seconds.
+        var input = if (isRead) -1 else codec.dequeueInputBuffer(0)
+        while (input >= 0) {
             val length = extractor.readSampleData(codec.getInputBuffer(input) ?: return null, 0)
             isRead = length < 0
             codec.queueInputBuffer(input, 0, maxOf(length, 0), extractor.sampleTime.coerceAtLeast(0), if (isRead) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
             extractor.advance()
+            input = if (isRead) -1 else codec.dequeueInputBuffer(0)
         }
         val output = codec.dequeueOutputBuffer(info, WAIT_MICROS)
         if (output < 0) continue
@@ -76,5 +78,5 @@ private fun samples(extractor: MediaExtractor, codec: MediaCodec): Sound? {
 private const val TAG = "SoundFile"
 private const val WAIT_MICROS = 2_000L
 
-/** The user waits for the answer meanwhile. */
-private const val LONGEST_NANOS = 3_000_000_000L
+/** The user speaks or types the question meanwhile. A slow phone needs a few seconds. */
+private const val LONGEST_NANOS = 10_000_000_000L
