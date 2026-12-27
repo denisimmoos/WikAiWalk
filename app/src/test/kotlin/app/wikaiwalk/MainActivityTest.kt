@@ -282,7 +282,8 @@ class MainActivityTest {
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         screen.onNodeWithText("Listen").performClick()
         waitForStory("Old mill")
-        assertEquals(setOf("en:9"), app.heard.keys.value)
+        // It is written down in the background.
+        screen.waitUntil(15_000) { app.heard.keys.value == setOf("en:9") }
         app.storyTeller.stop()
     }
 
@@ -303,6 +304,8 @@ class MainActivityTest {
         screen.close()
         listenTo("Giverny")
         waitForStory("Giverny")
+        // It is written down in the background.
+        screen.waitUntil(15_000) { app.yourPlaces.places.value.any { it.heardAtMillis != null } }
         app.storyTeller.stop()
         val star = screen.onNodeWithContentDescription("Star for Giverny")
         star.assertIsOff().performClick().assertIsOn()
@@ -975,6 +978,7 @@ class MainActivityTest {
         screen.onNodeWithText("Voice").performScrollTo().performClick()
         waitFor("Choose voice for English")
         screen.onNodeWithText("Choose voice for English").performScrollTo().performClick()
+        waitFor("Voice 1, United States, high quality, on the phone")
         screen.onNodeWithText("Voice 1, United States, high quality, on the phone").performScrollTo().performClick()
         // The sample is heard, and the story waits.
         waitForStory("Old mill", isPaused = true)
