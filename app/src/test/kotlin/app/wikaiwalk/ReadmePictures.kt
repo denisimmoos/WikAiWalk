@@ -3,18 +3,26 @@ package app.wikaiwalk
 import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
+import android.view.inspector.WindowInspector
+import android.widget.ImageView
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.ai.AiService
@@ -25,6 +33,10 @@ import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.map.Download
 import app.wikaiwalk.core.location.FakeCompass
 import app.wikaiwalk.core.map.FakeFileSource
+import app.wikaiwalk.core.map.LanguageMap
+import app.wikaiwalk.core.map.MapView
+import app.wikaiwalk.core.map.NamedSpot
+import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.settings.GuidedStart
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.translate.FakeTranslator
@@ -32,11 +44,15 @@ import app.wikaiwalk.core.walk.FakeVibrator
 import app.wikaiwalk.core.wiki.FakeCountrySource
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
+import app.wikaiwalk.map.DrawnMap
+import app.wikaiwalk.map.LanguageMaps
 import app.wikaiwalk.voice.SilentVoice
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 import java.time.Duration
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,13 +61,20 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** A new phone in San Sebastián with a key that is not real. */
-class ReadmeApplication : WikAiWalkApplication() {
+/** A phone in San Sebastián with a key that is not real. */
+open class ReadmeApplication : WikAiWalkApplication() {
     override val showsOpening = false
+
+    override fun onCreate() {
+        super.onCreate()
+        consent.give()
+    }
+
+    override val languageMaps = PictureMaps()
     override val http = FakeHttpClient()
     override val files = FakeFileSource()
     override val phoneVoice = SilentVoice(SilentVoice.LONG)
-    override val store = MemoryTextStore().apply { write(GuidedStart.FILE, "{}") }
+    override val store = MemoryTextStore().apply { if (!isNew) write(GuidedStart.FILE, "{}") }
     override val keySource = MemoryKeySource()
     override val storyModel = FakeStoryModel()
     override val quickModel = FakeStoryModel()
@@ -61,10 +84,64 @@ class ReadmeApplication : WikAiWalkApplication() {
     override val translator = FakeTranslator()
     override val vibrator = FakeVibrator()
     override fun phoneLanguage() = "en"
+
+    /** The first start. */
+    protected open val isNew get() = false
+}
+
+class NewPhoneApplication : ReadmeApplication() {
+    override val isNew get() = true
+}
+
+/** The real map with its real style, drawn by `readme-map.js` just before a picture is taken. */
+class PictureMaps : LanguageMaps {
+    override val isMissing = MutableStateFlow(false)
+    private var opened: Drawing? = null
+
+    override fun open(context: Context): DrawnMap = Drawing(context).also { opened = it }
+
+    fun draw() = opened?.draw()
+
+    private inner class Drawing(context: Context) : DrawnMap {
+        override val view = ImageView(context)
+        private var style: String? = null
+        private var place: MapView? = null
+
+        override fun show(style: String) {
+            this.style = style
+        }
+
+        override fun moveTo(view: MapView) {
+            place = view
+        }
+
+        override fun spotsAt(tap: Point, reach: Double) = emptyList<NamedSpot>()
+        override fun start() = Unit
+        override fun stop() = Unit
+
+        override fun close() {
+            if (opened === this) opened = null
+        }
+
+        fun draw() {
+            val place = place ?: return
+            val written = File.createTempFile("style", ".json").apply { writeText(checkNotNull(style)) }
+            val picture = File.createTempFile("map", ".png")
+            val density = view.resources.displayMetrics.density
+            val command = listOf("node", File("src/test/readme-map.js").path, written.path) +
+                listOf(place.latitude, place.longitude, place.zoom - LanguageMap.ZOOM_DIFFERENCE, place.turn) +
+                listOf((view.width / density).roundToInt(), (view.height / density).roundToInt(), density, picture.path)
+            val process = ProcessBuilder(command.map { it.toString() }).redirectErrorStream(true).start()
+            val said = process.inputStream.bufferedReader().readText()
+            check(process.waitFor() == 0) { said }
+            view.setImageBitmap(BitmapFactory.decodeFile(picture.path))
+        }
+    }
 }
 
 /**
- * Draws the pictures of the README. It only runs when asked for, because it loads the map from OpenStreetMap:
+ * Draws the pictures of the README. It only runs when asked for, because it loads the map and needs Node, see the
+ * skill `readme-pictures`:
  * `./gradlew :app:testDebugUnitTest --tests '*ReadmePictures*' -PreadmePictures=docs/screenshots`
  */
 @RunWith(RobolectricTestRunner::class)
@@ -92,13 +169,22 @@ class ReadmePictures {
     fun draw() {
         start()
         save("map")
+        icon("Fold down, more map")
+        save("map-large")
+        icon("Show more")
 
         tap("Kursaal Congress Centre and Auditorium")
         icon("Star for Kursaal Congress Centre and Auditorium")
         save("place")
         tap("Listen")
         save("story")
+        tap("OK") // About the costs.
+        tap("Ask")
+        screen.onNode(hasSetTextAction()).performTextInput("Why does it look like that?")
+        icon("Send")
+        save("question")
         app.storyTeller.stop()
+        back()
         back()
 
         for (name in listOf("Plaza de la Constitución", "Monte Urgull")) {
@@ -112,6 +198,12 @@ class ReadmePictures {
 
         icon("Profiles")
         save("profiles")
+        screen.onNode(hasText("Hoppy the Bunny")).performTouchInput { longClick() }
+        settle()
+        tap("Share")
+        save("share")
+        // The profiles behind it have a button to close, too.
+        click(screen.onAllNodes(hasContentDescription("Close")).onLast())
         icon("Edit Hoppy the Bunny")
         save("profile")
         back()
@@ -119,15 +211,43 @@ class ReadmePictures {
 
         icon("Global settings")
         save("settings")
+        tap("Backup")
+        save("backup")
+        back()
+        tap("Legal")
+        save("legal")
+        back()
+
+        tap("Languages")
+        tap("Names on the map")
+        tap("Another language")
+        screen.onNode(hasSetTextAction()).performTextInput("Japan")
+        tap("Japanese")
+        icon("Close")
+        // Towns have a name in many languages, and streets rarely.
+        repeat(5) { icon("Zoom out") }
+        icon("Fold down, more map")
+        locate()
+        save("map-japanese")
+    }
+
+    @Test
+    @Config(application = NewPhoneApplication::class)
+    fun drawStart() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        save("start")
+        tap("Continue")
+        save("start-key")
     }
 
     private fun start() {
-        app.files.answerFor = { url -> if ("openstreetmap" in url) tile(url) else Download(200, picture(url)) }
+        app.files.answerFor = { url -> if ("openfreemap" in url) load(url) else Download(200, picture(url)) }
         app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.storyModel.answer(
             "Look at the two glass cubes by the sea. This is the Kursaal, opened in 1999. " +
                 "The Spanish architect Rafael Moneo designed it. The large hall inside has 1,800 seats. ",
         )
+        app.storyModel.answer("Rafael Moneo wanted it to look like two rocks that the sea has washed up at the mouth of the river.")
         app.http.otherwise = ::wikipedia
 
         val locations = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -136,6 +256,11 @@ class ReadmePictures {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         scenario = ActivityScenario.launch(MainActivity::class.java)
         settle()
+        locate()
+    }
+
+    private fun locate() {
+        val locations = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         shadowOf(locations).simulateLocation(
             Location(LocationManager.FUSED_PROVIDER).apply {
                 latitude = 43.3235
@@ -167,18 +292,22 @@ class ReadmePictures {
         return checkNotNull(javaClass.getResourceAsStream("/readme/$name.jpg")).use { it.readBytes() }
     }
 
-    private fun tile(url: String): Download {
+    private fun load(url: String): Download {
         val connection = URI(url).toURL().openConnection() as HttpURLConnection
         connection.setRequestProperty("User-Agent", "WikAiWalk README pictures (+https://github.com/denisimmoos/WikAiWalk)")
         return connection.inputStream.use { Download(200, it.readBytes()) }
     }
 
     private fun save(name: String) {
+        // The second time for what only appears with the first.
+        repeat(2) { settle() }
+        app.languageMaps.draw()
         settle()
         scenario.onActivity { activity ->
             val view = activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bitmap))
+            // Sheets are windows of their own, in front of the others.
+            for (window in WindowInspector.getGlobalWindowViews()) window.draw(Canvas(bitmap))
             File(folder, "$name.jpg").outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
         }
     }
