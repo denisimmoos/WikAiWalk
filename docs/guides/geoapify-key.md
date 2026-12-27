@@ -1,6 +1,6 @@
 # A free key for opening hours and small sights
 
-With a key of your own from **Geoapify**, WikAiWalk shows opening hours, and if you like also small sights that have no article in Wikipedia. The data comes from OpenStreetMap, a map that volunteers make. Without a key, the app works as before.
+With a key of your own from **Geoapify**, WikAiWalk shows opening hours, says what a restaurant or shop is that you tap on the map, and if you like shows also small sights that have no article in Wikipedia. The data comes from OpenStreetMap, a map that volunteers make. Without a key, the app works as before.
 
 ## What it costs
 

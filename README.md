@@ -20,11 +20,12 @@ WikAiWalk shows the places around you that have a Wikipedia article. Tap one, an
 
 ## 🚀 Quick start
 
-1. Open the app and allow your location. Choose "Precise".
-2. Tap a place, in the list or on the map.
-3. Tap **Listen**. Put the phone away, the story goes on.
+1. Open the app, confirm that you are an adult, and follow the guided start. Every key in it can be skipped.
+2. Allow your location. Choose "Precise".
+3. Tap a place, in the list or on the map.
+4. Tap **Listen**. Put the phone away, the story goes on.
 
-It works without an account and without a key. Your phone's voice then reads the plain article. For stories made for you, add a key of an AI: the guided start leads you through it, and the [guides](docs/guides/README.md) show each step.
+It works without an account and without a key. Your phone's voice then reads the plain article. For stories made for you, add a key of an AI. The [guides](docs/guides/README.md) show each step.
 
 <img src="docs/screenshots/start.jpg" width="240" alt="First screen of the guided start, with import, language and guide" /> <img src="docs/screenshots/start-key.jpg" width="240" alt="Guided start, the step for the key of an AI" />
 
@@ -65,7 +66,7 @@ In the **Global settings** under **Languages**, **Names on the map**. As on the 
 A restaurant or a shop without a pin can be tapped too. This needs a [free key from Geoapify](docs/guides/geoapify-key.md).
 
 **Vibrate near a sight**\
-In the **Global settings**. The phone vibrates within 50 m of a sight, also with the screen off. Choose short, twice, long or off, and how soon the same sight may vibrate again: after 5 minutes at first.
+Has its own card in the **Global settings**, behind the red button. The phone vibrates within 50 m of a sight, also with the screen off. Choose short, twice, long or off, and how soon the same sight may vibrate again: after 5 minutes at first. While you stay there, it keeps still.
 
 <img src="docs/screenshots/map-large.jpg" width="240" alt="The map with the white panel folded down" /> <img src="docs/screenshots/map-japanese.jpg" width="240" alt="The coast around San Sebastián with Japanese names" />
 </details>
@@ -104,7 +105,7 @@ Lists the profiles. Tap one to choose it. **Edit** opens it.
 For example "I love old bridges" or "Talk like a sailor". Each profile can have its own language, voice and length.
 
 **Who's listening?** and **How many of you?**\
-Tell the AI if it talks to children, adults or seniors, and to how many.
+Tell the AI if it talks to children, adults or seniors, and to how many. Children and teenagers use the app only with a parent or legal guardian.
 
 **The whole prompt**\
 In the **Global settings** under **Stories**. Shows everything that the AI gets.
@@ -119,7 +120,7 @@ Tap a `.wikaiw` file, or **Import a file** below the profiles. On a new phone, *
 </details>
 
 ### Questions
-**Ask** stops the story. You speak or type, get a short answer, and the guide picks up the story at the sentence you interrupted. When Wikipedia doesn't have the answer, the app searches the internet and shows the pages. That needs a [free key](docs/guides/tavily-key.md).
+**Ask** stops the story. You speak or type, get a short answer, and the guide picks up the story at the sentence you interrupted. When Wikipedia doesn't have the answer, the app searches the internet and shows the pages. That needs a [free key from Tavily](docs/guides/tavily-key.md), or DeepSeek.
 
 <details>
 <summary><code>Picture</code></summary>
@@ -181,7 +182,7 @@ The app is free. You pay an AI service only for what you use with your key.
 In the **Global settings**. A bar for each service shows what this phone has used.
 
 **Budget**\
-At first 5 a month in your currency for each AI. The app stops there. Google's voice stops before it costs anything, unless you set a budget.
+At first about 5 dollars a month for each AI, shown in your currency. The app stops there. Google's voice stops before it costs anything, unless you set a budget.
 
 **Only on Wi-Fi**\
 Uses the AI only on Wi-Fi.
@@ -215,10 +216,13 @@ There is no account, no advertising and no server of ours. Profiles, places and 
 
 | Who | Gets what |
 |---|---|
-| Wikipedia, OpenFreeMap | The place around which you search, and the part of the map you see |
-| The AI you choose | The article, your profile and your questions, never your position |
+| Wikipedia | Your position, or the middle of the map when you look around. While the vibration is on, also with the screen off |
+| OpenFreeMap | The part of the map you see |
+| The AI you choose | The article, or the name and town of a place without one, your profile and your questions. Never your position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
-| Geoapify, Tavily | Only with a key: the place you tap, or its name and town. For a question that Wikipedia can't answer, search words made from it |
+| Geoapify | Only with a key: the place you tap. With **small sights** switched on, also your position, to within about 10 m |
+| Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
+| Frankfurter | Nothing about you. It sends the exchange rates |
 
 The app has the full text in the **Global settings** under **Legal**, with the terms and all licences. More details are in the [architecture](docs/ARCHITECTURE.md#limits-of-the-outside-services).
 
@@ -238,6 +242,7 @@ The app has the full text in the **Global settings** under **Legal**, with the t
 | Service in the foreground, wake lock | To go on with the screen off |
 | Notifications | To pause a story from the lock screen. The app also works without it |
 | Vibration | To tell you that a sight is near |
+| Start after switching on the phone | To go on with the daily backup |
 
 The app has no permission for the microphone. When you speak a question, your phone's own speech input listens.
 </details>
@@ -253,7 +258,7 @@ The red message says why. Often there is no key, no credit at the service, or th
 <details>
 <summary><code>The app doesn't vibrate</code></summary>
 
-Check that vibration is on in the settings of your phone. The same sight vibrates again only when you have left it and the time in **Vibrate near a sight** is over, 5 minutes at first. It stays still when your position is too rough.
+Check that vibration is on in the settings of your phone. The same sight vibrates again only when you have left it and the time in **Vibrate near a sight** is over, 5 minutes at first. It stays still when your position is too rough, after you have swiped the app away, and after 30 minutes in one place until you open the app again.
 </details>
 
 <details>

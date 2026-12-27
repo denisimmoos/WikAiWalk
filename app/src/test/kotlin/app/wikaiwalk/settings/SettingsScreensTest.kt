@@ -109,7 +109,7 @@ class SettingsScreensTest {
 
     @Test
     fun `the vibration is short at first, and a tap on another one lets it be felt`() {
-        screen.openSettings("Places and internet", "Vibrate near a sight")
+        screen.openSettings("Vibrate near a sight")
         screen.onNodeWithText("Twice").performScrollTo().performClick()
         assertEquals(Vibration.Twice, user().global.vibration)
         assertEquals(listOf(Vibration.Twice), app.vibrator.felt)

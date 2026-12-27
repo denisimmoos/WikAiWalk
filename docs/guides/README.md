@@ -9,7 +9,7 @@ The app works without any key: it finds places, and the voice of your phone read
 | | [Gemini](gemini-key.md) |
 | | [DeepSeek](deepseek-key.md), also for the internet search |
 | A natural voice | [Google voice](google-voice-key.md) |
-| Opening hours and small sights | [Geoapify](geoapify-key.md), free |
+| Opening hours, small sights, and names you tap on the map | [Geoapify](geoapify-key.md), free |
 | Current facts from the internet | [Tavily](tavily-key.md), free |
 
 ## Change a guide

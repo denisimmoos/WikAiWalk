@@ -784,6 +784,8 @@ class MainActivity : ComponentActivity() {
     /** Every time the user opens the app, a walk begins. The service ends by itself. */
     private fun startWalks() = lifecycleScope.launch {
         repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // Before the user has agreed, nobody gets the position. After an update, Android already allows it.
+            app.consent.isGiven.first { it }
             combine(model.state, options.user) { state, user ->
                 state.permission == LocationPermission.Precise && user.global.vibration != Vibration.Off
             }.distinctUntilChanged().collect { if (it) WalkService.start(this@MainActivity) }

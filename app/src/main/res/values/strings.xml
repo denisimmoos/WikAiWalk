@@ -191,7 +191,8 @@
     <string name="topic_story">Stories</string>
     <string name="topic_story_text">AI, listeners, length and instructions</string>
     <string name="topic_places">Places and internet</string>
-    <string name="topic_places_text">Hours, small sights, search, position, vibration</string>
+    <string name="topic_places_text">Hours, small sights, search, your position</string>
+    <string name="topic_vibration_text">Short, twice, long or off, and how often</string>
     <string name="topic_sources_text">Addresses of Wikipedia and the map</string>
     <string name="ages_title">Who\'s listening?</string>
     <string name="ages_kids">Kids</string>
@@ -240,7 +241,7 @@
     <string name="sources_map_reset">Use the usual map</string>
     <string name="settings_reset">Reset all settings</string>
     <string name="settings_reset_title">Reset all settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the names and the top of the map, budgets, switches, currency, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the names and the top of the map, budgets, switches, currency, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="wikis_title">Wikipedias</string>
     <string name="wikis_text">Where the app looks for places. The Wikipedia in your own language is always one of them.</string>
@@ -311,7 +312,7 @@
     <string name="model_other_help">Exactly as %1$s writes it. The app doesn\'t know its price, so it counts like the most expensive one above.</string>
     <string name="model_save">Use this model</string>
     <string name="model_advice">You can also choose another model in the Global settings, under Stories.</string>
-    <string name="service_text">Your profile\'s words and the article go to this service, never your position.</string>
+    <string name="service_text">The article, your profile\'s words and your questions go to this service, never your position.</string>
     <string name="model_name">Name of the model</string>
     <string name="ai_not_found">%1$s doesn\'t know this model. Please choose another in the settings.</string>
     <string name="key_guide">How to get a key: %1$s</string>

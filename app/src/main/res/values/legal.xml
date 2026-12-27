@@ -42,19 +42,23 @@
 
     <string-array name="privacy_first">
         <item>On your phone</item>
-        <item>Profiles, starred and heard places, settings and keys stay on your phone. There is no account and no advertising. Your keys are encrypted.</item>
+        <item>Profiles, starred and heard places, the places it has loaded around you, settings and keys stay on your phone. There is no account and no advertising. Your keys are encrypted.</item>
         <item>Every service you use</item>
         <item>The app talks directly to the services below. Each of them sees your internet address (IP), as with any website. We don’t get this data.</item>
         <item>Wikipedia, Wikidata and the map</item>
         <item>Wikipedia gets your position, or the middle of the map when you look around. The map service gets the part of the map you see. With the vibration on, Wikipedia gets your position about every 300 metres also while the screen is off.</item>
         <item>The AI you choose</item>
-        <item>It gets the article, the words of your profile, the age group and number of listeners, and your questions. For a place without an article, it gets the name, address and town of that place. It never gets your own position. DeepSeek keeps the data in China.</item>
+        <item>It gets the article, the words of your profile, the age group and number of listeners, and your questions. For a place without an article, it gets the name, address and town of that place. It also reads the pages that an internet search has found. It never gets your own position. DeepSeek keeps the data in China.</item>
         <item>Google</item>
         <item>With a key for its voice, Google gets the text it reads. Translating and reading the map happen on your phone, but Google gets technical data about them, such as the model of your phone. If you speak a question, the speech service of your phone turns it into text.</item>
+        <item>The voice of your phone</item>
+        <item>It reads on the phone. Only a voice with the note “needs internet” sends the text to its maker, for example to Google.</item>
         <item>Geoapify and internet search</item>
         <item>Only with your key. Geoapify gets the point you tap, and with small sights on also your position to within about 10 metres. The internet search gets the name, address and town of the place, and your question if the article can’t answer it.</item>
+        <item>Website, web search and Google Maps</item>
+        <item>These buttons open your browser or Google Maps, with the name of the place, its town, or its point on the map. Nothing is sent before you tap one.</item>
         <item>Exchange rates</item>
-        <item>Frankfurter sends the rates for your currency. It gets nothing about you except your internet address.</item>
+        <item>If you choose another currency than the dollar, Frankfurter sends the rates. It gets nothing about you except your internet address.</item>
     </string-array>
     <string name="privacy_reports">When you report a story</string>
     <string name="privacy_reports_text">We get the story or answer, the name of the place, the name of the AI, your reason and the version of the app. We use it only to improve the app and to keep it safe, and delete it after 6 months. %1$s stores it for us.</string>
