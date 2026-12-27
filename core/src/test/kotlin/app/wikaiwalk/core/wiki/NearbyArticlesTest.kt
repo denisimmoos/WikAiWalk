@@ -255,4 +255,29 @@ class NearbyArticlesTest {
         for (north in 0..40 step 5) nearby.at(north.toDouble())
         assertEquals(1, country.asked)
     }
+
+    @Test
+    fun `when the connection is back, nobody waits for the end of the pause`() = runTest {
+        var isConnected = false
+        val nearby = NearbyArticles(WikipediaClient(http), store, Clock { currentTime }, WallClock { 1_000_000 + currentTime }, country, { isConnected }) { settings }
+        repeat(6) {
+            repeat(3) { http.add(null) }
+            nearby.at(0.0)
+            advanceTimeBy(5 * 60_000L)
+        }
+        repeat(3) { http.add(null) }
+        assertEquals(WikiProblem.NoConnection, nearby.at(0.0).problem)
+        val asked = http.requests.size
+        nearby.at(0.0)
+        assertEquals(asked, http.requests.size)
+        isConnected = true
+        http.add(city())
+        assertNull(nearby.at(0.0).problem)
+        // A server that is down is not asked more often because of it.
+        repeat(3) { http.add(null) }
+        nearby.at(400.0)
+        val after = http.requests.size
+        nearby.at(400.0)
+        assertEquals(after, http.requests.size)
+    }
 }

@@ -60,7 +60,7 @@ object SpeakableText {
             val word = paragraph.substring(start, end.range.first).takeLastWhile { !it.isWhitespace() }.trimStart('(')
             // "St. Sebastian", "J. S. Bach", "am 3. Mai": the full stop belongs to a short word or a number.
             val isAbbreviation = paragraph[end.range.first] == '.' &&
-                (word.length <= 3 && word.any { it.isLetter() } || '.' in word || word.isNotEmpty() && word.all { it.isDigit() } && word.length <= 2)
+                (word.length <= 3 && word.any { it.isLetter() } && !isWholeWord(word, paragraph.substring(end.range.last + 1)) || '.' in word || word.isNotEmpty() && word.all { it.isDigit() } && word.length <= 2)
             if (isAbbreviation) continue
             sentences += paragraph.substring(start, end.range.last + 1).trim()
             start = end.range.last + 1
@@ -68,6 +68,11 @@ object SpeakableText {
         sentences += paragraph.substring(start).trim()
         return sentences.filter { it.isNotEmpty() }
     }
+
+    /** "She likes it. The ..." is a sentence, "ca. Dreißig", "St. Sebastian" and "vol. two" are not. */
+    private fun isWholeWord(word: String, rest: String) =
+        word.length > 1 && word.all { it.isLowerCase() && it < LAST_LATIN } && word.any { it !in CONSONANTS } && word !in SHORT_FORMS &&
+            rest.trimStart().trimStart('"', '“', '„', '«', '(').firstOrNull()?.isUpperCase() == true
 
     private fun cutToLength(sentence: String, maxLength: Int): List<String> {
         val pieces = mutableListOf<String>()
@@ -91,6 +96,11 @@ object SpeakableText {
     private val SPACES = Regex("[\\s\u00a0]+")
     private val SPACE_BEFORE_SIGN = Regex(" ([,.;:!?])")
     private val SENTENCE_END = Regex("[.!?…。！？]+[\"”»)]?(?=\\s)|[。！？]")
+    private const val CONSONANTS = "bcdfghjklmnpqrstvwxzß"
+    private const val LAST_LATIN = '\u0250'
+
+    /** With a vowel, so they look like words. */
+    private val SHORT_FORMS = setOf("ca", "no", "nos", "al", "ed", "eds", "vol", "av", "ave", "rev", "gen", "est", "inc", "op", "abb", "art", "aug", "jan", "ev", "ehm", "geb", "etc", "ing", "fig", "sec", "pag", "ver", "núm")
     private val CLOSING_SECTIONS = setOf(
         "see also", "references", "notes", "footnotes", "sources", "citations", "bibliography", "further reading",
         "external links", "gallery",

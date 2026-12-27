@@ -865,6 +865,17 @@ class MainActivityTest {
         }
         assertEquals(button, screen.onNode(hasText("Pause") or hasText("Listen")).fetchSemanticsNode().positionInRoot.y)
         app.storyTeller.stop()
+
+        // What was found is in the language of a profile. After the way back from the settings, that can be another one.
+        screen.onNodeWithContentDescription("Global settings").performClick()
+        waitFor("Usage and costs")
+        app.settings.change { copy(global = global.copy(searchesInternet = false)) }
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Listen")
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            screen.onAllNodes(hasText("⏳ Hours")).fetchSemanticsNodes().isEmpty()
+        }
     }
 
     @Test

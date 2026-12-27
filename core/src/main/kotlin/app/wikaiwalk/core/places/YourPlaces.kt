@@ -32,6 +32,7 @@ class YourPlaces(private val store: TextStore, private val clock: WallClock) {
     val places: StateFlow<List<YourPlace>> = mutablePlaces
 
     /** The last card, which knows more about a place than the story about it does. */
+    @Volatile
     private var opened: YourPlace? = null
 
     fun onOpened(place: Place, isTappedPoint: Boolean) {

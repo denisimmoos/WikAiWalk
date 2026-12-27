@@ -79,5 +79,8 @@ class AndroidVoiceTest {
         voice("Bob", Locale.UK, TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
         assertEquals(listOf(VoiceOption("Ann", "GB", Voice.QUALITY_HIGH, needsInternet = true)), ask { this.voice.options("en") })
         assertEquals(VoiceResult.NoVoice, speak("en", name = "Bob"))
+        // Android has another code for Norwegian than Wikipedia.
+        voice("Kari", Locale.forLanguageTag("nb-NO"))
+        assertEquals(listOf("Kari"), ask { this.voice.options("no") }.map { it.name })
     }
 }

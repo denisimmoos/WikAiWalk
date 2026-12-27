@@ -455,6 +455,8 @@ class MapViewModel(
         if (asking?.isActive == true) return // The rest is still coming.
         loadHours()
         summarize()
+        // What was found is written in the language of the profile, which may be another one now.
+        card?.takeIf { !it.isTappedPoint }?.let { viewModelScope.launch { webFacts.show(it.place.article) } }
     }
 
     /** Set by the map. Null while it isn't drawn. */

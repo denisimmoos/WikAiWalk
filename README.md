@@ -109,7 +109,7 @@ Tap a `.wikaiw` file, or **Import a file** below the profiles. On a new phone, *
 </details>
 
 ### Questions
-**Ask** stops the story. You speak or type, get a short answer, and the story goes on. When Wikipedia doesn't have the answer, the app searches the internet and shows the pages. That needs a [free key](docs/guides/tavily-key.md).
+**Ask** stops the story. You speak or type, get a short answer, and the guide picks up the story at the sentence you interrupted. When Wikipedia doesn't have the answer, the app searches the internet and shows the pages. That needs a [free key](docs/guides/tavily-key.md).
 
 ### Your places
 The star next to a name saves a place. The yellow button on the map opens all of them, and those you have heard.

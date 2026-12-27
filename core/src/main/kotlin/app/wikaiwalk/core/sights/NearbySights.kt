@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.sights
 
 import app.wikaiwalk.core.Clock
+import app.wikaiwalk.core.RetryPause
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
@@ -26,13 +27,13 @@ data class SightsState(val sights: List<Sight> = emptyList(), val problem: AiPro
 class NearbySights(
     private val client: GeoapifyClient,
     private val store: TextStore,
-    private val clock: Clock,
+    clock: Clock,
     private val wallClock: WallClock,
+    isConnected: () -> Boolean = { true },
     private val key: suspend () -> ApiKey?,
 ) {
     private var searches: List<Search>? = null
-    private var failures = 0
-    private var notBeforeMillis = Long.MIN_VALUE
+    private val pause = RetryPause(clock, isConnected)
     private var lastSecret: String? = null
     private var lastFailure: AiException? = null
 
@@ -46,25 +47,23 @@ class NearbySights(
         if (key.secret != lastSecret) {
             // The pauses were for the key before.
             lastSecret = key.secret
-            failures = 0
-            notBeforeMillis = Long.MIN_VALUE
+            pause.reset()
             lastFailure = null
         }
         val saved = load().filter { it.distanceTo(position) < GeoapifyClient.RADIUS_METERS }.minByOrNull { it.distanceTo(position) }
         val isFresh = saved != null && saved.distanceTo(position) < SEARCH_AGAIN_METERS &&
             wallClock.epochMillis() - saved.savedAtMillis in 0 until SEARCH_AGAIN_MILLIS
         if (isFresh) return SightsState(saved.sights)
-        if (clock.nowMillis() >= notBeforeMillis) {
+        if (pause.isOver) {
             try {
                 val sights = client.nearby(position.latitude, position.longitude, key)
                 remember(Search(position.latitude, position.longitude, wallClock.epochMillis(), sights))
-                failures = 0
+                pause.reset()
                 lastFailure = null
                 return SightsState(sights)
             } catch (e: AiException) {
                 lastFailure = e
-                notBeforeMillis = clock.nowMillis() + (FIRST_PAUSE_MILLIS shl failures.coerceAtMost(5)).coerceAtMost(LONGEST_PAUSE_MILLIS)
-                failures++
+                pause.begin()
             }
         }
         return SightsState(saved?.sights.orEmpty(), lastFailure?.problem, lastFailure?.detail)
@@ -91,8 +90,6 @@ class NearbySights(
         const val FILE = "sights.json"
         const val SEARCH_AGAIN_METERS = 300.0
         const val SEARCH_AGAIN_MILLIS = 7 * 24 * 3_600_000L
-        private const val FIRST_PAUSE_MILLIS = 10_000L
-        private const val LONGEST_PAUSE_MILLIS = 5 * 60_000L
         private const val MAX_SAVED = 30
     }
 }

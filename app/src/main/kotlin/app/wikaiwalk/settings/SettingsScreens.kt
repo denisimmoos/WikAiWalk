@@ -266,7 +266,7 @@ fun ProfileScreen(
             Text(stringResource(R.string.profile_own_title), style = MaterialTheme.typography.titleMedium)
             SmallText(stringResource(R.string.profile_own_text), Modifier.padding(bottom = 8.dp))
             val spoken = draft.language ?: global.language ?: phoneLanguage
-            row(R.string.row_voice, parts.voiceName(spoken), draft.voice == null && draft.voiceGender == null) { parts.voice(spoken) }
+            row(R.string.row_voice, parts.voiceName(spoken), draft.voiceFor(spoken) == null && draft.voiceGender == null) { parts.voice(spoken) }
             val speed = draft.speakingSpeed ?: global.speakingSpeed
             row(R.string.row_speed, inherited(stringResource(R.string.row_speed_value, speed), draft.speakingSpeed), draft.speakingSpeed == null) {
                 SpeedButtons(speed) { onChange(draft.copy(speakingSpeed = it)) }

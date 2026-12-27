@@ -2,14 +2,17 @@ package app.wikaiwalk.core.share
 
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyKeeper
+import app.wikaiwalk.core.map.HeardPlaces
+import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.places.YourPlaces
+import app.wikaiwalk.core.places.heard
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.core.settings.withServiceThatHasKey
 
 /** Writes and takes over [Shared] content. It is slow because of the keys, so never use it on the main thread. */
-class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper, private val places: YourPlaces) {
+class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper, private val places: YourPlaces, private val heard: HeardPlaces) {
     /** Only the [profiles] without a [password]. With one, also every global key and those of these profiles. */
     fun write(profiles: List<Profile>, password: String?): String = if (password == null) {
         SharedFile.write(profiles)
@@ -44,7 +47,7 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
     fun replaceAll(content: Shared.Everything): Boolean {
         if (!saveKeys(content.keys, replacesAll = true)) return false
         settings.change { content.settings }
-        places.takeOver(content.places, replacesAll = true)
+        takeOver(content.places, replacesAll = true)
         return true
     }
 
@@ -54,9 +57,15 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
         val same = content.settings.profiles.mapNotNull { new -> here.firstOrNull { it.isSameAs(new) }?.let { new.id to it.id } }.toMap()
         val new = content.keys.filterNot { (it.profile == null || it.profile in same) && keys.has(it.service, same[it.profile]) }
         if (!add(content.settings.profiles.filter { it.id !in same }, new, same)) return false
-        places.takeOver(content.places, replacesAll = false)
+        takeOver(content.places, replacesAll = false)
         useNewKeys(content.keys)
         return true
+    }
+
+    /** The pins on the map show which places were heard, like the list does. */
+    private fun takeOver(new: List<YourPlace>, replacesAll: Boolean) {
+        places.takeOver(new, replacesAll)
+        heard.takeOver(new.heard().reversed().map { it.article }, replacesAll)
     }
 
     /** The file may have a key for another AI than the one that is chosen here. */

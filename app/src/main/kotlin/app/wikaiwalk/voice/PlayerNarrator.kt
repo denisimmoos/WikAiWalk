@@ -13,10 +13,12 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import app.wikaiwalk.core.voice.Narrator
 import app.wikaiwalk.core.voice.NarratorState
+import app.wikaiwalk.core.voice.SentenceStart
 import app.wikaiwalk.core.voice.Story
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.VoiceResult
 import app.wikaiwalk.core.voice.VoiceSound
+import app.wikaiwalk.core.voice.sentenceStart
 import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 /**
  * Speaks each part into a file and plays the files one after the other. The player then takes
@@ -81,6 +84,9 @@ class PlayerNarrator(
     private var pictureWork: Job? = null
     private var pictureBytes: ByteArray? = null
     private var allPartsReady = false
+
+    /** Ended by [finish], before its last word. */
+    private var isOver = false
     private var storyCounter = 0
 
     init {
@@ -124,6 +130,7 @@ class PlayerNarrator(
         askedVoice = null
         isVoiceOld = false
         allPartsReady = false
+        isOver = false
         playingPart.value = first
         mutableState.value = NarratorState.Preparing(story)
         val storyFolder = File(folder, "story-${storyCounter++}")
@@ -205,13 +212,42 @@ class PlayerNarrator(
 
     override fun pause() = player.pause()
 
+    override suspend fun backToSentence(): Int {
+        val part = playingPart.value
+        val item = player.currentMediaItem
+        val at = player.currentPosition
+        val text = texts.value.parts.getOrNull(part)
+        // A new voice speaks the whole part again.
+        if (item == null || text == null || isVoiceOld) return 0
+        val start = withContext(Dispatchers.IO) {
+            try {
+                item.localConfiguration?.uri?.path?.let { sentenceStart(text, File(it).readBytes(), at) }
+            } catch (e: IOException) {
+                Log.w(TAG, "The sound of part $part is gone", e)
+                null
+            }
+        } ?: SentenceStart(0, 0)
+        // Meanwhile the user may have gone on, or chosen another story.
+        if (!player.playWhenReady && player.currentMediaItem?.localConfiguration == item.localConfiguration) player.seekTo(start.millis)
+        return start.sentence
+    }
+
+    override fun finish() {
+        val story = story ?: return
+        isOver = true
+        player.pause()
+        mutableState.value = NarratorState.Finished(story)
+    }
+
     override fun resume() {
+        isOver = false
         val story = story
         if (story != null && isVoiceOld && state.value !is NarratorState.Finished) speakFrom(story, playingPart.value) else player.play()
     }
 
     override fun repeat() {
         val story = story ?: return
+        isOver = false
         if (isVoiceOld || firstPart > 0) {
             speakFrom(story, 0)
         } else if (player.mediaItemCount > 0) {
@@ -254,7 +290,7 @@ class PlayerNarrator(
         playingPart.value = firstPart + player.currentMediaItemIndex
         val isInterrupted = player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
         mutableState.value = when {
-            player.playbackState == Player.STATE_ENDED && allPartsReady -> {
+            isOver || player.playbackState == Player.STATE_ENDED && allPartsReady -> {
                 NarratorState.Finished(story)
             }
             !player.playWhenReady || isInterrupted -> NarratorState.Paused(story)

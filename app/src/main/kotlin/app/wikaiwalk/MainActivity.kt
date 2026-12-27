@@ -699,8 +699,8 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun profileVoiceName(draft: Profile, global: GlobalSettings, language: String): String {
         val gender = draft.voiceGender ?: global.voiceGender
-        val name = shortVoiceName(voices, language, draft.voice ?: global.voicesFor(draft.voiceGender)[language], gender)
-        return if (draft.voice == null && draft.voiceGender == null) stringResource(R.string.setting_global, name) else name
+        val name = shortVoiceName(voices, language, draft.voiceFor(language) ?: global.voicesFor(draft.voiceGender)[language], gender)
+        return if (draft.voiceFor(language) == null && draft.voiceGender == null) stringResource(R.string.setting_global, name) else name
     }
 
     /** What is heard and shown is the [draft], also before it is saved. */
@@ -713,7 +713,7 @@ class MainActivity : ComponentActivity() {
         VoiceSetting(
             model = voices,
             language = language,
-            own = draft.voice,
+            own = draft.voiceFor(language),
             global = globalVoice,
             isInherited = draft.voiceGender == null || globalVoice != null,
             gender = gender,
@@ -724,7 +724,7 @@ class MainActivity : ComponentActivity() {
         PitchSetting(
             voices,
             language,
-            voice = draft.voice ?: globalVoice ?: voices.usual(language, gender),
+            voice = draft.voiceFor(language) ?: globalVoice ?: voices.usual(language, gender),
             speed = speed,
             own = draft.voicePitch,
             global = global.voicePitch,

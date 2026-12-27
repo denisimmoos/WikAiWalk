@@ -8,6 +8,7 @@ import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.GuideSources
 import app.wikaiwalk.core.ai.StoryPiece
 import app.wikaiwalk.core.ai.Usage
+import app.wikaiwalk.core.ai.WayOn
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.translate.ArticleTranslation
 import app.wikaiwalk.core.wiki.Article
@@ -17,7 +18,9 @@ import app.wikaiwalk.core.wiki.WikiProblem
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,6 +118,16 @@ class StoryTeller(
     private var work: Job? = null
     private var guide: (() -> Flow<StoryPiece>)? = null
 
+    /** Before the first words are there, the narrator knows nothing that it could pause. */
+    private var isGiven = false
+    private var isHeld = false
+
+    /** No more [parts] will come. */
+    private var isWritten = false
+
+    /** The part that was cut by a question, and the number of the sentence in it. */
+    private var cut: Deferred<Pair<Int, Int>>? = null
+
     /** What the current story says, as far as it is known. */
     var text: String = ""
         private set
@@ -176,7 +189,7 @@ class StoryTeller(
             new.forEach(parts::trySend)
             if (!isFirst) return
             mutableAi.update { it.copy(isRetold = true) }
-            narrator.play(Story(article, language, parts.receiveAsFlow()))
+            give(Story(article, language, parts.receiveAsFlow()))
             launch { follow(article, language, text, tapped) }
         }
 
@@ -209,6 +222,7 @@ class StoryTeller(
             mutableAi.update { it.copy(problem = e.problem, detail = e.detail, service = stories.service, isNews = true) }
         } finally {
             parts.close()
+            isWritten = true
         }
     }
 
@@ -225,7 +239,7 @@ class StoryTeller(
         val parts = Channel<String>(Channel.UNLIMITED)
         mutableParts.value = listOf(first)
         parts.trySend(first)
-        narrator.play(Story(article, translation.to, parts.receiveAsFlow()))
+        give(Story(article, translation.to, parts.receiveAsFlow()))
         launch { follow(article, translation.to, mutableParts, tapped) }
         // The voice is slower than the translator. A part that fails is read as it is, so nothing is left out.
         for (original in originals.drop(1)) {
@@ -234,11 +248,13 @@ class StoryTeller(
             parts.trySend(part)
         }
         parts.close()
+        isWritten = true
     }
 
     private suspend fun play(article: Article, language: String, parts: List<String>, tapped: Long) {
         mutableParts.value = parts
-        narrator.play(Story(article, language, parts.asFlow()))
+        isWritten = true
+        give(Story(article, language, parts.asFlow()))
         follow(article, language, mutableParts, tapped)
     }
 
@@ -268,9 +284,51 @@ class StoryTeller(
         }.collect { mutableState.value = it }
     }
 
-    fun pause() = narrator.pause()
+    private fun give(story: Story) {
+        isGiven = true
+        narrator.play(story)
+        if (isHeld) narrator.pause()
+    }
 
-    fun resume() = narrator.resume()
+    /** A story that is still being written is written to its end, but waits then. */
+    fun pause() {
+        if (isGiven) return narrator.pause()
+        val waiting = state.value as? StoryState.Preparing ?: return
+        isHeld = true
+        mutableState.value = StoryState.Paused(waiting.article)
+    }
+
+    fun resume() {
+        if (isGiven) return narrator.resume()
+        val held = state.value as? StoryState.Paused ?: return
+        isHeld = false
+        mutableState.value = StoryState.Preparing(held.article)
+    }
+
+    /** Pauses for a question. Afterwards the story goes on with the beginning of the sentence that is cut now. */
+    fun interrupt() {
+        // Between two parts, the player may be waiting for the voice.
+        val isHeard = state.value is StoryState.Speaking || isGiven && narrator.part.value > 0
+        pause()
+        cut = if (isHeard) scope.async { narrator.part.value to narrator.backToSentence() } else null
+    }
+
+    /** What comes after the answer, once the story was stopped by [interrupt]. */
+    suspend fun wayOn(): WayOn {
+        val (part, sentence) = cut?.await() ?: return WayOn.Begins
+        val parts = parts.value
+        val left = SpeakableText.sentences(parts.getOrElse(part) { "" }).drop(sentence) + parts.drop(part + 1).take(1).flatMap(SpeakableText::sentences)
+        return when {
+            !isWritten || left.size > 1 -> WayOn.GoesOn(left.firstOrNull())
+            left.isEmpty() -> WayOn.Nothing
+            else -> WayOn.Ends(left.single())
+        }
+    }
+
+    /** Leaves out what is left of the story. */
+    fun finish() {
+        if (isGiven) narrator.finish()
+    }
 
     fun repeat() = narrator.repeat()
 
@@ -282,6 +340,11 @@ class StoryTeller(
     private fun silence() {
         work?.cancel()
         work = null
+        isGiven = false
+        isHeld = false
+        isWritten = false
+        cut?.cancel()
+        cut = null
         mutableAi.value = AiState()
         text = ""
         mutableParts.value = emptyList()

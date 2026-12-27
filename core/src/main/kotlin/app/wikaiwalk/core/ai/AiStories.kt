@@ -103,7 +103,7 @@ class AiStories(
         val now = settings.effective.value
         val question = Question(
             // Newly found pages are a new story.
-            "guide:${article.key}", pages.hashCode().toLong(), profile.words.trim(), now.language, StoryPrompt.VERSION, model.name,
+            "guide:${article.key}", pages.hashCode().toLong(), profile.words.trim(), now.language, StoryPrompt.GUIDE_VERSION, model.name,
             now.storySeconds, now.instructions, now.audience.ages, now.audience.size,
         )
         tell(model, profile, question, sources) {
@@ -113,6 +113,10 @@ class AiStories(
 
     @Volatile
     private var opening: Opening? = null
+
+    private var wayBack: WayBack? = null
+
+    private fun nextWayBack(): String = WayBack.after(wayBack).also { wayBack = it }.text
 
     private fun nextOpening(): String = Opening.after(opening).also { opening = it }.text
 
@@ -152,14 +156,14 @@ class AiStories(
 
     /**
      * An answer about the place, from the article and the talk [before]. It is not saved, because nobody
-     * asks the same twice. With [goesOn], the story continues after it.
+     * asks the same twice. [wayOn] is what comes after it.
      */
     fun answer(
         article: Article,
         story: String,
         before: List<Exchange>,
         question: String,
-        goesOn: Boolean,
+        wayOn: WayOn,
         /** What an internet search has found, each with its source. */
         current: List<String> = emptyList(),
         help: SearchHelp = SearchHelp.Missing,
@@ -172,7 +176,7 @@ class AiStories(
         val language = settings.effective.value.language
         val key = key(model, profile.id)
         val prompt = StoryPrompt.question(
-            article, paragraphs(), profile, language, story, before.takeLast(MAX_BEFORE), question, goesOn,
+            article, paragraphs(), profile, language, story, before.takeLast(MAX_BEFORE), question, wayOn, nextWayBack(),
             settings.effective.value.instructions,
             current,
             settings.effective.value.audience,

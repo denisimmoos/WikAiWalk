@@ -11,8 +11,16 @@ class HeardPlaces(private val store: TextStore) {
     val keys: StateFlow<Set<String>> = mutableKeys
 
     fun add(article: Article) {
-        if (article.key in keys.value) return
-        mutableKeys.value = (keys.value + article.key).toList().takeLast(MAX_SAVED).toSet()
+        if (article.key !in keys.value) save(keys.value + article.key)
+    }
+
+    /** From a backup. What is here stays, unless it [replacesAll]. */
+    fun takeOver(articles: List<Article>, replacesAll: Boolean) =
+        save((if (replacesAll) emptySet() else keys.value) + articles.map { it.key })
+
+    @Synchronized
+    private fun save(all: Set<String>) {
+        mutableKeys.value = all.toList().takeLast(MAX_SAVED).toSet()
         store.write(FILE, keys.value.joinToString("\n"))
     }
 

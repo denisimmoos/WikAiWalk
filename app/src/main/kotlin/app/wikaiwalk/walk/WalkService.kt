@@ -14,8 +14,10 @@ import androidx.lifecycle.lifecycleScope
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.WikAiWalkApplication
+import app.wikaiwalk.core.walk.NearSights
 import app.wikaiwalk.core.walk.Rest
 import app.wikaiwalk.core.walk.Vibration
+import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -52,14 +54,23 @@ class WalkService : LifecycleService() {
         return START_NOT_STICKY
     }
 
+    /** Not as a new start of the service, which Android can refuse while the app isn't visible. */
+    private fun showNear(sight: String?) = getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(sight))
+
     private fun watch() {
         lifecycleScope.launch {
+            /** What the notification names, until the user has left it. */
+            var near: Article? = null
             app.surroundings.walk.collect { walk ->
                 rest.onPosition(walk.position)
+                if (near?.distanceFrom(walk.position.latitude, walk.position.longitude)?.let { it > LEFT_METERS } == true) {
+                    near = null
+                    showNear(null)
+                }
                 val sight = app.nearSights.at(walk.position, walk.articles) ?: return@collect
+                near = sight
                 app.vibrator.vibrate(app.settings.user.value.global.vibration)
-                // Not as a new start of the service, which Android can refuse while the app isn't visible.
-                getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(sight.title))
+                showNear(sight.title)
             }
         }
         lifecycleScope.launch {
@@ -115,6 +126,7 @@ class WalkService : LifecycleService() {
         private const val CHANNEL = "walk"
         private const val NOTIFICATION = 3
         private const val LOOK_MILLIS = 60_000L
+        private const val LEFT_METERS = 2 * NearSights.NEAR_METERS
         private const val ACTION_STOP = "app.wikaiwalk.STOP_WALK"
 
         /** Call it only while the app is visible. Later, Android gives a new service no position. */

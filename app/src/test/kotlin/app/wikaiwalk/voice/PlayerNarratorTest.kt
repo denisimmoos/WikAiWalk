@@ -305,4 +305,28 @@ class PlayerNarratorTest {
         assertFalse(news.any { it is NarratorState.Preparing || it is NarratorState.Paused })
         assertEquals(2, narrator.player.mediaMetadata.artworkData?.size)
     }
+
+    @Test
+    fun `after a question, the cut sentence starts again, and a goodbye can be left out`() {
+        voice.millisPerPart = SilentVoice.LONG
+        voice.shortTexts += "Part 0."
+        narrator.play(story(3))
+        waitUntil("the second part") { narrator.part.value == 1 && narrator.player.currentPosition > 0 }
+        narrator.pause()
+        waitFor<NarratorState.Paused>()
+        var sentence = -1
+        scope.launch { sentence = narrator.backToSentence() }
+        waitUntil("the beginning of the sentence") { sentence == 0 && narrator.player.currentPosition == 0L }
+        assertEquals(1, narrator.part.value)
+        narrator.resume()
+        waitFor<NarratorState.Speaking>()
+        narrator.pause()
+        waitFor<NarratorState.Paused>()
+        narrator.finish()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertIs<NarratorState.Finished>(narrator.state.value)
+        assertTrue(!narrator.player.isPlaying)
+        narrator.repeat()
+        waitFor<NarratorState.Speaking>()
+    }
 }

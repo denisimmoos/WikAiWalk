@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.wiki
 
 import app.wikaiwalk.core.Clock
+import app.wikaiwalk.core.RetryPause
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.location.distanceMeters
@@ -54,14 +55,14 @@ internal fun joined(first: List<Article>, second: List<Article>): List<Article> 
 class NearbyArticles(
     private val client: WikipediaClient,
     private val store: TextStore,
-    private val clock: Clock,
+    clock: Clock,
     private val wallClock: WallClock,
     private val country: CountrySource,
+    isConnected: () -> Boolean = { true },
     private val settings: () -> Settings,
 ) {
     private var searches: List<Search>? = null
-    private var failures = 0
-    private var notBeforeMillis = Long.MIN_VALUE
+    private val pause = RetryPause(clock, isConnected)
     private var lastProblem: WikiProblem? = null
     private var lastAddress: String? = null
 
@@ -72,8 +73,7 @@ class NearbyArticles(
             if (settings.wikiAddress != lastAddress) {
                 // The pauses were for the server before.
                 lastAddress = settings.wikiAddress
-                failures = 0
-                notBeforeMillis = Long.MIN_VALUE
+                pause.reset()
                 lastProblem = null
             }
             val wikis = wikis(settings, position)
@@ -82,7 +82,7 @@ class NearbyArticles(
                 emit(NearbyState(saved.articles, isCountryUnknown = wikis.isCountryUnknown))
             } else {
                 val state = NearbyState(saved?.articles, problem = lastProblem, isCountryUnknown = wikis.isCountryUnknown)
-                if (clock.nowMillis() < notBeforeMillis) {
+                if (!pause.isOver) {
                     emit(state)
                 } else {
                     emit(state.copy(searching = true))
@@ -134,7 +134,7 @@ class NearbyArticles(
 
         failure?.let {
             lastProblem = it.problem
-            waitLonger(it.waitMillis)
+            pause.begin(it.waitMillis)
         }
         val articles = (listOf(own) + wanted + listOfNotNull(FALLBACK_LANGUAGE.takeUnless { wikis.areAllWanted || it in candidates })).distinct()
             .mapNotNull { answers[it]?.articles }
@@ -158,10 +158,10 @@ class NearbyArticles(
             ),
         )
         if (isComplete) {
-            failures = 0
+            pause.reset()
             lastProblem = null
         } else if (failure == null) {
-            waitLonger(0)
+            pause.begin()
         }
         return NearbyState(articles, problem = lastProblem)
     }
@@ -174,12 +174,6 @@ class NearbyArticles(
         .filter { it.address == settings.wikiAddress && it.localLanguage != null && it.wikis == wikis.key && it.distanceTo(position) < SAME_REGION_METERS }
         .minByOrNull { it.distanceTo(position) }
         ?.localLanguage
-
-    private fun waitLonger(askedMillis: Long) {
-        val pause = (FIRST_PAUSE_MILLIS shl failures.coerceAtMost(5)).coerceAtMost(LONGEST_PAUSE_MILLIS)
-        failures++
-        notBeforeMillis = clock.nowMillis() + maxOf(askedMillis, pause)
-    }
 
     private fun isFresh(search: Search, position: Position, wikis: Wikis): Boolean =
         search.complete && search.wikis == wikis.key &&
@@ -232,8 +226,6 @@ class NearbyArticles(
         private const val FALLBACK_LANGUAGE = "en"
         private const val SAME_COUNTRY_METERS = 50.0
         private const val SAME_REGION_METERS = 5_000.0
-        private const val FIRST_PAUSE_MILLIS = 10_000L
-        private const val LONGEST_PAUSE_MILLIS = 5 * 60_000L
         private const val MAX_SAVED = 50
         private const val FILE = "nearby.json"
     }

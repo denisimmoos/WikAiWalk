@@ -15,6 +15,22 @@ val offeredWikis: List<String> by lazy { (offeredLanguages + SMALL_WIKIS.split('
 /** The code of a Wikipedia's language, which is not always the one in its address. */
 fun languageOfWiki(wiki: String): String = if (wiki == "als") "gsw" else wiki
 
+/** For the language of the phone. Android has other codes than Wikipedia and the translator for a few. */
+fun appLanguageOf(tag: String): String = when (val code = tag.substringBefore('-')) {
+    "nb", "nn" -> "no"
+    "fil" -> "tl"
+    "iw" -> "he"
+    "in" -> "id"
+    else -> code
+}
+
+/** The other way round, for the voices and the microphone of the phone. */
+fun androidLanguageOf(code: String): String = when (code) {
+    "no" -> "nb"
+    "tl" -> "fil"
+    else -> code
+}
+
 /** Of regions, so they never compete with those of a whole country. */
 private const val SMALL_WIKIS = "als bar nds ksh hsb dsb br oc co frp rm fur lij lmo vec nap pms sc scn an ast ext fy li vls gd sco kw gv se " +
     "csb szl rue tt ba cv os ce ku ckb ps pa gu mr te ta kn ml as or sd jv su ceb tg tk ug bo qu ay ig yo ha zu xh wo eo la"

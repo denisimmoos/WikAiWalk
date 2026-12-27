@@ -61,6 +61,14 @@ class SpeakableTextTest {
     }
 
     @Test
+    fun `a short word can end a sentence`() {
+        assertEquals(listOf("She won a prize for it.", "It is old.", "Look up!"), SpeakableText.sentences("She won a prize for it. It is old. Look up!"))
+        for (one in listOf("There are ca. Zwanzig of them.", "It is in vol. Two of the book.", "See p. Ten.", "It was built by the r. Bank.")) {
+            assertEquals(listOf(one), SpeakableText.sentences(one))
+        }
+    }
+
+    @Test
     fun `abbreviations don't end a sentence`() {
         val text = "Am 3. Mai sah J. S. Bach die St. Anna Kirche. Sie war neu. Danach kam der Regen!"
         assertEquals(

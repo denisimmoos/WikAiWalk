@@ -8,6 +8,7 @@ import app.wikaiwalk.core.ai.Exchange
 import app.wikaiwalk.core.ai.SearchHelp
 import app.wikaiwalk.core.ai.SearchWish
 import app.wikaiwalk.core.ai.StoryPiece
+import app.wikaiwalk.core.ai.WayOn
 import app.wikaiwalk.core.search.QuestionSearch
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.WikiException
@@ -102,9 +103,9 @@ class Questions(
     /** Before the user speaks. Follow it with [ask] or [cancel]. */
     fun listen() {
         silence()
-        if (teller.state.value is StoryState.Speaking) {
+        if (teller.state.value.let { it is StoryState.Speaking || it is StoryState.Preparing }) {
             isStoryWaiting = true
-            teller.pause()
+            teller.interrupt()
         }
     }
 
@@ -128,17 +129,30 @@ class Questions(
         val before = state.value.talk.filter { it.answer.isNotEmpty() }
         mutableState.value = QuestionState(article, before + Exchange(asked, ""), AnswerPhase.Thinking)
         work = scope.launch {
-            answer(article, before, asked)
+            val isOver = answer(article, before, asked)
             mutableState.update { it.copy(phase = AnswerPhase.None) }
-            goOn()
+            if (isOver && isStoryWaiting) {
+                isStoryWaiting = false
+                teller.finish()
+            } else {
+                goOn()
+            }
         }
     }
 
-    private suspend fun answer(article: Article, before: List<Exchange>, question: String) {
+    /** True when the answer has said goodbye, and the story has nothing more to tell. */
+    private suspend fun answer(article: Article, before: List<Exchange>, question: String): Boolean {
         val stream = SpeakableStream()
         val isTold = (teller.state.value as? StoryState.About)?.article?.key == article.key
         val parts = Channel<String>(Channel.UNLIMITED)
         var language = article.language
+        var isOver = false
+        val title = (teller.state.value as? StoryState.About)?.article?.title
+        val wayOn = when {
+            !isStoryWaiting -> WayOn.Nothing
+            isTold -> teller.wayOn()
+            else -> title?.let(WayOn::GoesBack) ?: WayOn.Nothing
+        }
 
         fun speak(new: List<String>) {
             if (new.isEmpty()) return
@@ -158,7 +172,7 @@ class Questions(
         suspend fun tell(help: SearchHelp, pages: List<String> = emptyList()): String? {
             val wish = SearchWish()
             stories.answer(
-                article, if (isTold) teller.text else "", before, question, goesOn = isStoryWaiting && isTold, current(article), help, pages,
+                article, if (isTold) teller.text else "", before, question, wayOn, current(article), help, pages,
             ) { teller.plain(article) }.flowOn(background).collect { piece ->
                 when (piece) {
                     is StoryPiece.Start -> language = piece.language
@@ -166,6 +180,7 @@ class Questions(
                     is StoryPiece.End -> write(wish.end())
                 }
             }
+            isOver = wayOn is WayOn.Ends && wish.isOver
             return wish.words
         }
 
@@ -205,6 +220,7 @@ class Questions(
         if (state.value.phase == AnswerPhase.Speaking) {
             narrator.state.first { it is NarratorState.Finished || it is NarratorState.Failed || it is NarratorState.Idle }
         }
+        return isOver && state.value.problem == null
     }
 
     private fun silence() {

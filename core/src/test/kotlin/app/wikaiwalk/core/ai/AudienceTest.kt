@@ -18,7 +18,7 @@ class AudienceTest {
         val prompts = listOf(
             StoryPrompt.of(article, listOf("Text."), profile, "en", 150, audience = kids),
             StoryPrompt.guide(article, "Town", emptyList(), profile, "en", 150, audience = kids),
-            StoryPrompt.question(article, listOf("Text."), profile, "en", "", emptyList(), "Why?", goesOn = true, audience = kids),
+            StoryPrompt.question(article, listOf("Text."), profile, "en", "", emptyList(), "Why?", WayOn.GoesOn(null), audience = kids),
         )
         for (prompt in prompts) {
             assertTrue(kids.agesText in prompt.rules && kids.sizeText in prompt.rules)

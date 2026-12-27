@@ -27,6 +27,9 @@ fun googleOptions(language: String, phoneCountry: String): List<VoiceOption> {
 
 fun isGoogleVoice(name: String): Boolean = MARK in name
 
+/** A voice of Google would read another language with a strong accent. The phone itself checks its own ones. */
+fun speaks(voice: String, language: String): Boolean = !isGoogleVoice(voice) || voice.substringBefore(MARK) in LOCALES[language].orEmpty()
+
 /** Null for the voices of the phone, because Android doesn't say it. */
 fun genderOf(voice: String): VoiceGender? =
     if (isGoogleVoice(voice)) GOOGLE_SPEAKERS.firstOrNull { it.name == voice.substringAfter(MARK) }?.gender else null
