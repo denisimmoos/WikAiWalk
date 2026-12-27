@@ -28,7 +28,7 @@ enum class Page {
     Start, Profiles, Profile, Places, Settings,
 
     /** The topics of the global settings. They open in place, so each is the page [Settings] with one open card. */
-    Usage, StorySettings, VoiceSettings, LanguageSettings, PlacesSettings, Sources,
+    Usage, StorySettings, VoiceSettings, LanguageSettings, VibrationSettings, PlacesSettings, Sources,
 
     /** Both belong to the topic [StorySettings]. */
     Instructions, Prompt,
@@ -42,7 +42,7 @@ enum class SettingsRow(val page: Page) {
     Service(Page.StorySettings), Model(Page.StorySettings), Key(Page.StorySettings), Ages(Page.StorySettings), GroupSize(Page.StorySettings), Length(Page.StorySettings), Network(Page.StorySettings), Fallback(Page.StorySettings),
     Voice(Page.VoiceSettings), Speed(Page.VoiceSettings), Pitch(Page.VoiceSettings), Google(Page.VoiceSettings),
     MapNames(Page.LanguageSettings), Wikis(Page.LanguageSettings), Translation(Page.LanguageSettings),
-    Position(Page.PlacesSettings), Vibration(Page.PlacesSettings), Sights(Page.PlacesSettings), WebSearch(Page.PlacesSettings), AiSearch(Page.PlacesSettings),
+    Position(Page.PlacesSettings), Sights(Page.PlacesSettings), WebSearch(Page.PlacesSettings), AiSearch(Page.PlacesSettings),
 }
 
 /** A short line on the start screen after something was done. */

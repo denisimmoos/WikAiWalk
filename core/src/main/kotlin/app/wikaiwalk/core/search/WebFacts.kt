@@ -100,7 +100,7 @@ class WebFacts(
         val summary = found.facts.summary ?: return null
         val text = "${article.title}. $summary"
         return flowOf(
-            StoryPiece.Start(settings.effective.value.language, isSaved = true, settings.user.value.chosen),
+            StoryPiece.Start(settings.effective.value.language, isSaved = true, settings.user.value.chosen, writer = stories.quickWriter),
             StoryPiece.Text(text),
             StoryPiece.End(Usage(0, 0)),
         )

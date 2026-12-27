@@ -277,6 +277,7 @@ class WebFactsTest {
         assertEquals(facts.found, again.found)
         val pieces = again.story(restaurant.article)!!.toList()
         assertEquals("Golden Fork. An Italian restaurant with a garden.", pieces.filterIsInstance<StoryPiece.Text>().single().text)
+        assertTrue(pieces.filterIsInstance<StoryPiece.Start>().single().writer.isNotEmpty(), "a report names the AI")
         assertEquals(1 to 1, searches to model.prompts.size)
 
         settings.change { choose(2) }

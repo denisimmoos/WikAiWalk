@@ -1,6 +1,9 @@
 package app.wikaiwalk.legal
 
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.app.Application
+import android.location.LocationManager
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
@@ -9,12 +12,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.legal.Consent
 import app.wikaiwalk.core.legal.Provider
 import app.wikaiwalk.core.legal.ReportForm
+import app.wikaiwalk.walk.WalkService
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -108,6 +113,24 @@ class LegalScreensTest {
         close()
         tap("Stories made by AI")
         shows("Tap “Report” below a story")
+    }
+
+    @Test
+    fun `before the user has agreed, no walk begins and nobody gets the position`() {
+        fun walks() = generateSequence { shadowOf(app as Application).nextStartedService }.count { it.component?.className == WalkService::class.java.name }
+        val location = app.getSystemService(LocationManager::class.java)
+        shadowOf(location).setLocationEnabled(true)
+        shadowOf(location).setProviderEnabled(LocationManager.FUSED_PROVIDER, true)
+        // Allowed in an older version.
+        shadowOf(app as Application).grantPermissions(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        screen.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        screen.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        screen.waitForIdle()
+        assertEquals(0, walks())
+        assertEquals(emptyList(), shadowOf(location).getLocationRequests(LocationManager.FUSED_PROVIDER))
+        app.consent.give()
+        screen.waitForIdle()
+        assertEquals(1, walks())
     }
 
     @Test

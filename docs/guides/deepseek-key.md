@@ -29,6 +29,6 @@ For the internet search, tap **Places and internet**, then **AI internet search*
 
 - DeepSeek [keeps what it gets in China](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html): the article, the words of your profile and your questions, or the name and town of a place. It never gets your position.
 - If the app says that there is not enough credit, add money under **Top up**.
-- The app stops at a monthly budget. It is 5 in your currency at first, and you can change it under **Usage and costs**. It only counts what this phone uses.
+- The app stops at a monthly budget. At first that is about 5 dollars, shown in your currency, and you can change it under **Usage and costs**. It only counts what this phone uses.
 - Never send the key to anybody, and don't write it into a chat. The app keeps it encrypted on your phone.
 - If you lose the key, or somebody else saw it, delete it on the page of the service and make a new one.

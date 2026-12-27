@@ -47,9 +47,33 @@ class NearSightsTest {
         }
         assertNull(near.at(at(70.0), tower))
         assertEquals(1, near.at(at(20.0), tower)?.id)
-        // The app was off for a day, so nobody saw the user leave.
-        now += 24 * 3_600_000
+    }
+
+    @Test
+    fun `who stays has peace also after a while without a good position, without articles or without the app`() {
+        val tower = listOf(article(1, 0.0))
         assertEquals(1, near.at(at(20.0), tower)?.id)
+        // Inside a house.
+        now += 10 * 60_000
+        assertNull(near.at(at(90.0, accuracy = 80.0), tower))
+        now += 10 * 60_000
+        assertNull(near.at(at(20.0), tower))
+        // Wikipedia is asked again.
+        assertNull(near.at(at(20.0), emptyList()))
+        now += 10 * 60_000
+        assertNull(near.at(at(20.0), tower))
+        // The app was closed, for example overnight in the hotel.
+        now += 26 * 3_600_000
+        assertNull(open().at(at(20.0), tower))
+        assertNull(open().at(at(300.0), emptyList()))
+        assertEquals(1, open().at(at(20.0), tower)?.id)
+    }
+
+    @Test
+    fun `the same sight in another language is no news`() {
+        assertEquals(1, near.at(at(20.0), listOf(article(1, 0.0).copy(wikidataId = "Q1")))?.id)
+        now += 10 * 60_000
+        assertNull(near.at(at(20.0), listOf(article(2, 0.0).copy(language = "de", wikidataId = "Q1"))))
     }
 
     @Test
@@ -64,6 +88,7 @@ class NearSightsTest {
             assertNull(near.at(at(0.0), tower), "$minutes")
             now += 1
             assertEquals(1, near.at(at(0.0), tower)?.id, "$minutes")
+            assertNull(near.at(at(200.0), tower))
         }
     }
 
@@ -89,6 +114,7 @@ class NearSightsTest {
     @Test
     fun `a broken file and a clock that was set back silence nothing`() {
         store.write("near.txt", "nonsense\nen:1 ${now + 5 * 3_600_000}\n")
+        store.write("near-here.txt", "nonsense\n1 x en:1\n0.0 8.0")
         assertEquals(1, open().at(at(0.0), listOf(article(1, 0.0)))?.id)
     }
 

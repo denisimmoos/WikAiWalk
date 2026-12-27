@@ -214,6 +214,9 @@ class AiStories(
         return text.toString()
     }
 
+    /** Who writes in [sumUp]. */
+    val quickWriter: String get() = quickModel().writer
+
     private val StoryModel.writer get() = "${service.title}, $name"
 
     private fun key(model: StoryModel, profile: Long): ApiKey {
