@@ -43,9 +43,10 @@ import app.wikaiwalk.wiki.PlaceItem
 private enum class Tab(@StringRes val title: Int, @StringRes val empty: Int) {
     Starred(R.string.places_starred, R.string.places_no_star),
     Heard(R.string.places_heard, R.string.places_not_heard),
+    Photos(R.string.places_photos, R.string.places_no_photo),
 }
 
-/** What the user has starred, and what the app has told about. */
+/** What the user has starred, what the app has told about, and the photos of the user. */
 @Composable
 fun YourPlacesScreen(
     places: List<YourPlace>,
@@ -57,6 +58,8 @@ fun YourPlacesScreen(
     onOpen: (YourPlace) -> Unit,
     onStar: (YourPlace, Boolean) -> Unit,
     onClose: () -> Unit,
+    /** Null while there is no photo. */
+    gallery: (@Composable () -> Unit)? = null,
 ) = SubScreen(stringResource(R.string.places_title), onClose, R.drawable.ic_star, Brand.Navy, Brand.YellowSoft) {
     var tab by rememberSaveable { mutableStateOf(Tab.Starred) }
     Row(Modifier.fillMaxWidth().background(Brand.Bubble, CircleShape).padding(4.dp).selectableGroup()) {
@@ -70,6 +73,10 @@ fun YourPlacesScreen(
                 style = MaterialTheme.typography.titleSmall,
             )
         }
+    }
+    if (tab == Tab.Photos) {
+        if (gallery == null) Text(stringResource(tab.empty)) else gallery()
+        return@SubScreen
     }
     // A place stays in the list when its star is taken away, so that a wrong tap can be undone.
     val rows = remember(tab) { if (tab == Tab.Starred) places.starred() else places.heard() }

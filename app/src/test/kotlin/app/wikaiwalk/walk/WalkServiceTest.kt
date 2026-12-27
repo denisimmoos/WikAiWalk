@@ -35,9 +35,11 @@ class WalkServiceTest {
     private val service = Robolectric.buildService(WalkService::class.java, Intent(app, WalkService::class.java))
     private var isDestroyed = false
 
+    /** Waits until GPS is off, because what still runs would end in the middle of the next test. */
     @After
     fun destroy() {
         if (!isDestroyed) service.destroy()
+        waitUntil { shadowOf(manager).getLocationRequests(LocationManager.FUSED_PROVIDER).isEmpty() }
     }
 
     private fun start() {

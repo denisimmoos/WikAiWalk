@@ -134,6 +134,8 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
             ProfileName(profile, corner)
             return@Box
         }
+        // In its first moment the map has no size yet, and everything would lie in the corner.
+        if (size == IntSize.Zero) return@Box
         SideEffect { model.screen = screen }
         val lifecycle = LocalLifecycleOwner.current
         LaunchedEffect(lifecycle, model) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.followCompass() } }
@@ -145,7 +147,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
             ProfileName(profile)
             // The licence wants this to be always visible on the map.
             LimitedFont {
-                Licence(if (languageMap == null) USUAL_LICENCE else LANGUAGE_LICENCE, onOpenLicence)
+                Licence(if (languageMap == null) USUAL_LICENCE else LANGUAGE_LICENCE, onOpenLicence, (with(density) { size.width.toDp() } - BIG_BUTTONS).coerceIn(96.dp, 150.dp))
             }
         }
         // After the other buttons, so that it lies on top where a small screen has no room for all.
@@ -164,14 +166,14 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
 
 /** Every name in it opens its own page. */
 @Composable
-private fun Licence(parts: List<Pair<String, String>>, onOpen: (String) -> Unit) = Text(
+private fun Licence(parts: List<Pair<String, String>>, onOpen: (String) -> Unit, widest: Dp) = Text(
     buildAnnotatedString {
         for ((index, part) in parts.withIndex()) {
-            if (index > 0) append(" ")
+            if (index > 0) append("\n")
             withLink(LinkAnnotation.Clickable(part.second, TextLinkStyles(SpanStyle())) { onOpen(part.second) }) { append(part.first) }
         }
     },
-    Modifier.widthIn(max = 190.dp).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.8f)).padding(horizontal = 6.dp, vertical = 2.dp),
+    Modifier.widthIn(max = widest).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.8f)).padding(horizontal = 6.dp, vertical = 2.dp),
     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
 )
 
@@ -430,6 +432,9 @@ private val LANGUAGE_LICENCE = listOf(
     "© OpenMapTiles" to "https://www.openmaptiles.org",
     "Data from OpenStreetMap" to "https://www.openstreetmap.org/copyright",
 )
+
+/** The room for the camera, Listen and Ask next to the licence, with the edges of the screen. */
+private val BIG_BUTTONS = 262.dp
 
 private val TILE = 256.dp
 

@@ -55,11 +55,9 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -67,15 +65,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.RoundButton
-import app.wikaiwalk.ui.softShadow
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** What lies on the edge between the map and the panel, and what stays at the bottom of the panel. */
 class StartActions(
-    /** Null while no place is chosen. */
-    val buttons: (@Composable () -> Unit)? = null,
+    val buttons: @Composable () -> Unit = {},
     /** Doesn't scroll away. */
     val footer: (@Composable () -> Unit)? = null,
 )
@@ -98,8 +94,6 @@ fun StartScreen(
     onSettings: () -> Unit,
     onProfiles: () -> Unit,
     onPlaces: () -> Unit,
-    /** A short news that goes away by itself. */
-    toast: String?,
     actions: StartActions,
     isFolded: Boolean,
     onFold: (Boolean) -> Unit,
@@ -131,7 +125,7 @@ fun StartScreen(
                 map(Modifier.fillMaxSize(), 0.dp)
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                     top()
-                    actions.buttons?.let { Box(Modifier.align(Alignment.BottomEnd).padding(12.dp)) { it() } }
+                    Box(Modifier.align(Alignment.BottomEnd).padding(12.dp)) { actions.buttons() }
                 }
             }
             Panel(
@@ -194,19 +188,7 @@ fun StartScreen(
             },
             Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (edge() - 12.dp.toPx()).roundToInt()) },
         )
-        actions.buttons?.let {
-            Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (edge() - ABOVE_EDGE.toPx()).roundToInt()) }.padding(end = 14.dp)) { it() }
-        }
-    }
-    if (toast != null) {
-        Text(
-            toast,
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp).softShadow()
-                .background(Brand.Navy, CircleShape).padding(horizontal = 20.dp, vertical = 12.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-            color = Color.White,
-            style = MaterialTheme.typography.titleSmall,
-        )
+        Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (edge() - ABOVE_EDGE.toPx()).roundToInt()) }.padding(end = 14.dp)) { actions.buttons() }
     }
 }
 
@@ -252,4 +234,4 @@ private val FAR_ENOUGH = 40.dp
 /** In a second. */
 private val THROWN = 600.dp
 private val OVERLAP = 28.dp
-private val ABOVE_EDGE = 50.dp
+private val ABOVE_EDGE = 56.dp

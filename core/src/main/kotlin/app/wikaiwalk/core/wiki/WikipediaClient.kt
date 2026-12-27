@@ -76,6 +76,29 @@ class WikipediaClient(private val http: HttpClient) {
         return NearbyAnswer(pages.values.mapNotNull { it.toArticle(language) }, complete = false)
     }
 
+    /** The articles with one of these [titles], also when a title only leads to another one. Without a point on the map they don't count. */
+    @Throws(WikiException::class)
+    suspend fun titled(settings: Settings, language: String, titles: List<String>): List<Article> =
+        articles(settings, language, mapOf("titles" to titles.joinToString("|"), "redirects" to "1"))
+
+    /** The articles that fit the [words] best, the best one first. */
+    @Throws(WikiException::class)
+    suspend fun search(settings: Settings, language: String, words: String): List<Article> =
+        articles(settings, language, mapOf("generator" to "search", "gsrsearch" to words, "gsrlimit" to MOST_FOUND.toString()))
+
+    private suspend fun articles(settings: Settings, language: String, which: Map<String, String>): List<Article> {
+        val details = mapOf(
+            "prop" to "coordinates|description|pageimages|pageprops|info",
+            "coprop" to "type",
+            "piprop" to "thumbnail",
+            "pithumbsize" to "640",
+            "ppprop" to "wikibase_item",
+            "inprop" to "url",
+        )
+        return request(settings, language, COMMON + which + details).query?.pages.orEmpty()
+            .sortedBy { it.index }.mapNotNull { it.toArticle(language) }
+    }
+
     /** The whole article as plain text, with headings like `== History ==`. */
     @Throws(WikiException::class)
     suspend fun text(settings: Settings, language: String, articleId: Long): String {
@@ -233,6 +256,8 @@ class WikipediaClient(private val http: HttpClient) {
         val extract: String? = null,
         val pageimage: String? = null,
         val imageinfo: List<ImageInfo> = emptyList(),
+        /** Its place among the answers of a search. */
+        val index: Int = 0,
     ) {
         operator fun plus(more: Page) = Page(
             pageid,
@@ -291,6 +316,7 @@ class WikipediaClient(private val http: HttpClient) {
         private const val WIKIDATA = "https://www.wikidata.org/w/api.php"
         private val COMMON = mapOf("action" to "query", "format" to "json", "formatversion" to "2")
         private const val MAX_PORTIONS = 10
+        private const val MOST_FOUND = 5
         private const val ATTEMPTS = 3
         private const val FIRST_WAIT_MILLIS = 2_000L
         private const val SHORTEST_429_WAIT_MILLIS = 5_000L

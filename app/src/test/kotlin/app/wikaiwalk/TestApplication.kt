@@ -18,6 +18,7 @@ import app.wikaiwalk.core.wiki.FakeCountrySource
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.map.FakeLanguageMaps
 import app.wikaiwalk.map.NameReader
+import app.wikaiwalk.photo.FakePhotoFiles
 import app.wikaiwalk.voice.SilentVoice
 
 /** The real app, but without internet and voice, and with the profiles of an earlier version. */
@@ -44,6 +45,7 @@ open class TestApplication : WikAiWalkApplication() {
     public override val quickModel = FakeStoryModel()
     override val compass = FakeCompass()
     override val network = FakeNetworkSource()
+    override val photoFiles = FakePhotoFiles()
     override val country = FakeCountrySource("US")
 
     /** What is written right under the finger. */

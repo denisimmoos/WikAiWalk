@@ -3,7 +3,7 @@ package app.wikaiwalk.core.places
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.storage.TextStore
-import app.wikaiwalk.core.storage.saved
+import app.wikaiwalk.core.storage.savedByUser
 import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,10 +69,7 @@ class YourPlaces(private val store: TextStore, private val clock: WallClock) {
         store.write(FILE, Json.encodeToString(places.value))
     }
 
-    private fun read(): List<YourPlace> = store.saved<List<YourPlace>>(FILE) ?: emptyList<YourPlace>().also {
-        // The user has chosen these places, so a broken file is kept for a rescue by hand.
-        store.read(FILE)?.let { store.write(BROKEN_FILE, it) }
-    }
+    private fun read(): List<YourPlace> = store.savedByUser<List<YourPlace>>(FILE, BROKEN_FILE).orEmpty()
 
     companion object {
         const val FILE = "your-places.json"

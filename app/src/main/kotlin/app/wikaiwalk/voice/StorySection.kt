@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.aiMessage
+import app.wikaiwalk.ai.problemAction
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.ai.reason
 import app.wikaiwalk.core.ai.AiProblem
@@ -237,19 +238,11 @@ private fun GuideSourcesText(sources: GuideSources) {
 private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolean, actions: StoryActions, onAgain: () -> Unit) {
     val reason = problemText(problem, ai.detail, ai.service)
     val texts = aiMessage(ai.isRetold, readsPlainArticle, ai.isGuide)
-    val isAboutKey = problem in setOf(AiProblem.NoKey, AiProblem.KeyLost, AiProblem.Refused, AiProblem.NotAllowed)
-    val isAboutSettings = problem in setOf(AiProblem.OnlyWifi, AiProblem.NotFound)
     val again = MessageAction(stringResource(R.string.ai_again), onAgain)
     Message(
         stringResource(texts.title),
         reason + " " + stringResource(texts.text),
-        when {
-            isAboutKey -> MessageAction(stringResource(R.string.ai_open_key), actions.onOpenKey)
-            problem == AiProblem.LimitReached || problem == AiProblem.SwitchedOff ->
-                MessageAction(stringResource(R.string.usage_title), actions.onOpenUsage)
-            isAboutSettings -> MessageAction(stringResource(R.string.ai_open_costs), actions.onOpenSettings)
-            else -> null
-        },
+        problemAction(problem, actions.onOpenKey, actions.onOpenUsage, actions.onOpenSettings),
         again,
         onGuide = again.copy(label = stringResource(R.string.ai_again_guide)),
     )

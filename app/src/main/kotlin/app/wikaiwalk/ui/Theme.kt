@@ -55,6 +55,11 @@ object Brand {
     val FieldBorder = Color(0xFF8792A8)
     val AskOpen = Color(0xFFDFE7FB)
     val Shade = Navy.copy(alpha = 0.35f)
+
+    /** Around a photo that fills the screen. */
+    val Dark = Color(0xFF0B1020)
+    val DarkButton = Color(0xFF222B45)
+    val DarkText = Color(0xFFC3CBDC)
 }
 
 private val colors = lightColorScheme(

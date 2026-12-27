@@ -171,6 +171,16 @@ The unit tests don't see what R8 removes. After a new library or a change to tha
 - A star is never dropped. Of the places that were only heard, the last 500 stay.
 - A file that can't be read is kept as `your-places-broken.json`, and the lists start empty.
 
+## How photos work
+
+- **Taking one.** The camera app of the phone takes it, so the app has no permission for the camera. It writes into a file of the cache, which `AndroidPhotoFiles` copies into the album WikAiWalk of the phone. Photos of the phone come from Android's photo picker, which gives the app only the chosen ones. `PhotoFiles` is the interface, and nothing in it throws.
+- **The gallery.** `Photos` keeps for each photo its address in the phone, its time and its place in `photos.json`. The pictures themselves are never copied. The link lives as long as the photo is on the phone. A file that can't be read is kept as `photos-broken.json`.
+- **While another app is open**, Android may end WikAiWalk. The place that the photo is for is in the `SavedStateHandle` of `PhotoViewModel`, so nothing is lost.
+- **Asking the AI.** `PhotoFinder` sends a picture of at most 1,024 points. It is written anew, so the time and the position in the file don't come along. With it go the names of up to 30 places nearby, without distances. The answer is one JSON object with the number of a place, or with a name.
+- **The model** is the one the user has chosen, if it can see. Otherwise it is the usual one of the same AI, see `AiModel.seesPhotos`. A photo counts in the costs, but not as a story or a question.
+- **A name that isn't in the list** is looked up in Wikipedia: first the exact title in up to three languages, then a search whose result must have a similar name. For a photo of just now, the place must be within 100 km. "Just now" means taken with the app less than 10 minutes ago.
+- **Not tried yet** with a real key. How well each AI knows places is only known from real photos.
+
 ## How the link on the card works
 
 - `webLink` decides what the browser opens. The place's own website comes from Wikidata, or from OpenStreetMap for a sight that Geoapify found. Without one, it is a search with the name, the town and "opening hours" in the language of the profile.
@@ -330,6 +340,14 @@ This one is off until the user switches it on.
 | A backup fails: the folder is gone, there is no space, the password is lost | The older ones stay. A message on the start screen and in the backup settings says why, with a button to repair it. The daily one also sends a notification |
 | The phone has no app to choose a file or a folder | A message says so |
 | The translator doesn't know a language, for example Basque | The original is shown and read, and a line says so |
+| No app for the camera, or the phone refuses it | A message says so. A photo from the phone still works |
+| A photo can't be saved or opened | A message says so, and the lists stay as they are |
+| Android ends the app behind the camera | The photo still finds its place |
+| The AI doesn't know the place on a photo | It says so. The user takes another photo or chooses the place. The app never guesses for it |
+| The AI can't be asked about a photo | The reason, with the way to the key, the costs or the settings. The photo stays, and the place can be chosen by hand |
+| The place on a photo has no article, or Wikipedia doesn't answer | Its name with the usual card for places without an article, or with Google Maps and the web search |
+| A photo was deleted in the phone | A sign in the list and a line in the viewer. It is never sent. It can be removed from the list |
+| The phone doesn't let the app delete a photo | A message says so, and the photo stays in the list |
 | No voice for the language | A message that says how to install it, with the text on screen |
 | Android ends the app | The story stops. The next start shows the list again. |
 | No image for a place | Wikidata is asked once. Then a clear placeholder, with name, distance and direction next to it |

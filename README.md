@@ -40,6 +40,7 @@ Tap a feature to open it.
 | [Your guide](#your-guide) | Facts, history or a bunny for children. | |
 | [Questions](#questions) | Interrupt the guide and ask. | |
 | [Your places](#your-places) | Star a place and find it again. | |
+| [Photos](#photos) | Find out what you see, and keep your photos by place. | [Keys for the AI](docs/guides/README.md) |
 | [Languages](#languages) | Articles from other countries in your language. | |
 | [Current facts](#current-facts) | Opening hours, website, Google Maps. | [Geoapify](docs/guides/geoapify-key.md), [Tavily](docs/guides/tavily-key.md) |
 | [Costs](#costs) | A budget for each service. | |
@@ -137,6 +138,27 @@ The star next to a name saves a place. The yellow button on the map opens all of
 <img src="docs/screenshots/your-places.jpg" width="240" alt="Your places with three stars" />
 </details>
 
+### Photos
+The dark blue camera button takes a photo, and an AI can tell you which place it shows. Your photos are then kept with their places.
+
+<details>
+<summary><code>Find a place, your gallery, remove a photo</code></summary>
+
+**Which place is this?**\
+Tap **Ask the AI**, or choose the place yourself. The AI only suggests, and you confirm. Then the place opens as usual, with its article, **Listen** or **Guide**. The AI needs your [key](docs/guides/README.md). Choosing yourself needs none.
+
+**On a place**\
+Take the photo while the place is open, and tap **Save it to** with its name. **Your photos of this place** on its card opens the ones you have.
+
+**Your places**, **Photos**\
+Shows all your photos by place, with a camera for another one. Swipe through them, change their place or remove them.
+
+**From your phone**\
+Photos that you have already can be added too. The app can remove these only from its own list, not from your phone.
+
+New photos are in the gallery of your phone, in the album **WikAiWalk**. They are not in the [backup](#backup) of the app.
+</details>
+
 ### Languages
 The app also searches the Wikipedia of the country you are in. Your phone translates it into the language of your profile.
 
@@ -193,7 +215,7 @@ The amounts are counted by the app. The bill of the service is what counts.
 </details>
 
 ### Backup
-**Global settings**, **Backup**. Saves everything in one encrypted file, at once or every day.
+**Global settings**, **Backup**. Saves everything except photos in one encrypted file, at once or every day.
 
 <details>
 <summary><code>Folder, password and import</code></summary>
@@ -212,13 +234,13 @@ Replaces everything, or only adds what is missing. Also the way to a new phone.
 
 ## 🔒 Privacy and permissions
 
-There is no account, no advertising and no server of ours. Profiles, places and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password.
+There is no account, no advertising and no server of ours. Profiles, places, photos and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password.
 
 | Who | Gets what |
 |---|---|
 | Wikipedia | Your position, or the middle of the map when you look around. While the vibration is on, also with the screen off |
 | OpenFreeMap | The part of the map you see |
-| The AI you choose | The article, or the name and town of a place without one, your profile and your questions. Never your position |
+| The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo and the names of the places around you. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
 | Geoapify | Only with a key: the place you tap. With **small sights** switched on, also your position, to within about 10 m |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
@@ -244,7 +266,7 @@ The app has the full text in the **Global settings** under **Legal**, with the t
 | Vibration | To tell you that a sight is near |
 | Start after switching on the phone | To go on with the daily backup |
 
-The app has no permission for the microphone. When you speak a question, your phone's own speech input listens.
+The app has no permission for the microphone, the camera or your photos. When you speak a question, your phone's own speech input listens. Your phone's own camera takes the photos, and in its gallery the app only gets the ones you choose.
 </details>
 
 ## 🐞 Common issues

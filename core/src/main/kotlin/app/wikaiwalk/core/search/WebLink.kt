@@ -19,9 +19,11 @@ fun webLink(place: Place, name: PlaceName?, settings: Settings): WebLink {
     // "Basel Minster Basel" would look strange.
     val town = (name?.town ?: place.sight?.town)?.takeIf { !title.contains(it, ignoreCase = true) }
     val hours = OPENING_HOURS[settings.language.substringBefore('-')].takeIf { !place.article.isBroad }
-    val words = listOfNotNull(title, town, hours).joinToString(" ")
-    return WebLink(settings.searchAddress.replace(SEARCH_WORDS, encoded(words)), isWebsite = false)
+    return webSearch(listOfNotNull(title, town, hours).joinToString(" "), settings)
 }
+
+/** With the search engine that the user has chosen. */
+fun webSearch(words: String, settings: Settings) = WebLink(settings.searchAddress.replace(SEARCH_WORDS, encoded(words)), isWebsite = false)
 
 /**
  * How to open Google Maps. Such links need no key and cost nothing. [app] is for
@@ -36,6 +38,9 @@ data class MapsLink(val app: String, val web: String) {
             val where = listOfNotNull(place.sight?.address, name?.town ?: place.sight?.town).filterNot { it == place.article.title }
             return of(place.article.latitude, place.article.longitude, place.article.title, where)
         }
+
+        /** For a place of which nobody knows the point, in the browser or in the app if it takes such links. */
+        fun search(words: String): String = "https://www.google.com/maps/search/?api=1&query=${encoded(words)}"
 
         /** [name] is null while nobody knows what is there. */
         fun of(latitude: Double, longitude: Double, name: String?, where: List<String> = emptyList()): MapsLink {

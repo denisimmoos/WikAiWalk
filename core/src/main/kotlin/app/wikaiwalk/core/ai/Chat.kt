@@ -70,7 +70,18 @@ class ChatStoryModel private constructor(
             }
             addJsonObject {
                 put("role", "user")
-                put("content", "${prompt.material}\n\n${prompt.task}")
+                val text = "${prompt.material}\n\n${prompt.task}"
+                val picture = prompt.picture
+                if (picture == null) put("content", text) else putJsonArray("content") {
+                    addJsonObject {
+                        put("type", "image_url")
+                        putJsonObject("image_url") { put("url", "data:image/jpeg;base64,${picture.base64}") }
+                    }
+                    addJsonObject {
+                        put("type", "text")
+                        put("text", text)
+                    }
+                }
             }
         }
     }.toString()

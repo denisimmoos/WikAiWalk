@@ -148,21 +148,7 @@ class TappedPlaces(
         }
     }
 
-    /** The same name nearby is the same place, also when the finger was a little next to it. */
-    private fun TappedPoint.onlyName(name: String, town: String?): Place {
-        val where = String.format(Locale.ROOT, "%.2f %.2f", latitude, longitude)
-        val sight = Sight(
-            id = "$name $where".hashCode().toUInt().toLong() * 10 + 8,
-            name = name,
-            latitude = latitude,
-            longitude = longitude,
-            facts = listOf("$name."),
-            url = "https://www.openstreetmap.org/?mlat=$latitude&mlon=$longitude#map=19/$latitude/$longitude",
-            seenAtMillis = 0,
-            town = town,
-        )
-        return Place(sight.toArticle(), 0.0, sight = sight)
-    }
+    private fun TappedPoint.onlyName(name: String, town: String?) = placeWithOnlyName(name, latitude, longitude, town)
 
     companion object {
         /** From here on, the map shows the first names of buildings and restaurants. */
@@ -175,6 +161,22 @@ class TappedPlaces(
         /** After the answer about the place. */
         const val LONGEST_TOWN_WAIT_MILLIS = 3_000L
     }
+}
+
+/** Nothing but a name is known. The same name nearby is the same place, also when the point is a little next to it. */
+fun placeWithOnlyName(name: String, latitude: Double, longitude: Double, town: String?): Place {
+    val where = String.format(Locale.ROOT, "%.2f %.2f", latitude, longitude)
+    val sight = Sight(
+        id = "$name $where".hashCode().toUInt().toLong() * 10 + 8,
+        name = name,
+        latitude = latitude,
+        longitude = longitude,
+        facts = listOf("$name."),
+        url = "https://www.openstreetmap.org/?mlat=$latitude&mlon=$longitude#map=19/$latitude/$longitude",
+        seenAtMillis = 0,
+        town = town,
+    )
+    return Place(sight.toArticle(), 0.0, sight = sight)
 }
 
 /** The symbol of a large building stands in its middle, which is not where the map data has it. */

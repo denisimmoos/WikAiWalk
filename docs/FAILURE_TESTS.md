@@ -43,6 +43,13 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | The beginning of the cut sentence isn't found | `a sentence without a pause before it belongs to the one before`, `odd files don't break it` | |
 | No app for speech | `a typed question is answered, and the story goes on` | Speaking a question |
 | No voice for the language | `a language without a voice is reported`, `a missing voice offers to install one and shows the text` | |
+| No camera app, or no room for a photo | `a phone without a camera or without room says so`, `a camera that writes nothing, and a photo that can't be opened, are no photos` | A real camera |
+| Android ends the app behind the camera | `a photo finds its place although Android has ended the app behind the camera` | |
+| The AI doesn't know the place on a photo | `an unknown place can be chosen by hand, and the photo can be taken again` | Real photos |
+| The AI can't be asked about a photo | `each problem of the AI has its message, and the photo stays`, `without a key, the user chooses the place or adds the key, and comes back to the photo` | |
+| The place on a photo has no article | `a place far from here without an article can be looked up elsewhere`, `a place without an article has its name, here with a card and elsewhere for a search` | |
+| A photo was deleted in the phone | `a photo that is gone says so, and a cancelled camera changes nothing` | |
+| The phone doesn't let the app delete a photo | `photos are kept by place, and can be looked at and removed` | |
 | Android ends the app | `when Android ends the service, the story stops too`, `everything survives a restart`, `heard places survive a restart` | Android ending the app |
 | No image for a place | `without an image in the article, Wikidata is asked`, `without a licence or an answer there is no image, but still the text` | |
 | A slow image | `a late picture changes only the notification, not the sound` | |
