@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.namesOfLanguage
+import app.wikaiwalk.core.wiki.languageOfWiki
 import app.wikaiwalk.core.wiki.offeredLanguages
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Pill
@@ -58,11 +59,11 @@ import kotlinx.coroutines.cancel
 
 // Binary fractions, so that adding steps stays exact.
 const val SPEED_STEP = 0.125f
-const val SLOWEST = 0.5f
-const val FASTEST = 2f
+const val SLOWEST = Settings.SLOWEST_SPEED
+const val FASTEST = Settings.FASTEST_SPEED
 private const val LENGTH_STEP = 15
 
-fun languageName(code: String): String = Locale.forLanguageTag(code).displayLanguage
+fun languageName(code: String): String = Locale.forLanguageTag(languageOfWiki(code)).displayLanguage
 
 /** A line of the settings. [own] is null when the value comes from elsewhere. [elsewhere] then says which one, in words. */
 @Composable

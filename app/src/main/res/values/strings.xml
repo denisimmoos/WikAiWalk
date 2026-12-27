@@ -377,7 +377,7 @@
     <string name="key_tavily_text">You get a free key at %1$s, without a payment card. The key stays encrypted on this phone.</string>
     <string name="key_tavily_works">The key works. After \"Listen\", the app now searches the internet too.</string>
     <string name="key_remove_tavily_text">The stories then have no current facts from the internet.</string>
-    <string name="tavily_used_up">The free searches of this month are used up. They come back next month.</string>
+    <string name="tavily_used_up">Your searches of this month are used up. They come back next month.</string>
     <string name="usage_tavily">Tavily (internet search)</string>
     <string name="usage_searches">Searches this month: %1$,d of %2$,d. No costs.</string>
     <string name="usage_short_searches">%1$s, searches: %2$,d of %3$,d</string>

@@ -27,7 +27,7 @@ class SentenceStartTest {
     // The second sentence has three commas: 1000 to 7550. Then "Look higher." from 8000, and the bell from 9050.
     private val sound = wav(100, 800, 400, 700, 200, 1000, 250, 1500, 250, 2500, 400, 650, 400, 1000, 200)
 
-    private fun at(millis: Long, wav: ByteArray = sound) = sentenceStart(part, wav, millis)
+    private fun at(millis: Long, wav: ByteArray = sound) = soundOf(wav)?.let { sentenceStart(part, it, millis) }
 
     @Test
     fun `the cut sentence begins after the pause before it, not after a comma`() {
@@ -56,6 +56,6 @@ class SentenceStartTest {
         assertNull(at(100, wav(100, 800).copyOf(30)))
         assertNull(at(100, ByteArray(0)))
         assertNull(at(100, "This is no sound at all, but a text.".toByteArray()))
-        assertNull(at(100, wav()))
+        assertEquals(SentenceStart(0, 0), at(100, wav()))
     }
 }

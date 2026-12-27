@@ -35,9 +35,11 @@ import androidx.compose.material3.Card
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -196,7 +198,9 @@ class MainActivity : ComponentActivity() {
                 val user by options.user.collectAsStateWithLifecycle()
                 val guided by app.guidedStart.state.collectAsStateWithLifecycle()
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
-                CompositionLocalProvider(LocalWay provides map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP }) {
+                // The compass changes all the time, and only a new step builds the screen again.
+                val way by remember { derivedStateOf { map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP } } }
+                CompositionLocalProvider(LocalWay provides way) {
                     if (guided.step != null) GuidedStart(user) else when (options.page) {
                         Page.Start -> Start()
                         Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, ::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)

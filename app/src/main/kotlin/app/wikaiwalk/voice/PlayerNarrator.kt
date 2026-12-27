@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 
 /**
  * Speaks each part into a file and plays the files one after the other. The player then takes
@@ -220,12 +219,7 @@ class PlayerNarrator(
         // A new voice speaks the whole part again.
         if (item == null || text == null || isVoiceOld) return 0
         val start = withContext(Dispatchers.IO) {
-            try {
-                item.localConfiguration?.uri?.path?.let { sentenceStart(text, File(it).readBytes(), at) }
-            } catch (e: IOException) {
-                Log.w(TAG, "The sound of part $part is gone", e)
-                null
-            }
+            item.localConfiguration?.uri?.path?.let { soundOf(File(it)) }?.let { sentenceStart(text, it, at) }
         } ?: SentenceStart(0, 0)
         // Meanwhile the user may have gone on, or chosen another story.
         if (!player.playWhenReady && player.currentMediaItem?.localConfiguration == item.localConfiguration) player.seekTo(start.millis)

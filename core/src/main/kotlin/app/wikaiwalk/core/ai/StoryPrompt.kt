@@ -131,7 +131,7 @@ object StoryPrompt {
         "(here comes another kind of beginning for each story, for example ${Opening.Surprise.text})",
     )
 
-    /** [story] is what the user has heard so far, or empty. */
+    /** [story] is all of it, also what the user has not heard yet, or empty. */
     fun question(
         article: Article,
         paragraphs: List<String>,
@@ -179,7 +179,7 @@ object StoryPrompt {
             material(article, if (help == SearchHelp.Done) listOf(shortened(paragraphs).take(BEGINNING)) else paragraphs),
             if (help != SearchHelp.Done) null else pages.joinToString("\n") { "<page>\n$it\n</page>" }.ifEmpty { "(The search has found no pages.)" },
             if (current.isEmpty()) null else "<current_facts>\n${current.joinToString("\n")}\n</current_facts>",
-            if (story.isEmpty()) null else "<story_so_far>\n$story\n</story_so_far>",
+            if (story.isEmpty()) null else "<story>\n$story\n</story>",
             when (wayOn) {
                 is WayOn.GoesOn -> wayOn.sentence
                 is WayOn.Ends -> wayOn.sentence
@@ -221,7 +221,8 @@ object StoryPrompt {
                 "short sentence that leads to it. Do not begin the story yourself. $OWN_TONE\n"
         is WayOn.GoesOn ->
             "Afterwards your story goes on. The voice speaks the sentence in which I interrupted you again, from its " +
-                "beginning. So end with one short sentence that leads back to the story: $wayBack. " +
+                "beginning. What comes after it in the story, I have not heard yet. " +
+                "So end with one short sentence that leads back to the story: $wayBack. " +
                 "Do not repeat or continue the story yourself. $OWN_TONE\n"
         is WayOn.GoesBack ->
             "Afterwards you go on with your story about another place, \"${wayOn.title}\", which I interrupted. So end with " +

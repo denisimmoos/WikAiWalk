@@ -165,6 +165,13 @@ class SharingTest {
     }
 
     @Test
+    fun `values that somebody has typed into a file can't break the app`() {
+        val odd = phone.chosen.copy(speakingSpeed = 0f, storySeconds = 9_999, voicePitch = -90, searchAddress = "javascript:alert(1)")
+        val read = profileIn(SharedFile.write(listOf(odd))).profiles.single()
+        assertEquals(odd.copy(speakingSpeed = 0.5f, storySeconds = 300, voicePitch = -5, searchAddress = null), read)
+    }
+
+    @Test
     fun `damaged, foreign and newer files are told apart`() {
         val open = phone.sharing.write(listOf(phone.chosen), password = null)
         val locked = phone.sharing.write(listOf(phone.chosen), password)

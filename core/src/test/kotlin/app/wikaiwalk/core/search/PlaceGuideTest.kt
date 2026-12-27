@@ -76,6 +76,7 @@ class PlaceGuideTest {
         val prompt = model.prompts.single()
         assertTrue("Since 1890" in prompt.material && "An Italian restaurant." in prompt.material && "Example Town" in prompt.material)
         assertTrue("Laid back." in prompt.rules && "say so honestly" in prompt.rules)
+        assertTrue("Leave out opening hours, prices and events." in prompt.rules)
         assertFalse("47.12" in prompt.material + http.bodies.single(), "the position stays on the phone")
         assertEquals(listOf("Since 1890 (fork.example, read on 2026-12-25)"), guide.lines(place().article))
 

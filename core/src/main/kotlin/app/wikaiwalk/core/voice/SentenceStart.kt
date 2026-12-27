@@ -6,14 +6,14 @@ import kotlin.math.abs
 data class SentenceStart(val sentence: Int, val millis: Long)
 
 /**
- * Finds the beginning of the sentence that is spoken at [atMillis] in [wav], the sound of [part]. No voice says
+ * Finds the beginning of the sentence that is spoken at [atMillis] in the [sound] of [part]. No voice says
  * when a sentence begins, but every voice is silent for a moment before it. How long the sentences are tells
- * these pauses from those at a comma. Null when the file can't be read.
+ * these pauses from those at a comma.
  */
-fun sentenceStart(part: String, wav: ByteArray, atMillis: Long): SentenceStart? {
-    val loudness = loudnessOf(wav) ?: return null
+fun sentenceStart(part: String, sound: Sound, atMillis: Long): SentenceStart {
+    val loudness = loudnessOf(sound)
     val sentences = SpeakableText.sentences(part)
-    val loud = loudness.sorted().getOrNull(loudness.size * 9 / 10) ?: return null
+    val loud = loudness.sorted().getOrNull(loudness.size * 9 / 10) ?: return SentenceStart(0, 0)
     val isQuiet = BooleanArray(loudness.size) { loudness[it] <= loud * QUIET }
     val first = isQuiet.indexOf(false)
     val last = isQuiet.lastIndexOf(false)
@@ -80,28 +80,37 @@ private fun startsOf(sentences: List<String>, pauses: List<IntRange>, first: Int
 
 private fun lettersToSpeak(sentence: String) = sentence.sumOf { if (it.isDigit()) LETTERS_PER_DIGIT else 1 }
 
-/** For every [STEP_MILLIS], from a WAV file with 16 bits, as all voices write it. */
-private fun loudnessOf(wav: ByteArray): List<Float>? {
+/** For every [STEP_MILLIS]. */
+private fun loudnessOf(sound: Sound): List<Float> {
+    val perStep = sound.samplesPerSecond / 1000 * STEP_MILLIS
+    if (perStep <= 0) return emptyList()
+    return List(sound.samples.size / perStep) { step ->
+        var sum = 0L
+        for (sample in step * perStep until (step + 1) * perStep) sum += abs(sound.samples[sample].toInt())
+        sum.toFloat() / perStep
+    }
+}
+
+/** Not compressed. With two channels, [samplesPerSecond] counts the samples of both. */
+class Sound(val samples: ShortArray, val samplesPerSecond: Int)
+
+/** From a WAV file with 16 bits, as the voices of the phone write it. Null for everything else. */
+fun soundOf(wav: ByteArray): Sound? {
     fun number(at: Int, bytes: Int) = (0 until bytes).fold(0) { sum, byte -> sum or ((wav[at + byte].toInt() and 0xFF) shl (8 * byte)) }
     fun name(at: Int) = String(wav, at, 4, Charsets.ISO_8859_1)
     if (wav.size < 12 || name(0) != "RIFF" || name(8) != "WAVE") return null
     var at = 12
-    var perStep = 0
+    var perSecond = 0
     while (at + 8 <= wav.size) {
         val length = number(at + 4, 4)
         val content = at + 8
         if (name(at) == "fmt " && content + 16 <= wav.size) {
             if (number(content + 14, 2) != 16) return null
-            perStep = number(content + 4, 4) / 1000 * STEP_MILLIS * number(content + 2, 2)
+            perSecond = number(content + 4, 4) * number(content + 2, 2)
         } else if (name(at) == "data") {
-            if (perStep <= 0) return null
             // A voice that didn't know the length before writes a wrong one.
-            val end = if (length in 0..wav.size - content) content + length else wav.size
-            return (content until end - 2 * perStep + 1 step 2 * perStep).map { step ->
-                var sum = 0L
-                for (sample in 0 until perStep) sum += abs(number(step + 2 * sample, 2).toShort().toInt())
-                sum.toFloat() / perStep
-            }
+            val bytes = if (length in 0..wav.size - content) length else wav.size - content
+            return if (perSecond <= 0) null else Sound(ShortArray(bytes / 2) { number(content + 2 * it, 2).toShort() }, perSecond)
         }
         if (length < 0 || length > wav.size - content) return null
         at = content + length + length % 2

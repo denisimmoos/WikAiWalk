@@ -114,6 +114,7 @@ class AiStories(
     @Volatile
     private var opening: Opening? = null
 
+    @Volatile
     private var wayBack: WayBack? = null
 
     private fun nextWayBack(): String = WayBack.after(wayBack).also { wayBack = it }.text

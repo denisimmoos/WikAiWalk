@@ -169,7 +169,10 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
         copy(global = global.copy(voices = if (voice == null) global.voices - language else global.voices + (language to voice)))
     }
 
-    fun resetGlobal() = settings.change { withDefaultGlobals() }
+    fun resetGlobal() {
+        settings.change { withDefaultGlobals() }
+        prepareSources()
+    }
 
     fun phoneLanguage() = settings.phoneLanguage()
 

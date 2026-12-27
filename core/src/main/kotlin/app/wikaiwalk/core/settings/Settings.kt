@@ -70,6 +70,8 @@ data class Settings(
         /** `{search}` is replaced by what is searched. */
         const val DEFAULT_SEARCH_ADDRESS = "https://www.google.com/search?q={search}"
         const val NORMAL_SPEED = 1f
+        const val SLOWEST_SPEED = 0.5f
+        const val FASTEST_SPEED = 2f
         const val SHORTEST_STORY_SECONDS = 30
         const val USUAL_STORY_SECONDS = 150
         const val LONGEST_STORY_SECONDS = 300
