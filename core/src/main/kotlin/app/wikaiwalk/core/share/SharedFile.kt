@@ -2,9 +2,12 @@ package app.wikaiwalk.core.share
 
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.search.searchAddressOf
 import app.wikaiwalk.core.settings.Profile
+import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.UserSettings
+import app.wikaiwalk.core.voice.VoiceSound
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -127,7 +130,7 @@ object SharedFile {
             kind == PROFILES -> FileResult.Read(
                 json.decodeFromJsonElement<Shared.Profiles>(element).run {
                     require(profiles.isNotEmpty())
-                    copy(keys = keys.known())
+                    copy(profiles = profiles.map { it.usable() }, keys = keys.known())
                 },
             )
             kind == BACKUP -> FileResult.Read(
@@ -156,6 +159,14 @@ object SharedFile {
         val settings = (everything as? JsonObject)?.get("settings") ?: return everything
         return JsonObject(everything + ("settings" to SettingsKeeper.withoutOldServices(settings)))
     }
+
+    /** Anybody can write a file without a password, and for example a speed of 0 would stop the player with an error. */
+    private fun Profile.usable() = copy(
+        speakingSpeed = speakingSpeed?.coerceIn(Settings.SLOWEST_SPEED, Settings.FASTEST_SPEED),
+        storySeconds = storySeconds?.coerceIn(Settings.SHORTEST_STORY_SECONDS, Settings.LONGEST_STORY_SECONDS),
+        voicePitch = voicePitch?.coerceIn(-VoiceSound.MOST_PITCH, VoiceSound.MOST_PITCH),
+        searchAddress = searchAddress?.let(::searchAddressOf),
+    )
 
     private fun List<SharedKey>.known() = filter { AiService.isKnown(it.service) }
 

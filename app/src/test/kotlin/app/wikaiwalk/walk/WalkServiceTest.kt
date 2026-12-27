@@ -87,6 +87,10 @@ class WalkServiceTest {
         assertEquals(StoryState.Idle, app.storyTeller.state.value)
         // Android can refuse a second start while the app isn't visible.
         assertEquals("Your walk", shadowOf(shadowOf(service.get()).lastForegroundNotification).contentTitle.toString())
+        // Two hundred metres on, the sight is no longer near.
+        idle(Duration.ofSeconds(11))
+        walkTo(43.3261, -1.978)
+        waitUntil { title() == "Your walk" }
     }
 
     @Test

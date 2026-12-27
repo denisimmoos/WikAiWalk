@@ -193,4 +193,19 @@ class UserSettingsTest {
             assertEquals(UserSettings(), SettingsKeeper(store) { "en" }.user.value, broken)
         }
     }
+
+    @Test
+    fun `a voice of Google doesn't read another language after the language has changed`() {
+        val kore = "en-US-Chirp3-HD-Kore"
+        val puck = "de-DE-Chirp3-HD-Puck"
+        val keeper = keeper()
+        keeper.change { save(chosen.copy(voice = kore)) }
+        assertEquals(kore, keeper.effective.value.voices["en"])
+        keeper.change { copy(global = global.copy(language = "de", voices = mapOf("de" to puck))) }
+        assertEquals(puck, keeper.effective.value.voices["de"])
+        keeper.change { copy(global = global.copy(language = "en")) }
+        assertEquals(kore, keeper.effective.value.voices["en"], "it is still there")
+        keeper.change { copy(global = global.copy(language = "de")).save(chosen.copy(voice = "phone")) }
+        assertEquals("phone", keeper.effective.value.voices["de"], "the phone checks its own voices")
+    }
 }

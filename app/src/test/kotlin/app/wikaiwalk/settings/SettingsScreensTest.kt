@@ -322,11 +322,14 @@ class SettingsScreensTest {
         app.settings.change {
             copy(global = global.copy(instructions = "Own", wikiAddress = "https://a.example", mapAddress = "https://b.example"))
         }
+        screen.openTopic("Data sources")
+        screen.onNodeWithText("Address of Wikipedia").performTextReplacement("https://typed.example")
         tap("Reset all settings")
         screen.onNodeWithText("Reset").performClick()
         assertEquals("en" to 1f, app.settings.effective.value.let { it.language to it.speakingSpeed })
         assertEquals(GlobalSettings(), user().global)
         assertEquals(6, user().profiles.size)
+        screen.onNodeWithText(Settings.DEFAULT_WIKI_ADDRESS).assertExists()
         // First the open topic, then the settings.
         repeat(2) { screen.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
         screen.onNodeWithText("Surfer dude").assertIsDisplayed()

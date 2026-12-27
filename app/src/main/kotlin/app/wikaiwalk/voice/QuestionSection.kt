@@ -42,6 +42,7 @@ import app.wikaiwalk.R
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.QuestionState
+import app.wikaiwalk.core.wiki.androidLanguageOf
 import app.wikaiwalk.search.Source
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
@@ -134,7 +135,7 @@ fun QuestionField(place: String, language: String, onBegin: () -> Unit, onAsk: (
             microphone.launch(
                 Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language),
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, androidLanguageOf(language)),
             )
         } catch (e: ActivityNotFoundException) {
             Log.w("QuestionSection", "This phone can't turn speech into text", e)

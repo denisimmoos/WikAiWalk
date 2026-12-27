@@ -59,6 +59,10 @@ class YourPlacesTest {
         assertEquals(YourPlace(cafe, sight, true, heardAtMillis = 1_000L), yours.places.value.single())
         yours.onHeard(article(6))
         assertEquals(null, yours.places.value.last().sight)
+        // The story goes on after a pause, while the user looks at another place.
+        yours.onOpened(Place(article(7), 0.0), isTappedPoint = false)
+        yours.onHeard(cafe)
+        assertEquals(sight to true, yours.places.value.last().let { it.sight to it.isTappedPoint })
     }
 
     @Test

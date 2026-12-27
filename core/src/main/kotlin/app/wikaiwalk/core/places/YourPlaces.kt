@@ -32,6 +32,7 @@ class YourPlaces(private val store: TextStore, private val clock: WallClock) {
     val places: StateFlow<List<YourPlace>> = mutablePlaces
 
     /** The last card, which knows more about a place than the story about it does. */
+    @Volatile
     private var opened: YourPlace? = null
 
     fun onOpened(place: Place, isTappedPoint: Boolean) {
@@ -40,8 +41,13 @@ class YourPlaces(private val store: TextStore, private val clock: WallClock) {
 
     fun star(place: YourPlace, isStarred: Boolean) = change(place) { copy(starredAtMillis = if (isStarred) clock.epochMillis() else null) }
 
-    fun onHeard(article: Article) =
-        change(opened?.takeIf { it.isAbout(article) } ?: YourPlace(article, isTappedPoint = article.facts != null)) { copy(heardAtMillis = clock.epochMillis()) }
+    /** The user may look at another place while the story goes on. Then what was known about this one stays. */
+    fun onHeard(article: Article) {
+        val place = opened?.takeIf { it.isAbout(article) }
+            ?: places.value.firstOrNull { it.article.key == article.key }
+            ?: YourPlace(article, isTappedPoint = article.facts != null)
+        change(place) { copy(heardAtMillis = clock.epochMillis()) }
+    }
 
     @Synchronized
     private fun change(place: YourPlace, how: YourPlace.() -> YourPlace) {

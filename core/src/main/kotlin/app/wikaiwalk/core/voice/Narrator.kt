@@ -54,6 +54,15 @@ interface Narrator {
     fun pause()
     fun resume()
 
+    /**
+     * After [pause]: goes back to the beginning of the sentence that was cut. Its number in the part, from 0,
+     * or the number after the last one when the part was just over.
+     */
+    suspend fun backToSentence(): Int
+
+    /** The rest is not needed any more. The story is over, but can still be repeated. */
+    fun finish()
+
     /** Starts the current story again. */
     fun repeat()
     fun stop()

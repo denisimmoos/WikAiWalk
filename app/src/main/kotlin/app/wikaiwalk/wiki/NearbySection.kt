@@ -47,13 +47,14 @@ import app.wikaiwalk.core.sights.SightsState
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.NearbyState
 import app.wikaiwalk.core.wiki.WikiProblem
+import app.wikaiwalk.core.wiki.appLanguageOf
 import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.map.drawPin
+import app.wikaiwalk.settings.languageName
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
 import app.wikaiwalk.ui.SmallText
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -142,11 +143,10 @@ fun PlaceItem(
             SmallText(
                 note ?: if (article.facts != null) {
                     listOfNotNull(distance, place.sight?.kind).joinToString(" · ")
-                } else if (article.language == locale.language) {
+                } else if (article.language == appLanguageOf(locale.language)) {
                     distance
                 } else {
-                    val language = Locale.forLanguageTag(article.language).displayLanguage
-                    stringResource(R.string.nearby_in_language, distance, language)
+                    stringResource(R.string.nearby_in_language, distance, languageName(article.language))
                 },
             )
         }

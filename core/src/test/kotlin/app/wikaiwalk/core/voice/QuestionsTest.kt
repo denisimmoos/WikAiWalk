@@ -14,6 +14,7 @@ import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.ai.Usage
+import app.wikaiwalk.core.ai.WayBack
 import app.wikaiwalk.core.search.QuestionSearch
 import app.wikaiwalk.core.search.WebFacts
 import app.wikaiwalk.core.search.WebPage
@@ -86,6 +87,7 @@ class QuestionsTest {
         questions.ask("Who lived here?")
         runCurrent()
         assertTrue("Two cubes" !in model.prompts.last().toString(), "the story is about another place")
+        assertTrue("your story about another place, \"Kursaal\"" in model.prompts.last().rules)
         narrator.finish()
         runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
@@ -136,7 +138,7 @@ class QuestionsTest {
             assertTrue(part in prompt.material, part)
         }
         assertEquals("My question: And when?", prompt.task)
-        for (rule in listOf("Use only facts from the article", "Write in English", "60 words at most", "leads back to the story", settings.user.value.chosen.words)) {
+        for (rule in listOf("Use only facts from the article", "Write in English", "60 words at most", "last sentence of your story", settings.user.value.chosen.words)) {
             assertTrue(rule in prompt.rules, rule)
         }
         narrator.finish()
@@ -146,7 +148,7 @@ class QuestionsTest {
         model.answer("Yes.")
         questions.ask("Is it still open?")
         runCurrent()
-        assertTrue("leads back to the story" !in model.prompts.last().rules)
+        assertTrue("interrupted" !in model.prompts.last().rules)
     }
 
     @Test
@@ -307,5 +309,122 @@ class QuestionsTest {
         assertEquals(NarratorState.Idle, narrator.state.value)
         questions.ask("Hello?")
         assertEquals(2, model.prompts.size)
+    }
+
+    @Test
+    fun `a question while the story is still being written is answered first, and then the story begins`() = runTest {
+        start()
+        val mill = Article(2, "en", "Mill", 0.0, 0.0, "https://x/2", 1)
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer {
+            delay(4000)
+            emit(AiPiece.Text("An old mill stands here. "))
+            emit(AiPiece.Done(Usage(1, 1)))
+        }
+        teller.tell(mill)
+        runCurrent()
+        assertIs<StoryState.Preparing>(teller.state.value)
+        model.answer("A miller lived here.")
+        questions.ask("Who lived here?")
+        runCurrent()
+        assertIs<StoryState.Paused>(teller.state.value)
+        assertEquals(AnswerPhase.Speaking, questions.state.value.phase)
+        testScheduler.advanceTimeBy(5000)
+        runCurrent()
+        assertIs<StoryState.Paused>(teller.state.value, "the story is ready, but the answer isn't over")
+        assertEquals(AnswerPhase.Speaking, questions.state.value.phase)
+        narrator.finish()
+        runCurrent()
+        assertEquals(StoryState.Speaking(mill), teller.state.value)
+    }
+
+    /** The story from [start], with other words. */
+    private fun TestScope.startWith(story: String) {
+        start()
+        settings.change { choose(3) }
+        model.answer(story)
+        teller.tell(kursaal)
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+    }
+
+    @Test
+    fun `the guide leads back to the sentence that was cut, each time in another way`() = runTest {
+        startWith("Two cubes of glass stand here. They shine at night. The sea is behind them.")
+        storyNarrator.sentence = 1
+        val ways = (1..6).map {
+            model.answer("Moneo. Where was I?")
+            questions.ask("Who built it?")
+            runCurrent()
+            narrator.finish()
+            runCurrent()
+            assertIs<StoryState.Speaking>(teller.state.value)
+            val prompt = model.prompts.last()
+            assertTrue("<interrupted_sentence>\nThey shine at night.\n</interrupted_sentence>" in prompt.material)
+            WayBack.entries.single { way -> way.text in prompt.rules }
+        }
+        assertTrue(ways.zipWithNext().none { (one, next) -> one == next }, "$ways")
+    }
+
+    @Test
+    fun `cut in the last sentence, the guide finishes it, and leaves out a goodbye`() = runTest {
+        startWith("Two cubes of glass stand here. They shine at night.")
+        storyNarrator.part.value = 1
+        model.answer("Moneo. Let me finish my last thought.")
+        questions.ask("Who built it?")
+        runCurrent()
+        assertTrue("last sentence of your story" in model.prompts.last().rules && "THE-END:" in model.prompts.last().rules)
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+
+        model.answer("In 1999. Enjoy your walk!\nTHE-END:")
+        questions.ask("When?")
+        runCurrent()
+        assertEquals("In 1999. Enjoy your walk!", questions.state.value.talk.last().answer.trim())
+        assertIs<StoryState.Paused>(teller.state.value)
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Finished>(teller.state.value)
+        assertEquals(listOf("In 1999. Enjoy your walk!"), narrator.played.last().parts.toList())
+
+        // After the end there is nothing to go back to.
+        model.answer("Yes.")
+        questions.ask("Is it still open?")
+        runCurrent()
+        assertTrue("interrupted" !in model.prompts.last().toString())
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Finished>(teller.state.value)
+    }
+
+    @Test
+    fun `an answer that fails never ends the story`() = runTest {
+        startWith("Two cubes of glass stand here. They shine at night.")
+        storyNarrator.part.value = 1
+        model.fail(AiProblem.NoConnection, "In 1999.\nTHE-END:")
+        questions.ask("When?")
+        runCurrent()
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+    }
+
+    @Test
+    fun `a story that is still being written has no last sentence`() = runTest {
+        start()
+        settings.change { choose(3) }
+        model.answer {
+            emit(AiPiece.Text("Two cubes of glass stand here. They"))
+            delay(9000)
+            emit(AiPiece.Text(" shine at night."))
+            emit(AiPiece.Done(Usage(1, 1)))
+        }
+        teller.tell(kursaal)
+        runCurrent()
+        model.answer("Moneo.")
+        questions.ask("Who built it?")
+        runCurrent()
+        assertTrue("last sentence" !in model.prompts.last().rules)
     }
 }

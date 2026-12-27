@@ -10,11 +10,11 @@
 6. **Language.** Each profile names its language, and the AI writes in it. Any language is possible.
 7. **AI story and voice.** The article goes to an AI, which rewrites it for the profile. A voice reads it aloud.
 8. **Map.** OpenStreetMap with the user's position and the spots. Comes after the profiles and AI stories.
-9. **Follow-up questions.** One button interrupts the story for a question, by record button or keyboard. The answer is short and ends with a sentence in the style of the profile. Then the story goes on where it stopped.
+9. **Follow-up questions.** One button interrupts the story for a question, by record button or keyboard. The answer is short. Then the guide leads back to the story with a line in the style of the profile, each time in another way, and the sentence that was cut starts again from its beginning. In the last sentence, the guide only finishes this thought. When that sentence only says goodbye, a short goodbye follows the answer instead, and the story is over. After the end of a story, the guide only answers. When the AI fails, the story goes on with the cut sentence.
 10. **Image and symbol.** Every place has a symbol on the map. One tap on it shows an image, so the user recognises the place, and a short introduction. A "Listen" button on that card is our proposal.
 11. **Global settings** for AI keys, voice and more. They apply to every profile unless the profile overrides them. They are ordered by topic, with the costs at the top.
 12. **Global AI prompt**, editable. The profile's words are added to it.
-13. **Local language.** The app also searches the Wikipedia of the country, everywhere in the world. The country is that of the place itself, also when the user looks elsewhere on the map. If it can't be found out, the app asks for it. The user can choose the Wikipedias instead. Until the AI can translate, such an article is read in its own language.
+13. **Local language.** The app also searches the Wikipedia of the country, everywhere in the world. The country is that of the place itself, also when the user looks elsewhere on the map. If it can't be found out, the app asks for it. The user can choose the Wikipedias instead. Such an article is translated, see point 30.
 14. **Wiki GPS API address** is configurable, with a default.
 15. **Reset buttons** bring settings back to their defaults.
 16. **Opening screen** with logo and slogan, fading into the main screen. The **friendly guide** appears for warnings and important messages.

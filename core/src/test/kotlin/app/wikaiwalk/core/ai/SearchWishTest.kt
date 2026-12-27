@@ -34,4 +34,15 @@ class SearchWishTest {
     fun `quotes and more lines are no search words`() {
         assertEquals("" to "old mill", read("SEARCH:\n\"old mill\"\nand more"))
     }
+
+    @Test
+    fun `the sign for a goodbye is taken out too`() {
+        val answer = "A miller. Bye!\nTHE-END:"
+        for (size in 1..answer.length) {
+            val wish = SearchWish()
+            assertEquals("A miller. Bye!\n", answer.chunked(size).joinToString("") { wish.add(it) } + wish.end())
+            assertEquals(true to null, wish.isOver to wish.words)
+        }
+        assertEquals("No.\n" to "mill", read("No.\nTHE-END:\nSEARCH: mill"))
+    }
 }

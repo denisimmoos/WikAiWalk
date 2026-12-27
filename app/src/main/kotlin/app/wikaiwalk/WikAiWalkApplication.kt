@@ -64,6 +64,7 @@ import app.wikaiwalk.core.share.BackupFolder
 import app.wikaiwalk.core.share.Backups
 import app.wikaiwalk.core.share.Sharing
 import app.wikaiwalk.core.wiki.WikipediaClient
+import app.wikaiwalk.core.wiki.appLanguageOf
 import app.wikaiwalk.core.wiki.thumbnailUrl
 import app.wikaiwalk.location.AndroidCompass
 import app.wikaiwalk.location.AndroidLocationSource
@@ -127,7 +128,7 @@ open class WikAiWalkApplication : Application() {
 
     val guidedStart: GuidedStart by lazy { GuidedStart(store) }
 
-    protected open fun phoneLanguage(): String = Locale.getDefault().toLanguageTag().substringBefore('-')
+    protected open fun phoneLanguage(): String = appLanguageOf(Locale.getDefault().toLanguageTag())
 
     open val keySource: SecretKeySource by lazy { AndroidKeySource() }
     val keys: KeyKeeper by lazy { KeyKeeper(store, KeyCipher(keySource)) }
@@ -181,7 +182,7 @@ open class WikAiWalkApplication : Application() {
     val heard: HeardPlaces by lazy { HeardPlaces(store) }
     val yourPlaces: YourPlaces by lazy { YourPlaces(store, wallClock) }
 
-    val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces) }
+    val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard) }
     val sharedFiles: SharedFiles by lazy { SharedFiles(this) }
     val backups: Backups by lazy { Backups(store, KeyCipher(keySource), sharing, wallClock, folderOf = ::backupFolder) }
     protected open fun backupFolder(address: String): BackupFolder = AndroidBackupFolder(this, address)
@@ -198,7 +199,7 @@ open class WikAiWalkApplication : Application() {
     val wikipedia by lazy { WikipediaClient(http) }
 
     private val nearbyArticles by lazy {
-        NearbyArticles(wikipedia, store, clock, wallClock, country) { settings.effective.value }
+        NearbyArticles(wikipedia, store, clock, wallClock, country, network::isConnected) { settings.effective.value }
     }
 
     val geoapify: GeoapifyClient by lazy { GeoapifyClient(http, usage.credits, usage.allowance(AiService.Geoapify), wallClock) }
@@ -210,7 +211,7 @@ open class WikAiWalkApplication : Application() {
     val translations: Translations by lazy { Translations(translator, network, scope) { settings.effective.value.language } }
     val tappedPlaces: TappedPlaces by lazy { TappedPlaces(geoapify, background) { keys.key(AiService.Geoapify.name, null) } }
     private val nearbySights by lazy {
-        NearbySights(geoapify, store, clock, wallClock) {
+        NearbySights(geoapify, store, clock, wallClock, network::isConnected) {
             if (settings.user.value.global.showsSmallSights && isOn(AiService.Geoapify)) withContext(background) { keys.key(AiService.Geoapify.name, null) } else null
         }
     }
@@ -265,7 +266,9 @@ open class WikAiWalkApplication : Application() {
             }
             scope.launch {
                 teller.state.collect {
-                    if (it is StoryState.Speaking) {
+                    if (it !is StoryState.Speaking) return@collect
+                    // Writes hundreds of places into a file, so never on the thread that draws.
+                    withContext(background) {
                         heard.add(it.article)
                         yourPlaces.onHeard(it.article)
                     }

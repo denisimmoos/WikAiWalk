@@ -6,6 +6,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.Profile
@@ -33,7 +34,8 @@ class SharingTest {
         val settings = SettingsKeeper(store) { "en" }
         val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
         val places = YourPlaces(store, WallClock { 1_000 })
-        val sharing = Sharing(settings, keys, places)
+        val heard = HeardPlaces(store)
+        val sharing = Sharing(settings, keys, places, heard)
 
         fun add(profile: Profile) = settings.change { save(profile) }
         fun key(service: AiService, text: String, profile: Long? = null) = assertTrue(keys.save(service.name, profile, ApiKey.of(text)!!))
@@ -163,6 +165,13 @@ class SharingTest {
     }
 
     @Test
+    fun `values that somebody has typed into a file can't break the app`() {
+        val odd = phone.chosen.copy(speakingSpeed = 0f, storySeconds = 9_999, voicePitch = -90, searchAddress = "javascript:alert(1)")
+        val read = profileIn(SharedFile.write(listOf(odd))).profiles.single()
+        assertEquals(odd.copy(speakingSpeed = 0.5f, storySeconds = 300, voicePitch = -5, searchAddress = null), read)
+    }
+
+    @Test
     fun `damaged, foreign and newer files are told apart`() {
         val open = phone.sharing.write(listOf(phone.chosen), password = null)
         val locked = phone.sharing.write(listOf(phone.chosen), password)
@@ -258,5 +267,16 @@ class SharingTest {
     fun `the file has a name that every phone can save`() {
         assertEquals("Surfer dude.json.wikaiw", SharedFile.nameOf(listOf(Profile(name = " Surfer/dude "))))
         assertEquals("Profile.json.wikaiw", SharedFile.nameOf(listOf(Profile(name = "../.."))).replace(".. ..", "Profile"))
+    }
+
+    @Test
+    fun `the pins of heard places come along with their list`() {
+        phone.places.onHeard(place(3).article)
+        val content = backupIn(phone.sharing.writeEverything(password, nowMillis = 5_000))
+        val other = Phone().apply { heard.add(place(4).article) }
+        assertTrue(other.sharing.addMissing(content))
+        assertEquals(setOf("en:3", "en:4"), other.heard.keys.value)
+        assertTrue(other.sharing.replaceAll(content))
+        assertEquals(setOf("en:3"), HeardPlaces(other.store).keys.value)
     }
 }

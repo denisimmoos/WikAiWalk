@@ -78,7 +78,7 @@ class AiStoriesTest {
         val rules = model.prompts.last().rules
         assertTrue(rules.startsWith("Talk like a pirate.") && StoryPrompt.GLOBAL !in rules)
         assertTrue("Use only facts from the article." in rules && settings.user.value.chosen.words in rules)
-        stories.answer(article, "", emptyList(), "Why?", goesOn = false) { listOf("Two cubes.") }.toList()
+        stories.answer(article, "", emptyList(), "Why?", WayOn.Nothing) { listOf("Two cubes.") }.toList()
         assertTrue("Talk like a pirate." in model.prompts.last().rules)
         settings.change { withDefaultGlobals() }
         assertEquals(true, (tell().first() as StoryPiece.Start).isSaved)

@@ -14,6 +14,7 @@ import app.wikaiwalk.core.voice.VoiceGender
 import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.genderOf
 import app.wikaiwalk.core.voice.isGoogleVoice
+import app.wikaiwalk.core.voice.speaks
 import app.wikaiwalk.core.walk.Vibration
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -69,6 +70,8 @@ data class Settings(
         /** `{search}` is replaced by what is searched. */
         const val DEFAULT_SEARCH_ADDRESS = "https://www.google.com/search?q={search}"
         const val NORMAL_SPEED = 1f
+        const val SLOWEST_SPEED = 0.5f
+        const val FASTEST_SPEED = 2f
         const val SHORTEST_STORY_SECONDS = 30
         const val USUAL_STORY_SECONDS = 150
         const val LONGEST_STORY_SECONDS = 300
@@ -200,6 +203,9 @@ data class Profile(
             searchesInternet = null, searchAddress = null, ages = null, groupSize = null,
         )
 
+    /** Null when the profile follows another setting for its language, which has changed since the voice was chosen. */
+    fun voiceFor(language: String): String? = voice?.takeIf { speaks(it, language) }
+
     fun withGender(gender: VoiceGender?) =
         copy(voiceGender = gender, voice = voice?.takeIf { gender == null || genderOf(it) == gender })
 
@@ -235,7 +241,7 @@ data class UserSettings(
             language = language,
             speakingSpeed = chosen.speakingSpeed ?: global.speakingSpeed,
             storySeconds = chosen.storySeconds ?: global.storySeconds,
-            voices = global.voicesFor(chosen.voiceGender) + listOfNotNull(chosen.voice?.let { language to it }),
+            voices = global.voicesFor(chosen.voiceGender) + listOfNotNull(chosen.voiceFor(language)?.let { language to it }),
             voiceGender = chosen.voiceGender ?: global.voiceGender,
             voicePitch = chosen.voicePitch ?: global.voicePitch,
             searchesInternet = chosen.searchesInternet ?: global.searchesInternet,

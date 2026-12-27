@@ -380,4 +380,35 @@ class StoryTellerTest {
         }
         assertEquals(emptyList(), narrator.played)
     }
+
+    @Test
+    fun `a pause before the first words counts, and the story begins when the user wants it`() = runTest {
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        addKey()
+        repeat(2) {
+            model.answer {
+                delay(2000)
+                emit(AiPiece.Text("Two cubes. "))
+                emit(AiPiece.Done(Usage(1, 1)))
+            }
+        }
+        val teller = teller()
+        teller.tell(kursaal)
+        runCurrent()
+        teller.pause()
+        assertEquals(StoryState.Paused(kursaal), teller.state.value)
+        advanceTimeBy(2001)
+        assertEquals(StoryState.Paused(kursaal), teller.state.value)
+        teller.resume()
+        runCurrent()
+        assertEquals(StoryState.Speaking(kursaal), teller.state.value)
+
+        settings.change { choose(3) }
+        teller.tell(kursaal)
+        teller.pause()
+        teller.resume()
+        assertEquals(StoryState.Preparing(kursaal), teller.state.value)
+        advanceTimeBy(2001)
+        assertEquals(StoryState.Speaking(kursaal), teller.state.value, "the next story doesn't wait")
+    }
 }

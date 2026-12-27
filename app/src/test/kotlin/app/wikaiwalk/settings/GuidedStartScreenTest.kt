@@ -26,6 +26,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.GuidedStart
 import app.wikaiwalk.core.settings.Profile
@@ -198,7 +199,7 @@ class GuidedStartScreenTest {
         private val store = MemoryTextStore()
         val settings = SettingsKeeper(store) { "en" }
         val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
-        val sharing = Sharing(settings, keys, YourPlaces(store, WallClock { 1_000 }))
+        val sharing = Sharing(settings, keys, YourPlaces(store, WallClock { 1_000 }), HeardPlaces(store))
     }
 
     private val other = OtherPhone().apply {

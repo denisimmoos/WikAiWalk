@@ -8,6 +8,8 @@ import android.util.Log
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.VoiceOption
 import app.wikaiwalk.core.voice.VoiceResult
+import app.wikaiwalk.core.wiki.androidLanguageOf
+import app.wikaiwalk.core.wiki.appLanguageOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -88,7 +90,7 @@ class AndroidVoice(private val context: Context) : Voice {
 
     private fun installedVoices(engine: TextToSpeech?, language: String): List<android.speech.tts.Voice> =
         engine?.voices.orEmpty().filter {
-            it.locale.language == Locale.forLanguageTag(language).language &&
+            appLanguageOf(it.locale.toLanguageTag()) == appLanguageOf(language) &&
                 TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
         }
 
@@ -100,7 +102,7 @@ class AndroidVoice(private val context: Context) : Voice {
     private fun choose(engine: TextToSpeech, language: String): Boolean {
         // The phone's own locale also names the country, so de-CH is preferred over plain de there.
         val phone = Locale.getDefault()
-        val locale = if (phone.language == language) phone else Locale.forLanguageTag(language)
+        val locale = if (appLanguageOf(phone.toLanguageTag()) == language) phone else Locale.forLanguageTag(androidLanguageOf(language))
         if (engine.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE) return false
 
         fun isOnPhone(voice: android.speech.tts.Voice) =

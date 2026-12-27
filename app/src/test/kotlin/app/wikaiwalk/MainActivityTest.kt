@@ -282,7 +282,8 @@ class MainActivityTest {
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         screen.onNodeWithText("Listen").performClick()
         waitForStory("Old mill")
-        assertEquals(setOf("en:9"), app.heard.keys.value)
+        // It is written down in the background.
+        screen.waitUntil(15_000) { app.heard.keys.value == setOf("en:9") }
         app.storyTeller.stop()
     }
 
@@ -303,6 +304,8 @@ class MainActivityTest {
         screen.close()
         listenTo("Giverny")
         waitForStory("Giverny")
+        // It is written down in the background.
+        screen.waitUntil(15_000) { app.yourPlaces.places.value.any { it.heardAtMillis != null } }
         app.storyTeller.stop()
         val star = screen.onNodeWithContentDescription("Star for Giverny")
         star.assertIsOff().performClick().assertIsOn()
@@ -865,6 +868,17 @@ class MainActivityTest {
         }
         assertEquals(button, screen.onNode(hasText("Pause") or hasText("Listen")).fetchSemanticsNode().positionInRoot.y)
         app.storyTeller.stop()
+
+        // What was found is in the language of a profile. After the way back from the settings, that can be another one.
+        screen.onNodeWithContentDescription("Global settings").performClick()
+        waitFor("Usage and costs")
+        app.settings.change { copy(global = global.copy(searchesInternet = false)) }
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Listen")
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            screen.onAllNodes(hasText("⏳ Hours")).fetchSemanticsNodes().isEmpty()
+        }
     }
 
     @Test
@@ -964,6 +978,7 @@ class MainActivityTest {
         screen.onNodeWithText("Voice").performScrollTo().performClick()
         waitFor("Choose voice for English")
         screen.onNodeWithText("Choose voice for English").performScrollTo().performClick()
+        waitFor("Voice 1, United States, high quality, on the phone")
         screen.onNodeWithText("Voice 1, United States, high quality, on the phone").performScrollTo().performClick()
         // The sample is heard, and the story waits.
         waitForStory("Old mill", isPaused = true)
@@ -1058,7 +1073,8 @@ class MainActivityTest {
         ask("Where can I park?")
         waitFor("From the internet. Read for this answer:")
         screen.onNode(hasText("parking.example, found on", substring = true)).assertExists()
-        screen.onNode(hasText("Next to the mill, says parking.example.", substring = true)).assertExists()
+        // The AI answers from the pages, so they are there first.
+        waitForPart("Next to the mill, says parking.example.")
         screen.onNode(hasText("SEARCH", substring = true)).assertDoesNotExist()
         screen.onNodeWithText("Add the search key in the global settings").assertDoesNotExist()
     }

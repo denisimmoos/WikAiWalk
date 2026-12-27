@@ -2,6 +2,7 @@ package app.wikaiwalk.core.translate
 
 import app.wikaiwalk.core.ai.NetworkSource
 import app.wikaiwalk.core.voice.SpeakableText
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -42,7 +43,7 @@ class Translations(
     private val scope: CoroutineScope,
     private val language: () -> String,
 ) {
-    private val loading = mutableMapOf<Pair<String, String>, Deferred<Boolean>>()
+    private val loading = ConcurrentHashMap<Pair<String, String>, Deferred<Boolean>>()
 
     /** Reports every step to [onStep]. Nothing is reported when the text is in the user's language already. */
     suspend fun translate(text: String, from: String, mayUseMobileData: Boolean = false, onStep: (Translation) -> Unit) {

@@ -22,6 +22,11 @@ class FakeNarrator : Narrator {
 
     override fun resume() = change { NarratorState.Speaking(it) }
 
+    /** The sentence that is spoken when a question comes. */
+    var sentence = 0
+
+    override suspend fun backToSentence() = sentence
+
     override fun repeat() = change { NarratorState.Speaking(it) }
 
     override fun stop() {
@@ -30,7 +35,7 @@ class FakeNarrator : Narrator {
 
     override fun setSound(sound: VoiceSound) = Unit
 
-    fun finish() = change { NarratorState.Finished(it) }
+    override fun finish() = change { NarratorState.Finished(it) }
 
     fun fail(reason: VoiceResult) = change { NarratorState.Failed(it, reason) }
 

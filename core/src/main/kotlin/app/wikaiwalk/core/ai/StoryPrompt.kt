@@ -9,6 +9,9 @@ object StoryPrompt {
     /** Raise it with every change here, so that saved stories are written anew. */
     const val VERSION = 7
 
+    /** The same for [guide]. */
+    const val GUIDE_VERSION = 8
+
     /** The usual general behaviour. The user can replace it. */
     const val GLOBAL = "You are a friendly tour guide walking next to me. Retell the Wikipedia article for someone " +
         "who is standing at the spot right now. Use only facts from the article. " +
@@ -89,7 +92,7 @@ object StoryPrompt {
                     "- Add from your own knowledge only what you are sure of for this very place, or for the street or town around it. Never guess.\n" +
                     "- If neither the pages nor you know this place, say so honestly in one sentence. Then you may add in one or two " +
                     "sentences what its name or its kind means in general, and say that this is general.\n" +
-                    "- Take opening hours, prices and events only from the pages.",
+                    "- Leave out opening hours, prices and events. The app shows them on the screen.",
             ),
             if (wishes.isEmpty()) null else PromptBlock(
                 BlockKind.Profile,
@@ -128,7 +131,7 @@ object StoryPrompt {
         "(here comes another kind of beginning for each story, for example ${Opening.Surprise.text})",
     )
 
-    /** [story] is what the user has heard so far, or empty. */
+    /** [story] is all of it, also what the user has not heard yet, or empty. */
     fun question(
         article: Article,
         paragraphs: List<String>,
@@ -137,7 +140,8 @@ object StoryPrompt {
         story: String,
         before: List<Exchange>,
         question: String,
-        goesOn: Boolean,
+        wayOn: WayOn,
+        wayBack: String = WayBack.Simple.text,
         instructions: String? = null,
         current: List<String> = emptyList(),
         audience: Audience = Audience(),
@@ -167,7 +171,7 @@ object StoryPrompt {
                 "Write in $languageName, whatever the language of the article or of my question.\n" +
                     "Keep it short: 60 words at most, in short sentences that are easy to follow by ear.",
             ),
-            PromptBlock(BlockKind.Rules, closing(goesOn) + "$SPOKEN\n$NOTHING_CURRENT" + if (help == SearchHelp.Done) "" else LAST_LINE),
+            PromptBlock(BlockKind.Rules, closing(wayOn, wayBack) + "$SPOKEN\n$NOTHING_CURRENT" + lastLine(help, wayOn)),
         )
         val talk = before.joinToString("") { "\nI asked: ${it.question}\nYou answered: ${it.answer}" }
         val heard = listOfNotNull(
@@ -175,7 +179,12 @@ object StoryPrompt {
             material(article, if (help == SearchHelp.Done) listOf(shortened(paragraphs).take(BEGINNING)) else paragraphs),
             if (help != SearchHelp.Done) null else pages.joinToString("\n") { "<page>\n$it\n</page>" }.ifEmpty { "(The search has found no pages.)" },
             if (current.isEmpty()) null else "<current_facts>\n${current.joinToString("\n")}\n</current_facts>",
-            if (story.isEmpty()) null else "<story_so_far>\n$story\n</story_so_far>",
+            if (story.isEmpty()) null else "<story>\n$story\n</story>",
+            when (wayOn) {
+                is WayOn.GoesOn -> wayOn.sentence
+                is WayOn.Ends -> wayOn.sentence
+                else -> null
+            }?.let { "<interrupted_sentence>\n$it\n</interrupted_sentence>" },
             if (talk.isEmpty()) null else "<talk_so_far>$talk\n</talk_so_far>",
         )
         return Prompt(blocks, heard.joinToString("\n\n"), "My question: $question", PromptKind.Question)
@@ -183,7 +192,7 @@ object StoryPrompt {
 
     private fun whenUnknown(help: SearchHelp) = when (help) {
         SearchHelp.Missing ->
-            "$FACTS When it does not answer my question, also write ${SearchWish.MARK} as the very last line, as a sign for the app."
+            "$FACTS When it does not answer my question, also write ${SearchWish.MARK} on a line of its own at the very end, as a sign for the app."
         SearchHelp.Ready ->
             "Use only facts from the article and the current facts, if there are any. When they do not answer my question, " +
                 "or when I ask for something current like opening hours, prices or events that the current facts do not have, " +
@@ -205,13 +214,30 @@ object StoryPrompt {
     private fun begin(opening: String) =
         "Stay the guide that is described above, but do not use a standard introduction. This time, begin with $opening."
 
-    private fun closing(goesOn: Boolean) = if (goesOn) {
-        "Afterwards your story goes on where I interrupted it. So end with one short, friendly sentence of your own that " +
-            "checks if it is clear now and leads back to the story. Say it the way my own words above want you to talk: " +
-            "a surfer says it differently than a professor. Use a new one each time.\n"
-    } else {
-        "End with one short, friendly sentence in the tone that my own words above want.\n"
+    private fun closing(wayOn: WayOn, wayBack: String) = when (wayOn) {
+        WayOn.Nothing -> "End with one short, friendly sentence in the tone that my own words above want.\n"
+        WayOn.Begins ->
+            "I asked before your story about this place began, and it begins right after your answer. So end with one " +
+                "short sentence that leads to it. Do not begin the story yourself. $OWN_TONE\n"
+        is WayOn.GoesOn ->
+            "Afterwards your story goes on. The voice speaks the sentence in which I interrupted you again, from its " +
+                "beginning. What comes after it in the story, I have not heard yet. " +
+                "So end with one short sentence that leads back to the story: $wayBack. " +
+                "Do not repeat or continue the story yourself. $OWN_TONE\n"
+        is WayOn.GoesBack ->
+            "Afterwards you go on with your story about another place, \"${wayOn.title}\", which I interrupted. So end with " +
+                "one short sentence that leads back to it: $wayBack. $OWN_TONE\n"
+        is WayOn.Ends ->
+            "I interrupted you in the last sentence of your story. It is given as interrupted_sentence.\n" +
+                "- If it still tells something about the place, the voice speaks it again after your answer, and then the " +
+                "story is over. So end with one short sentence that fits this, as in \"Let me just finish my last thought.\" " +
+                "Do not repeat the sentence yourself.\n" +
+                "- If it only says goodbye or wishes me something, it is not spoken again. So end with a short goodbye of " +
+                "your own, and write ${SearchWish.OVER} on a line of its own at the very end, as a sign for the app.\n$OWN_TONE\n"
     }
+
+    private const val OWN_TONE = "Say it the way my own words above want you to talk: a surfer says it differently than a professor. " +
+        "Never use the same sentence as in the talk so far."
 
     private fun material(article: Article, paragraphs: List<String>) =
         "<article title=\"${article.title.replace('"', '\'')}\">\n${shortened(paragraphs)}\n</article>"
@@ -219,7 +245,10 @@ object StoryPrompt {
     /** Stories stay true, whatever the user writes. */
     private const val FACTS = "Use only facts from the article. If it does not cover something, say so and do not guess."
 
-    private const val LAST_LINE = "\nOnly the line with ${SearchWish.MARK} is not spoken."
+    private fun lastLine(help: SearchHelp, wayOn: WayOn): String {
+        val marks = listOfNotNull(SearchWish.MARK.takeIf { help != SearchHelp.Done }, SearchWish.OVER.takeIf { wayOn is WayOn.Ends })
+        return if (marks.isEmpty()) "" else "\nOnly a line with ${marks.joinToString(" or ")} is not spoken."
+    }
 
     /** A profile can describe its listeners itself, for example "for two children". */
     private const val OWN_WORDS_FIRST = " If my own words above say something else about the listeners, my words count."

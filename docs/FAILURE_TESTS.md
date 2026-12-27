@@ -38,6 +38,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | The map can't be loaded | `without the map and Wikipedia, a place can still be heard from its card`, `without a connection an old file is good enough, and the app doesn't ask all the time` | |
 | No introduction or image | `without the map and Wikipedia, a place can still be heard from its card` | |
 | A question gets no answer | `without an answer there is a reason, and the story goes on`, `an answer that breaks off is spoken as far as it goes` | |
+| The beginning of the cut sentence isn't found | `a sentence without a pause before it belongs to the one before`, `odd files don't break it` | |
 | No app for speech | `a typed question is answered, and the story goes on` | Speaking a question |
 | No voice for the language | `a language without a voice is reported`, `a missing voice offers to install one and shows the text` | |
 | Android ends the app | `when Android ends the service, the story stops too`, `everything survives a restart`, `heard places survive a restart` | Android ending the app |
