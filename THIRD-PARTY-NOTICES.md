@@ -1,6 +1,6 @@
 # Third-party notices
 
-WikAiWalk contains or shows parts of other projects. The app itself is under the [Apache License 2.0](LICENSE).
+WikAiWalk contains or shows parts of other projects. The app itself is under the [Apache License 2.0](LICENSE). It shows the same list, and the texts of the licences, under **Legal** in its settings.
 
 ## In the app
 
@@ -40,6 +40,6 @@ It brings others along: [MapLibre Java](https://github.com/maplibre/maplibre-jav
 
 - **Articles:** Wikipedia, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app links the article below each text.
 - **Pictures:** mostly Wikimedia Commons. Each has its own license, which the app shows with its author.
-- **Map and opening hours:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License. Searches by [Geoapify](https://www.geoapify.com).
-- **Map with names in a language:** [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
+- **Opening hours, and the map of pictures:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License. Searches by [Geoapify](https://www.geoapify.com).
+- **Map:** [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
 - **Exchange rates:** [Frankfurter](https://frankfurter.dev).

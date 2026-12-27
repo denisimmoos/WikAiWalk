@@ -175,7 +175,10 @@ class Questions(
                 article, if (isTold) teller.text else "", before, question, wayOn, current(article), help, pages,
             ) { teller.plain(article) }.flowOn(background).collect { piece ->
                 when (piece) {
-                    is StoryPiece.Start -> language = piece.language
+                    is StoryPiece.Start -> {
+                        language = piece.language
+                        mutableState.update { it.copy(talk = it.talk.dropLast(1) + it.talk.last().copy(writer = piece.writer)) }
+                    }
                     is StoryPiece.Text -> write(wish.add(piece.text))
                     is StoryPiece.End -> write(wish.end())
                 }

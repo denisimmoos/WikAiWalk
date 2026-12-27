@@ -26,6 +26,8 @@ sealed interface StoryPiece {
         val profile: Profile,
         /** Only for a story of the guide. */
         val sources: GuideSources? = null,
+        /** The service and its model, for a report. */
+        val writer: String = "",
     ) : StoryPiece
 
     data class Text(val text: String) : StoryPiece
@@ -53,6 +55,8 @@ data class Exchange(
     /** The pages that were read for the answer, when the article was not enough. */
     val pages: List<String> = emptyList(),
     val foundAtMillis: Long = 0,
+    /** The service and its model, for a report. */
+    val writer: String = "",
 )
 
 /** Lets the AI retell articles for the chosen profile, and keeps the stories so that none is paid for twice. */
@@ -130,7 +134,7 @@ class AiStories(
         prompt: suspend () -> Prompt,
     ) {
         load().firstOrNull { it.question == question }?.let {
-            emit(StoryPiece.Start(question.language, isSaved = true, profile, sources))
+            emit(StoryPiece.Start(question.language, isSaved = true, profile, sources, model.writer))
             emit(StoryPiece.Text(it.text))
             emit(StoryPiece.End(Usage(it.tokensIn, it.tokensOut)))
             return
@@ -139,7 +143,7 @@ class AiStories(
         val key = key(model, profile.id)
         val asked = prompt()
         val text = StringBuilder()
-        emit(StoryPiece.Start(question.language, isSaved = false, profile, sources))
+        emit(StoryPiece.Start(question.language, isSaved = false, profile, sources, model.writer))
         write(model, asked, key).collect { piece ->
             when (piece) {
                 is AiPiece.Text -> {
@@ -184,7 +188,7 @@ class AiStories(
             help,
             pages,
         )
-        emit(StoryPiece.Start(language, isSaved = false, profile))
+        emit(StoryPiece.Start(language, isSaved = false, profile, writer = model.writer))
         var isEmpty = true
         write(model, prompt, key).collect { piece ->
             when (piece) {
@@ -209,6 +213,8 @@ class AiStories(
         }
         return text.toString()
     }
+
+    private val StoryModel.writer get() = "${service.title}, $name"
 
     private fun key(model: StoryModel, profile: Long): ApiKey {
         val owner = listOf(profile, null).firstOrNull { keys.has(model.service.name, it) }

@@ -45,6 +45,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.legal.Report
+import app.wikaiwalk.core.legal.ReportReason
 import app.wikaiwalk.core.map.Download
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.LanguageMap
@@ -141,7 +143,7 @@ class MainActivityTest {
     fun `app opens, explains why it needs the location, and shows its version in the settings`() {
         open()
         screen.onNodeWithText("WikAiWalk needs your location").assertIsDisplayed()
-        screen.onNodeWithText("Allow location").performClick()
+        screen.onNodeWithText("Continue").performClick()
         screen.onNodeWithContentDescription("Global settings").performClick()
         screen.onNodeWithText("WikAiWalk · Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertExists()
     }
@@ -494,6 +496,7 @@ class MainActivityTest {
     @Test
     fun `the map can have names in a language, and a tap takes the name from it`() {
         app.settings.change { copy(global = global.copy(mapLanguage = GlobalSettings.PROFILE_LANGUAGE, language = "de")) }
+        app.languageMaps.isPossible = true
         app.files.answerFor = { url -> if (url == LanguageMap.STYLE_ADDRESS) mapStyle else null }
         app.http.otherwise = { HttpAnswer(404, "") }
         openMap()
@@ -513,20 +516,23 @@ class MainActivityTest {
         assertTrue(!drawn.isRunning)
         scenario!!.moveToState(Lifecycle.State.RESUMED)
         assertTrue(drawn.isRunning)
-        // Without a connection, there is the way back to the usual map.
+        // Without a connection, there is the other map.
         app.languageMaps.isMissing.value = true
         waitFor("The map can't be loaded right now. The app tries again by itself. You can still tap the places.")
-        screen.onNodeWithText("Use the usual map").performScrollTo().performClick()
+        screen.onNodeWithText("Use the pictures of OpenStreetMap").performScrollTo().performClick()
         waitFor("© OpenStreetMap contributors")
         assertEquals(null, app.languageMaps.opened)
-        assertEquals(null, app.settings.user.value.global.mapLanguage)
         screen.waitUntil(15_000) { app.files.requests.any { "tile.openstreetmap.org" in it.first } }
+        // And the way back, to the names as on the signs.
+        waitFor("Use the usual map")
+        screen.onNodeWithText("Use the usual map").performScrollTo().performClick()
+        waitFor("OpenFreeMap © OpenMapTiles Data from OpenStreetMap")
+        screen.waitUntil(15_000) { app.languageMaps.opened?.style?.let { "name:de" !in it && "name:latin" in it } == true }
     }
 
     @Test
     fun `a phone that can't draw the other map shows the usual one and says why`() {
         app.settings.change { copy(global = global.copy(mapLanguage = "de")) }
-        app.languageMaps.isPossible = false
         openMap()
         waitFor("Your phone can't draw the map in another language. The names are as on the signs.")
         screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
@@ -825,6 +831,19 @@ class MainActivityTest {
         waitForStory("Giverny")
         screen.onNode(hasText("Retold by AI", substring = true)).assertExists()
         assertEquals("Schaut mal, ein Garten!", app.phoneVoice.spoken.first())
+        // Whatever is wrong with it can be told, and nobody is thanked for what hasn't arrived.
+        app.reportSender.isWorking = false
+        screen.onNodeWithText("Report").performScrollTo().performClick()
+        screen.onNodeWithText("Not suitable").performScrollTo().performClick()
+        screen.onNodeWithText("Send report").performScrollTo().performClick()
+        waitFor("This could not be sent. Try again later.")
+        app.reportSender.isWorking = true
+        screen.onNodeWithText("Send report").performScrollTo().performClick()
+        waitFor("Thank you. We look at it.")
+        assertEquals(
+            Report(isAnswer = false, ReportReason.Unsuitable, "Schaut mal, ein Garten! Hier hat ein Maler gewohnt.", "Giverny", "Claude, fake", BuildConfig.VERSION_NAME),
+            app.reportSender.reports.last(),
+        )
         app.storyTeller.stop()
     }
 
@@ -1043,6 +1062,11 @@ class MainActivityTest {
         waitFor("A miller.")
         waitForStory("Old mill")
         assertTrue("A miller." in app.phoneVoice.spoken)
+        screen.onNodeWithText("Report").performScrollTo().performClick()
+        screen.onNodeWithText("Report this answer").assertExists()
+        screen.onNodeWithText("Send report").performScrollTo().performClick()
+        waitFor("Thank you. We look at it.")
+        assertEquals("A miller." to "Old mill", app.reportSender.reports.single().let { it.text to it.place })
         app.storyTeller.stop()
     }
 

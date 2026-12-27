@@ -18,6 +18,11 @@ import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.NetworkSource
 import app.wikaiwalk.core.ai.SecretKeySource
 import app.wikaiwalk.core.ai.StoryModel
+import app.wikaiwalk.core.legal.Consent
+import app.wikaiwalk.core.legal.FormReportSender
+import app.wikaiwalk.core.legal.Provider
+import app.wikaiwalk.core.legal.ReportForm
+import app.wikaiwalk.core.legal.ReportSender
 import app.wikaiwalk.core.location.CompassSource
 import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.map.FileSource
@@ -125,6 +130,17 @@ open class WikAiWalkApplication : Application() {
             .also { if (it == null || !isGoogleVoice(it)) googleVoice.onNotWanted() }
 
     val settings: SettingsKeeper by lazy { SettingsKeeper(store, ::phoneLanguage) }
+
+    val consent: Consent by lazy { Consent(store) }
+
+    /** Both come from outside the repository, see `legal.properties` in docs/ARCHITECTURE.md. */
+    open val provider: Provider? =
+        Provider.of(BuildConfig.PROVIDER_NAME, BuildConfig.PROVIDER_ADDRESS, BuildConfig.PROVIDER_EMAIL, BuildConfig.PROVIDER_NUMBER)
+    open val reportForm: ReportForm? =
+        ReportForm.of(BuildConfig.REPORT_ADDRESS, BuildConfig.REPORT_FIELDS, BuildConfig.REPORT_RECEIPT, BuildConfig.REPORT_RECEIVER)
+
+    /** Null while there is nowhere to send a report. Then the app doesn't offer it. */
+    open val reportSender: ReportSender? by lazy { reportForm?.let { FormReportSender(http, it) } }
 
     val guidedStart: GuidedStart by lazy { GuidedStart(store) }
 

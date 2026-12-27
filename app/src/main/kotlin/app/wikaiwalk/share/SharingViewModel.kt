@@ -43,8 +43,8 @@ sealed interface ShareSheet {
         /** Those that are the same on this phone. */
         val here: Set<Long>,
         val picked: Set<Long>,
-        val hasOtherKeys: Boolean,
-        val replacesKeys: Boolean = false,
+        /** With a password, from version 0.48 or older. Such a file has keys, which are left out. */
+        val isOld: Boolean,
     ) : ShareSheet {
         val single get() = content.profiles.singleOrNull()
     }
@@ -107,8 +107,7 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     }
 
     fun share(profiles: List<Profile>) = work {
-        val secret = password.ifEmpty { null }
-        val file = withContext(Dispatchers.IO) { app.sharedFiles.offer(SharedFile.nameOf(profiles), app.sharing.write(profiles, secret)) }
+        val file = withContext(Dispatchers.IO) { app.sharedFiles.offer(SharedFile.nameOf(profiles), SharedFile.write(profiles)) }
         if (file == null) {
             sheet = ShareSheet.Problem(R.string.share_failed_title, R.string.share_failed_text)
         } else {
@@ -152,7 +151,7 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
                         here = here,
                         // Whoever opens a single one wants it.
                         picked = if (content.profiles.size == 1) setOf(content.profiles.first().id) else content.profiles.map { it.id }.toSet() - here,
-                        hasOtherKeys = withContext(Dispatchers.IO) { app.sharing.keysInTheWay(content).isNotEmpty() },
+                        isOld = password != null,
                     )
                 }
                 is Shared.Everything -> isPhoneNew().let { ShareSheet.AddBackup(content, replacesAll = it, isPhoneNew = it) }
@@ -171,7 +170,8 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     }
 
     fun add(sheet: ShareSheet.AddProfiles, onDone: () -> Unit) = work {
-        finish(withContext(Dispatchers.IO) { app.sharing.import(sheet.content.only(sheet.picked), sheet.replacesKeys) }, onDone)
+        withContext(Dispatchers.IO) { app.sharing.import(sheet.content.only(sheet.picked)) }
+        finish(isDone = true, onDone)
     }
 
     fun add(sheet: ShareSheet.AddBackup, onDone: () -> Unit) = work {

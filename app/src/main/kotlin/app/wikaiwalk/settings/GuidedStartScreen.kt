@@ -77,10 +77,12 @@ import app.wikaiwalk.core.settings.StartStep
 import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.core.settings.withServiceThatHasKey
 import app.wikaiwalk.core.usage.Money
+import app.wikaiwalk.legal.MinorsNotice
 import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.ChoiceCard
 import app.wikaiwalk.ui.GuideFace
+import app.wikaiwalk.ui.GuideHeading
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
 import kotlinx.coroutines.launch
@@ -265,15 +267,6 @@ private fun SkipButton(meaning: String, onClick: () -> Unit) = Surface(onClick, 
 }
 
 @Composable
-private fun GuideHeading(title: String, text: String) = Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-    Image(painterResource(GuideFace.Hello.picture), contentDescription = null, Modifier.size(92.dp))
-    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-        SmallText(text)
-    }
-}
-
-@Composable
 private fun ColumnScope.Welcome(user: UserSettings, phoneLanguage: String, actions: GuidedStartActions) {
     GuideHeading(stringResource(R.string.start_welcome), stringResource(R.string.start_welcome_text))
     ActionCard(R.drawable.ic_save, stringResource(R.string.start_import), stringResource(R.string.start_import_text), actions.onImport)
@@ -293,6 +286,7 @@ private fun ColumnScope.Welcome(user: UserSettings, phoneLanguage: String, actio
         }
         ChoiceCard(profile.name, text, profile.id == user.chosen.id) { actions.onChoose(profile) }
     }
+    MinorsNotice()
 }
 
 /** One tap that saves the user a lot of others. */

@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Not checked by a lawyer yet. Change nothing here without looking at what the app really does.
+     Each list is a heading and its text, again and again. -->
+<resources>
+    <!-- First start -->
+    <string name="consent_title">Before you start</string>
+    <string name="consent_text">An adult operates WikAiWalk. Children and teenagers may listen with a parent or legal guardian. An AI writes the stories, and they can be wrong.</string>
+    <string name="consent_age">I am at least 18 years old and of legal age where I live.</string>
+    <string name="consent_terms">With “Continue” you accept the terms of use. The privacy page says what happens with your data.</string>
+    <string name="minors">Children and teenagers under 18 may use WikAiWalk only under the supervision of a parent or legal guardian. This adult operates the app, chooses the profile and is responsible for its use.</string>
+
+    <!-- Legal -->
+    <string name="legal_title">Legal</string>
+    <string name="legal_text">Imprint, privacy, terms and licences</string>
+    <string name="legal_independent">WikAiWalk is not made or endorsed by Wikipedia or the Wikimedia Foundation. Wikipedia is a trademark of the Wikimedia Foundation.</string>
+    <string name="legal_imprint">Imprint</string>
+    <string name="legal_imprint_text">Who makes this app</string>
+    <string name="legal_privacy">Privacy</string>
+    <string name="legal_privacy_text">What stays here, and who gets what</string>
+    <string name="legal_terms">Terms of use</string>
+    <string name="legal_terms_text">What you can expect</string>
+    <string name="legal_ai">Stories made by AI</string>
+    <string name="legal_ai_text">They can be wrong</string>
+    <string name="legal_location">Your location</string>
+    <string name="legal_location_text">When the app uses it</string>
+    <string name="legal_sources">Sources and licences</string>
+    <string name="legal_sources_text">Wikipedia, maps and software</string>
+
+    <string name="imprint_provider">Who makes this app</string>
+    <string name="imprint_name">Denis Immoos</string>
+    <string name="imprint_number">Company number</string>
+    <string name="imprint_email">Email</string>
+    <string name="imprint_mail">Write an email</string>
+    <string-array name="imprint_github">
+        <item>Contact</item>
+        <item>File an issue on GitHub, and you reach Denis there. You need a free GitHub account.</item>
+        <item>Issues are public</item>
+        <item>Everyone can read them. Please write nothing private, such as your address, your location or a key.</item>
+    </string-array>
+    <string name="imprint_content">Responsible for the content</string>
+    <string name="github_open">Open GitHub issues</string>
+
+    <string-array name="privacy_first">
+        <item>On your phone</item>
+        <item>Profiles, starred and heard places, settings and keys stay on your phone. There is no account and no advertising. Your keys are encrypted.</item>
+        <item>Every service you use</item>
+        <item>The app talks directly to the services below. Each of them sees your internet address (IP), as with any website. We don’t get this data.</item>
+        <item>Wikipedia, Wikidata and the map</item>
+        <item>Wikipedia gets your position, or the middle of the map when you look around. The map service gets the part of the map you see. With the vibration on, Wikipedia gets your position about every 300 metres also while the screen is off.</item>
+        <item>The AI you choose</item>
+        <item>It gets the article, the words of your profile, the age group and number of listeners, and your questions. For a place without an article, it gets the name, address and town of that place. It never gets your own position. DeepSeek keeps the data in China.</item>
+        <item>Google</item>
+        <item>With a key for its voice, Google gets the text it reads. Translating and reading the map happen on your phone, but Google gets technical data about them, such as the model of your phone. If you speak a question, the speech service of your phone turns it into text.</item>
+        <item>Geoapify and internet search</item>
+        <item>Only with your key. Geoapify gets the point you tap, and with small sights on also your position to within about 10 metres. The internet search gets the name, address and town of the place, and your question if the article can’t answer it.</item>
+        <item>Exchange rates</item>
+        <item>Frankfurter sends the rates for your currency. It gets nothing about you except your internet address.</item>
+    </string-array>
+    <string name="privacy_reports">When you report a story</string>
+    <string name="privacy_reports_text">We get the story or answer, the name of the place, the name of the AI, your reason and the version of the app. We use it only to improve the app and to keep it safe, and delete it after 6 months. %1$s stores it for us.</string>
+    <string-array name="privacy_last">
+        <item>Why this is allowed</item>
+        <item>The services get data because the function you use needs it.</item>
+        <item>Other countries</item>
+        <item>Some services are outside your country, for example in the USA or in China. Their own privacy rules apply there.</item>
+        <item>Your rights</item>
+        <item>You can ask what we have about you, and have it corrected or deleted. File an issue on GitHub that says only that you have a question about your data. It is public, so write nothing private there. You can also complain to the data protection authority of your country.</item>
+        <item>Delete everything</item>
+        <item>Remove the app, and everything it saved on this phone is gone. Backups in your folders stay until you delete them.</item>
+    </string-array>
+
+    <string-array name="terms">
+        <item>The app</item>
+        <item>WikAiWalk shows places around you and tells you about them. We can’t promise that every service always works.</item>
+        <item>Your keys</item>
+        <item>You use the AI and the other services with your own keys. Their terms count too, and you pay them directly. The costs in the app are estimates.</item>
+        <item>Minimum age</item>
+        <item>You must be at least 18 years old and of legal age where you live.</item>
+        <item>Children and teenagers</item>
+        <item>Persons under 18 may use WikAiWalk only under the supervision of a parent or legal guardian. This adult operates the app, chooses the profile and is responsible for its use and for the safety of the minors on the way. This also applies to profiles and stories made for children and teenagers.</item>
+        <item>On your walk</item>
+        <item>Watch the traffic and the way in front of you. Respect private and closed areas.</item>
+        <item>Liability</item>
+        <item>As far as the law allows, we are not liable for damage caused by wrong information, by a service that fails or by the use of the app. This does not limit liability for intent, for gross negligence, or where the law forbids it.</item>
+        <item>Law</item>
+        <item>The consumer rights of your own country stay as they are.</item>
+    </string-array>
+
+    <string-array name="ai_notice">
+        <item>An AI speaks to you</item>
+        <item>An AI writes the stories and answers. A computer voice reads them.</item>
+        <item>It can be wrong</item>
+        <item>Please check anything that matters, such as opening hours, prices, safety or health.</item>
+    </string-array>
+    <string name="ai_notice_report">Tell us</string>
+    <string name="ai_notice_report_text">Tap “Report” below a story or an answer that is wrong or hurtful.</string>
+    <string name="ai_notice_github_text">Is a story or an answer wrong or hurtful? File an issue on GitHub. It is public, so write nothing private there.</string>
+
+    <string-array name="location_notice">
+        <item>What for</item>
+        <item>WikAiWalk uses your location to show places around you and to vibrate near a sight.</item>
+        <item>With the screen off</item>
+        <item>The vibration also uses your location in the background, while the screen is off or you use another app. A notification shows this and has a button to stop it.</item>
+        <item>Switch it off</item>
+        <item>You can turn off the vibration in the global settings, and the location in the settings of your phone.</item>
+    </string-array>
+
+    <string-array name="sources_notice">
+        <item>Articles</item>
+        <item>From Wikipedia, licence CC BY-SA 4.0. The app shortens, translates or retells them. The stories made from them have the same licence.</item>
+        <item>Pictures</item>
+        <item>Mostly from Wikimedia Commons. Author and licence stand below each picture.</item>
+        <item>Maps</item>
+        <item>OpenFreeMap, © OpenMapTiles, data © OpenStreetMap contributors (Open Database License).</item>
+        <item>Opening hours and small sights</item>
+        <item>Powered by Geoapify, with data from OpenStreetMap.</item>
+        <item>Translations</item>
+        <item>Made by Google Translate on your phone. Google gives no warranty for them.</item>
+    </string-array>
+    <string name="software">Software in this app</string>
+    <string name="software_text">Tap a part to open its page.</string>
+    <string name="software_own">WikAiWalk itself</string>
+    <string name="licence_texts">Texts of the licences</string>
+
+    <!-- Report -->
+    <string name="report">Report</string>
+    <string name="report_story">Report this story</string>
+    <string name="report_answer">Report this answer</string>
+    <string name="report_question">What is wrong?</string>
+    <string name="report_facts">Wrong facts</string>
+    <string name="report_facts_text">Something isn’t true</string>
+    <string name="report_hurtful">Hurtful or offensive</string>
+    <string name="report_hurtful_text">It insults or frightens</string>
+    <string name="report_unsuitable">Not suitable</string>
+    <string name="report_unsuitable_text">It doesn’t fit the listeners</string>
+    <string name="report_other">Something else</string>
+    <string name="report_other_text">Sound, language or length</string>
+    <string name="report_note_story">We get this story, the place and the name of the AI. Not your position, your profile or your keys.</string>
+    <string name="report_note_answer">We get this answer, the place and the name of the AI. Not your question, your position, your profile or your keys.</string>
+    <string name="report_send">Send report</string>
+    <string name="report_failed">This could not be sent. Try again later.</string>
+    <string name="toast_reported">Thank you. We look at it.</string>
+</resources>

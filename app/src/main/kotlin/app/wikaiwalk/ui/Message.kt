@@ -15,12 +15,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -86,4 +88,14 @@ fun Confirmation(title: String, text: String, yes: String, onYes: () -> Unit, on
     Text(text, color = Brand.SecondText)
     BigButton(yes, onYes, Modifier.fillMaxWidth().padding(top = 6.dp), color = Brand.Red)
     BigButton(stringResource(R.string.cancel), onNo, Modifier.fillMaxWidth(), color = Brand.Bubble, textColor = Brand.Navy)
+}
+
+/** The friendly guide opens a page. */
+@Composable
+fun GuideHeading(title: String, text: String? = null) = Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Image(painterResource(GuideFace.Hello.picture), contentDescription = null, Modifier.size(92.dp))
+    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+        if (text != null) SmallText(text)
+    }
 }

@@ -119,7 +119,7 @@ class QuestionsTest {
         narrator.finish()
         runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
-        assertEquals(AnswerPhase.None to listOf(Exchange("Who built it?", "Rafael Moneo built it. ")), questions.state.value.let { it.phase to it.talk })
+        assertEquals(AnswerPhase.None to listOf(Exchange("Who built it?", "Rafael Moneo built it. ", writer = "Claude, fake")), questions.state.value.let { it.phase to it.talk })
     }
 
     @Test
@@ -195,7 +195,7 @@ class QuestionsTest {
         val state = questions.state.value
         assertEquals(false, state.isSearching)
         assertEquals(
-            listOf(Exchange("What does parking cost?", "I will look on the internet.\n\nparking.example says 2 euros.", listOf("https://parking.example/kursaal"), 5)),
+            listOf(Exchange("What does parking cost?", "I will look on the internet.\n\nparking.example says 2 euros.", listOf("https://parking.example/kursaal"), 5, "Claude, fake")),
             state.talk,
         )
         narrator.finish()

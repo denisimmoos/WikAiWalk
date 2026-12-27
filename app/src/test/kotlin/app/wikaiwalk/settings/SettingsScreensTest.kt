@@ -25,6 +25,7 @@ import app.wikaiwalk.close
 import app.wikaiwalk.core.ai.Ages
 import app.wikaiwalk.core.ai.Audience
 import app.wikaiwalk.core.ai.GroupSize
+import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
@@ -258,11 +259,11 @@ class SettingsScreensTest {
         screen.onNodeWithText(Settings.DEFAULT_WIKI_ADDRESS).assertExists()
 
         val own = "https://map.example/{z}/{x}/{y}.png"
-        screen.onNodeWithText("Address of the map").performScrollTo().performTextReplacement(own)
+        screen.onNodeWithText("Address of the map pictures").performScrollTo().performTextReplacement(own)
         check(1)
         waitFor("The address works and is saved.")
         assertEquals(own, app.settings.effective.value.mapAddress)
-        tap("Use the usual address of the map")
+        tap("Use the usual map")
         assertEquals(Settings.DEFAULT_MAP_ADDRESS, app.settings.effective.value.mapAddress)
     }
 
@@ -277,6 +278,8 @@ class SettingsScreensTest {
         assertEquals("fr", app.settings.effective.value.mapLanguage)
         screen.onNodeWithText("Another language: French").assertExists()
         tap("As on the signs")
+        assertEquals(LanguageMap.LOCAL, app.settings.effective.value.mapLanguage)
+        tap("Pictures of OpenStreetMap")
         assertEquals(null, app.settings.effective.value.mapLanguage)
     }
 

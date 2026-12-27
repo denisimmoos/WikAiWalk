@@ -86,17 +86,14 @@ fun ShareSheets(
     ) {
         val isOne = sheet.profiles.size == 1
         FileName(SharedFile.nameOf(sheet.profiles))
-        val hasPassword = model.password.isNotEmpty()
-        PasswordField(model, stringResource(R.string.share_password), stringResource(if (hasPassword) R.string.password_forgotten else R.string.share_no_password))
-        if (hasPassword) {
-            InfoBox(R.drawable.ic_lock, stringResource(if (isOne) R.string.share_all_keys else R.string.share_all_keys_many), stringResource(R.string.share_all_keys_text), Brand.YellowSoft, Brand.Navy)
-        } else {
-            InfoBox(R.drawable.ic_unlocked, stringResource(if (isOne) R.string.share_only_profile else R.string.share_only_profiles), stringResource(if (isOne) R.string.share_only_profile_text else R.string.share_only_profiles_text), Brand.GreenSoft, Brand.Green)
-        }
-        YellowButton(
-            stringResource(if (hasPassword) R.string.share_with else R.string.share_without),
-            isBusy = model.isBusy, isOn = (!hasPassword || model.isPasswordLongEnough),
-        ) { model.share(sheet.profiles) }
+        InfoBox(
+            R.drawable.ic_unlocked,
+            stringResource(if (isOne) R.string.share_only_profile else R.string.share_only_profiles, sheet.profiles.size),
+            stringResource(R.string.share_only_text),
+            Brand.GreenSoft,
+            Brand.Green,
+        )
+        YellowButton(stringResource(R.string.share), isBusy = model.isBusy) { model.share(sheet.profiles) }
     }
     is ShareSheet.Locked -> TitledSheet(stringResource(R.string.import_password_title), model::close) {
         if (sheet.file.name.isNotBlank()) FileName(sheet.file.name)
@@ -125,17 +122,13 @@ fun ShareSheets(
                 ) { model.choose(sheet.copy(picked = if (it) sheet.picked + profile.id else sheet.picked - profile.id)) }
             }
         }
-        when {
-            sheet.content.keys.isEmpty() ->
-                InfoBox(R.drawable.ic_unlocked, stringResource(if (single != null) R.string.share_only_profile else R.string.share_only_profiles), stringResource(R.string.import_no_keys), Brand.GreenSoft, Brand.Green)
-            !sheet.hasOtherKeys ->
-                InfoBox(R.drawable.ic_lock, stringResource(if (single != null) R.string.import_with_keys else R.string.share_all_keys_in), stringResource(R.string.import_with_keys_text), Brand.YellowSoft, Brand.Navy)
-            else -> {
-                Text(stringResource(R.string.import_keys_here), style = MaterialTheme.typography.titleSmall)
-                ChoiceCard(stringResource(R.string.import_keep), stringResource(R.string.import_keep_text), !sheet.replacesKeys) { model.choose(sheet.copy(replacesKeys = false)) }
-                ChoiceCard(stringResource(R.string.import_replace), stringResource(R.string.import_replace_text), sheet.replacesKeys) { model.choose(sheet.copy(replacesKeys = true)) }
-            }
-        }
+        InfoBox(
+            R.drawable.ic_unlocked,
+            stringResource(if (single != null) R.string.import_only_profile else R.string.import_only_profiles),
+            stringResource(if (sheet.isOld) R.string.import_old_keys else R.string.import_no_keys),
+            Brand.GreenSoft,
+            Brand.Green,
+        )
         single?.let { sheet.newNames.getValue(it.id) }?.takeIf { it != single.name }?.let { SmallText(stringResource(R.string.import_copy, single.name, it)) }
         val count = sheet.picked.size
         YellowButton(
