@@ -1069,7 +1069,8 @@ class MainActivityTest {
         ask("Where can I park?")
         waitFor("From the internet. Read for this answer:")
         screen.onNode(hasText("parking.example, found on", substring = true)).assertExists()
-        screen.onNode(hasText("Next to the mill, says parking.example.", substring = true)).assertExists()
+        // The AI answers from the pages, so they are there first.
+        waitForPart("Next to the mill, says parking.example.")
         screen.onNode(hasText("SEARCH", substring = true)).assertDoesNotExist()
         screen.onNodeWithText("Add the search key in the global settings").assertDoesNotExist()
     }
