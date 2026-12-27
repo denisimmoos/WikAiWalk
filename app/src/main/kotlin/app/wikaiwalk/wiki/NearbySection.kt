@@ -124,7 +124,7 @@ fun PlaceItem(
     // Only what is on the screen is loaded.
     if (isSeen) LaunchedEffect(article.imageUrl) { image = thumbnail(article) }
     Row(
-        Modifier.fillMaxWidth().onVisibilityChanged { if (it) isSeen = true }
+        Modifier.fillMaxWidth().onVisibilityChanged(minFractionVisible = 0.01f) { if (it) isSeen = true }
             .clip(IMAGE_SHAPE)
             .clickable(onClickLabel = stringResource(R.string.nearby_open), role = Role.Button) { onSelect(place) },
         horizontalArrangement = Arrangement.spacedBy(14.dp),

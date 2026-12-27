@@ -10,7 +10,7 @@ WikAiWalk shows the places around you that have a Wikipedia article. Tap one, an
 > [!NOTE]
 > **About this project:** this app is entirely vibe coded: it was written with AI. It is still being tested on real walks, so expect rough edges.
 
-<img src="docs/screenshots/map.jpg" width="240" alt="Map with a red pin for you and a blue pin for a sight, and the list of places below" /> <img src="docs/screenshots/place.jpg" width="240" alt="A place with its picture, a short text, Listen and Ask" />
+<img src="docs/screenshots/map.jpg" width="240" alt="Map with a blue dot for you and a blue pin for a sight, and the list of places below" /> <img src="docs/screenshots/place.jpg" width="240" alt="A place with its picture, a short text, Listen and Ask" />
 
 ## 🚀 Quick start
 
@@ -19,6 +19,8 @@ WikAiWalk shows the places around you that have a Wikipedia article. Tap one, an
 3. Tap **Listen**. Put the phone away, the story goes on.
 
 It works without an account and without a key. Your phone's voice then reads the plain article. For stories made for you, add a key of an AI: the guided start leads you through it, and the [guides](docs/guides/README.md) show each step.
+
+<img src="docs/screenshots/start.jpg" width="240" alt="First screen of the guided start, with import, language and guide" /> <img src="docs/screenshots/start-key.jpg" width="240" alt="Guided start, the step for the key of an AI" />
 
 ## Contents
 
@@ -58,6 +60,8 @@ A restaurant or a shop without a pin can be tapped too. This needs a [free key f
 
 **Vibrate near a sight**\
 In the **Global settings**. The phone vibrates within 50 m of a sight, also with the screen off. Choose short, twice, long or off.
+
+<img src="docs/screenshots/map-large.jpg" width="240" alt="The map with the white panel folded down" /> <img src="docs/screenshots/map-japanese.jpg" width="240" alt="The coast around San Sebastián with Japanese names" />
 </details>
 
 ### Stories
@@ -105,11 +109,17 @@ Hold a profile to copy it or to share its settings as a file. **Share all** puts
 **Import**\
 Tap a `.wikaiw` file, or **Import a file** below the profiles. On a new phone, **Import** is on the first screen.
 
-<img src="docs/screenshots/profiles.jpg" width="240" alt="The three profiles that come with the app" /> <img src="docs/screenshots/profile.jpg" width="240" alt="Hoppy the Bunny, a profile for children" />
+<img src="docs/screenshots/profiles.jpg" width="240" alt="The three profiles that come with the app" /> <img src="docs/screenshots/profile.jpg" width="240" alt="Hoppy the Bunny, a profile for children" /> <img src="docs/screenshots/share.jpg" width="240" alt="Sharing a profile as a file without keys" />
 </details>
 
 ### Questions
 **Ask** stops the story. You speak or type, get a short answer, and the guide picks up the story at the sentence you interrupted. When Wikipedia doesn't have the answer, the app searches the internet and shows the pages. That needs a [free key](docs/guides/tavily-key.md).
+
+<details>
+<summary><code>Picture</code></summary>
+
+<img src="docs/screenshots/question.jpg" width="240" alt="A question about a building and the short answer" />
+</details>
 
 ### Your places
 The star next to a name saves a place. The yellow button on the map opens all of them, and those you have heard.
@@ -189,6 +199,8 @@ Goes into the folder that you choose. The latest 7 are kept, or as many as you s
 
 **Import**\
 Replaces everything, or only adds what is missing. Also the way to a new phone.
+
+<img src="docs/screenshots/backup.jpg" width="240" alt="Backup with a password, now or every day" />
 </details>
 
 ## 🔒 Privacy and permissions
@@ -203,6 +215,12 @@ There is no account, no advertising and no server of ours. Profiles, places and 
 | Geoapify, Tavily | Only with a key: the place you tap, or its name and town. For a question that Wikipedia can't answer, search words made from it |
 
 The app has the full text in the **Global settings** under **Legal**, with the terms and all licences. More details are in the [architecture](docs/ARCHITECTURE.md#limits-of-the-outside-services).
+
+<details>
+<summary><code>Picture</code></summary>
+
+<img src="docs/screenshots/legal.jpg" width="240" alt="The page Legal with its six entries" />
+</details>
 
 <details>
 <summary><code>Permissions of the app</code></summary>

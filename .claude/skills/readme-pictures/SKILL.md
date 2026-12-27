@@ -6,6 +6,8 @@ description: How to make the pictures of WikAiWalk in the README, with example d
 
 The test `ReadmePictures` opens the real app with example places and draws its screens. It needs no emulator.
 
+The map comes from `app/src/test/readme-map.js`, which draws the app's own style with MapLibre GL JS in Playwright's Chromium. It needs Node, and `NODE_PATH` has to lead to `playwright` and `maplibre-gl` (`npm install maplibre-gl` in a folder outside the repository).
+
 ```
 ./gradlew :app:testDebugUnitTest --tests '*ReadmePictures*' -PreadmePictures=docs/screenshots
 ```
