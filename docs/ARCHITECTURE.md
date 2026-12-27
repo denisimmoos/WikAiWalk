@@ -128,7 +128,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 ## How the vibration works
 
-- `NearSights` decides: a sight from Wikipedia within 50 m, once a day for each, and at least a minute between two. Sights that stand together are one signal. Towns don't count, nor does a position that is less exact than 50 m.
+- `NearSights` decides: a sight from Wikipedia within 50 m, and at least a minute between two. The same one counts again after 5 minutes, or what the user has chosen up to a day, but only when the user has left it in between. Sights that stand together are one signal. Towns don't count, nor does a position that is less exact than 50 m.
 - `WalkService` runs from the moment the user opens the app, and goes on with the screen off. Android shows its notification, with a button to stop. It ends when the vibration is switched off, when the app is swiped away, or after 30 minutes in one place.
 - GPS gives a position every 2 seconds while the app is visible, and every 10 seconds in the pocket.
 - It asks Wikipedia for the places along the way, at most every 300 m, as the list does. Small sights are not searched with the screen off, because they cost credits.

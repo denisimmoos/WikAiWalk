@@ -59,7 +59,7 @@ In the **Global settings** under **Languages**, **Names on the map**. As on the 
 A restaurant or a shop without a pin can be tapped too. This needs a [free key from Geoapify](docs/guides/geoapify-key.md).
 
 **Vibrate near a sight**\
-In the **Global settings**. The phone vibrates within 50 m of a sight, also with the screen off. Choose short, twice, long or off.
+In the **Global settings**. The phone vibrates within 50 m of a sight, also with the screen off. Choose short, twice, long or off, and how soon the same sight may vibrate again: after 5 minutes at first.
 
 <img src="docs/screenshots/map-large.jpg" width="240" alt="The map with the white panel folded down" /> <img src="docs/screenshots/map-japanese.jpg" width="240" alt="The coast around San Sebastián with Japanese names" />
 </details>
@@ -247,7 +247,7 @@ The red message says why. Often there is no key, no credit at the service, or th
 <details>
 <summary><code>The app doesn't vibrate</code></summary>
 
-Check that vibration is on in the settings of your phone. The app tells you only once a day about the same sight, and not when your position is too rough.
+Check that vibration is on in the settings of your phone. The same sight vibrates again only when you have left it and the time in **Vibrate near a sight** is over, 5 minutes at first. It stays still when your position is too rough.
 </details>
 
 <details>
