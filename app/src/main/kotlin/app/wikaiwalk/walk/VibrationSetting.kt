@@ -3,6 +3,8 @@ package app.wikaiwalk.walk
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -23,6 +25,13 @@ fun nameOf(vibration: Vibration): Int = when (vibration) {
     Vibration.Long -> R.string.vibration_long
 }
 
+@Composable
+private fun againName(minutes: Int): String = when (minutes) {
+    60 -> stringResource(R.string.vibration_again_hour)
+    24 * 60 -> stringResource(R.string.vibration_again_day)
+    else -> stringResource(R.string.vibration_again_minutes, minutes)
+}
+
 /** A tap chooses it and lets the user feel it. */
 @Composable
 fun VibrationSetting(global: GlobalSettings, vibrator: Vibrator, onOpenPhoneSettings: () -> Unit, onChange: (GlobalSettings) -> Unit) {
@@ -37,6 +46,11 @@ fun VibrationSetting(global: GlobalSettings, vibrator: Vibrator, onOpenPhoneSett
             if (vibrator.isThere) stringResource(R.string.vibration_text, NearSights.NEAR_METERS.toInt()) else stringResource(R.string.vibration_missing),
         )
         if (vibrator.isThere && global.vibration != Vibration.Off) {
+            Text(stringResource(R.string.vibration_again), style = MaterialTheme.typography.titleSmall)
+            for (minutes in NearSights.AGAIN_AFTER_MINUTES) {
+                Choice(againName(minutes), global.vibratesAgainAfterMinutes == minutes) { onChange(global.copy(vibratesAgainAfterMinutes = minutes)) }
+            }
+            SmallText(stringResource(R.string.vibration_again_text))
             SmallText(stringResource(if (vibrator.isSwitchedOff) R.string.vibration_switched_off else R.string.vibration_not_felt))
             Pill(stringResource(R.string.vibration_phone_settings), onOpenPhoneSettings)
         }

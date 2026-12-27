@@ -118,6 +118,13 @@ class SettingsScreensTest {
         assertEquals(listOf(Vibration.Twice, Vibration.Long), app.vibrator.felt)
         screen.onNodeWithText("Your phone has every vibration switched off.", substring = true).assertExists()
         assertEquals(Vibration.Short, GlobalSettings().vibration)
+        assertEquals(5, user().global.vibratesAgainAfterMinutes)
+        tap("After 15 minutes")
+        assertEquals(15, user().global.vibratesAgainAfterMinutes)
+        assertEquals(2, app.vibrator.felt.size)
+        screen.onAllNodes(hasText("Off"))[0].performScrollTo().performClick()
+        assertEquals(Vibration.Off, user().global.vibration)
+        screen.onNodeWithText("Again near the same sight").assertDoesNotExist()
     }
 
     @Test

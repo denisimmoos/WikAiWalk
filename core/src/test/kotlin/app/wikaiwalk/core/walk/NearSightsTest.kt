@@ -12,7 +12,9 @@ import kotlin.test.assertTrue
 class NearSightsTest {
     private var now = 1_000_000_000_000L
     private val store = MemoryTextStore()
-    private val near = NearSights(store) { now }
+    private var again = 5
+    private fun open() = NearSights(store, { now }) { again }
+    private val near = open()
 
     private fun article(id: Long, metersNorth: Double, isBroad: Boolean = false) =
         Article(id, "en", "Place $id", metersNorth / METERS, 8.0, "https://x", 1, isBroad = isBroad)
@@ -20,17 +22,49 @@ class NearSightsTest {
     private fun at(metersNorth: Double, accuracy: Double = 8.0) = Position(metersNorth / METERS, 8.0, accuracy, 0)
 
     @Test
-    fun `a sight counts when the user comes near, and only once a day`() {
+    fun `a sight counts when the user comes near, and again after five minutes`() {
         val tower = listOf(article(1, 200.0))
         assertNull(near.at(at(0.0), tower))
         assertNull(near.at(at(145.0), tower))
         assertEquals(1, near.at(at(155.0), tower)?.id)
-        now += 2 * 3_600_000
+        now += 4 * 60_000
+        assertNull(near.at(at(0.0), tower))
         assertNull(near.at(at(200.0), tower))
         // Also after the app was closed.
-        assertNull(NearSights(store) { now }.at(at(200.0), tower))
-        now += 23 * 3_600_000
+        assertNull(open().at(at(200.0), tower))
+        assertNull(near.at(at(0.0), tower))
+        now += 60_000
         assertEquals(1, near.at(at(200.0), tower)?.id)
+    }
+
+    @Test
+    fun `who stays next to a sight has peace, also when the position jumps a little`() {
+        val tower = listOf(article(1, 0.0))
+        assertEquals(1, near.at(at(20.0), tower)?.id)
+        repeat(120) {
+            now += 30_000
+            assertNull(near.at(at(if (it % 2 == 0) 45.0 else 55.0), tower))
+        }
+        assertNull(near.at(at(70.0), tower))
+        assertEquals(1, near.at(at(20.0), tower)?.id)
+        // The app was off for a day, so nobody saw the user leave.
+        now += 24 * 3_600_000
+        assertEquals(1, near.at(at(20.0), tower)?.id)
+    }
+
+    @Test
+    fun `the user chooses how soon it counts again`() {
+        val tower = listOf(article(1, 0.0))
+        for (minutes in NearSights.AGAIN_AFTER_MINUTES) {
+            again = minutes
+            now += 48 * 3_600_000
+            assertEquals(1, near.at(at(0.0), tower)?.id)
+            assertNull(near.at(at(200.0), tower))
+            now += minutes * 60_000L - 1
+            assertNull(near.at(at(0.0), tower), "$minutes")
+            now += 1
+            assertEquals(1, near.at(at(0.0), tower)?.id, "$minutes")
+        }
     }
 
     @Test
@@ -55,7 +89,7 @@ class NearSightsTest {
     @Test
     fun `a broken file and a clock that was set back silence nothing`() {
         store.write("near.txt", "nonsense\nen:1 ${now + 5 * 3_600_000}\n")
-        assertEquals(1, NearSights(store) { now }.at(at(0.0), listOf(article(1, 0.0)))?.id)
+        assertEquals(1, open().at(at(0.0), listOf(article(1, 0.0)))?.id)
     }
 
     @Test

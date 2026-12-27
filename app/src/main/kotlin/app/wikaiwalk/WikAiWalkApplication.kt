@@ -296,7 +296,7 @@ open class WikAiWalkApplication : Application() {
     val lookAround: LookAround by lazy { LookAround(nearbyArticles, nearbySights, background, notice.visible) }
     val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, nearbySights, scope, background) }
     open val vibrator: Vibrator by lazy { AndroidVibrator(this) }
-    val nearSights: NearSights by lazy { NearSights(store, wallClock) }
+    val nearSights: NearSights by lazy { NearSights(store, wallClock) { settings.user.value.global.vibratesAgainAfterMinutes } }
 
     companion object {
         /** Wikipedia wants every app to name itself and a contact. */

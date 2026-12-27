@@ -16,6 +16,7 @@ import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.genderOf
 import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.voice.speaks
+import app.wikaiwalk.core.walk.NearSights
 import app.wikaiwalk.core.walk.Vibration
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -128,6 +129,8 @@ data class GlobalSettings(
     val country: String? = null,
     /** When a sight from Wikipedia is near. */
     val vibration: Vibration = Vibration.Short,
+    /** How long the same sight then stays silent. One of [NearSights.AGAIN_AFTER_MINUTES]. */
+    val vibratesAgainAfterMinutes: Int = NearSights.AGAIN_AFTER_MINUTES.first(),
     /** The map has the direction in which the user walks at the top, and otherwise north. */
     val turnsMap: Boolean = true,
     val ages: Ages = Ages.Adults,
