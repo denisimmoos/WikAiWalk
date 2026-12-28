@@ -88,6 +88,7 @@ import app.wikaiwalk.core.map.tapped
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.PhotoGroup
 import app.wikaiwalk.core.photo.albums
+import app.wikaiwalk.core.photo.whereabouts
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.TappedState
 import app.wikaiwalk.core.places.YourPlace
@@ -122,6 +123,7 @@ import app.wikaiwalk.map.GroupMap
 import app.wikaiwalk.map.MapSection
 import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.map.PhotoMap
+import app.wikaiwalk.map.PhotoOnMap
 import app.wikaiwalk.map.PlaceActions
 import app.wikaiwalk.map.PlaceSection
 import app.wikaiwalk.map.TappedSection
@@ -274,13 +276,14 @@ class MainActivity : ComponentActivity() {
                     if (isReady) Sharing(user)
                     // It lies over the page from which it was opened, and that one is as before when the user comes back.
                     val pages = rememberSaveableStateHolder()
-                    LaunchedEffect(options.page) {
-                        if (options.page != Page.Places) {
+                    // On the main map, a photo of the gallery still waits there.
+                    LaunchedEffect(options.page, photos.isOnMap) {
+                        if (options.page != Page.Places && !photos.isOnMap) {
                             pages.removeState(Page.Places)
                             photos.stopSelecting()
                         }
                     }
-                    val hasPhoto = photos.page != null && (options.page == Page.Start || options.page == Page.Places)
+                    val hasPhoto = photos.page != null && !photos.isOnMap && (options.page == Page.Start || options.page == Page.Places)
                     if (!isReady) ConsentScreen(legalFacts(version), app.consent::give) else if (guided.step != null) GuidedStart(user) else if (hasPhoto) PhotoPages() else when (options.page) {
                         Page.Start -> Start(isOpening)
                         Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, ::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)
@@ -493,6 +496,7 @@ class MainActivity : ComponentActivity() {
                     onOpenObject = photos::openObject,
                     onFindPlace = photos::askForPlace,
                     onRemove = { photos.openSheet(PhotoSheet.Remove(it)) },
+                    onShowOnMap = ::showOnMap,
                     onClose = photos::close,
                 ),
             )
@@ -522,7 +526,7 @@ class MainActivity : ComponentActivity() {
             shown, photos.look, open, places,
             when {
                 spot != null -> PhotoSpot.Known(around) {
-                    PhotoMap(map, spot, around.places, user.effective(options.phoneLanguage()).mapLanguage, ::openLink, it)
+                    PhotoMap(map, spot, around.places, user.effective(options.phoneLanguage()).mapLanguage, ::openLink, { showOnMap(photo) }, it)
                 }
                 photo.isOwn -> PhotoSpot.NotNeeded
                 else -> PhotoSpot.Unknown
@@ -543,8 +547,26 @@ class MainActivity : ComponentActivity() {
                 onOpenKey = storyActions.onOpenKey,
                 onOpenUsage = storyActions.onOpenUsage,
                 onOpenSettings = { options.open(if ((photos.look as? Look.Failed)?.why?.problem == AiProblem.OnlyWifi) SettingsRow.Network else SettingsRow.Service) },
+                onShowOnMap = wayToMap(photo),
             ),
         )
+    }
+
+    /** Null when nobody knows where it was taken. */
+    private fun wayToMap(photo: Photo): (() -> Unit)? = if (photo.whereabouts == null) null else { { showOnMap(photo) } }
+
+    /** Its page waits, with all that the AI has said. */
+    private fun showOnMap(photo: Photo) {
+        val spot = photo.whereabouts ?: return
+        val isFromGallery = options.page == Page.Places
+        if (isFromGallery) options.close()
+        photos.goToMap(isFromGallery)
+        map.showPhoto(spot, photo.place.takeIf { photo.thing == null })
+    }
+
+    private fun backToPhoto() {
+        map.leavePhoto()
+        if (photos.leaveMap()) options.open(Page.Places)
     }
 
     /** The card of an object on a photo. It has its own page, because it has no point on the map. */
@@ -591,6 +613,7 @@ class MainActivity : ComponentActivity() {
                 onReport = if (!reports.isPossible) null else {
                     { reports.open(isAnswer = false, listOf(thing.line, thing.about).joinToString("\n"), thing.name, thing.writer) }
                 },
+                onShowOnMap = wayToMap(photo),
             ),
             buttons = {
                 StoryButton(story, onTap = { isAsking = false }) {
@@ -746,7 +769,12 @@ class MainActivity : ComponentActivity() {
             }
             else -> map.clearTapped()
         }
-        BackHandler(enabled = card != null || map.tapped != null, onBack = ::close)
+        val all by photos.all.collectAsStateWithLifecycle()
+        val ownPhoto = photos.page?.takeIf { photos.isOnMap }?.let { page -> all.firstOrNull { it.id == page.id } }
+        val photoOnMap = ownPhoto?.whereabouts?.let { PhotoOnMap(it, ::backToPhoto) }
+        // The card of its own place came with the photo, so it isn't a step of its own.
+        BackHandler(enabled = photoOnMap != null, onBack = ::backToPhoto)
+        BackHandler(enabled = (card != null && (photoOnMap == null || ownPhoto.place?.article?.key != article?.key)) || map.tapped != null, onBack = ::close)
         Warnings(state, playing)
         ReportSheet(reports) { options.toast = Toast(R.string.toast_reported) }
         StartScreen(
@@ -763,6 +791,7 @@ class MainActivity : ComponentActivity() {
                         onOpenLicence = ::openLink,
                         modifier,
                         isCovered = isOpening,
+                        photo = photoOnMap,
                     )
                 }
             },

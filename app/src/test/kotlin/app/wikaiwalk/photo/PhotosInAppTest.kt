@@ -163,6 +163,48 @@ class PhotosInAppTest {
         assertEquals("Short Street", photos().single().place?.article?.title)
     }
 
+    @Test
+    fun `a photo leads to its spot on the main map, and what the AI said is still there afterwards`() {
+        open()
+        takePhoto()
+        waitFor("What is this?")
+        app.storyModel.answer("""{"number": 1, "how": "known", "why": "I see a wheel."}""")
+        tap("Ask the AI")
+        waitFor("This looks like")
+        screen.onNodeWithContentDescription("Your photo", useUnmergedTree = true).performClick()
+        waitFor("Back to the photo")
+        waitFor("Back to me")
+        screen.onNodeWithText("This looks like").assertDoesNotExist()
+        back()
+        waitFor("This looks like")
+        screen.onNodeWithText("Show on the map").performClick()
+        waitFor("Back to the photo")
+        // A place that is opened there can be the one on the photo.
+        tap("Old mill")
+        waitFor("Listen")
+        screen.onNodeWithText("Back to the photo").performClick()
+        waitFor("I see a wheel.")
+        back()
+        waitFor("Save it to Old mill")
+        back()
+        waitFor("Listen")
+        screen.onNodeWithText("Back to the photo").assertDoesNotExist()
+    }
+
+    @Test
+    fun `from the gallery, the map shows the place of a photo, and back leads to the photo again`() {
+        openGallery()
+        screen.onAllNodes(hasContentDescription("Old mill", substring = true))[0].performClick()
+        waitFor("Open place")
+        screen.onNodeWithText("Show on the map").performClick()
+        waitFor("Back to the photo")
+        waitFor("Listen")
+        back()
+        waitFor("Open place")
+        waitForButton("Close").performClick()
+        waitFor("By place")
+    }
+
     private fun photos() = Photos(app.store).all.value
 
     @Test

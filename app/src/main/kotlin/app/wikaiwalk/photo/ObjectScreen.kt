@@ -54,6 +54,8 @@ class ObjectActions(
     val onOpenGoogleTranslate: () -> Unit,
     /** Null while there is no place for reports. */
     val onReport: (() -> Unit)?,
+    /** Its spot on the main map. Null when nobody knows where the photo was taken. */
+    val onShowOnMap: (() -> Unit)?,
 )
 
 /** The card of an object: the user's photo, what it is, and its story. */
@@ -81,10 +83,11 @@ fun ObjectScreen(
     Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 20.dp), Arrangement.spacedBy(8.dp)) {
         val height = LocalWindowInfo.current.containerDpSize.height * if (talk == null) 0.45f else 0.25f
         Box(Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = HALF_BUTTON).height(height).clip(MaterialTheme.shapes.large).background(Brand.Bubble)) {
+            Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = HALF_BUTTON).height(height).clip(MaterialTheme.shapes.large).background(Brand.Bubble).leadsToMap(actions.onShowOnMap)) {
                 photo.picture?.let { Image(it, stringResource(R.string.photo_yours), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 if (photo.isGone) Text(stringResource(R.string.photo_gone), Modifier.align(Alignment.Center).padding(horizontal = 70.dp))
                 RoundButton(R.drawable.ic_back, stringResource(R.string.back), actions.onBack, Modifier.padding(8.dp), iconColor = Brand.Navy, isRaised = true)
+                ShowOnMap(actions.onShowOnMap)
                 FloatingPill(R.drawable.ic_website, stringResource(R.string.link_search), actions.onWebSearch, Modifier.align(Alignment.BottomStart).padding(8.dp))
             }
             Row(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp), Arrangement.spacedBy(10.dp)) { buttons() }
