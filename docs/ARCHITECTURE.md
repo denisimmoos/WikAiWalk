@@ -273,6 +273,7 @@ This one is off until the user switches it on.
 ## How the screens are built
 
 - `Theme.kt` holds every colour, the shapes and the font [Figtree](https://github.com/erikdkennedy/figtree) (Open Font License, in the app, so it needs no internet). The theme is always light.
+- `MainActivity` holds the lifecycle, the permissions, what other apps give back, and the choice of the page. Each group of pages is a class of its own that extends `Pages`: `StartPage`, `PhotoPages`, `YourPlacesPages`, `SettingsPages`, `VoicePages` and `SharingPages`. `StoryParts` is what a place and an object share. `OtherApps` opens every other app and says so when that fails. They keep nothing that must stay, because that is in the view models.
 - `StartScreen` puts a panel over the lower edge of the map, or next to it when the phone is turned. It knows nothing about places. `PlaceSection`, `StorySection` and `QuestionSection` fill it. The edge between both is read only while laying out, so that a moving finger doesn't build the screen again. What is folded says how high it is, so nothing is cut off with large text. `PanelFold` tells the content which of both to show.
 - The tiles of the map are drawn paler with a colour matrix. The reader of names gets the original picture.
 - `symbolOf` finds the symbol of a pin from the short description in Wikipedia, or else the title. Without a match, the pin has a general one.

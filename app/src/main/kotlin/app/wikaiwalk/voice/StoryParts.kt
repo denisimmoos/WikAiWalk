@@ -1,0 +1,146 @@
+package app.wikaiwalk.voice
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wikaiwalk.MainActivity
+import app.wikaiwalk.Pages
+import app.wikaiwalk.R
+import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.Exchange
+import app.wikaiwalk.core.ai.KeyStatus
+import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.search.FactsState
+import app.wikaiwalk.core.settings.Profile
+import app.wikaiwalk.core.sights.HoursState
+import app.wikaiwalk.core.voice.AiState
+import app.wikaiwalk.core.voice.AnswerPhase
+import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.map.ActionButton
+import app.wikaiwalk.settings.Page
+import app.wikaiwalk.settings.SettingsRow
+import app.wikaiwalk.settings.Toast
+import app.wikaiwalk.ui.Brand
+
+/** What the pages of a place and of an object share: the buttons, the words of the story, its problems, and how it is told. */
+internal class StoryParts(activity: MainActivity) : Pages(activity) {
+    /** Pause while the story is told, and otherwise the button that [begins] it. That one wraps what its tap does. */
+    @Composable
+    fun StoryButton(story: StoryState.About?, onTap: () -> Unit, begins: @Composable (wrap: (() -> Unit) -> () -> Unit) -> Unit) {
+        fun tap(what: () -> Unit) = {
+            onTap()
+            app.questions.stop()
+            what()
+        }
+        when (story) {
+            is StoryState.Speaking -> ActionButton(stringResource(R.string.story_pause), tap(model.teller::pause), R.drawable.ic_pause, Brand.Yellow)
+            is StoryState.Paused -> ActionButton(stringResource(R.string.story_resume), tap(model.teller::resume), R.drawable.ic_listen, Brand.Yellow)
+            is StoryState.Preparing -> ActionButton(stringResource(R.string.story_stop), tap(model.teller::stop), icon = null, Brand.Yellow)
+            else -> begins(::tap)
+        }
+    }
+
+    @Composable
+    fun AskButton(isAsking: Boolean, onClick: () -> Unit) = ActionButton(
+        stringResource(R.string.question_open), onClick, R.drawable.ic_ask, if (isAsking) Brand.AskOpen else Color.White, Modifier.semantics { selected = isAsking },
+    )
+
+    /** The words of a story, with the sentence that is spoken now. */
+    @Composable
+    fun Told(story: StoryState.About, ai: AiState, chosen: Profile, hours: HoursState?, facts: FactsState?, onReport: ((List<String>) -> Unit)?) {
+        val speed by model.speed.collectAsStateWithLifecycle()
+        val parts by model.teller.parts.collectAsStateWithLifecycle()
+        val part by model.teller.part.collectAsStateWithLifecycle()
+        StorySection(
+            story, ai, chosen, speed, StoryWords(parts, part, model.teller::progress), storyActions(chosen), hours, facts,
+            onReport = onReport?.let { { it(parts) } },
+        )
+    }
+
+    /** What went wrong with the current story, also when the user already looks at another place. */
+    @Composable
+    fun StoryProblems(story: StoryState.About, chosen: Profile) {
+        val ai by model.ai.collectAsStateWithLifecycle()
+        val googleFailure by app.googleVoice.failure.collectAsStateWithLifecycle()
+        StoryNotices(story, ai, storyActions(chosen), storyReport(story.article, ai))
+        googleFailure?.let { GoogleVoiceProblem(it) }
+    }
+
+    @Composable
+    fun storyActions(chosen: Profile): StoryActions {
+        val service = options.user.collectAsStateWithLifecycle().value.global.aiService
+        val savedKeys by keysOf(service).state.collectAsStateWithLifecycle()
+        return StoryActions(
+            onPause = model.teller::pause,
+            onResume = model.teller::resume,
+            onRepeat = model.teller::repeat,
+            onStop = model.teller::stop,
+            onSpeed = model::onSpeed,
+            onTellAgain = {
+                model.teller.tellAgain()
+                StoryService.start(activity)
+            },
+            onOpenKey = {
+                // The key that was used is the profile's own one, if it has one.
+                if (savedKeys.status(chosen.id) == KeyStatus.None) options.open(SettingsRow.Key) else options.edit(chosen)
+            },
+            onOpenSettings = {
+                options.open(if (model.ai.value.problem == AiProblem.OnlyWifi) SettingsRow.Network else SettingsRow.Service)
+            },
+            onOpenUsage = { options.open(Page.Usage) },
+            onInstallVoice = apps::installVoice,
+            onOpenGoogleTranslate = { apps.openLink("https://translate.google.com") },
+        )
+    }
+
+    /** The place or the object that the story is about. */
+    fun openStory(article: Article) {
+        if (!article.isObject) {
+            photos.close()
+            if (options.page == Page.Places) options.close()
+            map.show(article)
+        } else if (!photos.openObject(article)) {
+            options.toast = Toast(R.string.photo_gone)
+        }
+    }
+
+    /** The key of what an answer is about that is coming or spoken right now. */
+    fun answered(): String? = app.questions.state.value.takeIf { it.phase != AnswerPhase.None }?.article?.key
+
+    /** Null while there is no place for reports. */
+    fun storyReport(article: Article, ai: AiState): ((List<String>) -> Unit)? = if (!reports.isPossible) null else {
+        { reports.open(isAnswer = false, it.joinToString(" "), article.title, ai.writer) }
+    }
+
+    fun questionReport(article: Article): ((Exchange) -> Unit)? = if (!reports.isPossible) null else {
+        { reports.open(isAnswer = true, it.answer, article.title, it.writer) }
+    }
+
+    fun ask(question: String) {
+        app.questions.ask(question)
+        StoryService.start(activity)
+    }
+
+    fun read(article: Article) = apps.openLink(article.url)
+
+    fun tell(article: Article) = speak { model.teller.tell(article) }
+
+    fun tellObject(article: Article) = speak { model.teller.tell(article, if (article.facts == null) null else { { app.stories.aboutObject(article) } }) }
+
+    fun askGuide(place: Place) {
+        val neighbours = map.neighboursOf(place)
+        speak { model.teller.tell(place.article) { app.placeGuide.about(place, neighbours) } }
+    }
+
+    private fun speak(start: () -> Unit) {
+        activity.askForWarnings()
+        start()
+        StoryService.start(activity)
+    }
+}

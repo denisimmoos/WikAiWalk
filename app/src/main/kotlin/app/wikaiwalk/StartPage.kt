@@ -1,0 +1,345 @@
+package app.wikaiwalk
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wikaiwalk.core.location.LocationPermission
+import app.wikaiwalk.core.location.LocationStatus
+import app.wikaiwalk.core.photo.whereabouts
+import app.wikaiwalk.core.places.TappedState
+import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.search.MapsLink
+import app.wikaiwalk.core.settings.DataSource
+import app.wikaiwalk.core.settings.GlobalSettings
+import app.wikaiwalk.core.settings.Profile
+import app.wikaiwalk.core.usage.Money
+import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.legal.ReportSheet
+import app.wikaiwalk.location.LocationSection
+import app.wikaiwalk.map.ActionButton
+import app.wikaiwalk.map.CameraButton
+import app.wikaiwalk.map.CardState
+import app.wikaiwalk.map.MapSection
+import app.wikaiwalk.map.PhotoOnMap
+import app.wikaiwalk.map.PlaceActions
+import app.wikaiwalk.map.PlaceSection
+import app.wikaiwalk.map.TappedSection
+import app.wikaiwalk.settings.Page
+import app.wikaiwalk.settings.SettingsRow
+import app.wikaiwalk.settings.Toast
+import app.wikaiwalk.settings.UsualAddressButton
+import app.wikaiwalk.share.BackupMessage
+import app.wikaiwalk.storage.StoreMessage
+import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.Message
+import app.wikaiwalk.ui.MessageAction
+import app.wikaiwalk.ui.Pill
+import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.usage.alertText
+import app.wikaiwalk.voice.QuestionField
+import app.wikaiwalk.voice.QuestionSection
+import app.wikaiwalk.voice.StoryBar
+import app.wikaiwalk.wiki.NearbySection
+import app.wikaiwalk.wiki.PlaceItem
+import app.wikaiwalk.wiki.whereabouts
+import kotlinx.coroutines.flow.first
+
+/** The map with the panel below it: the places around the user, or the card of one of them. */
+internal class StartPage(activity: MainActivity) : Pages(activity) {
+    @Composable
+    fun Page(isOpening: Boolean) {
+        val state by model.state.collectAsStateWithLifecycle()
+        val user by options.user.collectAsStateWithLifecycle()
+        val playing by model.story.collectAsStateWithLifecycle()
+        LaunchedEffect(state) { map.onSurroundings(state) }
+        LaunchedEffect(Unit) { map.onReturn() }
+        val scroll = rememberScrollState()
+        // The list may be scrolled far down, and the place begins at the top.
+        LaunchedEffect(map.taps) { if (map.card != null || map.tapped != null) scroll.scrollTo(0) }
+        /** The place that the user asks about. */
+        // An answer that was still spoken while another page was open has its button to stop it again.
+        var asked by rememberSaveable { mutableStateOf(stories.answered()) }
+        val card = map.card
+        val article = card?.place?.article
+        val story = (playing as? StoryState.About)?.takeIf { it.article.key == article?.key }
+        val isAsking = article != null && asked == article.key
+        fun closeQuestion() {
+            asked = null
+            app.questions.cancel()
+        }
+        // Another place was tapped in the meantime.
+        LaunchedEffect(article?.key) { if (asked != null && asked != article?.key) closeQuestion() }
+        fun close() = when {
+            isAsking -> closeQuestion()
+            card != null -> {
+                map.closeCard()
+                // Its message belongs to this place, and says what to tap there.
+                if (story is StoryState.Failed) model.teller.stop() else Unit
+            }
+            else -> map.clearTapped()
+        }
+        val all by photos.all.collectAsStateWithLifecycle()
+        val ownPhoto = photos.page?.takeIf { photos.isOnMap }?.let { page -> all.firstOrNull { it.id == page.id } }
+        val photoOnMap = ownPhoto?.whereabouts?.let { PhotoOnMap(it, activity.photoPages::backToPhoto) }
+        // The card of its own place came with the photo, so it isn't a step of its own.
+        BackHandler(enabled = photoOnMap != null, onBack = activity.photoPages::backToPhoto)
+        BackHandler(enabled = (card != null && (photoOnMap == null || ownPhoto.place?.article?.key != article?.key)) || map.tapped != null, onBack = ::close)
+        Warnings(state, playing)
+        ReportSheet(reports) { options.toast = Toast(R.string.toast_reported) }
+        StartScreen(
+            map = { modifier, covered ->
+                // With another address, every part of the map is loaded anew.
+                key(user.global.mapAddress) {
+                    MapSection(
+                        map, user.chosen.name, covered, user.global.turnsMap, user.effective(options.phoneLanguage()).mapLanguage,
+                        onTurn = {
+                            val turns = !user.global.turnsMap
+                            val knowsWay = map.turnWithUser(turns)
+                            options.toast = Toast(if (!turns) R.string.toast_map_north else if (knowsWay) R.string.toast_map_turns else R.string.toast_map_turns_later)
+                        },
+                        onOpenLicence = apps::openLink,
+                        modifier,
+                        isCovered = isOpening,
+                        photo = photoOnMap,
+                    )
+                }
+            },
+            onSettings = { options.open(Page.Settings) },
+            onProfiles = { options.open(Page.Profiles) },
+            onPlaces = { options.open(Page.Places) },
+            actions = StartActions(
+                buttons = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CameraButton(onClick = { apps.takePhoto(null) }, onHold = { apps.choosePhoto(null) })
+                        if (card != null) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
+                            stories.StoryButton(story, onTap = { if (isAsking) asked = null }) {
+                                if (card.place.article.facts != null) {
+                                    ActionButton(stringResource(R.string.guide), it { stories.askGuide(map.placeOf(card)) }, icon = null, Brand.Yellow, isGuide = true)
+                                } else {
+                                    ActionButton(stringResource(R.string.listen), it { stories.tell(card.place.article) }, R.drawable.ic_listen, Brand.Yellow)
+                                }
+                            }
+                            stories.AskButton(isAsking) {
+                                if (isAsking) closeQuestion() else {
+                                    asked = card.place.article.key
+                                    // The text field needs room.
+                                    options.isPanelFolded = false
+                                    app.questions.open(card.place.article)
+                                }
+                            }
+                        }
+                    }
+                },
+                footer = if (article == null || !isAsking) null else {
+                    {
+                        QuestionField(article.key, user.effective(options.phoneLanguage()).language, app.questions::listen, stories::ask)
+                    }
+                },
+            ),
+            isFolded = options.isPanelFolded,
+            onFold = {
+                options.isPanelFolded = it
+                if (it && isAsking) closeQuestion()
+            },
+            scroll = scroll,
+        ) { fold ->
+            val hasList = state.location is LocationStatus.Found || state.places.isNotEmpty() || map.looked != null
+            fun unfold() {
+                options.isPanelFolded = false
+            }
+            when {
+                card != null -> Card(card, story, isAsking, ::close, fold, ::unfold)
+                map.tapped != null -> map.tapped?.let {
+                    TappedSection(it, map::choose, apps::openMaps, { options.open(SettingsRow.Sights) }, map::clearTapped, fold, ::unfold)
+                }
+                fold.isFolded -> FoldedList(state, playing, user.chosen)
+                else -> PanelTitle(
+                    stringResource(if (map.looked == null) R.string.nearby_title else R.string.nearby_title_look),
+                    stringResource(R.string.nearby_order).takeIf { hasList },
+                )
+            }
+            if (fold.isFolded) return@StartScreen
+            Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
+                (playing as? StoryState.About)?.takeIf { story == null }?.let {
+                    StoryBar(it, stories.storyActions(user.chosen), stories::openStory)
+                    stories.StoryProblems(it, user.chosen)
+                }
+                val store by app.safeStore.problem.collectAsStateWithLifecycle()
+                store?.let { StoreMessage(it) }
+                UsageAlertMessage(user.global)
+                val plan by sharing.plan.collectAsStateWithLifecycle()
+                plan.problem?.takeIf { plan.isDaily }?.let { BackupMessage(it, sharing::repair) }
+                if (map.isMapMissing) {
+                    SmallText(stringResource(R.string.map_missing))
+                    // Whichever map doesn't come, there is the other one.
+                    val hasPictures = user.global.showsMapPictures
+                    if (!map.isLanguageMapImpossible) Pill(stringResource(if (hasPictures) R.string.map_usual else R.string.map_use_pictures), { options.changeGlobal(user.global.withMapPictures(!hasPictures)) })
+                }
+                if (map.isLanguageMapImpossible && user.global.mapLanguage != null) SmallText(stringResource(R.string.map_language_impossible))
+                if ((map.looked?.nearby ?: state.nearby).problem != null) UsualAddressButton(user.global, DataSource.Wiki, options::resetAddress)
+                LocationSection(
+                    permission = state.permission,
+                    status = state.location,
+                    onAskPermission = {
+                        activity.askForLocation()
+                    },
+                    onOpenAppSettings = {
+                        apps.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
+                    },
+                    onOpenLocationSettings = { apps.open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
+                )
+            }
+            if (card == null && map.tapped == null && hasList) {
+                NearbySection(
+                    map.looked?.nearby ?: state.nearby,
+                    map.looked?.sightsState ?: state.sights,
+                    if (map.looked == null) state.places else map.places,
+                    isLooking = map.looked != null,
+                    onSelect = map::selectFromList,
+                    thumbnail = map::thumbnail,
+                    onOpenSettings = { options.open(SettingsRow.Wikis) },
+                )
+            }
+        }
+    }
+
+    /** One line of the folded panel, while no place is chosen: what is told, or what is nearest. */
+    @Composable
+    private fun FoldedList(state: MainUiState, playing: StoryState, chosen: Profile) = Box(Modifier.padding(horizontal = 20.dp)) {
+        val nearby = map.looked?.nearby ?: state.nearby
+        val nearest = (if (map.looked == null) state.places else map.places).firstOrNull()
+        when {
+            playing is StoryState.About && playing !is StoryState.Finished && playing !is StoryState.Failed ->
+                StoryBar(playing, stories.storyActions(chosen), stories::openStory)
+            nearest != null -> key(nearest.article.key) {
+                PlaceItem(
+                    nearest, map::selectFromList, map::thumbnail,
+                    note = stringResource(R.string.nearby_nearest, whereabouts(nearest)), imageSize = DpSize(76.dp, 56.dp),
+                )
+            }
+            else -> SmallText(
+                stringResource(
+                    when {
+                        state.location !is LocationStatus.Found -> R.string.location_none
+                        nearby.problem != null -> R.string.nearby_problem_title
+                        nearby.articles == null -> R.string.nearby_searching
+                        else -> R.string.nearby_none
+                    },
+                ),
+                Modifier.padding(vertical = 16.dp),
+            )
+        }
+    }
+
+    /** They stand in the panel, so it can't stay folded when a new one comes. */
+    @Composable
+    private fun Warnings(state: MainUiState, playing: StoryState) {
+        val ai by model.ai.collectAsStateWithLifecycle()
+        val voice by app.googleVoice.failure.collectAsStateWithLifecycle()
+        val alerts by app.usage.alerts.open.collectAsStateWithLifecycle()
+        val backup by sharing.plan.collectAsStateWithLifecycle()
+        val store by app.safeStore.problem.collectAsStateWithLifecycle()
+        val location = state.location
+        val now = setOfNotNull(
+            store?.let { "store $it" },
+            (playing as? StoryState.Failed)?.let { "story ${it.article.key} ${it.problem}" },
+            ai.problem?.takeIf { ai.isNews }?.let { "ai $it" },
+            voice?.let { "voice $it" },
+            alerts.firstOrNull()?.let { "costs $it" },
+            backup.problem?.takeIf { backup.isDaily }?.let { "backup $it" },
+            state.permission.takeIf { it != LocationPermission.Precise }?.let { "permission $it" },
+            if (location is LocationStatus.Lost || location == LocationStatus.SwitchedOff) "location" else null,
+            // Something to read or to choose from.
+            map.tapped?.takeIf { it !is TappedState.Asking }?.let { "tapped ${it.point}" },
+        )
+        LaunchedEffect(now) { options.onWarnings(now) }
+    }
+
+    @Composable
+    private fun ColumnScope.Card(card: CardState, story: StoryState.About?, isAsking: Boolean, onBack: () -> Unit, fold: PanelFold, onUnfold: () -> Unit) {
+        val user by options.user.collectAsStateWithLifecycle()
+        val facts by map.facts.collectAsStateWithLifecycle()
+        val saved by map.saved.collectAsStateWithLifecycle()
+        val talk by app.questions.state.collectAsStateWithLifecycle()
+        val ai by model.ai.collectAsStateWithLifecycle()
+        val article = card.place.article
+        PlaceSection(
+            state = card,
+            place = map.placeOf(card),
+            isStarred = saved.any { it.isStarred && it.isAbout(article) },
+            facts = facts[article.key],
+            link = map.linkOf(card),
+            actions = PlaceActions(
+                onOpenArticle = stories::read,
+                onOpenLink = apps::openLink,
+                onOpenMaps = { apps.openMaps(MapsLink.of(card.place, card.name)) },
+                onListen = stories::tell,
+                onSwitchOnSearch = { options.open(SettingsRow.AiSearch) }.takeIf { !(user.chosen.searchesInternet ?: user.global.searchesInternet) },
+                onOpenSettings = options::open,
+                onBack = onBack,
+                onStar = {
+                    map.star(card, it)
+                    options.toast = Toast(if (it) R.string.toast_star else R.string.toast_star_gone)
+                },
+                onOriginal = map::showOriginal,
+                onTranslate = { map.translate(mayUseMobileData = true) },
+            ),
+            language = user.effective(options.phoneLanguage()).language,
+            original = model.teller.originals.collectAsStateWithLifecycle().value,
+            isToldInOriginal = story != null && story !is StoryState.Preparing && story !is StoryState.Failed && !ai.isRetold && ai.translatedFrom == null,
+            talk = if (!isAsking) null else {
+                { QuestionSection(article.title, talk, stories::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, stories.questionReport(article)) }
+            },
+            notices = { if (story != null) stories.StoryProblems(story, user.chosen) },
+            story = if (story == null || story is StoryState.Failed) null else {
+                { stories.Told(story, ai, user.chosen, card.hours, facts[article.key], stories.storyReport(article, ai)) }
+            },
+            fold = fold,
+            onUnfold = onUnfold,
+            photos = {
+                val own = YourPlace(article, card.place.sight, card.isTappedPoint)
+                val all by photos.all.collectAsStateWithLifecycle()
+                val here = remember(all, article.key) { all.filter { it.isOf(own) } }
+                if (here.isNotEmpty()) Pill(pluralStringResource(R.plurals.photo_stack, here.size, here.size), { photos.open(here.first()) })
+            },
+        )
+    }
+
+    /** One after the other, so that they never fill the screen. */
+    @Composable
+    private fun UsageAlertMessage(global: GlobalSettings) {
+        val alerts by app.usage.alerts.open.collectAsStateWithLifecycle()
+        val alert = alerts.firstOrNull() ?: return
+        val rates by app.exchange.rates.collectAsStateWithLifecycle()
+        val text = LocalResources.current.alertText(alert, global.budget(alert.service), Money(rates, global.currency))
+        Message(
+            text.title,
+            text.text,
+            MessageAction(stringResource(R.string.alert_ok)) { app.usage.alerts.close(alert) },
+            MessageAction(stringResource(R.string.usage_title)) { options.open(Page.Usage) },
+        )
+    }
+}
