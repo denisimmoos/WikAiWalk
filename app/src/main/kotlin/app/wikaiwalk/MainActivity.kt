@@ -92,6 +92,7 @@ import app.wikaiwalk.core.photo.whereabouts
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.TappedState
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.places.heard
 import app.wikaiwalk.core.search.FactsState
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.search.webSearch
@@ -120,12 +121,16 @@ import app.wikaiwalk.map.ActionButton
 import app.wikaiwalk.map.CameraButton
 import app.wikaiwalk.map.CardState
 import app.wikaiwalk.map.GroupMap
+import app.wikaiwalk.map.HeardActions
+import app.wikaiwalk.map.HeardViewModel
 import app.wikaiwalk.map.MapSection
 import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.map.PhotoMap
 import app.wikaiwalk.map.PhotoOnMap
 import app.wikaiwalk.map.PlaceActions
 import app.wikaiwalk.map.PlaceSection
+import app.wikaiwalk.map.SelectHeardActions
+import app.wikaiwalk.map.SelectHeardScreen
 import app.wikaiwalk.map.TappedSection
 import app.wikaiwalk.map.YourPlacesScreen
 import app.wikaiwalk.photo.AndroidPhotoFiles
@@ -230,6 +235,7 @@ class MainActivity : ComponentActivity() {
     private fun keysOf(service: AiService) =
         ViewModelProvider(this, KeysViewModel.factory(service))[service.name, KeysViewModel::class.java]
     private val map: MapViewModel by viewModels { MapViewModel.Factory }
+    private val heard: HeardViewModel by viewModels { HeardViewModel.Factory }
     private val voices: VoicesViewModel by viewModels { VoicesViewModel.Factory }
     private val options: SettingsViewModel by viewModels { SettingsViewModel.Factory }
 
@@ -282,13 +288,15 @@ class MainActivity : ComponentActivity() {
                         if (options.page != Page.Places && !photos.isOnMap) {
                             pages.removeState(Page.Places)
                             photos.stopSelecting()
+                            heard.stopSelecting()
+                            heard.forgetUndo()
                         }
                     }
                     val hasPhoto = photos.page != null && !photos.isOnMap && (options.page == Page.Start || options.page == Page.Places)
                     if (!isReady) ConsentScreen(legalFacts(version), app.consent::give) else if (guided.step != null) GuidedStart(user) else if (hasPhoto) PhotoPages() else when (options.page) {
                         Page.Start -> Start(isOpening)
                         Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, ::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)
-                        Page.Places -> if (photos.chosen == null) pages.SaveableStateProvider(Page.Places) { YourPlaces() } else SelectPhotos()
+                        Page.Places -> if (photos.chosen != null) SelectPhotos() else if (heard.chosen != null) SelectHeard() else pages.SaveableStateProvider(Page.Places) { YourPlaces() }
                         Page.Profile -> ProfileScreen(
                             draft = options.draft,
                             global = user.global,
@@ -422,7 +430,20 @@ class MainActivity : ComponentActivity() {
             },
             onStar = map::star,
             onClose = options::close,
+            HeardActions(heard::remove, heard::select, heard::undo, heard::forgetUndo),
+            heard.removed,
             gallery = photos.all.collectAsStateWithLifecycle().value.takeIf { it.isNotEmpty() }?.let { all -> { Photos(all) } },
+        )
+    }
+
+    /** Lies over [YourPlaces], like [SelectPhotos]. */
+    @Composable
+    private fun SelectHeard() {
+        BackHandler(onBack = heard::stopSelecting)
+        val places = map.saved.collectAsStateWithLifecycle().value.heard()
+        SelectHeardScreen(
+            places, heard.chosen.orEmpty(), map::placeOf, map::thumbnail,
+            SelectHeardActions(heard::tick, { heard.tickAll(places) }, heard::remove, heard::stopSelecting),
         )
     }
 

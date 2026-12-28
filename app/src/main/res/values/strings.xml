@@ -516,6 +516,31 @@
     <string name="places_heard">Heard</string>
     <string name="places_no_star">Nothing starred yet. Tap the star on a place.</string>
     <string name="places_not_heard">Nothing heard yet. Tap Listen on a place.</string>
+    <plurals name="places">
+        <item quantity="one">%1$d place</item>
+        <item quantity="other">%1$d places</item>
+    </plurals>
+    <string name="heard_hint">Swipe left to remove a place, or hold it to select several.</string>
+    <string name="heard_remove_short">Remove</string>
+    <string name="heard_remove">Remove from Heard</string>
+    <plurals name="heard_remove">
+        <item quantity="one">Remove %1$d place</item>
+        <item quantity="other">Remove %1$d places</item>
+    </plurals>
+    <string name="heard_select_title">Select places</string>
+    <string name="heard_select_text">Tap the places you want to remove.</string>
+    <string name="heard_clear">Clear all</string>
+    <string name="heard_clear_title">Clear the Heard list?</string>
+    <plurals name="heard_clear_text">
+        <item quantity="one">%1$d place is removed from the list. Your stars and photos stay.</item>
+        <item quantity="other">All %1$d places are removed from the list. Your stars and photos stay.</item>
+    </plurals>
+    <string name="heard_removed">%1$s removed</string>
+    <plurals name="heard_removed">
+        <item quantity="one">%1$d place removed</item>
+        <item quantity="other">%1$d places removed</item>
+    </plurals>
+    <string name="undo">Undo</string>
     <string name="place_star">Star for %1$s</string>
     <string name="toast_star">Saved in Your places</string>
     <string name="toast_star_gone">Star taken away</string>

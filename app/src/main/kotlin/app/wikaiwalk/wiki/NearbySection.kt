@@ -110,9 +110,12 @@ fun PlaceItem(
     place: Place,
     onSelect: (Place) -> Unit,
     thumbnail: suspend (Article) -> ImageBitmap?,
+    modifier: Modifier = Modifier,
     /** Stands below the name, in place of distance and language. */
     note: String? = null,
     imageSize: DpSize = DpSize(108.dp, 80.dp),
+    /** What a tap does. */
+    tap: Modifier = Modifier.clickable(onClickLabel = stringResource(R.string.nearby_open), role = Role.Button) { onSelect(place) },
     /** At the right of the name. */
     end: (@Composable () -> Unit)? = null,
 ) {
@@ -124,9 +127,9 @@ fun PlaceItem(
     // Only what is on the screen is loaded.
     if (isSeen) LaunchedEffect(article.imageUrl) { image = thumbnail(article) }
     Row(
-        Modifier.fillMaxWidth().onVisibilityChanged(minFractionVisible = 0.01f) { if (it) isSeen = true }
+        modifier.fillMaxWidth().onVisibilityChanged(minFractionVisible = 0.01f) { if (it) isSeen = true }
             .clip(IMAGE_SHAPE)
-            .clickable(onClickLabel = stringResource(R.string.nearby_open), role = Role.Button) { onSelect(place) },
+            .then(tap),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

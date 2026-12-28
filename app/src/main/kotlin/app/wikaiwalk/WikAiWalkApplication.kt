@@ -34,6 +34,7 @@ import app.wikaiwalk.core.photo.PhotoFinder
 import app.wikaiwalk.core.photo.PhotoGallery
 import app.wikaiwalk.core.photo.Photos
 import app.wikaiwalk.core.photo.Spot
+import app.wikaiwalk.core.places.HeardList
 import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.places.TappedPlaces
@@ -212,6 +213,7 @@ open class WikAiWalkApplication : Application() {
     val notice: AiNotice by lazy { AiNotice(this) }
     val heard: HeardPlaces by lazy { HeardPlaces(store) }
     val yourPlaces: YourPlaces by lazy { YourPlaces(store, wallClock) }
+    val heardList: HeardList by lazy { HeardList(yourPlaces, heard) }
     val photos: Photos by lazy { Photos(store) }
     open val photoFiles: PhotoFiles by lazy { AndroidPhotoFiles(this, wallClock) }
     open val photoGallery: PhotoGallery by lazy { AndroidPhotoFiles(this, wallClock) }

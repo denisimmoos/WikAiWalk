@@ -19,6 +19,8 @@ data class YourPlace(
     val isTappedPoint: Boolean = false,
     val starredAtMillis: Long? = null,
     val heardAtMillis: Long? = null,
+    /** The keys of the same place in the languages it had here before. */
+    val otherKeys: Set<String> = emptySet(),
 ) {
     val isStarred: Boolean get() = starredAtMillis != null
 
@@ -53,9 +55,29 @@ class YourPlaces(private val store: TextStore, private val clock: WallClock) {
     @Synchronized
     private fun change(place: YourPlace, how: YourPlace.() -> YourPlace) {
         val before = places.value.firstOrNull { it.isAbout(place.article) }
-        val after = place.copy(starredAtMillis = before?.starredAtMillis, heardAtMillis = before?.heardAtMillis).how()
+        val after = place.copy(starredAtMillis = before?.starredAtMillis, heardAtMillis = before?.heardAtMillis, otherKeys = before.keys() - place.article.key).how()
         val rest = places.value.filter { it !== before }
         save(if (after.isStarred || after.heardAtMillis != null) rest + after else rest)
+    }
+
+    private fun YourPlace?.keys() = if (this == null) emptySet() else otherKeys + article.key
+
+    /** Takes them out of the heard ones, and gives them back as they were. A star stays. Use [HeardList], which also knows the pins. */
+    @Synchronized
+    internal fun forgetHeard(keys: Set<String>): List<YourPlace> {
+        val gone = places.value.filter { it.heardAtMillis != null && it.article.key in keys }
+        if (gone.isNotEmpty()) save(places.value.mapNotNull { if (it !in gone) it else it.copy(heardAtMillis = null).takeIf(YourPlace::isStarred) })
+        return gone
+    }
+
+    /** Undoes [forgetHeard]. What the user has done with a place since then counts: its star, and a story heard again. */
+    @Synchronized
+    internal fun putBack(gone: List<YourPlace>) {
+        val here = places.value.map { place ->
+            val old = gone.firstOrNull { it.isAbout(place.article) }
+            if (old == null) place else place.copy(heardAtMillis = place.heardAtMillis ?: old.heardAtMillis)
+        }
+        save(here + gone.filter { old -> here.none { it.isAbout(old.article) } }.map { it.copy(starredAtMillis = null) })
     }
 
     /** From a backup. What is here stays, unless it [replacesAll]. */

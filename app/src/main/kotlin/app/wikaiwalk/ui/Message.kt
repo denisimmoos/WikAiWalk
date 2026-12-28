@@ -18,10 +18,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -31,6 +34,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
+import kotlinx.coroutines.delay
 
 data class MessageAction(val label: String, val onClick: () -> Unit)
 
@@ -103,6 +107,28 @@ fun GuideHeading(title: String, text: String? = null) = Row(horizontalArrangemen
         if (text != null) SmallText(text)
     }
 }
+
+/** Says that something is gone and brings it back, for a short time. The [modifier] lifts it above a button at the lower edge. */
+@Composable
+fun BoxScope.UndoLine(text: String, onUndo: () -> Unit, onGone: () -> Unit, modifier: Modifier = Modifier) {
+    // Longer for people who have told Android that they need more time.
+    val millis = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(UNDO_MILLIS, containsText = true, containsControls = true) ?: UNDO_MILLIS
+    LaunchedEffect(Unit) {
+        delay(millis)
+        onGone()
+    }
+    Row(
+        modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 14.dp).softShadow().fillMaxWidth()
+            .background(Brand.Navy, MaterialTheme.shapes.extraLarge).padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        Arrangement.spacedBy(8.dp),
+        Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+        TextButton(onUndo) { Text(stringResource(R.string.undo), color = Brand.Yellow, style = MaterialTheme.typography.titleSmall) }
+    }
+}
+
+private const val UNDO_MILLIS = 5_000L
 
 /** A short news above everything, which goes away by itself. */
 @Composable

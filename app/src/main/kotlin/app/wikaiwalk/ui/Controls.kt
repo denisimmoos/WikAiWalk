@@ -2,6 +2,8 @@ package app.wikaiwalk.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -68,6 +70,13 @@ fun StarButton(isStarred: Boolean, place: String, onChange: (Boolean) -> Unit, m
         Icon(painterResource(if (isStarred) R.drawable.ic_star_on else R.drawable.ic_star), contentDescription = null, Modifier.size(28.dp), tint = Color.Unspecified)
     }
 }
+
+/** Shows whether something in a list is chosen. The [color] and the [border] are for what is not. */
+@Composable
+fun Tick(isChosen: Boolean, modifier: Modifier, color: Color, border: Color) = Box(
+    modifier.size(28.dp).background(if (isChosen) Brand.Blue else color, CircleShape).border(2.dp, if (isChosen) Brand.Blue else border, CircleShape),
+    contentAlignment = Alignment.Center,
+) { if (isChosen) Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp), tint = Color.White) }
 
 /** A white button with an icon that floats on the map or on a picture. */
 @Composable

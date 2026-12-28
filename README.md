@@ -130,7 +130,7 @@ Tap a `.wikaiw` file, or **Import a file** below the profiles. On a new phone, *
 </details>
 
 ### Your places
-The star next to a name saves a place. The yellow button on the map opens all of them, and those you have heard.
+The star next to a name saves a place. The yellow button on the map opens all of them, and those you have heard. Swipe a heard place to the left to remove it, or hold it to select several.
 
 <details>
 <summary><code>Picture</code></summary>

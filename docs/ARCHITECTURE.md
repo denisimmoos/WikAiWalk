@@ -172,6 +172,8 @@ The unit tests don't see what R8 removes. After a new library or a change to tha
 - `YourPlaces` keeps each place with all that its card needs in `your-places.json`. So a starred place opens without internet and from far away. Pictures come from the usual cache, or are loaded again.
 - The same place in another language is one place, when its number in Wikidata is the same.
 - A star is never dropped. Of the places that were only heard, the last 500 stay.
+- `HeardList` removes places from "Heard" and brings them back. The list and the pins (`HeardPlaces`, `heard.txt`) are two files, and it always changes both. For that, a place remembers its keys in other languages. When the list is empty, no pin looks heard. An undo keeps what has happened since: a star, or a story heard again.
+- Photos have their own copy of their place in `photos.json`, so nothing of this touches them.
 - A file that can't be read is kept as `your-places-broken.json`, and the lists start empty.
 
 ## How photos work
