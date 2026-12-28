@@ -37,7 +37,7 @@ sealed interface Shared {
     }
 
     @Serializable
-    data class Everything(val settings: UserSettings, val keys: List<SharedKey>, val places: List<YourPlace>, val madeAtMillis: Long) : Shared
+    data class Everything(val settings: UserSettings, val keys: List<SharedKey>, val places: List<YourPlace>, val madeAtMillis: Long, val photos: List<SavedPhoto> = emptyList()) : Shared
 }
 
 sealed interface FileResult {

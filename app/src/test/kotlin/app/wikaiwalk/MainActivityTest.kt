@@ -271,7 +271,7 @@ class MainActivityTest {
         picture().performClick()
         screen.waitForIdle()
         assertTrue(isCovered())
-        screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
+        screen.onNodeWithContentDescription("Who made this map").assertIsDisplayed()
         screen.onNodeWithText("Guide").assertDoesNotExist()
         screen.onNodeWithText("Opening hours need a free key from Geoapify.").assertExists()
         screen.onNodeWithText("Add the key in the global settings").performScrollTo().performClick()
@@ -504,7 +504,7 @@ class MainActivityTest {
         screen.waitUntil(15_000) { drawn.style != null }
         assertTrue("name:de" in drawn.style!! && drawn.isRunning)
         assertEquals(43.3172, drawn.place!!.latitude, 0.001)
-        screen.onNodeWithText("OpenFreeMap\n© OpenMapTiles\nData from OpenStreetMap").assertIsDisplayed()
+        screen.onNodeWithText("OpenFreeMap © OpenMapTiles © OpenStreetMap").assertIsDisplayed()
         assertTrue(app.files.requests.none { "tile.openstreetmap.org" in it.first })
         app.languageMaps.spots = listOf(NamedSpot(mapOf("name" to "New Shop", "name:de" to "Neuer Laden"), Point(0.0, 0.0)))
         tapRestaurant()
@@ -526,8 +526,7 @@ class MainActivityTest {
         // And the way back, to the names as on the signs.
         waitFor("Use the usual map")
         screen.onNodeWithText("Use the usual map").performScrollTo().performClick()
-        waitFor("OpenFreeMap\n© OpenMapTiles\nData from OpenStreetMap")
-        screen.waitUntil(15_000) { app.languageMaps.opened?.style?.let { "name:de" !in it && "name:latin" in it } == true }
+                screen.waitUntil(15_000) { app.languageMaps.opened?.style?.let { "name:de" !in it && "name:latin" in it } == true }
     }
 
     @Test
@@ -542,12 +541,22 @@ class MainActivityTest {
         screen.onNodeWithContentDescription("Global settings").performClick()
         screen.onNodeWithContentDescription("Close").performClick()
         screen.onNodeWithText("© OpenStreetMap contributors").assertDoesNotExist()
-        screen.onNodeWithContentDescription("Who made the map").performClick()
-        screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
-        screen.mainClock.advanceTimeBy(10_000)
-        screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
-        screen.onNodeWithContentDescription("Who made the map").performClick()
+        screen.onNodeWithContentDescription("Who made this map").performClick()
+        screen.onNodeWithText("Who made this map").assertIsDisplayed()
+        screen.onNodeWithText("© OpenStreetMap contributors").performClick()
+        assertEquals("https://www.openstreetmap.org/copyright", opened())
+        screen.onNodeWithContentDescription("Close").performClick()
         screen.onNodeWithText("© OpenStreetMap contributors").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the makers of the map make room as soon as a place is open`() {
+        openMap()
+        waitFor("© OpenStreetMap contributors")
+        app.http.addFirst(HttpAnswer(404, ""))
+        screen.onNodeWithText("Old mill").performScrollTo().performClick()
+        screen.onNodeWithText("© OpenStreetMap contributors").assertDoesNotExist()
+        screen.onNodeWithContentDescription("Who made this map").assertIsDisplayed()
     }
 
     @Test

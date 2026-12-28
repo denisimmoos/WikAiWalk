@@ -10,8 +10,9 @@ import app.wikaiwalk.core.location.FakeCompass
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.ReadWord
-import app.wikaiwalk.core.share.FakeBackupFolder
+import app.wikaiwalk.core.photo.FakePhotoGallery
 import app.wikaiwalk.core.settings.storeOfEarlierVersion
+import app.wikaiwalk.core.share.FakeBackupFolder
 import app.wikaiwalk.core.translate.FakeTranslator
 import app.wikaiwalk.core.walk.FakeVibrator
 import app.wikaiwalk.core.wiki.FakeCountrySource
@@ -46,6 +47,7 @@ open class TestApplication : WikAiWalkApplication() {
     override val compass = FakeCompass()
     override val network = FakeNetworkSource()
     override val photoFiles = FakePhotoFiles()
+    override val photoGallery = FakePhotoGallery()
     override val country = FakeCountrySource("US")
 
     /** What is written right under the finger. */

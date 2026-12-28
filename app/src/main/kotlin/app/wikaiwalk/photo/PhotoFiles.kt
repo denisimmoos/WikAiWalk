@@ -12,17 +12,20 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.MediaStore.Images.Media
 import android.util.Log
+import android.webkit.MimeTypeMap
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.photo.NewPhoto
+import app.wikaiwalk.core.photo.PhotoGallery
 import app.wikaiwalk.core.photo.Spot
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -51,7 +54,7 @@ interface PhotoFiles {
     fun delete(address: String): Boolean
 }
 
-class AndroidPhotoFiles(private val context: Context, private val clock: WallClock) : PhotoFiles {
+class AndroidPhotoFiles(private val context: Context, private val clock: WallClock) : PhotoFiles, PhotoGallery {
     private val resolver = context.contentResolver
     private val file = File(context.cacheDir, "camera/photo.jpg")
 
@@ -67,29 +70,59 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
         val spot = attempt("read the position of a photo") { file.inputStream().use(::spotIn) }
         val kept = attempt("save a photo") {
             if (file.length() == 0L) throw IOException("The camera has written nothing")
-            // An unfinished one is not shown to other apps.
-            val values = ContentValues().apply {
-                put(Media.DISPLAY_NAME, "WikAiWalk ${NAME.format(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()))}.jpg")
-                put(Media.MIME_TYPE, "image/jpeg")
-                put(Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/WikAiWalk")
-                put(Media.IS_PENDING, 1)
-            }
-            val address = resolver.insert(Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values) ?: throw IOException("No place in the gallery")
-            val isThere = attempt("copy a photo") {
-                val copied = resolver.openOutputStream(address)?.use { to -> file.inputStream().use { it.copyTo(to) } }
-                if (copied != file.length()) throw IOException("Only a part of the photo was copied")
-                resolver.update(address, ContentValues().apply { put(Media.IS_PENDING, 0) }, null, null)
-            }
-            if (isThere == null) {
-                delete(address.toString())
-                null
-            } else {
-                NewPhoto(address.toString(), now, isOwn = true, spot)
-            }
+            insert(now, "image/jpeg") { to -> file.inputStream().use { it.copyTo(to) } == file.length() }?.let { NewPhoto(it, now, isOwn = true, spot) }
         }
         attempt("clean up") { file.delete() }
         return kept
     }
+
+    /** Its address, or null, and then nothing is left of it. */
+    private fun insert(takenAtMillis: Long, type: String, isRestored: Boolean = false, write: (OutputStream) -> Boolean): String? = attempt("save a photo") {
+        // An unfinished one is not shown to other apps.
+        val values = ContentValues().apply {
+            put(Media.DISPLAY_NAME, "WikAiWalk ${NAME.format(Instant.ofEpochMilli(takenAtMillis).atZone(ZoneId.systemDefault()))}.${endingOf(type)}")
+            put(Media.MIME_TYPE, type)
+            put(Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/WikAiWalk")
+            put(Media.DATE_TAKEN, takenAtMillis)
+            put(Media.IS_PENDING, 1)
+        }
+        val address = resolver.insert(Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values) ?: throw IOException("No place in the gallery")
+        val isThere = attempt("copy a photo") {
+            if (resolver.openOutputStream(address)?.use(write) != true) throw IOException("Only a part of the photo was copied")
+            if (isRestored && type == "image/jpeg") attempt("write the date of a photo") { giveDate(address, takenAtMillis) }
+            resolver.update(address, ContentValues().apply { put(Media.IS_PENDING, 0) }, null, null)
+        }
+        if (isThere == null) {
+            delete(address.toString())
+            null
+        } else {
+            address.toString()
+        }
+    }
+
+    /** A smaller copy has lost it, and then the gallery of the phone would show the photo as one of today. */
+    private fun giveDate(address: Uri, takenAtMillis: Long) = resolver.openFileDescriptor(address, "rw")?.use {
+        val notes = ExifInterface(it.fileDescriptor)
+        if (notes.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) == null) {
+            notes.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, NOTED.format(Instant.ofEpochMilli(takenAtMillis).atZone(ZoneId.systemDefault())))
+            notes.saveAttributes()
+        }
+    }
+
+    private fun endingOf(type: String) = MimeTypeMap.getSingleton().getExtensionFromMimeType(type) ?: "jpg"
+
+    override fun isThere(address: String): Boolean = attempt("look for a photo") { resolver.openFileDescriptor(address.toUri(), "r")?.use { true } } == true
+
+    override fun bytes(address: String): Long? =
+        attempt("measure a photo") { resolver.openFileDescriptor(address.toUri(), "r")?.use { it.statSize.takeIf { size -> size > 0 } } }
+
+    override fun type(address: String): String = attempt("read the kind of a photo") { resolver.getType(address.toUri()) } ?: "image/jpeg"
+
+    override fun open(address: String, isSmaller: Boolean): InputStream? =
+        if (!isSmaller) attempt("open a photo") { resolver.openInputStream(address.toUri()) }
+        else load(address, BACKUP_SIDE)?.let { picture -> picture.asJpeg().inputStream().also { picture.recycle() } }
+
+    override fun putBack(takenAtMillis: Long, type: String, write: (OutputStream) -> Boolean): String? = insert(takenAtMillis, type, isRestored = true, write)
 
     override fun hold(chosen: List<Uri>): List<NewPhoto> = chosen.mapNotNull { address ->
         attempt("keep a photo of the phone") {
@@ -159,6 +192,8 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
     companion object {
         /** Twelve million points, as most cameras of phones take them. */
         private const val SHARED_SIDE = 4096
+        /** Sharp on every phone, also when the user looks closer. */
+        private const val BACKUP_SIDE = 2048
         private const val KEPT_MILLIS = 60 * 60_000L
 
         /** Opens the share menu of the phone. */
@@ -169,6 +204,9 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
             share.clipData = ClipData.newRawUri(null, copies.first()).apply { copies.drop(1).forEach { addItem(ClipData.Item(it)) } }
             return Intent.createChooser(share.setType("image/jpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)
         }
+
+        /** As cameras write it. */
+        private val NOTED: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
 
         private val NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss")
     }

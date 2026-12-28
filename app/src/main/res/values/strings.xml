@@ -31,7 +31,7 @@
     <string name="map_waiting">The map appears when your position is known.</string>
     <string name="map_closer">Zoom in</string>
     <string name="map_further">Zoom out</string>
-    <string name="map_credits">Who made the map</string>
+    <string name="map_credits">Who made this map</string>
     <string name="map_top">Top of the map</string>
     <string name="map_turns">Your direction</string>
     <string name="map_north">North</string>
@@ -623,7 +623,33 @@
     <!-- Backup -->
     <string name="backup_title">Backup</string>
     <string name="topic_backup_text">Save everything in one file</string>
-    <string name="backup_about">All profiles, settings, keys, budgets, and your starred and heard places. Not your photos, which stay in the gallery of your phone. Always with a password.</string>
+    <string name="backup_about">All profiles, settings, keys, budgets, and your starred and heard places. Always with a password.</string>
+    <string name="backup_about_photos">All profiles, settings, keys, budgets, and your starred and heard places, with your photos. Always with a password.</string>
+    <string name="backup_photos">Include photos</string>
+    <string name="backup_photos_none">You have no photos in the app yet.</string>
+    <string name="backup_photos_off">%1$s. Now they are not in the backup.</string>
+    <string name="backup_photos_on">%1$s, each with its place</string>
+    <string name="backup_photos_smaller">Smaller</string>
+    <string name="backup_photos_original">Original</string>
+    <string name="backup_photos_size">About %1$d MB</string>
+    <string name="backup_photos_text">Smaller looks good on a phone. Original keeps every detail. Each photo is saved only once, and your password locks it too.</string>
+    <string name="backup_photo_of">Saving photo %1$d of %2$d. You can go on using the app.</string>
+    <string name="backup_photos_wifi">The photos wait for Wi-Fi, because your folder is on the internet.</string>
+    <string name="backup_photos_folder">For the photos, Android asks you once for the folder with your backups.</string>
+    <string name="backup_inside_photos">Photos: %1$d.</string>
+    <string name="photos_coming_title">Your photos from the backup</string>
+    <string name="photos_coming">%1$d of %2$d are back, in the album WikAiWalk</string>
+    <string name="photos_coming_wifi">%1$d of %2$d are back. The rest waits for Wi-Fi.</string>
+    <string name="photos_coming_full">%1$d of %2$d are back. The phone can’t save the next one. Maybe there is no space left. Make some room and choose the folder again.</string>
+    <plurals name="photos_coming_folder">
+        <item quantity="one">%1$d photo is still missing. Choose the folder where your backups are.</item>
+        <item quantity="other">%1$d photos are still missing. Choose the folder where your backups are.</item>
+    </plurals>
+    <plurals name="photos_coming_missing">
+        <item quantity="one">%1$d photo is not in this folder. All others are back.</item>
+        <item quantity="other">%1$d photos are not in this folder. All others are back.</item>
+    </plurals>
+    <string name="photos_coming_forget">Go on without them</string>
     <string name="backup_now">Back up now</string>
     <string name="backup_working">Backing up…</string>
     <string name="backup_last">Last backup: %1$s</string>
@@ -647,6 +673,7 @@
     <string name="backup_failed_title">The last backup didn’t work</string>
     <string name="backup_failed_folder">The folder is no longer there, or the app may not use it. Your older backups are safe.</string>
     <string name="backup_failed_write">The file can’t be written. Maybe there is no space left. Your older backups are safe.</string>
+    <string name="backup_failed_photos">The backup is there, but not all photos. Maybe there is no space left in the folder.</string>
     <string name="backup_failed_password">The phone has lost the password. Type it again.</string>
     <string name="backup_choose_folder">Choose a folder</string>
     <string name="backup_restore_title">Backup of %1$s</string>
@@ -712,6 +739,10 @@
     <string name="start_key_hint">The app tests it at once. It stays encrypted on this phone.</string>
     <string name="start_key_here">Your key is saved. It ends in %1$s.</string>
     <string name="start_done">You can start</string>
+    <string name="start_back">Everything is back</string>
+    <string name="start_back_text">The photos are still coming. You can already start.</string>
+    <string name="start_back_all">With your photos and their places.</string>
+    <string name="start_photos">Your photos</string>
     <string name="start_done_text">%1$s guides you.</string>
     <string name="start_wikipedia">Places from Wikipedia</string>
     <string name="start_wikipedia_on">Always works, without a key</string>
@@ -740,7 +771,7 @@
     <string name="photo_choose">From your phone</string>
     <string name="photo_choose_text">Choose a photo that you have already</string>
     <string name="photo_choose_here">Choose photos that you have already</string>
-    <string name="photo_private">Your photos stay on this phone, unless you share them or ask the AI about one.</string>
+    <string name="photo_private">Your photos stay on this phone, unless you share them, back them up or ask the AI about one.</string>
     <string name="photo_yours">Your photo</string>
     <string name="photo_which">What is this?</string>
     <string name="photo_ask">Ask the AI</string>

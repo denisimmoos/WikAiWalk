@@ -30,6 +30,7 @@ import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.photo.PhotoFinder
+import app.wikaiwalk.core.photo.PhotoGallery
 import app.wikaiwalk.core.photo.Photos
 import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Surroundings
@@ -44,6 +45,12 @@ import app.wikaiwalk.core.search.WebSearch
 import app.wikaiwalk.core.settings.AddressCheck
 import app.wikaiwalk.core.settings.GuidedStart
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.share.BackupFolder
+import app.wikaiwalk.core.share.BackupProblem
+import app.wikaiwalk.core.share.Backups
+import app.wikaiwalk.core.share.PhotoBackup
+import app.wikaiwalk.core.share.PhotoReturn
+import app.wikaiwalk.core.share.Sharing
 import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.NearbySights
 import app.wikaiwalk.core.sights.OpeningHours
@@ -53,13 +60,13 @@ import app.wikaiwalk.core.translate.Translator
 import app.wikaiwalk.core.usage.ExchangeRates
 import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.usage.Usage
-import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.voice.AllVoices
 import app.wikaiwalk.core.voice.GoogleVoice
 import app.wikaiwalk.core.voice.Questions
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.voice.Voice
+import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.walk.NearSights
 import app.wikaiwalk.core.walk.Vibrator
 import app.wikaiwalk.core.wiki.ArticleTexts
@@ -67,9 +74,6 @@ import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.CountrySource
 import app.wikaiwalk.core.wiki.HttpClient
 import app.wikaiwalk.core.wiki.NearbyArticles
-import app.wikaiwalk.core.share.BackupFolder
-import app.wikaiwalk.core.share.Backups
-import app.wikaiwalk.core.share.Sharing
 import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.core.wiki.appLanguageOf
 import app.wikaiwalk.core.wiki.thumbnailUrl
@@ -83,6 +87,8 @@ import app.wikaiwalk.map.NameReader
 import app.wikaiwalk.photo.AndroidPhotoFiles
 import app.wikaiwalk.photo.PhotoFiles
 import app.wikaiwalk.share.AndroidBackupFolder
+import app.wikaiwalk.share.PhotoJob
+import app.wikaiwalk.share.PhotoWork
 import app.wikaiwalk.share.SharedFiles
 import app.wikaiwalk.storage.FileTextStore
 import app.wikaiwalk.translate.MlKitTranslator
@@ -204,19 +210,27 @@ open class WikAiWalkApplication : Application() {
     val yourPlaces: YourPlaces by lazy { YourPlaces(store, wallClock) }
     val photos: Photos by lazy { Photos(store) }
     open val photoFiles: PhotoFiles by lazy { AndroidPhotoFiles(this, wallClock) }
+    open val photoGallery: PhotoGallery by lazy { AndroidPhotoFiles(this, wallClock) }
+    val photoBackup: PhotoBackup by lazy { PhotoBackup(store, photos, photoGallery) }
+    val photoReturn: PhotoReturn by lazy { PhotoReturn(store, photos, photoGallery, photoBackup) }
+    val photoWork: PhotoWork by lazy { PhotoWork(this, backups, photoReturn, network, scope, ::backupFolder) }
     val photoFinder: PhotoFinder by lazy { PhotoFinder(stories, wikipedia, settings) }
 
     val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard) }
     val sharedFiles: SharedFiles by lazy { SharedFiles(this) }
-    val backups: Backups by lazy { Backups(store, KeyCipher(keySource), sharing, wallClock, folderOf = ::backupFolder) }
-    protected open fun backupFolder(address: String): BackupFolder = AndroidBackupFolder(this, address)
+    val backups: Backups by lazy { Backups(store, KeyCipher(keySource), sharing, photoBackup, wallClock, folderOf = ::backupFolder) }
+    open fun backupFolder(address: String): BackupFolder = AndroidBackupFolder(this, address)
 
     /** Its name, or null when the app may not go on using it after the next start of the phone. */
     open fun keepBackupFolder(address: String): String? = AndroidBackupFolder(this, address).run { if (keep()) title() else null }
 
     /** For Android's daily job. */
     suspend fun dailyBackup() = withContext(Dispatchers.IO) {
-        backups.backUpIfDue()?.let(notice::onBackupFailed)
+        val problem = backups.backUpIfDue()
+        // Also when it is not due, because photos can be left from the last time.
+        if (problem == null) photoWork.run()
+        (problem ?: backups.plan.value.problem?.takeIf { it == BackupProblem.PhotosNotSaved })?.let(notice::onBackupFailed)
+        if (photoWork.state.value.waitsForWifi) PhotoJob.schedule(this@WikAiWalkApplication, needsWifi = true)
     }
 
     val addressCheck: AddressCheck by lazy { AddressCheck(http, files) }

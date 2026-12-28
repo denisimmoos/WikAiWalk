@@ -5,6 +5,8 @@ import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.map.HeardPlaces
+import app.wikaiwalk.core.photo.FakePhotoGallery
+import app.wikaiwalk.core.photo.Photos
 import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
@@ -24,7 +26,10 @@ class BackupsTest {
     private var time = Instant.parse("2026-12-26T03:00:00Z")
     private val clock = WallClock { time.toEpochMilli() }
     private val sharing = Sharing(SettingsKeeper(store) { "en" }, KeyKeeper(store, cipher), YourPlaces(store, clock), HeardPlaces(store))
-    private fun backups() = Backups(store, cipher, sharing, clock, { ZoneOffset.UTC }) { folder }
+    private val gallery = FakePhotoGallery()
+    private val photos = Photos(store)
+    private val saved = PhotoBackup(store, photos, gallery)
+    private fun backups() = Backups(store, cipher, sharing, saved, clock, { ZoneOffset.UTC }) { folder }
     private val backups = backups().apply {
         assertTrue(setPassword("walk2026"))
         change { copy(isDaily = true, folder = "x", keep = 3) }

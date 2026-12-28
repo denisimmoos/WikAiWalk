@@ -42,7 +42,7 @@
 
     <string-array name="privacy_first">
         <item>On your phone</item>
-        <item>Profiles, starred and heard places, the places it has loaded around you, settings and keys stay on your phone. There is no account and no advertising. Your keys are encrypted. Photos stay in the gallery of your phone, and the app only remembers which place or thing they show, what the AI said about it, and where they were taken if your phone tells it. When you share a photo, the app you choose gets a copy without the time and the position that are saved in it.</item>
+        <item>Profiles, starred and heard places, the places it has loaded around you, settings and keys stay on your phone. There is no account and no advertising. Your keys are encrypted. Photos stay in the gallery of your phone, and the app only remembers which place or thing they show, what the AI said about it, and where they were taken if your phone tells it. When you share a photo, the app you choose gets a copy without the time and the position that are saved in it. Your backups go only into the folder you choose, locked with your password, with your photos only if you switch that on.</item>
         <item>Every service you use</item>
         <item>The app talks directly to the services below. Each of them sees your internet address (IP), as with any website. We don’t get this data.</item>
         <item>Wikipedia, Wikidata and the map</item>

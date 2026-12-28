@@ -116,6 +116,8 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -152,8 +154,6 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
             TurnButton(turnsMap, onTurn)
             ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
             ProfileName(profile)
-            val credits = if (languageMap == null) MapCredits.Pictures else MapCredits.Drawn
-            CreditsButton(credits, credits in model.seenCredits, { model.seenCredits += credits }, onOpenLicence, isCovered = isCovered)
         }
         // After the other buttons, so that it lies on top where a small screen has no room for all.
         val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Top)
@@ -166,6 +166,14 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
                 textColor = Brand.BlueText,
             )
         }
+        val credits = if (languageMap == null) MapCredits.Pictures else MapCredits.Drawn
+        CreditsButton(
+            credits, credits in model.seenCredits, { model.seenCredits += credits }, onOpenLicence,
+            // In the middle above the first round button of the start screen.
+            Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 12.dp, end = 10.dp),
+            isCovered,
+            untilMoved = { snapshotFlow { model.isFollowing to model.card }.drop(1).first() },
+        )
     }
 }
 
@@ -452,7 +460,7 @@ private fun StillMap(
         var isSeen by rememberSaveable { mutableStateOf(false) }
         CreditsButton(
             if (languageMap == null) MapCredits.Pictures else MapCredits.Drawn, isSeen, { isSeen = true }, onOpenLicence,
-            Modifier.align(Alignment.BottomStart).padding(start = 2.dp),
+            Modifier.align(Alignment.TopEnd).padding(start = 8.dp),
         )
     }
 }

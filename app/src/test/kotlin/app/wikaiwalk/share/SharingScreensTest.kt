@@ -2,6 +2,7 @@ package app.wikaiwalk.share
 
 import android.app.Activity
 import android.app.Application
+import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.Intent
 import android.net.Uri
@@ -25,10 +26,22 @@ import app.wikaiwalk.MainActivity
 import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.photo.NewPhoto
+import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.settings.Profile
+import app.wikaiwalk.core.share.FakePhotoFolder
 import app.wikaiwalk.core.share.FileResult
 import app.wikaiwalk.core.share.Shared
 import app.wikaiwalk.core.share.SharedFile
+import app.wikaiwalk.core.wiki.Article
+import java.io.ByteArrayInputStream
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -37,13 +50,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
-import java.io.ByteArrayInputStream
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertIs
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** The real app with files as other apps give them. */
 @RunWith(RobolectricTestRunner::class)
@@ -205,5 +211,81 @@ class SharingScreensTest {
         tap("Backup")
         screen.onNode(hasText("Daily backup") and isToggleable()).performClick()
         assertNull(app.getSystemService(JobScheduler::class.java).getPendingJob(BackupJob.ID))
+    }
+
+    private val mill = YourPlace(Article(9, "en", "Old mill", 43.3, -1.9, "https://x/9", 1))
+
+    private fun takePhotos(count: Int) = repeat(count) {
+        app.photoGallery.add("content://media/$it", size = 3_000_000)
+        app.photos.add(listOf(NewPhoto("content://media/$it", it.toLong(), isOwn = true)), mill)
+    }
+
+    private fun backupWithPhotos() {
+        assertTrue(app.backups.setPassword("walk2026"))
+        app.backups.change { copy(folder = "content://files/tree/documents", folderName = "Documents") }
+        screen.onNodeWithContentDescription("Global settings").performClick()
+        tap("Backup")
+        screen.onNode(hasText("Include photos") and isToggleable()).performScrollTo().performClick()
+        assertTrue(app.backups.plan.value.includesPhotos)
+    }
+
+    @Test
+    fun `photos go into the backup in the chosen size, and a full folder can be tried again`() {
+        takePhotos(3)
+        backupWithPhotos()
+        awaitText("3 photos, each with its place")
+        awaitText("About 9 MB")
+        tap("Original")
+        app.backupFolder.photos = FakePhotoFolder().apply { room = 1 }
+        tap("Back up now")
+        awaitText("The backup is there, but not all photos. Maybe there is no space left in the folder.")
+        app.backupFolder.photos!!.room = 9
+        tap("Try again")
+        await("all photos") { app.backupFolder.photos!!.files.size == 3 && app.backups.plan.value.problem == null }
+        assertTrue(app.backupFolder.photos!!.files.values.all { it.size > 3_000_000 })
+    }
+
+    @Test
+    fun `photos wait for the Wi-Fi when the folder is in a cloud`() {
+        takePhotos(1)
+        app.backupFolder.isInCloud = true
+        app.network.isMobile = true
+        backupWithPhotos()
+        tap("Back up now")
+        awaitText("The photos wait for Wi-Fi, because your folder is on the internet.")
+        assertEquals(1, app.backupFolder.files.size)
+        assertNull(app.backupFolder.photos)
+        assertEquals(JobInfo.NETWORK_TYPE_UNMETERED, app.getSystemService(JobScheduler::class.java).getPendingJob(PhotoJob.ID)?.networkType)
+        app.network.isMobile = false
+        runBlocking { app.photoWork.run() }
+        assertEquals(1, app.backupFolder.photos!!.files.size)
+    }
+
+    @Test
+    fun `the photos of a backup come back from the folder, and go on without those that are missing`() {
+        takePhotos(2)
+        app.backups.setPassword("walk2026")
+        app.backups.change { copy(folder = "x", includesPhotos = true) }
+        app.backups.backUp(isDaily = false)
+        app.backups.savePhotos { true }
+        val saved = app.backupFolder.photos!!.files
+        saved.remove(saved.keys.first())
+        app.photos.all.value.forEach { app.photos.remove(it.id) }
+
+        openFromAnotherApp(app.backupFolder.files.values.single())
+        awaitText("This file has a password")
+        password("Password").performTextInput("walk2026")
+        tap("Open")
+        awaitText("For the photos, Android asks you once for the folder with your backups.")
+        screen.onNode(hasText("Photos: 2.", substring = true)).assertExists()
+        tap("Add what’s missing")
+        // The folder of the backups here has them already, so nobody is asked.
+        await("the photo") { app.photos.all.value.size == 1 && app.photoReturn.state.value.problem != null }
+        assertEquals("Old mill", app.photos.all.value.single().place?.article?.title)
+        screen.onNodeWithContentDescription("Global settings").performClick()
+        tap("Backup")
+        awaitText("1 photo is not in this folder. All others are back.")
+        tap("Go on without them")
+        assertEquals(0, app.photoReturn.state.value.total)
     }
 }

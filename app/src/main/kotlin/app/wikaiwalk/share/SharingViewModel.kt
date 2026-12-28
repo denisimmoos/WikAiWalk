@@ -19,6 +19,7 @@ import app.wikaiwalk.core.share.BackupPlan
 import app.wikaiwalk.core.share.BackupProblem
 import app.wikaiwalk.core.share.FileResult
 import app.wikaiwalk.core.share.PasswordCipher
+import app.wikaiwalk.core.share.PhotoSizes
 import app.wikaiwalk.core.share.Shared
 import app.wikaiwalk.core.share.SharedFile
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +62,13 @@ sealed interface ShareSheet {
     data class Problem(@param:StringRes val title: Int, @param:StringRes val text: Int) : ShareSheet
 }
 
-enum class BackupStep { Now, Daily }
+enum class BackupStep {
+    Now,
+    Daily,
+
+    /** Brings the photos of an imported backup back. */
+    Photos,
+}
 
 /** Clones, shares and imports profiles, and makes backups. */
 class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
@@ -84,6 +91,14 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     var wantsFolder by mutableStateOf(false)
         private set
     private var afterFolder: BackupStep? = null
+
+    /** The backup that was opened. The folder with the photos is where it is. */
+    var folderHint: Uri? = null
+        private set
+
+    /** Null while they are worked out, and without photos. */
+    var photoSizes by mutableStateOf<PhotoSizes?>(null)
+        private set
 
     val plan: StateFlow<BackupPlan> = app.backups.plan
 
@@ -127,6 +142,7 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
             work {
                 input.clearText()
                 sheet = null
+                folderHint = file
                 val opened = withContext(Dispatchers.IO) { app.sharedFiles.read(file) }
                 if (opened == null) sheet = ShareSheet.Problem(R.string.import_failed_title, R.string.import_unreadable) else read(opened, null)
             }
@@ -179,6 +195,31 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
             if (sheet.replacesAll) app.sharing.replaceAll(sheet.content) else app.sharing.addMissing(sheet.content)
         }
         finish(isDone, onDone)
+        if (isDone && sheet.content.photos.isNotEmpty()) bringPhotos(sheet)
+    }
+
+    /** They can lie where this phone makes its backups too. Otherwise the user has to say where. */
+    private suspend fun bringPhotos(sheet: ShareSheet.AddBackup) {
+        withContext(Dispatchers.IO) { app.photoReturn.expect(sheet.content.photos, sheet.replacesAll) }
+        if (app.photoReturn.state.value.photos.isEmpty()) return
+        val folder = plan.value.folder
+        if (folder != null && withContext(Dispatchers.IO) { app.photoReturn.areIn(app.backupFolder(folder)) }) bringPhotosFrom(folder) else chooseFolder(BackupStep.Photos)
+    }
+
+    private suspend fun bringPhotosFrom(folder: String) {
+        withContext(Dispatchers.IO) { app.photoReturn.lookIn(folder) }
+        app.photoWork.start()
+    }
+
+    fun forgetPhotos() = app.photoReturn.forget()
+
+    fun includePhotos(isOn: Boolean) = app.backups.change { copy(includesPhotos = isOn) }
+
+    fun chooseSize(isSmaller: Boolean) = app.backups.change { copy(hasSmallerPhotos = isSmaller) }
+
+    /** Opens some photos, so only when the user looks at the backups. */
+    suspend fun measurePhotos() {
+        photoSizes = withContext(Dispatchers.IO) { app.photoBackup.sizes() }
     }
 
     private fun finish(isDone: Boolean, onDone: () -> Unit = {}) {
@@ -196,7 +237,8 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
             plan.value.folder == null -> chooseFolder(step)
             else -> {
                 if (step == BackupStep.Daily) switchDaily(true)
-                withContext(Dispatchers.IO) { app.backups.backUp(isDaily = step == BackupStep.Daily) }
+                val problem = withContext(Dispatchers.IO) { app.backups.backUp(isDaily = step == BackupStep.Daily) }
+                if (problem == null) app.photoWork.start()
             }
         }
     }
@@ -214,6 +256,10 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     /** What the message about a failed backup offers. */
     fun repair(problem: BackupProblem) {
         val step = if (plan.value.isDaily) BackupStep.Daily else BackupStep.Now
+        if (problem == BackupProblem.PhotosNotSaved) {
+            app.photoWork.start()
+            return
+        }
         if (problem == BackupProblem.NoPassword) open(ShareSheet.NewPassword(step)) else chooseFolder(step)
     }
 
@@ -236,8 +282,9 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
             if (name == null) {
                 sheet = ShareSheet.Problem(R.string.backup_folder_failed_title, R.string.backup_folder_failed)
             } else {
-                app.backups.change { copy(folder = folder.toString(), folderName = name) }
-                if (next != null) go(next)
+                // Whoever brings photos back to a new phone goes on with the backups there.
+                if (next != BackupStep.Photos || plan.value.folder == null) app.backups.change { copy(folder = folder.toString(), folderName = name) }
+                if (next == BackupStep.Photos) bringPhotosFrom(folder.toString()) else if (next != null) go(next)
             }
         }
     }

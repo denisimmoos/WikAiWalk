@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -27,15 +28,25 @@ import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.map.HeardPlaces
+import app.wikaiwalk.core.photo.FakePhotoGallery
+import app.wikaiwalk.core.photo.NewPhoto
+import app.wikaiwalk.core.photo.Photos
 import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.GuidedStart
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.StartStep
+import app.wikaiwalk.core.share.PhotoBackup
 import app.wikaiwalk.core.share.SharedFile
 import app.wikaiwalk.core.share.Sharing
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.HttpAnswer
+import java.io.ByteArrayInputStream
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,12 +54,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
-import java.io.ByteArrayInputStream
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** A phone on which the app was never opened. */
 class NewPhoneApplication : TestApplication() {
@@ -248,6 +253,41 @@ class GuidedStartScreenTest {
         assertEquals(key, secret(AiService.Tavily))
         waitFor("Told by Gemini")
         screen.onNodeWithText("Switched off in the settings").assertExists() // the search, as on the other phone
+        tap("Open the map")
+        assertNull(step)
+    }
+
+    @Test
+    fun `the photos of a backup come back after Android has asked for the folder`() {
+        val saved = PhotoBackup(MemoryTextStore(), Photos(MemoryTextStore()).also { it.add(listOf(NewPhoto("a", 1, isOwn = true)), null) }, FakePhotoGallery().also { it.add("a") })
+        val list = saved.list("x", isSmaller = true)
+        app.backupFolder.files["WikAiWalk daily"] = ""
+        saved.onWritten("x", "WikAiWalk daily", list)
+        import(other.sharing.writeEverything("walk2026", 1_000, list))
+        waitFor("This file has a password")
+        screen.onNodeWithContentDescription("Password").performTextInput("walk2026")
+        tap("Open")
+        waitFor("In this backup")
+        tap("Import a backup")
+        waitFor("Everything is back")
+        fun folder(answer: Intent?) {
+            var question: Intent? = null
+            screen.waitUntil("the folder question", 20_000) {
+                screen.waitForIdle()
+                question = shadowOf(screen.activity).nextStartedActivityForResult?.intent ?: question
+                question?.action == Intent.ACTION_OPEN_DOCUMENT_TREE
+            }
+            screen.runOnUiThread { shadowOf(screen.activity).receiveResult(question, if (answer == null) Activity.RESULT_CANCELED else Activity.RESULT_OK, answer) }
+        }
+        folder(null)
+        waitFor("1 photo is still missing. Choose the folder where your backups are.")
+        assertTrue(saved.save("x", app.backupFolder) { true })
+        tap("Choose a folder")
+        folder(Intent().setData(DocumentsContract.buildTreeDocumentUri("files", "documents")))
+        waitFor("1 of 1 are back, in the album WikAiWalk")
+        assertEquals(1, app.photos.all.value.size)
+        // The next backups go there too.
+        assertEquals("Documents", app.backups.plan.value.folderName)
         tap("Open the map")
         assertNull(step)
     }

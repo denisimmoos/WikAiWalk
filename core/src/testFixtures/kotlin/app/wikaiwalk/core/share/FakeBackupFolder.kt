@@ -1,19 +1,67 @@
 package app.wikaiwalk.core.share
 
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.Collections
+
 class FakeBackupFolder : BackupFolder {
     val files = sortedMapOf<String, String>()
     var isThere = true
     var isFull = false
+    override var isInCloud = false
+
+    /** Null until the first photo needs it. */
+    @Volatile
+    var photos: FakePhotoFolder? = null
 
     override fun names() = if (isThere) files.keys.toList() else null
 
-    override fun write(name: String, text: String): Boolean {
+    override fun write(name: String, content: (OutputStream) -> Unit): Boolean {
         if (!isThere || isFull) return false
-        files[name] = text
+        files[name] = ByteArrayOutputStream().also(content).toByteArray().decodeToString()
         return true
     }
+
+    override fun <T : Any> read(name: String, use: (InputStream) -> T?): T? = files[name]?.let { use(it.byteInputStream()) }
 
     override fun delete(name: String) {
         files.remove(name)
     }
+
+    override fun photos(isNeeded: Boolean): BackupFolder? {
+        if (!isThere) return null
+        if (isNeeded && photos == null) photos = FakePhotoFolder()
+        return photos
+    }
+}
+
+class FakePhotoFolder : BackupFolder {
+    val files: MutableMap<String, ByteArray> = Collections.synchronizedMap(sortedMapOf())
+
+    /** How many more photos fit in. */
+    @Volatile
+    var room = Int.MAX_VALUE
+
+    /** Every file that was ever written, also when it was deleted later. */
+    var written = 0
+
+    override fun names() = synchronized(files) { files.keys.toList() }
+
+    override fun write(name: String, content: (OutputStream) -> Unit): Boolean {
+        val bytes = ByteArrayOutputStream().also(content).toByteArray()
+        if (room <= 0) return false
+        room--
+        written++
+        files[name] = bytes
+        return true
+    }
+
+    override fun <T : Any> read(name: String, use: (InputStream) -> T?): T? = files[name]?.let { use(it.inputStream()) }
+
+    override fun delete(name: String) {
+        files.remove(name)
+    }
+
+    override fun photos(isNeeded: Boolean): BackupFolder? = null
 }

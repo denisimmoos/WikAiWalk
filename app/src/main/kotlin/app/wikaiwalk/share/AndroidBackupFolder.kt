@@ -8,36 +8,77 @@ import android.provider.DocumentsContract.Document
 import android.util.Log
 import androidx.core.net.toUri
 import app.wikaiwalk.core.share.BackupFolder
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.DigestInputStream
+import java.security.DigestOutputStream
+import java.security.MessageDigest
 
-/** A folder from Android's file list. It can also be in a cloud, where every step may fail in its own way. */
-class AndroidBackupFolder(private val context: Context, folder: String) : BackupFolder {
+/**
+ * A folder from Android's file list, or the one [inside] it with this address. It can also be in a cloud, where every
+ * step may fail in its own way.
+ */
+class AndroidBackupFolder(private val context: Context, folder: String, private val inside: String? = null) : BackupFolder {
     private val tree = folder.toUri()
     private val resolver = context.contentResolver
 
-    override fun names(): List<String>? = files()?.keys?.toList()
+    /** Asking for the list takes long, and for photos it is needed again and again. */
+    @Volatile
+    private var known: Map<String, Uri>? = null
+
+    /** Everything else than the phone and its memory card. */
+    override val isInCloud: Boolean get() = tree.authority != "com.android.externalstorage.documents"
+
+    override fun names(): List<String>? {
+        known = files()
+        return known?.keys?.toList()
+    }
 
     /** By name. Null when the folder can't be read. */
     private fun files(): Map<String, Uri>? = attempt("read the folder") {
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id())
         resolver.query(children, arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { row ->
             buildMap { while (row.moveToNext()) put(row.getString(0).orEmpty(), DocumentsContract.buildDocumentUriUsingTree(tree, row.getString(1))) }
         }
     }
 
-    override fun write(name: String, text: String): Boolean {
-        val bytes = text.encodeToByteArray()
+    private fun find(name: String): Uri? = (known ?: files().also { known = it })?.get(name)
+
+    override fun write(name: String, content: (OutputStream) -> Unit): Boolean {
         val file = attempt("make a file") { DocumentsContract.createDocument(resolver, parent(), FILE_TYPE, name) } ?: return false
-        val isThere = attempt("write a backup") {
-            resolver.openOutputStream(file, "wt")?.use { it.write(bytes) }
-            resolver.openInputStream(file)?.use { it.readBytes() }.contentEquals(bytes)
+        val isThere = attempt("write a file") {
+            val written = resolver.openOutputStream(file, "wt")?.let { DigestOutputStream(it, sum()) }?.use {
+                content(it)
+                it.messageDigest
+            }
+            val read = resolver.openInputStream(file)?.let { DigestInputStream(it, sum()) }?.use {
+                val piece = ByteArray(64 * 1024)
+                while (it.read(piece) >= 0) Unit
+                it.messageDigest
+            }
+            written != null && read != null && written.digest().contentEquals(read.digest())
         }
         // Half a backup would only look like one.
-        if (isThere != true) attempt("delete a broken backup") { DocumentsContract.deleteDocument(resolver, file) }
+        if (isThere != true) remove(file) else known = known?.plus(name to file)
         return isThere == true
     }
 
+    private fun sum() = MessageDigest.getInstance("SHA-256")
+
+    override fun <T : Any> read(name: String, use: (InputStream) -> T?): T? =
+        find(name)?.let { file -> attempt("read a file") { resolver.openInputStream(file)?.use(use) } }
+
     override fun delete(name: String) {
-        files()?.get(name)?.let { attempt("delete an old backup") { DocumentsContract.deleteDocument(resolver, it) } }
+        find(name)?.let(::remove)
+        known = known?.minus(name)
+    }
+
+    private fun remove(file: Uri) = attempt("delete a file") { DocumentsContract.deleteDocument(resolver, file) }
+
+    override fun photos(isNeeded: Boolean): BackupFolder? {
+        if (names() == null) return null
+        val folder = find(PHOTOS) ?: (if (isNeeded) attempt("make a folder") { DocumentsContract.createDocument(resolver, parent(), Document.MIME_TYPE_DIR, PHOTOS) } else null)
+        return folder?.let { AndroidBackupFolder(context, tree.toString(), DocumentsContract.getDocumentId(it)) }
     }
 
     /** As people call it. */
@@ -51,7 +92,9 @@ class AndroidBackupFolder(private val context: Context, folder: String) : Backup
         true
     } == true
 
-    private fun parent() = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+    private fun id() = inside ?: DocumentsContract.getTreeDocumentId(tree)
+
+    private fun parent() = DocumentsContract.buildDocumentUriUsingTree(tree, id())
 
     /** The folder belongs to another app, which may throw whatever it likes. */
     private fun <T : Any> attempt(what: String, how: () -> T?): T? = try {
@@ -59,6 +102,10 @@ class AndroidBackupFolder(private val context: Context, folder: String) : Backup
     } catch (e: Exception) {
         Log.w("BackupFolder", "Can't $what", e)
         null
+    }
+
+    private companion object {
+        const val PHOTOS = "WikAiWalk photos"
     }
 }
 

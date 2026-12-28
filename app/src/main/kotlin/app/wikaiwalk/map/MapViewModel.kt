@@ -135,10 +135,10 @@ class MapViewModel(
     var card by mutableStateOf<CardState?>(null)
         private set
 
-    /** The own position stays in the middle, until the user looks around. */
     /** The names of the makers were on the map for long enough since the app has started. */
     var seenCredits by mutableStateOf(emptySet<MapCredits>())
 
+    /** The own position stays in the middle, until the user looks around. */
     var isFollowing by mutableStateOf(true)
         private set
 

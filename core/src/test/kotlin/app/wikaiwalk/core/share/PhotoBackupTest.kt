@@ -1,0 +1,323 @@
+package app.wikaiwalk.core.share
+
+import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.KeyCipher
+import app.wikaiwalk.core.ai.KeyKeeper
+import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.map.HeardPlaces
+import app.wikaiwalk.core.photo.FakePhotoGallery
+import app.wikaiwalk.core.photo.NewPhoto
+import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.Spot
+import app.wikaiwalk.core.photo.Thing
+import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.places.YourPlaces
+import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.wiki.Article
+import java.io.ByteArrayOutputStream
+import java.time.ZoneOffset
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class PhotoBackupTest {
+    /** Everything that is on one phone. */
+    private class Phone(val folder: FakeBackupFolder, val clock: WallClock) {
+        val store = MemoryTextStore()
+        val gallery = FakePhotoGallery()
+        val photos = Photos(store)
+        val cipher = KeyCipher(MemoryKeySource())
+        fun saved() = PhotoBackup(store, photos, gallery)
+        val saved = saved()
+        fun coming() = PhotoReturn(store, photos, gallery, saved)
+        val coming = coming()
+        val backups = Backups(
+            store, cipher, Sharing(SettingsKeeper(store) { "en" }, KeyKeeper(store, cipher), YourPlaces(store, clock), HeardPlaces(store)),
+            saved, clock, { ZoneOffset.UTC },
+        ) { folder }
+
+        init {
+            assertTrue(backups.setPassword("walk2026"))
+            backups.change { copy(folder = "x", keep = 2, includesPhotos = true) }
+        }
+
+        fun take(name: String, millis: Long, place: YourPlace? = null, size: Int = 1_000) = photos.add(
+            listOf(NewPhoto(name, millis, isOwn = true, Spot(43.3, -1.9))), place,
+        ).single().also { gallery.add(name, size) }
+
+        fun backUp(isDaily: Boolean = false, goesOn: () -> Boolean = { true }): BackupProblem? {
+            backups.backUp(isDaily)
+            backups.savePhotos(goesOn)
+            return backups.plan.value.problem
+        }
+
+        /** As if the newest file was opened. */
+        fun import(replacesAll: Boolean = false, password: String = "walk2026") {
+            coming.expect(newest(password).photos, replacesAll)
+            coming.lookIn("x")
+            coming.bring(folder) { true }
+        }
+
+        fun newest(password: String = "walk2026") =
+            assertIs<Shared.Everything>(assertIs<FileResult.Read>(SharedFile.read(folder.files.values.last(), password)).content)
+    }
+
+    private var time = 1_800_000_000_000
+    private val folder = FakeBackupFolder()
+    private val clock = WallClock { time }
+    private val phone = Phone(folder, clock)
+    private val inside get() = folder.photos!!
+    private val mill = YourPlace(Article(9, "en", "Old mill", 43.3, -1.9, "https://x/9", 1))
+
+    private fun oneDay() {
+        time += 86_400_000
+    }
+
+    @Test
+    fun `without the switch, no photo leaves the phone and none is listed`() {
+        phone.backups.change { copy(includesPhotos = false) }
+        phone.take("a", 1)
+        assertEquals(null, phone.backUp())
+        assertEquals(null, folder.photos)
+        assertEquals(emptyList(), phone.newest().photos)
+    }
+
+    @Test
+    fun `each photo is saved once, however many backups there are, and the last backup that lists it takes it along`() {
+        phone.take("a", 1)
+        phone.take("b", 2)
+        assertEquals(null, phone.backUp(isDaily = true))
+        assertEquals(2, inside.files.size)
+        val gone = phone.take("c", 3)
+        repeat(3) {
+            oneDay()
+            assertEquals(null, phone.backUp(isDaily = true))
+        }
+        assertEquals(3, inside.written)
+        assertEquals(2, folder.files.size)
+        phone.photos.remove(gone.id)
+        oneDay()
+        phone.backUp(isDaily = true)
+        assertEquals(3, inside.files.size, "the backup of yesterday still lists it")
+        oneDay()
+        phone.backUp(isDaily = true)
+        assertEquals(2, inside.files.size)
+        // Another file in this folder is not ours.
+        inside.files["holiday.photo"] = ByteArray(1)
+        phone.photos.all.value.forEach { phone.photos.remove(it.id) }
+        repeat(2) {
+            oneDay()
+            phone.backUp(isDaily = true)
+        }
+        assertEquals(setOf("holiday.photo"), inside.files.keys)
+    }
+
+    @Test
+    fun `nobody can read a photo without the backup, and a new password doesn't save them again`() {
+        phone.take("a", 1)
+        phone.backUp()
+        val picture = phone.gallery.pictures.getValue("a")
+        val file = inside.files.values.single()
+        assertFalse(file.toList().windowed(20).any { it == picture.toList().subList(0, 20) })
+        oneDay()
+        phone.backups.setPassword("another1")
+        phone.backUp()
+        assertEquals(1, inside.written)
+        assertIs<FileResult.WrongPassword>(SharedFile.read(folder.files.values.last(), "walk2026"))
+        val other = Phone(folder, clock)
+        other.import(password = "another1")
+        assertEquals(1, other.photos.all.value.size)
+    }
+
+    @Test
+    fun `what was interrupted goes on later, and half a file is written again`() {
+        repeat(5) { phone.take("$it", it.toLong()) }
+        var left = 2
+        phone.backUp { left-- > 0 }
+        assertEquals(2, inside.files.size)
+        assertTrue(phone.backups.hasPhotosToSave)
+        // The app was ended while it wrote the third one.
+        val half = phone.newest().photos.first { it.file !in inside.files }.file
+        inside.files[half] = ByteArray(3)
+        phone.backups.savePhotos { true }
+        assertEquals(5, inside.files.size)
+        assertNotEquals(3, inside.files.getValue(half).size)
+        assertEquals(5, inside.written)
+        assertFalse(phone.backups.hasPhotosToSave)
+        // All that is known survives a restart.
+        assertFalse(phone.saved().isUnfinished("x"))
+    }
+
+    @Test
+    fun `a full folder is a problem of the photos only, and is solved by itself when there is room`() {
+        repeat(4) { phone.take("$it", it.toLong()) }
+        folder.photos = FakePhotoFolder().apply { room = 1 }
+        assertEquals(BackupProblem.PhotosNotSaved, phone.backUp())
+        assertEquals(1, folder.files.size)
+        inside.room = 10
+        phone.backups.savePhotos { true }
+        assertEquals(null, phone.backups.plan.value.problem)
+        assertEquals(4, inside.files.size)
+    }
+
+    @Test
+    fun `a photo that is gone from the phone is left out, but not when it was saved before`() {
+        phone.take("a", 1)
+        phone.backUp()
+        phone.gallery.pictures.clear()
+        phone.photos.add(listOf(NewPhoto("b", 2, isOwn = true)), null)
+        oneDay()
+        assertEquals(null, phone.backUp())
+        assertEquals(listOf("a"), phone.newest().photos.map { it.photo.address })
+    }
+
+    @Test
+    fun `a photo that was deleted in the folder is saved again`() {
+        phone.take("a", 1)
+        phone.backUp()
+        inside.files.clear()
+        oneDay()
+        phone.backUp()
+        assertEquals(1, inside.files.size)
+    }
+
+    @Test
+    fun `another size saves all again, and the smaller ones go with their last backup`() {
+        phone.take("a.heic", 1)
+        phone.backUp(isDaily = true)
+        val small = inside.files.keys.single()
+        assertEquals("image/jpeg", phone.newest().photos.single().type)
+        phone.backups.change { copy(hasSmallerPhotos = false) }
+        repeat(2) {
+            oneDay()
+            phone.backUp(isDaily = true)
+        }
+        assertEquals("image/heic", phone.newest().photos.single().type)
+        assertEquals(1, inside.files.size)
+        assertNotEquals(small, inside.files.keys.single())
+    }
+
+    @Test
+    fun `on a new phone, every photo has its place again, and the next backup needs no new files`() {
+        phone.backups.change { copy(hasSmallerPhotos = false) }
+        phone.take("a", 1, mill, size = 2_500_000)
+        phone.take("b", 2)
+        phone.photos.name(phone.photos.all.value.first { it.address == "b" }.id, Thing("Blue chair"))
+        phone.backUp()
+        val other = Phone(folder, clock)
+        val before = other.take("mine", 9)
+        other.import(replacesAll = true)
+        val (mine, chair, atMill) = other.photos.all.value
+        assertEquals(before, mine, "nobody loses a photo, not even with a full import")
+        assertEquals("Blue chair", chair.thing?.name)
+        assertEquals("Old mill", atMill.place?.article?.title)
+        assertContentEquals(phone.gallery.pictures["a"], other.gallery.pictures[atMill.address])
+        assertEquals(3, other.photos.all.value.map { it.id }.toSet().size)
+        assertEquals(ComingPhotos(total = 2, folder = "x"), other.coming.state.value)
+        assertEquals(2, other.coming().state.value.back)
+
+        oneDay()
+        other.backUp()
+        assertEquals(3, inside.written, "only the new phone's own one")
+        assertEquals(3, other.newest().photos.size)
+        // The old phone may still need them.
+        other.photos.all.value.forEach { other.photos.remove(it.id) }
+        oneDay()
+        folder.files.remove(folder.files.lastKey())
+        other.backUp()
+        assertEquals(2, inside.files.size)
+    }
+
+    @Test
+    fun `photos that are on the phone already don't come twice`() {
+        phone.take("a", 1, mill)
+        phone.take("b", 1)
+        val lost = phone.take("c", 3, mill)
+        phone.backUp()
+        phone.photos.add(listOf(NewPhoto("a", 1, isOwn = true)), mill.copy(article = mill.article.copy(title = "Moved")))
+        phone.gallery.pictures.remove("c")
+        phone.import()
+        assertEquals(3, phone.photos.all.value.size)
+        assertEquals(1, phone.coming.state.value.total)
+        assertTrue(phone.photos.all.value.none { it.address == lost.address })
+        assertEquals("Moved", phone.photos.all.value.first { it.address == "a" }.place?.article?.title)
+        phone.import(replacesAll = true)
+        assertEquals(3, phone.photos.all.value.size)
+        assertEquals("Old mill", phone.photos.all.value.first { it.address == "a" }.place?.article?.title)
+    }
+
+    @Test
+    fun `without the right folder they wait, and what is missing is told`() {
+        repeat(3) { phone.take("$it", it.toLong()) }
+        phone.backUp()
+        val other = Phone(folder, clock)
+        other.coming.expect(phone.newest().photos, replacesAll = true)
+        assertEquals(ReturnProblem.WrongFolder, other.coming.state.value.problem)
+        other.coming.bring(folder) { true }
+        assertEquals(3, other.coming.state.value.photos.size)
+        val wrong = FakeBackupFolder()
+        other.coming.lookIn("wrong")
+        other.coming.bring(wrong) { true }
+        assertEquals(ReturnProblem.WrongFolder, other.coming.state.value.problem)
+        // The folder of the photos itself is right too, and one is damaged.
+        inside.files.entries.first().let { it.value[20] = (it.value[20] + 1).toByte() }
+        other.coming.lookIn("x")
+        other.coming.bring(inside) { true }
+        assertEquals(ReturnProblem.Missing, other.coming.state.value.problem)
+        assertEquals(2, other.coming.state.value.back)
+        assertEquals(2, other.gallery.pictures.size)
+        other.coming.forget()
+        assertEquals(0, other.coming().state.value.total)
+    }
+
+    @Test
+    fun `a full phone stops, and it goes on from there`() {
+        repeat(3) { phone.take("$it", it.toLong()) }
+        phone.backUp()
+        val other = Phone(folder, clock)
+        other.gallery.isFull = true
+        other.import()
+        assertEquals(ReturnProblem.NotSaved, other.coming.state.value.problem)
+        assertEquals(3, other.coming.state.value.photos.size)
+        other.gallery.isFull = false
+        var left = 1
+        other.coming.bring(folder) { left-- > 0 }
+        assertEquals(1, other.coming.state.value.back)
+        other.coming().bring(folder) { true }
+        assertEquals(3, other.photos.all.value.size)
+    }
+
+    @Test
+    fun `the sizes come from the real photos`() {
+        assertEquals(null, phone.saved.sizes())
+        repeat(10) { phone.take("$it", it.toLong(), size = 5_000) }
+        assertEquals(PhotoSizes(smaller = 5_000, original = 50_000), phone.saved.sizes())
+    }
+
+    @Test
+    fun `large files are locked piece by piece, and every change is noticed`() {
+        val key = PhotoCipher.newKey()
+        fun locked(content: ByteArray) = ByteArrayOutputStream().also { PhotoCipher.lock(content.inputStream(), it, key, "a") }.toByteArray()
+        fun opened(file: ByteArray, name: String = "a", with: String = key) =
+            ByteArrayOutputStream().let { out -> if (PhotoCipher.open(file.inputStream(), out, with, name)) out.toByteArray() else null }
+        val piece = 1 shl 20
+        for (size in listOf(0, 1, piece - 1, piece, piece + 1, 2 * piece)) {
+            val content = ByteArray(size) { it.toByte() }
+            assertContentEquals(content, opened(locked(content)), "$size")
+        }
+        val file = locked(ByteArray(2 * piece))
+        assertNotNull(opened(file))
+        assertEquals(null, opened(file.copyOf(8 + piece + 16)), "cut off after a whole piece")
+        assertEquals(null, opened(file.copyOf(5)))
+        assertEquals(null, opened(file.clone().also { it[100] = 1 }))
+        assertEquals(null, opened(file, name = "b"))
+        assertEquals(null, opened(file, with = PhotoCipher.newKey()))
+        assertEquals(null, opened(file, with = "no key"))
+    }
+}
