@@ -67,6 +67,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | A backup runs into the one before | `a backup that begins while the one before is tidied up keeps all its photos` | |
 | The folder for the photos is on the internet, and there is no Wi-Fi | `photos wait for the Wi-Fi when the folder is in a cloud` | A real cloud |
 | Android ends the app while photos are saved or come back | `what was interrupted goes on later, and half a file is written again`, `a full phone stops, and it goes on from there` | Many photos on a phone |
+| No folder is chosen for the photos of a backup, or the app was ended meanwhile | `without the folder of the photos the app goes on, says so and asks again`, `the photos also come when Android has ended the app while the user was choosing the folder` | The real list of folders |
 | Photos of an imported backup are elsewhere, missing or damaged | `without the right folder they wait, and what is missing is told`, `the photos of a backup come back from the folder, and go on without those that are missing`, `damaged photos of a backup never keep the others from coming back` | |
 | The phone is full while photos come back | `a full phone stops, and it goes on from there` | |
 | No app can open a link | `a link that no app can open says so` | |

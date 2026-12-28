@@ -147,6 +147,8 @@ The star next to a name saves a place. The yellow button on the map opens all of
 ### Photos
 The dark blue camera button takes a photo. Hold it to choose one from your phone instead. An AI can tell you which place it shows, or what the thing in it is: a statue, a painting, a museum piece, a sign or a chair. Your photos are then kept with their places.
 
+<img src="docs/screenshots/photos.jpg" width="240" alt="Your photos, sorted by place, with room for new ones" />
+
 <details>
 <summary><code>Find a place or a thing, your gallery, weather, share photos</code></summary>
 
@@ -255,7 +257,7 @@ Goes into the folder that you choose. The latest 7 are kept, or as many as you s
 Off at first. **Smaller** looks good on a phone, **Original** keeps every detail, and the page shows how much space each needs. The photos lie beside the backups in the folder **WikAiWalk photos**, each only once and locked. Keep this folder together with the backups. If your folder is on the internet, photos go there only over Wi-Fi.
 
 **Import**\
-Replaces everything, or only adds what is missing. Also the way to a new phone. For the photos, Android asks you once for the folder with your backups. Then they come back into the album **WikAiWalk**, each with its place.
+Replaces everything, or only adds what is missing. Also the way to a new phone. For the photos, the app then asks you for the folder with your backups. Then they come back into the album **WikAiWalk**, each with its place.
 
 <img src="docs/screenshots/backup.jpg" width="240" alt="Backup with a password, now or every day" />
 </details>

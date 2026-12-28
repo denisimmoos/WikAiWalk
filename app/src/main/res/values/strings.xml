@@ -668,7 +668,7 @@
     <string name="backup_photos_text">Smaller looks good on a phone. Original keeps every detail. Each photo is saved only once, and your password locks it too.</string>
     <string name="backup_photo_of">Saving photo %1$d of %2$d. You can go on using the app.</string>
     <string name="backup_photos_wifi">The photos wait for Wi-Fi, because your folder is on the internet.</string>
-    <string name="backup_photos_folder">For the photos, Android asks you once for the folder with your backups.</string>
+    <string name="backup_photos_folder">For the photos, the app then asks you for the folder with your backups.</string>
     <string name="backup_inside_photos">Photos: %1$d.</string>
     <string name="photos_coming_title">Your photos from the backup</string>
     <string name="photos_coming">%1$d of %2$d are back, in the album WikAiWalk</string>
@@ -682,6 +682,12 @@
         <item quantity="one">%1$d photo is not in this folder. All others are back.</item>
         <item quantity="other">%1$d photos are not in this folder. All others are back.</item>
     </plurals>
+    <plurals name="photos_coming_where">
+        <item quantity="one">Everything else is imported. %1$d photo is still missing. Choose the folder where your backup is. The photos are beside it.</item>
+        <item quantity="other">Everything else is imported. %1$d photos are still missing. Choose the folder where your backup is. The photos are beside it.</item>
+    </plurals>
+    <string name="photos_coming_later">Later</string>
+    <string name="photos_coming_later_text">You can also do it later: Global settings, Backup.</string>
     <string name="photos_coming_forget">Go on without them</string>
     <string name="backup_now">Back up now</string>
     <string name="backup_working">Backing up…</string>

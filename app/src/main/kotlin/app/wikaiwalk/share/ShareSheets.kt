@@ -162,6 +162,13 @@ fun ShareSheets(
             YellowButton(stringResource(if (sheet.isPhoneNew) R.string.backup_import else R.string.backup_add_button), isBusy = model.isBusy) { model.add(sheet, onBackupImported) }
         }
     }
+    is ShareSheet.MissingPhotos -> TitledSheet(stringResource(R.string.photos_coming_title), model::close) {
+        SmallText(pluralStringResource(R.plurals.photos_coming_where, sheet.count, sheet.count))
+        // It stays below Android's list of folders, for whoever comes back without one.
+        YellowButton(stringResource(R.string.backup_choose_folder), isBusy = model.isBusy) { model.chooseFolder(BackupStep.Photos) }
+        BigButton(stringResource(R.string.photos_coming_later), model::close, Modifier.fillMaxWidth(), Brand.Bubble, Brand.Navy)
+        SmallText(stringResource(R.string.photos_coming_later_text))
+    }
     is ShareSheet.NewPassword -> TitledSheet(stringResource(R.string.backup_password_title), model::close) {
         SmallText(stringResource(R.string.backup_password_text))
         PasswordField(model, stringResource(R.string.backup_password), stringResource(R.string.backup_password_forgotten))

@@ -372,6 +372,7 @@ This one is off until the user switches it on.
 | A folder in a cloud still shows only a part of its files | Nothing is deleted, nothing counts as lost, and no second folder is made. The next time looks again |
 | The folder for the photos is on the internet, and there is no Wi-Fi | The backup itself is saved. A line says that the photos wait, and Android goes on when there is Wi-Fi |
 | Android ends the app while photos are saved or come back | It goes on with the next photo. Half a file is written again |
+| The user goes back without choosing the folder of the photos, or Android ends the app meanwhile | Everything else is imported. A window says how many photos are missing and stays until there is a folder, or the user taps "Later". The page for backups goes on saying it. A folder that is chosen later is looked through too |
 | The photos of an imported backup are in another folder, or some are missing or damaged | Everything else is imported, and all good photos come back, however many are damaged. A message says how many are missing, and the user chooses the folder again or goes on without them |
 | The phone is full while photos come back | A message says how many are back. Choosing the folder again goes on from there |
 | The phone has no app to choose a file or a folder | A message says so |

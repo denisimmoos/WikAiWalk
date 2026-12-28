@@ -276,7 +276,7 @@ class SharingScreensTest {
         awaitText("This file has a password")
         password("Password").performTextInput("walk2026")
         tap("Open")
-        awaitText("For the photos, Android asks you once for the folder with your backups.")
+        awaitText("For the photos, the app then asks you for the folder with your backups.")
         screen.onNode(hasText("Photos: 2.", substring = true)).assertExists()
         tap("Add what’s missing")
         // The folder of the backups here has them already, so nobody is asked.
@@ -287,5 +287,75 @@ class SharingScreensTest {
         awaitText("1 photo is not in this folder. All others are back.")
         tap("Go on without them")
         assertEquals(0, app.photoReturn.state.value.total)
+    }
+
+    /** The answer of Android's list of folders. Null is the way back without one. */
+    private fun answerFolder(folder: Uri?) = screen.runOnUiThread {
+        val asked = shadowOf(screen.activity).nextStartedActivityForResult
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT_TREE, asked.intent.action)
+        shadowOf(screen.activity).receiveResult(asked.intent, if (folder == null) Activity.RESULT_CANCELED else Activity.RESULT_OK, folder?.let { Intent().setData(it) })
+    }
+
+    @Test
+    fun `without the folder of the photos the app goes on, says so and asks again`() {
+        takePhotos(2)
+        app.backups.setPassword("walk2026")
+        app.backups.change { copy(folder = "x", includesPhotos = true) }
+        app.backups.backUp(isDaily = false)
+        app.backups.savePhotos { true }
+        app.photos.all.value.forEach { app.photos.remove(it.id) }
+        app.backups.change { copy(folder = null) }
+
+        openFromAnotherApp(app.backupFolder.files.values.single())
+        awaitText("This file has a password")
+        password("Password").performTextInput("walk2026")
+        tap("Open")
+        awaitText("Add what’s missing")
+        tap("Add what’s missing")
+        val question = "Everything else is imported. 2 photos are still missing. Choose the folder where your backup is. The photos are beside it."
+        fun choose(folder: Uri?) {
+            awaitText(question)
+            // Nothing opens by itself, and the page of the app is still there.
+            assertNull(shadowOf(screen.activity).peekNextStartedActivityForResult())
+            tap("Choose a folder")
+            await("the list of folders") { shadowOf(screen.activity).peekNextStartedActivityForResult() != null }
+            answerFolder(folder)
+        }
+        // Gone back without a folder, and then the wrong one.
+        choose(null)
+        val photos = app.backupFolder.photos
+        app.backupFolder.photos = null
+        choose(Uri.parse("content://files/tree/other"))
+        await("the wrong folder") { app.photoReturn.state.value.run { folder != null && problem != null } }
+        awaitText(question)
+        tap("Later")
+        await("the start page") { screen.onAllNodes(hasText(question)).fetchSemanticsNodes().isEmpty() }
+        assertEquals(0, app.photos.all.value.size)
+
+        // Later, from the page for backups.
+        app.backupFolder.photos = photos
+        screen.onNodeWithContentDescription("Global settings").performClick()
+        tap("Backup")
+        awaitText("2 photos are still missing. Choose the folder where your backups are.")
+        tap("Choose a folder")
+        await("the list of folders") { shadowOf(screen.activity).peekNextStartedActivityForResult() != null }
+        answerFolder(Uri.parse("content://files/tree/right"))
+        await("the photos") { app.photos.all.value.size == 2 && app.photoReturn.state.value.photos.isEmpty() }
+    }
+
+    @Test
+    fun `the photos also come when Android has ended the app while the user was choosing the folder`() {
+        takePhotos(1)
+        app.backups.setPassword("walk2026")
+        app.backups.change { copy(folder = "x", includesPhotos = true) }
+        app.backups.backUp(isDaily = false)
+        app.backups.savePhotos { true }
+        val content = assertIs<Shared.Everything>(assertIs<FileResult.Read>(SharedFile.read(app.backupFolder.files.values.single(), "walk2026")).content)
+        app.photos.all.value.forEach { app.photos.remove(it.id) }
+        app.backups.change { copy(folder = null) }
+        app.photoReturn.expect(content.photos, replacesAll = false)
+        // The answer comes to an app that doesn't remember the question.
+        screen.runOnUiThread { screen.activity.sharing.onFolder(Uri.parse("content://files/tree/right")) }
+        await("the photo") { app.photos.all.value.size == 1 }
     }
 }

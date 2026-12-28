@@ -20,6 +20,7 @@ import app.wikaiwalk.core.share.BackupProblem
 import app.wikaiwalk.core.share.FileResult
 import app.wikaiwalk.core.share.PasswordCipher
 import app.wikaiwalk.core.share.PhotoSizes
+import app.wikaiwalk.core.share.ReturnProblem
 import app.wikaiwalk.core.share.Shared
 import app.wikaiwalk.core.share.SharedFile
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,9 @@ sealed interface ShareSheet {
         /** Nothing on this phone can get lost, so there is nothing to ask. */
         val isPhoneNew: Boolean = false,
     ) : ShareSheet
+
+    /** Everything else is imported, but nobody knows where the photos are. It stays until there is a folder, or the user wants it later. */
+    data class MissingPhotos(val count: Int) : ShareSheet
 
     /** For the backups. [next] is what the user wanted when the password was missing. */
     data class NewPassword(val next: BackupStep?, val isChange: Boolean = false) : ShareSheet
@@ -203,12 +207,22 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         withContext(Dispatchers.IO) { app.photoReturn.expect(sheet.content.photos, sheet.replacesAll) }
         if (app.photoReturn.state.value.photos.isEmpty()) return
         val folder = plan.value.folder
-        if (folder != null && withContext(Dispatchers.IO) { app.photoReturn.areIn(app.backupFolder(folder)) }) bringPhotosFrom(folder) else chooseFolder(BackupStep.Photos)
+        if (folder != null && withContext(Dispatchers.IO) { app.photoReturn.areIn(app.backupFolder(folder)) }) bringPhotosFrom(folder) else askForPhotos()
     }
 
     private suspend fun bringPhotosFrom(folder: String) {
         withContext(Dispatchers.IO) { app.photoReturn.lookIn(folder) }
-        app.photoWork.start()
+        val work = app.photoWork.start()
+        viewModelScope.launch {
+            work.join()
+            // A wrong folder is easily chosen, and the user is no longer where the message about it stands.
+            if (sheet == null && app.photoReturn.state.value.problem == ReturnProblem.WrongFolder) askForPhotos()
+        }
+    }
+
+    /** Says first what the folder is for. Android's list of folders doesn't. */
+    private fun askForPhotos() {
+        sheet = ShareSheet.MissingPhotos(app.photoReturn.state.value.photos.size)
     }
 
     fun forgetPhotos() = app.photoReturn.forget()
@@ -276,6 +290,10 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         wantsFolder = false
     }
 
+    /** Android may have ended the app while the list of folders was open. Then nobody knows any more what the folder is for. */
+    private suspend fun arePhotosIn(folder: String) = app.photoReturn.state.value.photos.isNotEmpty() &&
+        withContext(Dispatchers.IO) { app.photoReturn.areIn(app.backupFolder(folder)) }
+
     /** Null when the user has gone back without one. */
     fun onFolder(folder: Uri?) {
         val next = afterFolder
@@ -288,7 +306,11 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
             } else {
                 // Whoever brings photos back to a new phone goes on with the backups there.
                 if (next != BackupStep.Photos || plan.value.folder == null) app.backups.change { copy(folder = folder.toString(), folderName = name) }
-                if (next == BackupStep.Photos) bringPhotosFrom(folder.toString()) else if (next != null) go(next)
+                if (sheet is ShareSheet.MissingPhotos) sheet = null
+                when {
+                    next == BackupStep.Photos || next == null && arePhotosIn(folder.toString()) -> bringPhotosFrom(folder.toString())
+                    next != null -> go(next)
+                }
             }
         }
     }
