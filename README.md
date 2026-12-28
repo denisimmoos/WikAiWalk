@@ -168,7 +168,7 @@ Share one photo from its page. Or tap **Select** or hold a photo, tick several a
 **From your phone**\
 Photos that you have already can be added too. The app can remove these only from its own list, not from your phone.
 
-New photos are in the gallery of your phone, in the album **WikAiWalk**. They are not in the [backup](#backup) of the app.
+New photos are in the gallery of your phone, in the album **WikAiWalk**. The [backup](#backup) of the app can save them too.
 </details>
 
 ### Languages
@@ -227,10 +227,10 @@ The amounts are counted by the app. The bill of the service is what counts.
 </details>
 
 ### Backup
-**Global settings**, **Backup**. Saves everything except photos in one encrypted file, at once or every day.
+**Global settings**, **Backup**. Saves everything in one encrypted file, at once or every day. Your photos come along if you want.
 
 <details>
-<summary><code>Folder, password and import</code></summary>
+<summary><code>Folder, password, photos and import</code></summary>
 
 **Password**\
 6 to 32 characters. A longer one is safer. Nobody can open a backup when it is forgotten.
@@ -238,15 +238,18 @@ The amounts are counted by the app. The bill of the service is what counts.
 **Daily backup**\
 Goes into the folder that you choose. The latest 7 are kept, or as many as you set.
 
+**Include photos**\
+Off at first. **Smaller** looks good on a phone, **Original** keeps every detail, and the page shows how much space each needs. The photos lie beside the backups in the folder **WikAiWalk photos**, each only once and locked. Keep this folder together with the backups. If your folder is on the internet, photos go there only over Wi-Fi.
+
 **Import**\
-Replaces everything, or only adds what is missing. Also the way to a new phone.
+Replaces everything, or only adds what is missing. Also the way to a new phone. For the photos, Android asks you once for the folder with your backups. Then they come back into the album **WikAiWalk**, each with its place.
 
 <img src="docs/screenshots/backup.jpg" width="240" alt="Backup with a password, now or every day" />
 </details>
 
 ## 🔒 Privacy and permissions
 
-There is no account, no advertising and no server of ours. Profiles, places, photos and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password.
+There is no account, no advertising and no server of ours. Profiles, places, photos and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password. Photos leave it only when you share them, ask the AI about one or include them in the backup.
 
 | Who | Gets what |
 |---|---|
@@ -276,7 +279,7 @@ The app has the full text in the **Global settings** under **Legal**, with the t
 | Service in the foreground, wake lock | To go on with the screen off |
 | Notifications | To pause a story from the lock screen. The app also works without it |
 | Vibration | To tell you that a sight is near |
-| Start after switching on the phone | To go on with the daily backup |
+| Start after switching on the phone | To go on with the daily backup, also with its photos |
 
 The app has no permission for the microphone, the camera or your photos. When you speak a question, your phone's own speech input listens. Your phone's own camera takes the photos, and in its gallery the app only gets the ones you choose. Where they were taken, it only gets when you allow it there.
 </details>

@@ -169,6 +169,7 @@ import app.wikaiwalk.settings.UsualAddressButton
 import app.wikaiwalk.share.BackupActions
 import app.wikaiwalk.share.BackupJob
 import app.wikaiwalk.share.BackupMessage
+import app.wikaiwalk.share.BackupPhotos
 import app.wikaiwalk.share.BackupScreen
 import app.wikaiwalk.share.BackupStep
 import app.wikaiwalk.share.ShareSheet
@@ -255,6 +256,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.light(TRANSPARENT, TRANSPARENT), SystemBarStyle.light(TRANSPARENT, TRANSPARENT))
         startWalks()
         BackupJob.schedule(this, app.backups.plan.value.isDaily)
+        if (savedInstanceState == null) app.photoWork.startIfLeft()
         if (savedInstanceState == null) openFileOf(intent)
         // Only for a real start, not when the phone was turned.
         var isOpening by mutableStateOf(savedInstanceState == null && app.showsOpening)
@@ -280,7 +282,7 @@ class MainActivity : ComponentActivity() {
                     }
                     val hasPhoto = photos.page != null && (options.page == Page.Start || options.page == Page.Places)
                     if (!isReady) ConsentScreen(legalFacts(version), app.consent::give) else if (guided.step != null) GuidedStart(user) else if (hasPhoto) PhotoPages() else when (options.page) {
-                        Page.Start -> Start()
+                        Page.Start -> Start(isOpening)
                         Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, ::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)
                         Page.Places -> if (photos.chosen == null) pages.SaveableStateProvider(Page.Places) { YourPlaces() } else SelectPhotos()
                         Page.Profile -> ProfileScreen(
@@ -327,12 +329,16 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun GuidedStart(user: UserSettings) {
         val rates by app.exchange.rates.collectAsStateWithLifecycle()
+        val coming by app.photoReturn.state.collectAsStateWithLifecycle()
+        val photoWork by app.photoWork.state.collectAsStateWithLifecycle()
         GuidedStartScreen(
             app.guidedStart,
             user,
             options.phoneLanguage(),
             Money(rates, user.global.currency),
-            GuidedStartActions(::keysOf, ::chooseFile, options::chooseGuide, options::changeGlobal, options::showMap),
+            coming,
+            photoWork,
+            GuidedStartActions(::keysOf, ::chooseFile, options::chooseGuide, options::changeGlobal, options::showMap) { sharing.chooseFolder(BackupStep.Photos) },
         )
     }
 
@@ -710,7 +716,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Start() {
+    private fun Start(isOpening: Boolean) {
         val state by model.state.collectAsStateWithLifecycle()
         val user by options.user.collectAsStateWithLifecycle()
         val playing by model.story.collectAsStateWithLifecycle()
@@ -756,6 +762,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenLicence = ::openLink,
                         modifier,
+                        isCovered = isOpening,
                     )
                 }
             },
@@ -1201,7 +1208,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(sharing.wantsFolder) {
             if (sharing.wantsFolder) {
                 sharing.onFolderAsked()
-                askForFile { folderQuestion.launch(DOCUMENTS) }
+                askForFile { folderQuestion.launch(sharing.folderHint?.takeIf { DocumentsContract.isDocumentUri(this@MainActivity, it) } ?: DOCUMENTS) }
             }
         }
     }
@@ -1209,8 +1216,14 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Backup() {
         val plan by sharing.plan.collectAsStateWithLifecycle()
+        val all by photos.all.collectAsStateWithLifecycle()
+        val progress by app.photoBackup.progress.collectAsStateWithLifecycle()
+        val coming by app.photoReturn.state.collectAsStateWithLifecycle()
+        val work by app.photoWork.state.collectAsStateWithLifecycle()
+        LaunchedEffect(all.size, plan.includesPhotos) { if (plan.includesPhotos) sharing.measurePhotos() }
         BackupScreen(
             plan,
+            BackupPhotos(all.size, sharing.photoSizes, progress, coming, work),
             sharing.isBusy,
             BackupActions(
                 onNow = { sharing.backUp(BackupStep.Now) },
@@ -1227,6 +1240,10 @@ class MainActivity : ComponentActivity() {
                 onPassword = sharing::changePassword,
                 onImport = ::chooseFile,
                 onRepair = sharing::repair,
+                onPhotos = sharing::includePhotos,
+                onSmaller = sharing::chooseSize,
+                onPhotoFolder = { sharing.chooseFolder(BackupStep.Photos) },
+                onForgetPhotos = sharing::forgetPhotos,
             ),
             options::close,
         )

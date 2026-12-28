@@ -13,8 +13,8 @@ import app.wikaiwalk.core.settings.withServiceThatHasKey
 
 /** Writes and takes over [Shared] content. It is slow because of the keys, so never use it on the main thread. */
 class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper, private val places: YourPlaces, private val heard: HeardPlaces) {
-    fun writeEverything(password: String, nowMillis: Long): String =
-        SharedFile.write(Shared.Everything(settings.user.value, keys.all(), places.places.value, nowMillis), password)
+    fun writeEverything(password: String, nowMillis: Long, photos: List<SavedPhoto> = emptyList()): String =
+        SharedFile.write(Shared.Everything(settings.user.value, keys.all(), places.places.value, nowMillis, photos), password)
 
     /** A copy with its own keys. The guide of now stays. */
     fun clone(profile: Profile): Boolean = add(listOf(profile), keys.all().filter { it.profile == profile.id })

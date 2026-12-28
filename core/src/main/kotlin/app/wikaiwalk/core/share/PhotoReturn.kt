@@ -1,0 +1,119 @@
+package app.wikaiwalk.core.share
+
+import app.wikaiwalk.core.photo.Photo
+import app.wikaiwalk.core.photo.PhotoGallery
+import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.storage.saved
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+enum class ReturnProblem {
+    /** No folder yet, or one without these photos. */
+    WrongFolder,
+
+    /** Most came back, but these are not in the folder. */
+    Missing,
+
+    /** The phone doesn't take them, probably because it is full. */
+    NotSaved,
+}
+
+/** The photos of an imported backup that are still to come. */
+@Serializable
+data class ComingPhotos(
+    val photos: List<SavedPhoto> = emptyList(),
+    /** With those that are back already. */
+    val total: Int = 0,
+    /** Where the user says they are. */
+    val folder: String? = null,
+    val problem: ReturnProblem? = null,
+) {
+    val back: Int get() = total - photos.size
+}
+
+/** Brings the photos of a backup back into the phone, each with its place. It can stop at any time and go on later. */
+class PhotoReturn(private val store: TextStore, private val photos: Photos, private val gallery: PhotoGallery, private val backup: PhotoBackup) {
+    private val mutableState = MutableStateFlow(store.saved<ComingPhotos>(FILE) ?: ComingPhotos())
+    val state: StateFlow<ComingPhotos> = mutableState
+
+    @Synchronized
+    private fun change(how: ComingPhotos.() -> ComingPhotos) {
+        mutableState.value = state.value.how()
+        store.write(FILE, Json.encodeToString(state.value))
+    }
+
+    /** From a backup. Photos that are on this phone already don't come a second time. */
+    fun expect(list: List<SavedPhoto>, replacesAll: Boolean) {
+        val here = photos.all.value.filter { gallery.isThere(it.address) }.toMutableList()
+        val twins = mutableMapOf<SavedPhoto, Photo>()
+        // First those that surely are the same, because two photos can have the same time.
+        for (isSame in listOf(Photo::isSameFile, Photo::isTakenWith)) for (saved in list) {
+            if (saved !in twins) here.firstOrNull { isSame(it, saved.photo) }?.let {
+                here -= it
+                twins[saved] = it
+            }
+        }
+        for ((saved, twin) in twins) if (replacesAll || twin.isOpen) photos.put(twin.copy(place = saved.photo.place, thing = saved.photo.thing))
+        change {
+            val waiting = this.photos.map { it.file }.toSet()
+            val new = list.filter { it !in twins && it.file !in waiting }
+            // What is back already only counts as long as the rest is on its way.
+            ComingPhotos(this.photos + new, (if (this.photos.isEmpty()) 0 else total) + new.size, folder, ReturnProblem.WrongFolder.takeIf { folder == null })
+        }
+    }
+
+    /** At least one of them. */
+    fun areIn(folder: BackupFolder): Boolean {
+        val there = (folder.photos(isNeeded = false) ?: folder).names().orEmpty().toSet()
+        return state.value.photos.any { it.file in there }
+    }
+
+    fun lookIn(folder: String) = change { copy(folder = folder, problem = null) }
+
+    /** Takes what is in the [folder], as long as it [goesOn]. */
+    fun bring(folder: BackupFolder, goesOn: () -> Boolean) {
+        val address = state.value.folder ?: return
+        // Whoever chooses the folder of the photos itself is right too.
+        val place = folder.photos(isNeeded = false) ?: folder
+        val there = place.names().orEmpty().toSet()
+        val wanted = state.value.photos.filter { it.file in there }
+        if (wanted.isEmpty()) {
+            if (state.value.photos.isNotEmpty()) change { copy(problem = if (back > 0) ReturnProblem.Missing else ReturnProblem.WrongFolder) }
+            return
+        }
+        change { copy(problem = null) }
+        var failed = 0
+        for (saved in wanted) {
+            if (!goesOn()) return
+            val new = gallery.putBack(saved.photo.takenAtMillis, saved.type) { to ->
+                place.read(saved.file) { PhotoCipher.open(it, to, saved.key, saved.file) } == true
+            }
+            if (new == null) {
+                // One can be damaged. After two in a row, the phone is full or the folder is gone.
+                if (++failed == 2) return change { copy(problem = ReturnProblem.NotSaved) }
+                continue
+            }
+            failed = 0
+            val lost = photos.all.value.firstOrNull { it.isTakenWith(saved.photo) && !gallery.isThere(it.address) }
+            photos.takeBack(saved.photo.copy(address = new, isOwn = true), lost)
+            backup.onReturned(address, saved, new)
+            change { copy(photos = photos - saved) }
+        }
+        if (state.value.photos.isNotEmpty()) change { copy(problem = ReturnProblem.Missing) }
+    }
+
+    /** The user goes on without the rest. */
+    fun forget() = change { ComingPhotos() }
+
+    companion object {
+        const val FILE = "coming-photos.json"
+    }
+}
+
+private fun Photo.isSameFile(other: Photo) = address == other.address && takenAtMillis == other.takenAtMillis
+
+private fun Photo.isTakenWith(other: Photo) = takenAtMillis == other.takenAtMillis && spot == other.spot && takenAt == other.takenAt

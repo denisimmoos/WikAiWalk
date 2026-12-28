@@ -75,13 +75,17 @@ import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.StartStep
 import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.core.settings.withServiceThatHasKey
+import app.wikaiwalk.core.share.ComingPhotos
 import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.legal.MinorsNotice
+import app.wikaiwalk.share.PhotoWorkState
+import app.wikaiwalk.share.comingText
 import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.ChoiceCard
 import app.wikaiwalk.ui.GuideFace
 import app.wikaiwalk.ui.GuideHeading
+import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
 import kotlinx.coroutines.launch
@@ -94,11 +98,12 @@ class GuidedStartActions(
     val onChange: (GlobalSettings) -> Unit,
     /** After the last step. */
     val onMap: () -> Unit,
+    val onPhotoFolder: () -> Unit,
 )
 
 /** One step on each screen. Whoever has a backup needs only the first one. */
 @Composable
-fun GuidedStartScreen(start: GuidedStart, user: UserSettings, phoneLanguage: String, money: Money, actions: GuidedStartActions) {
+fun GuidedStartScreen(start: GuidedStart, user: UserSettings, phoneLanguage: String, money: Money, coming: ComingPhotos, photoWork: PhotoWorkState, actions: GuidedStartActions) {
     val state by start.state.collectAsStateWithLifecycle()
     val step = state.step ?: return
     val global = user.global
@@ -123,7 +128,7 @@ fun GuidedStartScreen(start: GuidedStart, user: UserSettings, phoneLanguage: Str
                     actions.onMap()
                     start.close()
                 }
-            }) { Done(user, actions.keysOf) }
+            }) { Done(user, coming, photoWork, actions) }
             else -> {
                 var service by rememberSaveable {
                     mutableStateOf(
@@ -432,12 +437,12 @@ private fun ColumnScope.KeyField(model: KeysViewModel, notice: KeyNotice?, key: 
 }
 
 @Composable
-private fun ColumnScope.Done(user: UserSettings, keysOf: (AiService) -> KeysViewModel) {
+private fun ColumnScope.Done(user: UserSettings, coming: ComingPhotos, photoWork: PhotoWorkState, actions: GuidedStartActions) {
     val global = user.global
 
     @Composable
     fun line(service: AiService, @StringRes title: Int, on: String, @StringRes off: Int, isWanted: Boolean = true) {
-        val state by keysOf(service).state.collectAsStateWithLifecycle()
+        val state by actions.keysOf(service).state.collectAsStateWithLifecycle()
         val hasProblem = (state.notices[null] as? KeyNotice.Tested)?.problem != null
         val hasKey = state.status(null) is KeyStatus.Saved
         val isReady = hasKey && !hasProblem && isWanted && service !in global.switchedOff
@@ -450,9 +455,14 @@ private fun ColumnScope.Done(user: UserSettings, keysOf: (AiService) -> KeysView
         ReadyLine(stringResource(title), text, isReady)
     }
 
-    GuideHeading(stringResource(R.string.start_done), stringResource(R.string.start_done_text, user.chosen.name))
+    if (coming.total == 0) GuideHeading(stringResource(R.string.start_done), stringResource(R.string.start_done_text, user.chosen.name))
+    else GuideHeading(stringResource(R.string.start_back), stringResource(if (coming.photos.isEmpty()) R.string.start_back_all else R.string.start_back_text))
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Brand.Card) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(18.dp)) {
+            if (coming.total > 0) {
+                PhotosLine(coming, photoWork)
+                if (coming.problem != null) Pill(stringResource(R.string.backup_choose_folder), actions.onPhotoFolder, color = Color.White)
+            }
             ReadyLine(stringResource(R.string.start_wikipedia), stringResource(R.string.start_wikipedia_on), isReady = true)
             line(global.aiService, R.string.start_stories, stringResource(R.string.start_stories_on, global.aiService.title), R.string.start_stories_off)
             line(AiService.GoogleVoice, R.string.start_voice, stringResource(R.string.start_voice_on), R.string.start_voice_skip)
@@ -461,6 +471,24 @@ private fun ColumnScope.Done(user: UserSettings, keysOf: (AiService) -> KeysView
         }
     }
     SmallText(stringResource(R.string.start_later))
+}
+
+/** Blue while some are still on their way. */
+@Composable
+private fun PhotosLine(coming: ComingPhotos, work: PhotoWorkState) = Row(
+    Modifier.semantics(mergeDescendants = true) {},
+    Arrangement.spacedBy(14.dp),
+    Alignment.CenterVertically,
+) {
+    RoundIcon(
+        if (coming.problem == null) R.drawable.ic_check else R.drawable.ic_off,
+        if (coming.problem != null) Brand.FieldBorder else if (coming.photos.isEmpty()) Brand.Green else Brand.Blue,
+        Color.White, 32,
+    )
+    Column(Modifier.weight(1f)) {
+        Text(stringResource(R.string.start_photos), style = MaterialTheme.typography.titleMedium)
+        SmallText(comingText(coming, work))
+    }
 }
 
 @Composable

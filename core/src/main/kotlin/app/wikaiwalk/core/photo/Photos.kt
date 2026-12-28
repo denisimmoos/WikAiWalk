@@ -59,7 +59,7 @@ data class NewPhoto(val address: String, val takenAtMillis: Long, val isOwn: Boo
 /** All photos of one place, of none, or of objects. */
 data class Album(val place: YourPlace?, val photos: List<Photo>, val isOfObjects: Boolean = false)
 
-/** Which photo belongs to which place. Nothing of it leaves the phone, also not in a backup. */
+/** Which photo belongs to which place. Nothing of it leaves the phone, except in a backup when the user wants that. */
 class Photos(private val store: TextStore) {
     private val mutableAll = MutableStateFlow(store.savedByUser<List<Photo>>(FILE, BROKEN_FILE).orEmpty())
 
@@ -88,6 +88,15 @@ class Photos(private val store: TextStore) {
 
     @Synchronized
     fun remove(id: Long) = save(all.value.filter { it.id != id })
+
+    /** With another place or thing. */
+    @Synchronized
+    fun put(photo: Photo) = save(all.value.map { if (it.id == photo.id) photo else it })
+
+    /** From a backup, with a new number. It takes the place of the [lost] one, whose picture is gone. */
+    @Synchronized
+    fun takeBack(photo: Photo, lost: Photo?) =
+        save(all.value.filter { it.id != lost?.id } + photo.copy(id = (all.value.maxOfOrNull { it.id } ?: 0) + 1))
 
     private fun save(photos: List<Photo>) {
         mutableAll.value = photos.sortedWith(compareByDescending<Photo> { it.takenAtMillis }.thenByDescending { it.id })

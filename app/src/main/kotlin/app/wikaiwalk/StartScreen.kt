@@ -102,7 +102,8 @@ fun StartScreen(
 ) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.White).imePadding()) {
     val top: @Composable BoxScope.() -> Unit = {
         Column(
-            Modifier.align(Alignment.TopEnd).padding(12.dp),
+            // Above them, the map has its "i".
+            Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 12.dp),
             Arrangement.spacedBy(6.dp),
         ) {
             RoundButton(R.drawable.ic_global_settings, stringResource(R.string.settings_title), onSettings, color = Brand.Red, border = 3.dp, isRaised = true)

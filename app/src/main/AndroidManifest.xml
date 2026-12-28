@@ -97,6 +97,12 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- Only while photos go into a backup or come back from it. -->
+        <service
+            android:name=".share.PhotoJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Gives a shared file to the app that the user chooses, and the camera a place for a new photo. Nothing else. -->
         <provider
             android:name="androidx.core.content.FileProvider"

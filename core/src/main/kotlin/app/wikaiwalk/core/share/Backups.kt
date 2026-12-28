@@ -4,6 +4,8 @@ import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -18,11 +20,27 @@ interface BackupFolder {
     fun names(): List<String>?
 
     /** False when the file isn't there completely afterwards. */
-    fun write(name: String, text: String): Boolean
+    fun write(name: String, content: (OutputStream) -> Unit): Boolean
+
+    /** Null when it isn't there or can't be read. */
+    fun <T : Any> read(name: String, use: (InputStream) -> T?): T?
     fun delete(name: String)
+
+    /** The folder in it for the photos. Null when there is none and it isn't [needed][isNeeded], or can't be made. */
+    fun photos(isNeeded: Boolean): BackupFolder?
+
+    /** Photos go there only over Wi-Fi. */
+    val isInCloud: Boolean get() = false
 }
 
-enum class BackupProblem { NoFolder, NotWritten, NoPassword }
+enum class BackupProblem {
+    NoFolder,
+    NotWritten,
+    NoPassword,
+
+    /** The backup itself is there. */
+    PhotosNotSaved,
+}
 
 /** What the user has set for backups on this phone. It is not in a backup itself. */
 @Serializable
@@ -32,6 +50,9 @@ data class BackupPlan(
     val folder: String? = null,
     val folderName: String = "",
     val keep: Int = USUAL_KEEP,
+    val includesPhotos: Boolean = false,
+    /** Otherwise the photos are saved as they are. */
+    val hasSmallerPhotos: Boolean = true,
     /** Encrypted like a key. */
     val password: String? = null,
     val lastMillis: Long? = null,
@@ -49,6 +70,7 @@ class Backups(
     private val store: TextStore,
     private val cipher: KeyCipher,
     private val sharing: Sharing,
+    private val photos: PhotoBackup,
     private val clock: WallClock,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val folderOf: (String) -> BackupFolder,
@@ -82,16 +104,31 @@ class Backups(
     /** For the daily job. Android may run it right after the user has made a backup, or even while it is being written. */
     fun backUpIfDue(): BackupProblem? = synchronized(writing) { if (isDue()) backUp(isDaily = true) else null }
 
+    /** Whether photos of the last backup are still to be saved. */
+    val hasPhotosToSave: Boolean get() = plan.value.folder?.let(photos::isUnfinished) == true
+
+    /** After a backup, as long as it [goesOn]. It takes long, and what is left is saved the next time. */
+    fun savePhotos(goesOn: () -> Boolean) {
+        val address = plan.value.folder ?: return
+        val isDone = photos.save(address, folderOf(address), goesOn)
+        if (!isDone) change { copy(problem = problem ?: BackupProblem.PhotosNotSaved) }
+        else if (plan.value.problem == BackupProblem.PhotosNotSaved) change { copy(problem = null) }
+    }
+
     private fun isDue(): Boolean = plan.value.isDaily &&
         (plan.value.problem != null || plan.value.lastMillis.let { it == null || clock.epochMillis() - it !in 0..FRESH_MILLIS })
 
     private fun write(isDaily: Boolean): BackupProblem? {
         val password = plan.value.password?.let(cipher::decrypt) ?: return BackupProblem.NoPassword
-        val folder = plan.value.folder?.let(folderOf) ?: return BackupProblem.NoFolder
+        val address = plan.value.folder ?: return BackupProblem.NoFolder
+        val folder = folderOf(address)
         folder.names() ?: return BackupProblem.NoFolder
         val time = TIME.format(Instant.ofEpochMilli(clock.epochMillis()).atZone(zone()))
         val name = (if (isDaily) DAILY else BY_HAND) + time + SharedFile.ENDING
-        if (!folder.write(name, sharing.writeEverything(password, clock.epochMillis()))) return BackupProblem.NotWritten
+        val list = if (plan.value.includesPhotos) photos.list(address, plan.value.hasSmallerPhotos) else emptyList()
+        val everything = sharing.writeEverything(password, clock.epochMillis(), list).encodeToByteArray()
+        if (!folder.write(name) { it.write(everything) }) return BackupProblem.NotWritten
+        photos.onWritten(address, name, list)
         if (isDaily) {
             // Only what this app has written by itself. Their names sort by time.
             folder.names().orEmpty().filter { it != name && it.matches(DAILY_NAME) }.sortedDescending().drop(plan.value.keep - 1).forEach(folder::delete)

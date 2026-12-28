@@ -145,10 +145,12 @@ fun ShareSheets(
         InfoBox(
             R.drawable.ic_unlocked,
             stringResource(R.string.backup_inside),
-            stringResource(R.string.backup_inside_text, content.settings.profiles.size, content.keys.size, content.places.starred().size, content.places.heard().size),
+            stringResource(R.string.backup_inside_text, content.settings.profiles.size, content.keys.size, content.places.starred().size, content.places.heard().size) +
+                if (content.photos.isEmpty()) "" else " " + stringResource(R.string.backup_inside_photos, content.photos.size),
             Brand.GreenSoft,
             Brand.Green,
         )
+        if (content.photos.isNotEmpty()) SmallText(stringResource(R.string.backup_photos_folder))
         if (!sheet.isPhoneNew) {
             Text(stringResource(R.string.backup_question), style = MaterialTheme.typography.titleSmall)
             ChoiceCard(stringResource(R.string.backup_add), stringResource(R.string.backup_add_text), !sheet.replacesAll) { model.choose(sheet.copy(replacesAll = false)) }
