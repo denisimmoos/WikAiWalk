@@ -256,7 +256,7 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     /** What the message about a failed backup offers. */
     fun repair(problem: BackupProblem) {
         val step = if (plan.value.isDaily) BackupStep.Daily else BackupStep.Now
-        if (problem == BackupProblem.PhotosNotSaved) {
+        if (problem.isOfPhotos) {
             app.photoWork.start()
             return
         }

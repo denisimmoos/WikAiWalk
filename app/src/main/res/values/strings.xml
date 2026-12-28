@@ -700,6 +700,7 @@
     <string name="backup_failed_folder">The folder is no longer there, or the app may not use it. Your older backups are safe.</string>
     <string name="backup_failed_write">The file can’t be written. Maybe there is no space left. Your older backups are safe.</string>
     <string name="backup_failed_photos">The backup is there, but not all photos. Maybe there is no space left in the folder.</string>
+    <string name="backup_failed_unreadable">The backup is there, but some photos can’t be opened on this phone, so they are not in it. All others are safe. Under Photos you can remove those that don’t show.</string>
     <string name="backup_failed_password">The phone has lost the password. Type it again.</string>
     <string name="backup_choose_folder">Choose a folder</string>
     <string name="backup_restore_title">Backup of %1$s</string>

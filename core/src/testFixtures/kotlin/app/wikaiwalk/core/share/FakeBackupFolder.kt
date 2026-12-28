@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.share
 
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.Collections
@@ -10,14 +11,22 @@ class FakeBackupFolder : BackupFolder {
     var isThere = true
     var isFull = false
     override var isInCloud = false
+    override var isWhole = true
+
+    /** A cloud that doesn't show them yet. */
+    var hidden = emptySet<String>()
+
+    /** What happens while a backup is on its way into the folder. */
+    var whileWriting: () -> Unit = {}
 
     /** Null until the first photo needs it. */
     @Volatile
     var photos: FakePhotoFolder? = null
 
-    override fun names() = if (isThere) files.keys.toList() else null
+    override fun names() = if (isThere) files.keys.filter { it !in hidden } else null
 
     override fun write(name: String, content: (OutputStream) -> Unit): Boolean {
+        whileWriting()
         if (!isThere || isFull) return false
         files[name] = ByteArrayOutputStream().also(content).toByteArray().decodeToString()
         return true
@@ -46,10 +55,17 @@ class FakePhotoFolder : BackupFolder {
     /** Every file that was ever written, also when it was deleted later. */
     var written = 0
 
-    override fun names() = synchronized(files) { files.keys.toList() }
+    override var isWhole = true
+    var hidden = emptySet<String>()
+
+    override fun names() = synchronized(files) { files.keys.filter { it !in hidden } }
 
     override fun write(name: String, content: (OutputStream) -> Unit): Boolean {
-        val bytes = ByteArrayOutputStream().also(content).toByteArray()
+        val bytes = try {
+            ByteArrayOutputStream().also(content).toByteArray()
+        } catch (_: IOException) {
+            return false
+        }
         if (room <= 0) return false
         room--
         written++

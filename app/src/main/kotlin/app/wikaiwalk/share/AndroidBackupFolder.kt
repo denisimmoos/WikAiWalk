@@ -18,13 +18,17 @@ import java.security.MessageDigest
  * A folder from Android's file list, or the one [inside] it with this address. It can also be in a cloud, where every
  * step may fail in its own way.
  */
-class AndroidBackupFolder(private val context: Context, folder: String, private val inside: String? = null) : BackupFolder {
+class AndroidBackupFolder(private val context: Context, folder: String, private val inside: String? = null, private val lookAgainMillis: Long = 1_000) : BackupFolder {
     private val tree = folder.toUri()
     private val resolver = context.contentResolver
 
     /** Asking for the list takes long, and for photos it is needed again and again. */
     @Volatile
     private var known: Map<String, Uri>? = null
+
+    @Volatile
+    override var isWhole = true
+        private set
 
     /** Everything else than the phone and its memory card. */
     override val isInCloud: Boolean get() = tree.authority != "com.android.externalstorage.documents"
@@ -37,11 +41,10 @@ class AndroidBackupFolder(private val context: Context, folder: String, private 
     /** By name. Null when the folder can't be read. */
     private fun files(): Map<String, Uri>? = attempt("read the folder") {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id())
-        var isWhole: Boolean
         var files: Map<String, Uri>? = null
         // A cloud first shows what it knows, and goes on loading the rest.
         for (attempt in 1..MOST_LOOKS) {
-            if (attempt > 1) Thread.sleep(LOOK_AGAIN_MILLIS)
+            if (attempt > 1) Thread.sleep(lookAgainMillis)
             isWhole = true
             files = resolver.query(children, arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { row ->
                 isWhole = row.extras?.getBoolean(DocumentsContract.EXTRA_LOADING) != true
@@ -88,7 +91,7 @@ class AndroidBackupFolder(private val context: Context, folder: String, private 
     override fun photos(isNeeded: Boolean): BackupFolder? {
         if (names() == null) return null
         val folder = find(PHOTOS) ?: (if (isNeeded) attempt("make a folder") { DocumentsContract.createDocument(resolver, parent(), Document.MIME_TYPE_DIR, PHOTOS) } else null)
-        return folder?.let { AndroidBackupFolder(context, tree.toString(), DocumentsContract.getDocumentId(it)) }
+        return folder?.let { AndroidBackupFolder(context, tree.toString(), DocumentsContract.getDocumentId(it), lookAgainMillis) }
     }
 
     /** As people call it. */
@@ -117,7 +120,6 @@ class AndroidBackupFolder(private val context: Context, folder: String, private 
     private companion object {
         const val PHOTOS = "WikAiWalk photos"
         const val MOST_LOOKS = 10
-        const val LOOK_AGAIN_MILLIS = 1_000L
     }
 }
 

@@ -240,10 +240,14 @@ open class WikAiWalkApplication : Application() {
 
     /** For Android's daily job. */
     suspend fun dailyBackup() = withContext(Dispatchers.IO) {
+        val before = backups.plan.value.problem
         val problem = backups.backUpIfDue()
         // Also when it is not due, because photos can be left from the last time.
         if (problem == null) photoWork.run()
-        (problem ?: backups.plan.value.problem?.takeIf { it == BackupProblem.PhotosNotSaved })?.let(notice::onBackupFailed)
+        (problem ?: backups.plan.value.problem?.takeIf { it.isOfPhotos })
+            // The same broken photo is no news every day. The start screen still says it.
+            ?.takeUnless { it == BackupProblem.PhotosNotReadable && it == before }
+            ?.let(notice::onBackupFailed)
         if (photoWork.state.value.waitsForWifi) PhotoJob.schedule(this@WikAiWalkApplication, needsWifi = true)
     }
 

@@ -355,9 +355,11 @@ This one is off until the user switches it on.
 | The phone can't save the keys of an import | Nothing changes, and a message says so |
 | A backup fails: the folder is gone, there is no space, the password is lost | The older ones stay. A message on the start screen and in the backup settings says why, with a button to repair it. The daily one also sends a notification |
 | Photos can't all be saved with a backup, for example without space | The backup itself is there. A message says so, with "Try again", and the next daily backup goes on with the rest |
+| A photo is on the phone, but can't be opened or read | All others are saved. A message says that some can't be opened, and the notification comes only once. A deleted photo brings no message |
+| A folder in a cloud still shows only a part of its files | Nothing is deleted, nothing counts as lost, and no second folder is made. The next time looks again |
 | The folder for the photos is on the internet, and there is no Wi-Fi | The backup itself is saved. A line says that the photos wait, and Android goes on when there is Wi-Fi |
 | Android ends the app while photos are saved or come back | It goes on with the next photo. Half a file is written again |
-| The photos of an imported backup are in another folder, or some are missing or damaged | Everything else is imported. A message says how many are missing, and the user chooses the folder again or goes on without them |
+| The photos of an imported backup are in another folder, or some are missing or damaged | Everything else is imported, and all good photos come back, however many are damaged. A message says how many are missing, and the user chooses the folder again or goes on without them |
 | The phone is full while photos come back | A message says how many are back. Choosing the folder again goes on from there |
 | The phone has no app to choose a file or a folder | A message says so |
 | The translator doesn't know a language, for example Basque | The original is shown and read, and a line says so |

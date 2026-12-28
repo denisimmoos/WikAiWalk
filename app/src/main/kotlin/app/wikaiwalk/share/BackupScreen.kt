@@ -241,7 +241,7 @@ fun BackupMessage(problem: BackupProblem, onRepair: (BackupProblem) -> Unit) = M
         stringResource(
             when (problem) {
                 BackupProblem.NoPassword -> R.string.backup_password_title
-                BackupProblem.PhotosNotSaved -> R.string.ai_again
+                BackupProblem.PhotosNotSaved, BackupProblem.PhotosNotReadable -> R.string.ai_again
                 else -> R.string.backup_choose_folder
             },
         ),
@@ -254,4 +254,5 @@ fun textOf(problem: BackupProblem): Int = when (problem) {
     BackupProblem.NotWritten -> R.string.backup_failed_write
     BackupProblem.NoPassword -> R.string.backup_failed_password
     BackupProblem.PhotosNotSaved -> R.string.backup_failed_photos
+    BackupProblem.PhotosNotReadable -> R.string.backup_failed_unreadable
 }

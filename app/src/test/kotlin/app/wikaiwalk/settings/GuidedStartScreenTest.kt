@@ -289,7 +289,7 @@ class GuidedStartScreenTest {
         }
         folder(null)
         waitFor("1 photo is still missing. Choose the folder where your backups are.")
-        assertTrue(saved.save("x", app.backupFolder) { true })
+        assertNull(saved.save("x", app.backupFolder) { true })
         tap("Choose a folder")
         folder(Intent().setData(DocumentsContract.buildTreeDocumentUri("files", "documents")))
         waitFor("1 of 1 are back, in the album WikAiWalk")

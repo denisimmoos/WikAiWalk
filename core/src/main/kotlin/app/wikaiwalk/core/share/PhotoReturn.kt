@@ -94,11 +94,16 @@ class PhotoReturn(private val store: TextStore, private val photos: Photos, priv
         var failed = 0
         for (saved in wanted) {
             if (!goesOn()) return
+            var isDamaged = false
             val new = gallery.putBack(saved.photo.takenAtMillis, saved.type) { to ->
-                place.read(saved.file) { PhotoCipher.open(it, to, saved.key, saved.file) } == true
+                val isWhole = place.read(saved.file) { PhotoCipher.open(it, to, saved.key, saved.file) }
+                isDamaged = isWhole == false
+                isWhole == true
             }
             if (new == null) {
-                // One can be damaged. After two in a row, the phone is full or the folder is gone.
+                // That says nothing about the phone, so the others still have their chance.
+                if (isDamaged) continue
+                // After two in a row, the phone is full or the folder is gone.
                 if (++failed == 2) return change { copy(problem = ReturnProblem.NotSaved) }
                 continue
             }

@@ -19,6 +19,9 @@ interface BackupFolder {
     /** Null when the folder is gone or may not be read any more. */
     fun names(): List<String>?
 
+    /** False when the last answer of [names] can be incomplete, because a cloud was still loading. */
+    val isWhole: Boolean get() = true
+
     /** False when the file isn't there completely afterwards. */
     fun write(name: String, content: (OutputStream) -> Unit): Boolean
 
@@ -33,13 +36,16 @@ interface BackupFolder {
     val isInCloud: Boolean get() = false
 }
 
-enum class BackupProblem {
+enum class BackupProblem(val isOfPhotos: Boolean = false) {
     NoFolder,
     NotWritten,
     NoPassword,
 
     /** The backup itself is there. */
-    PhotosNotSaved,
+    PhotosNotSaved(isOfPhotos = true),
+
+    /** The backup is there with all other photos. These are on the phone, but can't be opened. */
+    PhotosNotReadable(isOfPhotos = true),
 }
 
 /** What the user has set for backups on this phone. It is not in a backup itself. */
@@ -110,13 +116,14 @@ class Backups(
     /** After a backup, as long as it [goesOn]. It takes long, and what is left is saved the next time. */
     fun savePhotos(goesOn: () -> Boolean) {
         val address = plan.value.folder ?: return
-        val isDone = photos.save(address, folderOf(address), goesOn)
-        if (!isDone) change { copy(problem = problem ?: BackupProblem.PhotosNotSaved) }
-        else if (plan.value.problem == BackupProblem.PhotosNotSaved) change { copy(problem = null) }
+        val found = photos.save(address, folderOf(address), goesOn)
+        // A problem of the backup itself matters more.
+        if (plan.value.problem != found) change { if (problem == null || problem.isOfPhotos) copy(problem = found) else this }
     }
 
     private fun isDue(): Boolean = plan.value.isDaily &&
-        (plan.value.problem != null || plan.value.lastMillis.let { it == null || clock.epochMillis() - it !in 0..FRESH_MILLIS })
+        // Another backup doesn't make a broken photo readable.
+        (plan.value.problem.let { it != null && it != BackupProblem.PhotosNotReadable } || plan.value.lastMillis.let { it == null || clock.epochMillis() - it !in 0..FRESH_MILLIS })
 
     private fun write(isDaily: Boolean): BackupProblem? {
         val password = plan.value.password?.let(cipher::decrypt) ?: return BackupProblem.NoPassword

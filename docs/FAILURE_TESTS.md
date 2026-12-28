@@ -57,9 +57,12 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | The AI doesn't know a thing | `an unknown object asks for its sign, or is kept without a name` | Real photos |
 | A photo can't be copied for sharing | `several photos can be ticked and shared, also of several places` | Android's list of apps | |
 | Photos can't all be saved with a backup | `a full folder is a problem of the photos only, and is solved by itself when there is room`, `photos go into the backup in the chosen size, and a full folder can be tried again` | A real full folder |
+| A photo can't be opened or read for the backup | `a photo that can't be opened is told, and one that was deleted is not`, `photos that break off never keep the others out of the backup` | |
+| A folder in a cloud is still loading | `a cloud that is still loading loses no photo, and is tidied up later`, `the folder of the photos is not made twice while a cloud is still loading`, `a folder that is still loading after the last look is not complete` | A real cloud |
+| A backup runs into the one before | `a backup that begins while the one before is tidied up keeps all its photos` | |
 | The folder for the photos is on the internet, and there is no Wi-Fi | `photos wait for the Wi-Fi when the folder is in a cloud` | A real cloud |
 | Android ends the app while photos are saved or come back | `what was interrupted goes on later, and half a file is written again`, `a full phone stops, and it goes on from there` | Many photos on a phone |
-| Photos of an imported backup are elsewhere, missing or damaged | `without the right folder they wait, and what is missing is told`, `the photos of a backup come back from the folder, and go on without those that are missing` | |
+| Photos of an imported backup are elsewhere, missing or damaged | `without the right folder they wait, and what is missing is told`, `the photos of a backup come back from the folder, and go on without those that are missing`, `damaged photos of a backup never keep the others from coming back` | |
 | The phone is full while photos come back | `a full phone stops, and it goes on from there` | |
 | No app can open a link | `a link that no app can open says so` | |
 | Android ends the app | `when Android ends the service, the story stops too`, `everything survives a restart`, `heard places survive a restart` | Android ending the app |

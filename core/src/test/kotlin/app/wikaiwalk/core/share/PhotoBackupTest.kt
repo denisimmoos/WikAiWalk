@@ -334,6 +334,116 @@ class PhotoBackupTest {
     }
 
     @Test
+    fun `damaged photos of a backup never keep the others from coming back`() {
+        repeat(5) { phone.take("$it", it.toLong()) }
+        phone.backUp()
+        val broken = phone.newest().photos.take(2).map { it.file }
+        broken.forEach { inside.files[it] = ByteArray(50) }
+        val other = Phone(folder, clock)
+        other.import()
+        assertEquals(3 to ReturnProblem.Missing, other.coming.state.value.run { back to problem })
+        assertEquals(broken, other.coming.state.value.photos.map { it.file })
+    }
+
+    @Test
+    fun `a photo that can't be opened is told, and one that was deleted is not`() {
+        phone.take("a", 1)
+        phone.take("b", 2)
+        phone.gallery.unreadable = setOf("b")
+        assertEquals(BackupProblem.PhotosNotReadable, phone.backUp())
+        assertEquals(1, inside.files.size)
+        oneDay()
+        phone.backups.change { copy(isDaily = true) }
+        phone.backups.backUpIfDue()
+        val number = folder.files.size
+        phone.backups.savePhotos { true }
+        phone.backups.backUpIfDue()
+        assertEquals(number, folder.files.size, "a broken photo is no reason for backup after backup")
+        phone.gallery.pictures.remove("b")
+        phone.backups.savePhotos { true }
+        assertEquals(null, phone.backups.plan.value.problem)
+    }
+
+    @Test
+    fun `photos that break off never keep the others out of the backup`() {
+        repeat(5) { phone.take("$it", it.toLong()) }
+        phone.gallery.breakingOff = setOf("3", "4")
+        assertEquals(BackupProblem.PhotosNotReadable, phone.backUp())
+        assertEquals(3, inside.files.size)
+        phone.gallery.breakingOff = emptySet()
+        phone.backups.savePhotos { true }
+        assertEquals(null, phone.backups.plan.value.problem)
+        assertEquals(5, inside.files.size)
+    }
+
+    @Test
+    fun `a backup that begins while the one before is tidied up keeps all its photos`() {
+        phone.take("a", 1)
+        phone.backUp()
+        phone.take("b", 2)
+        oneDay()
+        folder.whileWriting = { phone.backups.savePhotos { true } }
+        assertEquals(null, phone.backUp())
+        assertEquals(phone.newest().photos.map { it.file }.toSet(), inside.files.keys)
+        assertEquals(2, inside.files.size)
+    }
+
+    @Test
+    fun `also a size that only an old backup had stays for the new one`() {
+        phone.take("a", 1)
+        phone.backUp()
+        phone.backups.change { copy(hasSmallerPhotos = false) }
+        oneDay()
+        phone.backUp()
+        folder.files.remove(folder.files.firstKey())
+        phone.backups.change { copy(hasSmallerPhotos = true) }
+        oneDay()
+        folder.whileWriting = { phone.backups.savePhotos { true } }
+        phone.backUp()
+        assertTrue(phone.newest().photos.single().file in inside.files)
+    }
+
+    @Test
+    fun `a cloud that is still loading loses no photo, and is tidied up later`() {
+        val gone = phone.take("a", 1)
+        phone.take("b", 2)
+        phone.backUp()
+        val first = folder.files.firstKey()
+        phone.photos.remove(gone.id)
+        oneDay()
+        folder.hidden = setOf(first)
+        folder.isWhole = false
+        inside.hidden = inside.files.keys.toSet()
+        inside.isWhole = false
+        assertEquals(null, phone.backUp())
+        assertEquals(2 to 2, inside.files.size to inside.written)
+        // Now everything is there, and the user really deletes the first one.
+        folder.hidden = emptySet()
+        folder.isWhole = true
+        inside.hidden = emptySet()
+        inside.isWhole = true
+        phone.backups.savePhotos { true }
+        assertEquals(2, inside.files.size)
+        folder.files.remove(first)
+        phone.backups.savePhotos { true }
+        assertEquals(1, inside.files.size)
+    }
+
+    @Test
+    fun `the folder of the photos is not made twice while a cloud is still loading`() {
+        phone.take("a", 1)
+        phone.backUp()
+        val before = folder.photos
+        folder.photos = null
+        folder.isWhole = false
+        assertEquals(BackupProblem.PhotosNotSaved, phone.backUp())
+        assertEquals(null, folder.photos)
+        folder.photos = before
+        phone.backups.savePhotos { true }
+        assertEquals(null, phone.backups.plan.value.problem)
+    }
+
+    @Test
     fun `the sizes come from the real photos`() {
         assertEquals(null, phone.saved.sizes())
         repeat(10) { phone.take("$it", it.toLong(), size = 5_000) }
