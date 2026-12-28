@@ -120,6 +120,13 @@ class WeatherTest {
         }
     }
 
+    /** From OpenWeather on 28 December 2026, for the Eiffel Tower. The first condition is the main one. */
+    @Test
+    fun `a real answer is understood`() = runTest {
+        http.add(HttpAnswer(200, """{"coord":{"lon":2.29,"lat":48.86},"weather":[{"id":300,"main":"Drizzle","description":"light intensity drizzle","icon":"09d"},{"id":701,"main":"Mist","description":"mist","icon":"50d"}],"base":"stations","main":{"temp":10.47,"feels_like":10.13,"temp_min":9.68,"temp_max":11.19,"pressure":1024,"humidity":98,"sea_level":1024,"grnd_level":1014},"visibility":10000,"wind":{"speed":4.63,"deg":300},"clouds":{"all":75},"dt":1798454018,"sys":{"type":2,"id":2012208,"country":"FR","sunrise":1798443838,"sunset":1798473622},"timezone":3600,"id":2990611,"name":"Neuilly-sur-Seine","cod":200}"""))
+        assertEquals(Weather(300, 10.47), client().now(48.8584, 2.2945, key!!))
+    }
+
     @Test
     fun `every number of OpenWeather has words, and an unknown one has none`() {
         val known = listOf(200, 201, 202, 210, 211, 212, 221, 230, 231, 232, 300, 301, 302, 310, 311, 312, 313, 314, 321) +
