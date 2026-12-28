@@ -173,12 +173,16 @@ The unit tests don't see what R8 removes. After a new library or a change to tha
 
 ## How photos work
 
-- **Taking one.** The camera app of the phone takes it, so the app has no permission for the camera. It writes into a file of the cache, which `AndroidPhotoFiles` copies into the album WikAiWalk of the phone. Photos of the phone come from Android's photo picker, which gives the app only the chosen ones. `PhotoFiles` is the interface, and nothing in it throws.
-- **The gallery.** `Photos` keeps for each photo its address in the phone, its time and its place in `photos.json`. The pictures themselves are never copied. The link lives as long as the photo is on the phone. A file that can't be read is kept as `photos-broken.json`.
+- **Taking one.** The camera app of the phone takes it, so the app has no permission for the camera. It writes into a file of the cache, which `AndroidPhotoFiles` copies into the album WikAiWalk of the phone. Photos of the phone come from Android's photo picker, which gives the app only the chosen ones. `PhotoFiles` is the interface, and nothing in it throws. `PickPhoto` asks the picker for the position in a photo, and the user decides with a switch there. If Android keeps it back, it writes zeros or nothing, and `Spot.of` takes neither.
+- **The gallery.** `Photos` keeps for each photo its address in the phone, its time, its place or thing and its position in `photos.json`. For a photo taken with the app it also notes where the phone was, if that is known well. Nobody gets this, it only orders the gallery. The pictures themselves are never copied. The link lives as long as the photo is on the phone. A file that can't be read is kept as `photos-broken.json`.
 - **While another app is open**, Android may end WikAiWalk. The place that the photo is for is in the `SavedStateHandle` of `PhotoViewModel`, so nothing is lost.
-- **Asking the AI.** `PhotoFinder` sends a picture of at most 1,024 points. It is written anew, so the time and the position in the file don't come along. With it go the names of up to 30 places nearby, without distances. The answer is one JSON object with the number of a place, or with a name.
+- **A photo with a position** first shows the sights around it, from Wikipedia and without the AI. Then the AI gets the names of these.
+- **Asking the AI.** `PhotoFinder` sends a picture of at most 1,400 points, so that signs can be read. It is written anew, so the time and the position in the file don't come along. With it go the names of up to 30 places nearby, without distances. The answer is one JSON object with the number of a place, or with a name. It also says if it is a place or a thing.
 - **The model** is the one the user has chosen, if it can see. Otherwise it is the usual one of the same AI, see `AiModel.seesPhotos`. A photo counts in the costs, but not as a story or a question.
 - **A name that isn't in the list** is looked up in Wikipedia: first the exact title in up to three languages, then a search whose result must have a similar name. For a photo of just now, the place must be within 100 km. "Just now" means taken with the app less than 10 minutes ago.
+- **Things** (`Thing`, `Article.isObject`). The one answer already has a short text, so nothing more is paid until **Listen**. A work with a name of its own is looked up in Wikipedia, and only an article with such a title counts. An ordinary thing or a sign isn't looked up. Without an article, `AiStories.aboutObject` tells the story from what the AI saw and the sign says, without an internet search, and `StoryPrompt` forbids guessing the maker, the age and the origin. A thing stays with its photo and is never in **Heard**.
+- **Close together.** `CloseTogether` puts the photos within 150 m of the spot with the most others into a group, then goes on with the rest. A thing counts with its own position, a photo without one with that of its place. The names "Near …" come only from places that are already known, so opening the page asks nobody.
+- **Sharing.** The app never gives away the photo itself. It writes a new picture of at most 4,096 points into the cache, without any note in it, and Android's list of apps gets that. The next sharing deletes the copies that are older than an hour.
 - **Not tried yet** with a real key. How well each AI knows places is only known from real photos.
 
 ## How the link on the card works
@@ -348,6 +352,11 @@ This one is off until the user switches it on.
 | The place on a photo has no article, or Wikipedia doesn't answer | Its name with the usual card for places without an article, or with Google Maps and the web search |
 | A photo was deleted in the phone | A sign in the list and a line in the viewer. It is never sent. It can be removed from the list |
 | The phone doesn't let the app delete a photo | A message says so, and the photo stays in the list |
+| A photo has no position, or the phone keeps it back | A line says so, and the AI or the user finds the place as before |
+| Wikipedia knows nothing around the photo or doesn't answer | A line says so. The app tries again by itself, and the AI can still help |
+| The AI doesn't know a thing | It says so and asks for a photo with the sign. The photo can be kept without a name |
+| A photo can't be copied for sharing | The others are shared, and a line says that some are missing. If there is none, a message says why |
+| No app can open a link | A line says so |
 | No voice for the language | A message that says how to install it, with the text on screen |
 | Android ends the app | The story stops. The next start shows the list again. |
 | No image for a place | Wikidata is asked once. Then a clear placeholder, with name, distance and direction next to it |

@@ -99,8 +99,8 @@ class GuardedStoryModel(
         const val CHARACTERS_PER_TOKEN = 3
         const val USUAL_ANSWER = 1000
 
-        /** The services count about 1,000 to 1,500 for one of the size that the app sends. */
-        const val PICTURE_TOKENS = 2000
+        /** The services count about 1,000 to 2,000 for one of the size that the app sends. */
+        const val PICTURE_TOKENS = 2500
 
         /** Nothing was written, so nothing is paid. */
         val FREE = setOf(

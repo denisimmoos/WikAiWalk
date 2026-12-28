@@ -43,6 +43,7 @@ class YourPlaces(private val store: TextStore, private val clock: WallClock) {
 
     /** The user may look at another place while the story goes on. Then what was known about this one stays. */
     fun onHeard(article: Article) {
+        if (article.isObject) return // It stays with its photo.
         val place = opened?.takeIf { it.isAbout(article) }
             ?: places.value.firstOrNull { it.article.key == article.key }
             ?: YourPlace(article, isTappedPoint = article.facts != null)

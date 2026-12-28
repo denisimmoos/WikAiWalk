@@ -56,7 +56,7 @@ import kotlin.math.min
 fun SubScreen(
     title: String,
     onClose: () -> Unit,
-    @DrawableRes icon: Int = R.drawable.ic_global_settings,
+    @DrawableRes icon: Int? = R.drawable.ic_global_settings,
     color: Color = Brand.Red,
     softColor: Color = Brand.RedSoft,
     /** Doesn't scroll away. */
@@ -68,7 +68,7 @@ fun SubScreen(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).background(softColor, CircleShape), contentAlignment = Alignment.Center) {
+        if (icon != null) Box(Modifier.size(44.dp).background(softColor, CircleShape), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp), tint = color)
         }
         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)

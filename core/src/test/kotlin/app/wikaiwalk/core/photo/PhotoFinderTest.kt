@@ -108,11 +108,71 @@ class PhotoFinderTest {
 
     @Test
     fun `the AI may say that it doesn't know, and a number outside of the list is no place`() = runTest {
-        for (answer in listOf("""{"number": 0, "name": "", "why": "Too dark."}""", """{"number": 7}""", """{"number": -1}""")) {
+        for ((answer, guess) in listOf(
+            """{"number": 0, "name": "", "why": "Too dark."}""" to Guess.Unknown("Too dark."),
+            """{"number": 7}""" to Guess.Unknown(),
+            """{"number": -1}""" to Guess.Unknown(),
+            """{"kind": "object", "name": "", "why": "I see a clay jug."}""" to Guess.Unknown("I see a clay jug.", isObject = true),
+        )) {
             model.answer(answer)
-            assertEquals(Guess.Unknown, finder.find(picture, places, here))
+            assertEquals(guess, finder.find(picture, places, here))
         }
         assertTrue(http.requests.isEmpty())
+    }
+
+    private fun page(title: String, extract: String, more: String = "") =
+        """{"pageid": 77, "title": "$title", "lastrevid": 5, "fullurl": "https://en.wikipedia.org/wiki/77", "extract": "$extract"$more}"""
+
+    private fun pages(vararg pages: String) = HttpAnswer(200, """{"query": {"pages": [${pages.joinToString()}]}}""")
+
+    private suspend fun thingOf(answer: String): Thing {
+        model.answer(answer)
+        return (finder.find(picture, places, here) as Guess.Object).thing
+    }
+
+    private val kiss = """{"kind": "object", "name": "The Kiss", "maker": "Gustav Klimt", "famous": true, "line": "Painting", "about": "Two people.", "why": "I see gold."}"""
+
+    @Test
+    fun `an object has its article, also without a point on the map`() = runTest {
+        http.otherwise = { url -> if ("titles" in url) pages(page("The Kiss (Klimt)", "A painting by Gustav Klimt.")) else nothing() }
+        val thing = thingOf(kiss)
+        assertEquals("The Kiss" to "Painting", thing.name to thing.line)
+        assertTrue(thing.isFromWikipedia)
+        assertEquals("The Kiss (Klimt)" to true, thing.article?.title to thing.article?.isObject)
+        assertEquals("Claude, ${model.name}", thing.writer)
+    }
+
+    @Test
+    fun `an article about something else with this name doesn't count`() = runTest {
+        val wrong = listOf(
+            page("The Kiss (Rodin)", "A sculpture by Auguste Rodin."),
+            page("The Kiss", "Gustav Klimt and others.", """, "pageprops": {"disambiguation": ""}"""),
+            page("Gustav Klimt", "Gustav Klimt was a painter."),
+        )
+        for (page in wrong) {
+            http.otherwise = { pages(page) }
+            val article = assertNotNull(thingOf(kiss).article)
+            assertEquals(listOf("Painting", "Two people."), article.facts, page)
+        }
+        http.otherwise = { null }
+        assertFalse(thingOf(kiss).isFromWikipedia)
+    }
+
+    @Test
+    fun `an ordinary thing or a sign doesn't ask Wikipedia, and what is written there is kept`() = runTest {
+        val chair = thingOf("""{"kind": "object", "name": "Wooden armchair", "about": "It has carved legs.", "why": "I see a chair."}""")
+        assertEquals("Wooden armchair" to listOf("It has carved legs."), chair.name to chair.article?.facts)
+        val compass = thingOf("""{"kind": "OBJECT", "name": "Ship's compass", "line": "Museum piece", "sign": "Ship's compass, brass", "named": true, "about": "It shows the way."}""")
+        assertTrue(compass.isNamedOnSign)
+        assertEquals(listOf("Museum piece", "The sign says: \"Ship's compass, brass\"", "It shows the way."), compass.article?.facts)
+        assertEquals("en" to here.latitude, compass.article?.language to compass.article?.latitude)
+        assertTrue(http.requests.isEmpty())
+    }
+
+    @Test
+    fun `an object that is a place of the list is this place`() = runTest {
+        model.answer("""{"kind": "object", "number": 0, "name": "Museum Ludwig"}""")
+        assertEquals(places[1], (finder.find(picture, places, here) as Guess.Found).place)
     }
 
     @Test

@@ -146,7 +146,7 @@ fun StorySection(
             SpokenText(words, isTelling = state is StoryState.Speaking || state is StoryState.Paused)
         }
         Details(hours, facts)
-        if (words.parts.isNotEmpty()) SmallText(stringResource(R.string.disclaimer))
+        if (words.parts.isNotEmpty() && !state.article.isObject) SmallText(stringResource(R.string.disclaimer))
         if (ai.isRetold) {
             ReportLine(retoldText(ai, state.article), R.string.report_story, onReport.takeIf { words.parts.isNotEmpty() })
             ai.sources?.let { GuideSourcesText(it) }
@@ -206,6 +206,7 @@ private const val LOOK_MILLIS = 300L
 private fun retoldText(ai: AiState, article: Article): String {
     val source = stringResource(
         when {
+            ai.isGuide && article.isObject -> R.string.object_told
             ai.isGuide -> R.string.guide_told
             article.facts == null -> R.string.story_retold
             else -> R.string.story_retold_facts

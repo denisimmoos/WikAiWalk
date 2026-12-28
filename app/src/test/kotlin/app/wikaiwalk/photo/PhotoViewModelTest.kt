@@ -1,6 +1,7 @@
 package app.wikaiwalk.photo
 
 import android.content.Context
+import android.provider.MediaStore
 import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -10,7 +11,9 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.photo.Guess
+import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.HttpAnswer
@@ -36,7 +39,7 @@ class PhotoViewModelTest {
 
     /** What Android keeps when it ends the app. */
     private val memory = SavedStateHandle()
-    private fun started() = PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, WallClock { now }, Dispatchers.Unconfined, memory)
+    private fun started() = PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, WallClock { now }, Dispatchers.Unconfined, memory)
 
     private fun waitUntil(isTrue: () -> Boolean) {
         val end = System.nanoTime() + 10_000_000_000
@@ -60,7 +63,7 @@ class PhotoViewModelTest {
             onCamera(isTaken = true)
             waitUntil { page != null }
         }
-        assertTrue(started().page!!.isAsking)
+        assertEquals(PhotoPart.Question, started().page?.part)
     }
 
     @Test
@@ -103,6 +106,56 @@ class PhotoViewModelTest {
         model.onChosen(listOf("content://phone/1".toUri()))
         waitUntil { app.photos.all.value.isNotEmpty() }
         assertIs<Guess.OnlyName>(ask())
+    }
+
+    @Test
+    fun `the app notes where a photo was taken with it, if the phone knows it well`() {
+        for ((accuracy, spot) in listOf(5.0 to Spot(43.3172, -1.9821), 900.0 to null)) {
+            val model = started()
+            model.forCamera(place)
+            model.onCamera(isTaken = true, Position(43.3172, -1.9821, accuracy, 0))
+            waitUntil { model.news != null }
+            // It isn't the position of the file, which would be asked for at Wikipedia.
+            app.photos.all.value.maxBy { it.id }.let { assertEquals(spot to null, it.takenAt to it.spot) }
+        }
+    }
+
+    @Test
+    fun `a swipe stays in the group that was opened`() {
+        app.photos.add(listOf(NewPhoto("content://a", 3, true)), place)
+        app.photos.add(listOf(NewPhoto("content://b", 2, true), NewPhoto("content://c", 1, true)), null)
+        val (mill, near, far) = app.photos.all.value
+        val model = started()
+        model.sort(isCloseTogether = true)
+        model.open(near, listOf(mill, near))
+        assertEquals(listOf(mill, near), model.besides(near))
+        // Also after Android has ended the app.
+        assertEquals(listOf(mill, near), started().besides(near))
+        model.remove(near, isDeletedFromPhone = false)
+        waitUntil { app.photos.all.value.size == 2 }
+        assertEquals(mill.id, model.page?.id)
+        model.close()
+        assertEquals(listOf(far), model.besides(far))
+        model.sort(isCloseTogether = false)
+        model.open(mill, listOf(mill))
+        assertEquals(listOf(mill), model.besides(mill))
+    }
+
+    @Test
+    fun `the position is read from the file, also when only the original has it`() {
+        val files = AndroidPhotoFiles(app) { now }
+        val photo = checkNotNull(javaClass.getResourceAsStream("/photo-with-position.jpg")).readBytes()
+        val resolver = shadowOf(app.contentResolver)
+        val chosen = "content://phone/1".toUri()
+        resolver.registerInputStreamSupplier(chosen) { photo.inputStream() }
+        val spot = assertNotNull(files.hold(listOf(chosen)).single().spot)
+        assertEquals(43.3172, spot.latitude, 0.0001)
+        assertEquals(-1.9821, spot.longitude, 0.0001)
+        val hidden = "content://phone/2".toUri()
+        resolver.registerInputStreamSupplier(hidden) { byteArrayOf(1, 2, 3).inputStream() }
+        assertNull(files.hold(listOf(hidden)).single().spot)
+        resolver.registerInputStreamSupplier(MediaStore.setRequireOriginal(hidden)) { photo.inputStream() }
+        assertNotNull(files.hold(listOf(hidden)).single().spot)
     }
 
     @Test

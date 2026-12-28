@@ -3,6 +3,7 @@ package app.wikaiwalk.map
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,6 +13,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -47,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -56,12 +59,14 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -102,6 +107,11 @@ import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.nameAt
 import app.wikaiwalk.core.map.tapped
+import app.wikaiwalk.core.photo.PhotoGroup
+import app.wikaiwalk.core.photo.Spot
+import app.wikaiwalk.core.photo.markers
+import app.wikaiwalk.core.photo.view
+import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FloatingPill
 import app.wikaiwalk.ui.LimitedFont
@@ -109,6 +119,7 @@ import app.wikaiwalk.ui.softShadow
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 
@@ -266,32 +277,12 @@ private fun ZoomButtons(onCloser: () -> Unit, onFurther: () -> Unit) {
 
 @Composable
 private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, language: String?, languageMap: DrawnMap?) {
-    val pictures = remember { mutableStateMapOf<TileId, ImageBitmap>() }
     // Only the tiles for the end of a turn are loaded. On the way there, the saved ones show.
-    val tiles = if (languageMap == null) view.tiles(screen) else emptyList()
+    val pictures = loadedTiles(model, if (languageMap == null) view.tiles(screen) else emptyList())
     val turn = remember { Animatable(view.turn.toFloat()) }
     LaunchedEffect(view.turn) { turn.animateTo(turn.value + turn(turn.value.toDouble(), view.turn).toFloat(), spring(stiffness = Spring.StiffnessMediumLow)) }
     // Read only while drawing or tapping, so that a turn doesn't build the screen again for every picture.
     val drawn by rememberUpdatedState { view.copy(turn = turn.value.toDouble().mod(360.0)) }
-    val lifecycle = LocalLifecycleOwner.current
-    for (tile in tiles) {
-        key(tile.id) {
-            // Ends when the tile leaves the screen, so nothing is loaded that nobody sees.
-            LaunchedEffect(tile.id) {
-                try {
-                    while (true) {
-                        // Nothing is asked for while the screen is off.
-                        lifecycle.withStarted {}
-                        val picture = model.load(tile.id)
-                        if (picture != null) pictures[tile.id] = picture
-                        delay(if (picture == null) TRY_AGAIN_MILLIS else Long.MAX_VALUE)
-                    }
-                } finally {
-                    pictures.remove(tile.id)
-                }
-            }
-        }
-    }
 
     if (languageMap != null) {
         // Below the pins, and it moves with them.
@@ -380,6 +371,108 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
     }
 }
 
+/** What is there already. The rest comes one after the other. */
+@Composable
+private fun loadedTiles(model: MapViewModel, tiles: List<PlacedTile>): Map<TileId, ImageBitmap> {
+    val pictures = remember { mutableStateMapOf<TileId, ImageBitmap>() }
+    val lifecycle = LocalLifecycleOwner.current
+    for (tile in tiles) {
+        key(tile.id) {
+            // Ends when the tile leaves the screen, so nothing is loaded that nobody sees.
+            LaunchedEffect(tile.id) {
+                try {
+                    while (true) {
+                        // Nothing is asked for while the screen is off.
+                        lifecycle.withStarted {}
+                        val picture = model.load(tile.id)
+                        if (picture != null) pictures[tile.id] = picture
+                        delay(if (picture == null) TRY_AGAIN_MILLIS else Long.MAX_VALUE)
+                    }
+                } finally {
+                    pictures.remove(tile.id)
+                }
+            }
+        }
+    }
+    return pictures
+}
+
+/** A small map that stands still: where a photo was taken, and the [places] around it. The list below it says the same. */
+@Composable
+fun PhotoMap(model: MapViewModel, spot: Spot, places: List<Place>, language: String?, onOpenLicence: (String) -> Unit, modifier: Modifier) {
+    val camera = painterResource(R.drawable.ic_camera)
+    StillMap(
+        model, language, onOpenLicence, modifier,
+        // The nearest ones are always to be seen, if they are not in the next town.
+        viewOf = { screen ->
+            places.take(PLACES_IN_SIGHT).filter { it.distanceMeters < FURTHEST_IN_SIGHT }
+                .fold(MapView.of(spot.latitude, spot.longitude)) { view, it -> view.showing(it.article.latitude, it.article.longitude, screen) }
+        },
+    ) { view, screen ->
+        Canvas(Modifier.fillMaxSize()) {
+            // The nearest one on top.
+            for (place in places.asReversed()) drawSight(view.onScreen(place.article.latitude, place.article.longitude, screen).offset(), place.article.symbol, isHeard = false)
+            drawCircle(Color.White, 19.dp.toPx())
+            drawCircle(Brand.Navy, 16.dp.toPx())
+            val icon = 18.dp.toPx()
+            translate(center.x - icon / 2, center.y - icon / 2) { with(camera) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(Color.White)) } }
+        }
+    }
+}
+
+/** A small map that stands still, with the number of photos of each group. A tap leads to it. */
+@Composable
+fun GroupMap(model: MapViewModel, groups: List<PhotoGroup>, titles: List<String>, language: String?, onOpenLicence: (String) -> Unit, onGroup: (Int) -> Unit, modifier: Modifier) {
+    val size = with(LocalDensity.current) { MARKER.toPx().toDouble() }
+    StillMap(model, language, onOpenLicence, modifier, viewOf = { groups.view(it) ?: MapView.of(0.0, 0.0) }) { view, screen ->
+        val markers = remember(groups, view, screen) { groups.markers(view, screen, size) }
+        for (marker in markers) key(marker.group) {
+            val label = pluralStringResource(R.plurals.photos, marker.count, marker.count) + ", " + titles[marker.group]
+            Surface(
+                { onGroup(marker.group) },
+                Modifier.offset { IntOffset((marker.at.x - size / 2).roundToInt(), (marker.at.y - size / 2).roundToInt()) }
+                    .size(MARKER).semantics { contentDescription = label },
+                shape = CircleShape, color = Brand.Navy, contentColor = Color.White, border = BorderStroke(3.dp, Color.White), shadowElevation = 4.dp,
+            ) {
+                LimitedFont { Box(Modifier.clearAndSetSemantics {}, Alignment.Center) { Text("${marker.count}", maxLines = 1, style = MaterialTheme.typography.titleSmall) } }
+            }
+        }
+    }
+}
+
+private val MARKER = 44.dp
+
+/** Nobody can move it. [content] lies on it. */
+@Composable
+private fun StillMap(
+    model: MapViewModel,
+    language: String?,
+    onOpenLicence: (String) -> Unit,
+    modifier: Modifier,
+    viewOf: (MapScreen) -> MapView,
+    content: @Composable BoxScope.(MapView, MapScreen) -> Unit,
+) {
+    val density = LocalDensity.current
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    Box(modifier.clip(MaterialTheme.shapes.large).background(Brand.Bubble).onSizeChanged { size = it }) {
+        if (size == IntSize.Zero) return@Box
+        val screen = with(density) { MapScreen(size.width.toDouble(), size.height.toDouble(), TILE.toPx().toDouble()) }
+        val view = viewOf(screen)
+        val languageMap = language?.let { languageMap(model, it) }
+        val pictures = loadedTiles(model, if (languageMap == null) view.tiles(screen) else emptyList())
+        if (languageMap != null) {
+            AndroidView({ languageMap.view }, Modifier.fillMaxSize())
+            LaunchedEffect(languageMap, view) { languageMap.moveTo(view) }
+        } else {
+            Canvas(Modifier.fillMaxSize()) { for (tile in view.tiles(screen)) drawTile(tile, pictures[tile.id], model::picture) }
+        }
+        Box(Modifier.align(Alignment.BottomStart).padding(6.dp)) {
+            LimitedFont { Licence(if (languageMap == null) USUAL_LICENCE else LANGUAGE_LICENCE, onOpenLicence, 150.dp) }
+        }
+        content(view, screen)
+    }
+}
+
 /** Below the pin, with a white edge, so that it can be read on every map. */
 private fun DrawScope.drawName(writer: TextMeasurer, name: String, style: TextStyle, tip: Offset) {
     val text = writer.measure(name, style, overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = 180.dp.roundToPx()))
@@ -443,4 +536,6 @@ private val REACH = 30.dp
 
 /** From the symbol of a restaurant to the end of its name. */
 private val NAME_REACH = 56.dp
+private const val PLACES_IN_SIGHT = 3
+private const val FURTHEST_IN_SIGHT = 3_000
 private const val TRY_AGAIN_MILLIS = 15_000L

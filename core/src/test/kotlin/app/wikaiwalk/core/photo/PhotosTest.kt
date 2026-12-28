@@ -50,10 +50,44 @@ class PhotosTest {
     }
 
     @Test
+    fun `where a photo was taken is kept, also when the phone tells it only the second time`() {
+        photos.add(listOf(photo(1)), null)
+        photos.add(listOf(photo(1).copy(spot = Spot(43.3, -1.9))), null)
+        photos.add(listOf(photo(1)), hill)
+        assertEquals(Spot(43.3, -1.9), Photos(store).all.value.single().spot)
+    }
+
+    @Test
+    fun `zeros and impossible numbers are no position`() {
+        assertNull(Spot.of(0.0, 0.0))
+        assertNull(Spot.of(Double.NaN, 1.0))
+        assertNull(Spot.of(91.0, 1.0))
+        assertEquals(Spot(0.0, 9.0), Spot.of(0.0, 9.0))
+    }
+
+    @Test
     fun `the same place in another language is one album`() {
         photos.add(listOf(photo(1)), place(1, "Hill", wikidataId = "Q1"))
         photos.add(listOf(photo(2)), place(9, "Hügel", "de", "Q1"))
         assertEquals(2, photos.all.value.albums().single().photos.size)
+    }
+
+    @Test
+    fun `objects stand together at the top, with and without a name`() {
+        val (jug, statue, church) = photos.add(listOf(photo(1), photo(2), photo(3)), null).sortedBy { it.id }
+        photos.move(statue.id, hill)
+        photos.move(church.id, hill)
+        photos.name(jug.id, Thing())
+        photos.name(statue.id, Thing("Statue", "Sculpture"))
+        val all = Photos(store).all.value
+        assertEquals(listOf(true to 2, false to 1), all.albums().map { it.isOfObjects to it.photos.size })
+        // It still says where the photo belongs, but it isn't a photo of this place.
+        val named = all.first { it.id == statue.id }
+        assertEquals("Hill" to false, named.place?.article?.title to named.isOf(hill))
+        assertEquals(false, all.first { it.id == jug.id }.isOpen)
+        // The user finds out that it is a place.
+        photos.move(statue.id, beach)
+        assertNull(photos.all.value.first { it.id == statue.id }.thing)
     }
 
     @Test

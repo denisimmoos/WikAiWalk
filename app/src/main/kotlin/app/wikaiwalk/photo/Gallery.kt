@@ -5,9 +5,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -20,11 +23,16 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -51,6 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,62 +68,215 @@ import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.photo.Album
 import app.wikaiwalk.core.photo.Photo
+import app.wikaiwalk.core.photo.PhotoGroup
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.settings.SubScreen
+import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.LimitedFont
+import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.momentText
+import app.wikaiwalk.wiki.distanceText
 import kotlinx.coroutines.launch
 
-/** The photos of the user by place, for "Your places". */
+/** Photos that stand together in the gallery. */
+class GalleryGroup(
+    val key: Any,
+    val title: String,
+    val photos: List<Photo>,
+    /** New photos can be added to it. */
+    val place: YourPlace? = null,
+    /** From the user, if that is known and of interest. */
+    val meters: Double? = null,
+)
+
 @Composable
-fun Gallery(albums: List<Album>, thumbnail: suspend (Photo) -> ShownPhoto, onOpen: (Photo) -> Unit, onAdd: (YourPlace) -> Unit) =
-    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
-        SmallText(stringResource(R.string.photo_private))
-        for (album in albums) key(album.place?.article?.key) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        album.place?.article?.title ?: stringResource(R.string.photo_no_place),
-                        Modifier.weight(1f).alignByBaseline().semantics { heading() },
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    SmallText(pluralStringResource(R.plurals.photos, album.photos.size, album.photos.size), Modifier.alignByBaseline())
-                }
-                // Behind the last photo of a place is room for the next one.
-                val tiles: List<Photo?> = album.photos + if (album.place == null) emptyList() else listOf(null)
-                for (row in tiles.chunked(IN_A_ROW)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (photo in row) {
-                        val tile = Modifier.weight(1f).aspectRatio(1f).clip(MaterialTheme.shapes.medium)
-                        if (photo == null) album.place?.let { AddTile(it, tile) { onAdd(it) } } else key(photo.id) { Tile(photo, thumbnail, tile) { onOpen(photo) } }
-                    }
-                    repeat(IN_A_ROW - row.size) { Spacer(Modifier.weight(1f)) }
-                }
+fun List<Album>.asGroups() = map { album ->
+    val title = if (album.isOfObjects) stringResource(R.string.objects) else album.place?.article?.title ?: stringResource(R.string.photo_no_place)
+    GalleryGroup(album.place?.article?.key ?: album.isOfObjects, title, album.photos, album.place)
+}
+
+@Composable
+@JvmName("closeAsGroups")
+fun List<PhotoGroup>.asGroups() = map { group ->
+    val title = when {
+        group.spot == null -> stringResource(R.string.photos_no_location)
+        group.name != null -> group.name.orEmpty()
+        group.near != null -> stringResource(R.string.photos_near, group.near.orEmpty())
+        else -> stringResource(R.string.photos_unnamed)
+    }
+    GalleryGroup("close ${group.photos.first().id}", title, group.photos, meters = group.meters)
+}
+
+class GalleryActions(
+    val onSort: (isCloseTogether: Boolean) -> Unit,
+    val onOpen: (Photo, group: List<Photo>) -> Unit,
+    /** The user wants to share several, and may have held one. */
+    val onSelect: (Photo?) -> Unit,
+    val onAdd: (YourPlace) -> Unit,
+)
+
+/** The photos of the user by place or by where they were taken, for "Your places". */
+@Composable
+fun Gallery(
+    /** Null while they are being sorted. */
+    groups: List<GalleryGroup>?,
+    isCloseTogether: Boolean,
+    thumbnail: suspend (Photo) -> ShownPhoto,
+    actions: GalleryActions,
+    /** Shows where the groups are. The function gets the number of the one that was tapped. */
+    map: (@Composable (onGroup: (Int) -> Unit) -> Unit)? = null,
+) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
+    val hold = stringResource(R.string.photos_select)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            for (isClose in listOf(false, true)) Pill(
+                stringResource(if (isClose) R.string.photos_close else R.string.photos_by_place),
+                { actions.onSort(isClose) },
+                Modifier.semantics { selected = isClose == isCloseTogether },
+                color = if (isClose == isCloseTogether) Brand.AskOpen else Brand.Bubble,
+            )
+            Spacer(Modifier.weight(1f))
+            TextButton({ actions.onSelect(null) }) { Text(hold) }
+        }
+        SmallText(stringResource(if (isCloseTogether) R.string.photos_close_text else R.string.photo_private))
+    }
+    if (groups == null) return@Column
+    val scope = rememberCoroutineScope()
+    val sights = remember(groups) { groups.map { BringIntoViewRequester() } }
+    map?.invoke { scope.launch { sights[it].bringIntoView(Rect(0f, 0f, 1f, MORE_THAN_A_SCREEN)) } }
+    for ((index, group) in groups.withIndex()) PhotoGrid(
+        group,
+        aside = { SmallText(group.count(), it) },
+        // Behind the last photo of a place is room for the next one.
+        addTile = group.place?.let { place -> { tile -> AddTile(place, tile) { actions.onAdd(place) } } },
+        Modifier.bringIntoViewRequester(sights[index]),
+    ) { photo, tile ->
+        Tile(photo, thumbnail, tile.combinedClickable(role = Role.Button, onLongClickLabel = hold, onLongClick = { actions.onSelect(photo) }) { actions.onOpen(photo, group.photos) })
+    }
+}
+
+@Composable
+private fun GalleryGroup.count(): String {
+    val count = pluralStringResource(R.plurals.photos, photos.size, photos.size)
+    return if (meters == null) count else stringResource(R.string.photos_away, count, distanceText(meters))
+}
+
+class SelectActions(
+    val onTick: (Photo) -> Unit,
+    val onTickAll: (List<Photo>) -> Unit,
+    val onShare: (List<Photo>) -> Unit,
+    val onClose: () -> Unit,
+)
+
+/** The same photos with ticks, to share several at once. */
+@Composable
+fun SelectPhotosScreen(groups: List<GalleryGroup>, chosen: Set<Long>, isPreparing: Boolean, thumbnail: suspend (Photo) -> ShownPhoto, actions: SelectActions) {
+    val wanted = groups.flatMap { it.photos }.filter { it.id in chosen }
+    // The photo that was held stays in sight.
+    val held = remember { chosen.singleOrNull() }
+    SubScreen(
+        if (wanted.isEmpty()) stringResource(R.string.photos_select_title) else pluralStringResource(R.plurals.photos, wanted.size, wanted.size),
+        actions.onClose,
+        icon = null,
+        footer = {
+            BigButton(
+                when {
+                    isPreparing -> stringResource(R.string.photos_preparing)
+                    wanted.isEmpty() -> stringResource(R.string.share)
+                    else -> pluralStringResource(R.plurals.photos_share, wanted.size, wanted.size)
+                },
+                { actions.onShare(wanted) },
+                Modifier.fillMaxWidth(), Brand.Yellow, Brand.Navy, enabled = wanted.isNotEmpty() && !isPreparing, icon = R.drawable.ic_share,
+            )
+        },
+    ) {
+        SmallText(stringResource(R.string.photos_select_text))
+        for (group in groups) PhotoGrid(
+            group,
+            aside = {
+                val isAll = group.photos.all { photo -> photo.id in chosen }
+                TextButton({ actions.onTickAll(group.photos) }, it) { Text(stringResource(if (isAll) R.string.photos_select_none else R.string.photos_select_all)) }
+            },
+        ) { photo, tile ->
+            val isChosen = photo.id in chosen
+            val sight = remember { BringIntoViewRequester() }
+            if (photo.id == held) LaunchedEffect(Unit) { sight.bringIntoView() }
+            Tile(
+                photo, thumbnail,
+                tile.bringIntoViewRequester(sight).toggleable(isChosen, role = Role.Checkbox) { actions.onTick(photo) }
+                    .then(if (isChosen) Modifier.border(4.dp, Brand.Blue, MaterialTheme.shapes.medium) else Modifier),
+            ) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(9.dp).size(28.dp)
+                        .background(if (isChosen) Brand.Blue else Brand.Shade, CircleShape).border(2.dp, if (isChosen) Brand.Blue else Color.White, CircleShape),
+                    Alignment.Center,
+                ) { if (isChosen) Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp), tint = Color.White) }
             }
         }
     }
+}
+
+/** The photos of one group in rows. */
+@Composable
+private fun PhotoGrid(
+    group: GalleryGroup,
+    aside: @Composable (Modifier) -> Unit,
+    addTile: (@Composable (Modifier) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    tile: @Composable (Photo, Modifier) -> Unit,
+) = key(group.key) {
+    Column(modifier, Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(group.title, Modifier.weight(1f).alignByBaseline().semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            aside(Modifier.alignByBaseline())
+        }
+        val tiles: List<Photo?> = group.photos + if (addTile == null) emptyList() else listOf(null)
+        for (row in tiles.chunked(IN_A_ROW)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (photo in row) {
+                val place = Modifier.weight(1f).aspectRatio(1f).clip(MaterialTheme.shapes.medium)
+                if (photo == null) addTile?.invoke(place) else key(photo.id) { tile(photo, place) }
+            }
+            repeat(IN_A_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** Of its object or its place. */
+@Composable
+private fun Photo.title() = thing?.let { it.name.ifEmpty { stringResource(R.string.object_no_name) } } ?: place?.article?.title ?: stringResource(R.string.photo_no_place)
 
 @Composable
-private fun Photo.label() = stringResource(R.string.photo_label, place?.article?.title ?: stringResource(R.string.photo_no_place), momentText(takenAtMillis))
+private fun Photo.label() = stringResource(R.string.photo_label, title(), momentText(takenAtMillis))
 
-/** A small photo. Only what is on the screen is loaded. */
+/** A small photo. Only what is on the screen is loaded. What a tap does is in the [modifier]. */
 @Composable
-private fun Tile(photo: Photo, thumbnail: suspend (Photo) -> ShownPhoto, modifier: Modifier, onOpen: () -> Unit) {
+private fun Tile(photo: Photo, thumbnail: suspend (Photo) -> ShownPhoto, modifier: Modifier, above: @Composable BoxScope.() -> Unit = {}) {
     var isSeen by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(ShownPhoto()) }
     if (isSeen) LaunchedEffect(photo.address) { shown = thumbnail(photo) }
     val label = photo.label()
     Box(
-        modifier.background(Brand.Bubble).onVisibilityChanged(minFractionVisible = 0.01f) { if (it) isSeen = true }
-            .clickable(role = Role.Button, onClick = onOpen).semantics { contentDescription = label },
+        Modifier.onVisibilityChanged(minFractionVisible = 0.01f) { if (it) isSeen = true }.then(modifier)
+            .semantics { contentDescription = label }.background(Brand.Bubble),
         Alignment.Center,
     ) {
         shown.picture?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         if (shown.isGone) Icon(painterResource(R.drawable.ic_off), contentDescription = null, Modifier.size(28.dp), tint = Brand.SecondText)
-        if (photo.place == null) LimitedFont {
+        if (photo.thing != null) LimitedFont {
+            Surface(Modifier.align(Alignment.BottomCenter).padding(6.dp).fillMaxWidth(), shape = RoundedCornerShape(8.dp), color = Color.White) {
+                Text(
+                    photo.title(), Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, maxLines = 2, style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+        if (photo.isOpen) LimitedFont {
             Box(Modifier.size(40.dp).background(Color.White, CircleShape), Alignment.Center) { Text("?", color = Brand.Navy, style = MaterialTheme.typography.headlineSmall) }
         }
+        above()
     }
 }
 
@@ -130,21 +293,26 @@ private fun AddTile(place: YourPlace, modifier: Modifier, onAdd: () -> Unit) {
 }
 
 class PhotoActions(
+    val onShare: (Photo) -> Unit,
     val onShown: (Photo) -> Unit,
     val onOpenPlace: (YourPlace) -> Unit,
+    /** The card of the object on it. */
+    val onOpenObject: (Photo) -> Unit,
     /** For the first time, or because it was wrong. */
     val onFindPlace: (Photo) -> Unit,
     val onRemove: (Photo) -> Unit,
     val onClose: () -> Unit,
 )
 
-/** One photo on a dark screen. A swipe shows the others of the same place. */
+/** One photo on a dark screen. A swipe shows the others of the same place or group. */
 @Composable
 fun PhotoScreen(
-    /** All of one place, with [current] in it. */
+    /** All of one place or group, with [current] in it. */
     photos: List<Photo>,
     current: Photo,
     picture: suspend (Photo) -> ShownPhoto,
+    /** The copy to share is being made. */
+    isPreparing: Boolean,
     actions: PhotoActions,
 ) = Column(Modifier.fillMaxSize().background(Brand.Dark).safeDrawingPadding()) {
     val index = photos.indexOfFirst { it.id == current.id }.coerceAtLeast(0)
@@ -156,7 +324,7 @@ fun PhotoScreen(
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(
-                current.place?.article?.title ?: stringResource(R.string.photo_no_place),
+                current.title(),
                 Modifier.semantics { heading() },
                 color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall,
             )
@@ -182,9 +350,16 @@ fun PhotoScreen(
         if (index > 0) RoundButton(R.drawable.ic_back, stringResource(R.string.photo_before), turn(index - 1), Modifier.align(Alignment.CenterStart).padding(start = 10.dp), iconColor = Brand.Navy)
         if (index < photos.lastIndex) RoundButton(R.drawable.ic_next, stringResource(R.string.photo_next), turn(index + 1), Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), iconColor = Brand.Navy)
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
         val place = current.place
-        if (place == null) DarkButton(R.drawable.ic_search, stringResource(R.string.photo_find_place), Modifier.weight(1f)) { actions.onFindPlace(current) } else {
+        DarkButton(R.drawable.ic_share, stringResource(if (isPreparing) R.string.photos_preparing else R.string.share), Modifier.weight(1f)) { actions.onShare(current) }
+        val thing = current.thing
+        if (current.isOpen || thing?.name == "") {
+            DarkButton(R.drawable.ic_search, stringResource(R.string.object_find), Modifier.weight(1f)) { actions.onFindPlace(current) }
+        } else if (thing != null) {
+            DarkButton(R.drawable.ic_guide_book, stringResource(R.string.object_open), Modifier.weight(1f)) { actions.onOpenObject(current) }
+            DarkButton(R.drawable.ic_swap, stringResource(R.string.object_change), Modifier.weight(1f)) { actions.onFindPlace(current) }
+        } else if (place != null) {
             DarkButton(R.drawable.ic_place, stringResource(R.string.photo_open_place), Modifier.weight(1f)) { actions.onOpenPlace(place) }
             DarkButton(R.drawable.ic_swap, stringResource(R.string.photo_change_place), Modifier.weight(1f)) { actions.onFindPlace(current) }
         }
@@ -202,3 +377,6 @@ private fun DarkButton(@DrawableRes icon: Int, text: String, modifier: Modifier,
     }
 
 private const val IN_A_ROW = 3
+
+/** So that the beginning of a group moves to the top. */
+private const val MORE_THAN_A_SCREEN = 10_000f

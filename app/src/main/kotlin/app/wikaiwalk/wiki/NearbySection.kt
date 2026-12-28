@@ -157,14 +157,20 @@ fun PlaceItem(
 /** Where the user looks or walks to, in degrees clockwise from north, or null when that isn't sure. */
 val LocalWay = compositionLocalOf<Double?> { null }
 
+@Composable
+fun distanceText(place: Place): String = distanceText(place.distanceMeters)
+
+@Composable
+fun distanceText(meters: Double): String = if (meters < 10_000) {
+    stringResource(R.string.nearby_distance, meters.roundToInt())
+} else {
+    stringResource(R.string.nearby_distance_far, (meters / 1000).roundToInt())
+}
+
 /** For example "250 m, on your left", or "250 m, north-east" when nobody knows where the user looks. */
 @Composable
 fun whereabouts(place: Place): String {
-    val distance = if (place.distanceMeters < 10_000) {
-        stringResource(R.string.nearby_distance, place.distanceMeters.roundToInt())
-    } else {
-        stringResource(R.string.nearby_distance_far, (place.distanceMeters / 1000).roundToInt())
-    }
+    val distance = distanceText(place)
     val direction = when (place.side(LocalWay.current)) {
         null -> null
         Direction.North -> R.string.side_ahead
