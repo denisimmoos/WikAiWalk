@@ -320,10 +320,10 @@ class PhotosInAppTest {
         screen.onNodeWithText("No location").assertExists()
         screen.onNodeWithText("A place without a name").assertExists()
         waitForButton("4 photos, Old mill").performClick()
-        // The same groups can be shared.
+        // The same groups can be shared. They are found in the background, so they can come after the title.
         tap("Select")
         waitFor("Select photos")
-        screen.onNodeWithText("Old mill").assertExists()
+        waitFor("Old mill")
         back()
         waitFor("4 photos, 0 m away")
         screen.onNodeWithText("By place").performClick()
