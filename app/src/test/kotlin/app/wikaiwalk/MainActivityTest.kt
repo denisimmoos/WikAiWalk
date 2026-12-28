@@ -56,6 +56,7 @@ import app.wikaiwalk.core.map.WebFiles
 import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.usage.AlertKind
+import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.wiki.Countries
@@ -1142,6 +1143,28 @@ class MainActivityTest {
         waitForPart("Next to the mill, says parking.example.")
         screen.onNode(hasText("SEARCH", substring = true)).assertDoesNotExist()
         screen.onNodeWithText("Add the search key in the global settings").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an answer that is still spoken can be stopped after a look at the settings`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        openMap(millisPerPart = 60_000)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        app.storyModel.answer("A miller.")
+        screen.onNodeWithText("Ask").performClick()
+        screen.onNode(hasSetTextAction()).performTextInput("Who lived here?")
+        screen.onNodeWithContentDescription("Send").performClick()
+        waitFor("A miller.")
+        screen.waitUntil(15_000) { app.questions.state.value.phase == AnswerPhase.Speaking }
+        screen.onNodeWithContentDescription("Global settings").performClick()
+        screen.onNodeWithContentDescription("Close").performClick()
+        waitFor("A miller.")
+        waitFor("Stop the answer")
+        screen.onNodeWithText("Stop the answer").performScrollTo().performClick()
+        screen.waitUntil(15_000) { app.questions.state.value.phase == AnswerPhase.None }
     }
 
     @Test

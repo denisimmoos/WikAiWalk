@@ -1,6 +1,6 @@
 # A key for Claude
 
-With a key of your own, **Claude** by Anthropic retells the articles for your profile and answers your questions.
+With a key of your own, **Claude** by Anthropic retells the articles for your profile, answers your questions and tells what is on your photos.
 
 ## What it costs
 

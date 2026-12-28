@@ -204,9 +204,9 @@ object SpeakableText {
         "burimet", "извори", "källor", "література", "посилання", "джерела",
     )
     private val BOOK_OR_LINK = Regex(
-        "ISBN|ISSN|OCLC|\\bdoi\\b|//|www\\.|Wikimedia|Commons|Wikivoyage|" +
-            // Pages: "pp. 12", "S. 12", "с. 12" and "350 с."
-            "(?<!\\p{L})(pp?|s|с|str|стр)\\. ?\\d|\\d ?(pp?|s|с|str|стр)\\.(?!\\p{L})",
+        "ISBN|ISSN|OCLC|\\bdoi\\b|//|www\\.|Wikimedia|Commons:|Wikivoyage|" +
+            // Pages: "pp. 12", "S. 12", "с. 12" and "350 с.", but not "in the 1990s."
+            "(?<!\\p{L})(pp?|s|с|str|стр)\\. ?\\d|\\d[ \u00A0](pp?|s|с|str|стр)\\.(?!\\p{L})",
         RegexOption.IGNORE_CASE,
     )
     private const val LONGEST_ENTRY = 120

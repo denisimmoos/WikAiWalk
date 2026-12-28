@@ -55,6 +55,8 @@
         <item>It reads on the phone. Only a voice with the note “needs internet” sends the text to its maker, for example to Google.</item>
         <item>Geoapify and internet search</item>
         <item>Only with your key. Geoapify gets the point you tap, and the point where you took a photo if the AI doesn’t know the place or is probably wrong. With small sights on, it also gets your position to within about 10 metres. The internet search gets the name, address and town of the place, and your question if the article can’t answer it.</item>
+        <item>Usage and costs</item>
+        <item>When you open this page and have a key for DeepSeek or Tavily, the app asks them how much credit you have left or how many searches you have used. They get only this key.</item>
         <item>OpenWeather</item>
         <item>Only with your key. When you take a photo with the app, OpenWeather gets your position to within about 1 kilometre, to tell the weather. It doesn’t get the photo.</item>
         <item>Website, web search and Google Maps</item>
@@ -104,7 +106,7 @@
 
     <string-array name="location_notice">
         <item>What for</item>
-        <item>WikAiWalk uses your location to show places around you and to vibrate near a sight.</item>
+        <item>WikAiWalk uses your location to show places around you and to vibrate near a sight. When you take a photo, it remembers where, and with a key for OpenWeather it asks for the weather there.</item>
         <item>With the screen off</item>
         <item>The vibration also uses your location in the background, while the screen is off or you use another app. A notification shows this and has a button to stop it.</item>
         <item>Switch it off</item>

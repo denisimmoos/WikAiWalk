@@ -103,6 +103,7 @@ import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.voice.AiState
+import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.of
@@ -620,7 +621,7 @@ class MainActivity : ComponentActivity() {
         val scroll = rememberScrollState()
         if (thing.isFromWikipedia) LaunchedEffect(article.key, language) { objects.show(article) }
         val story = (playing as? StoryState.About)?.takeIf { it.article.key == article.key }
-        var isAsking by rememberSaveable(photo.id) { mutableStateOf(false) }
+        var isAsking by rememberSaveable(photo.id) { mutableStateOf(answered() == article.key) }
         fun closeQuestion() {
             isAsking = false
             app.questions.cancel()
@@ -692,6 +693,9 @@ class MainActivity : ComponentActivity() {
             options.toast = Toast(R.string.photo_gone)
         }
     }
+
+    /** The key of what an answer is about that is coming or spoken right now. */
+    private fun answered(): String? = app.questions.state.value.takeIf { it.phase != AnswerPhase.None }?.article?.key
 
     private fun foundPosition() = (model.state.value.location as? LocationStatus.Found)?.position
 
@@ -786,7 +790,8 @@ class MainActivity : ComponentActivity() {
         // The list may be scrolled far down, and the place begins at the top.
         LaunchedEffect(map.taps) { if (map.card != null || map.tapped != null) scroll.scrollTo(0) }
         /** The place that the user asks about. */
-        var asked by rememberSaveable { mutableStateOf<String?>(null) }
+        // An answer that was still spoken while another page was open has its button to stop it again.
+        var asked by rememberSaveable { mutableStateOf(answered()) }
         val card = map.card
         val article = card?.place?.article
         val story = (playing as? StoryState.About)?.takeIf { it.article.key == article?.key }
@@ -1251,6 +1256,9 @@ class MainActivity : ComponentActivity() {
     } catch (e: ActivityNotFoundException) {
         Log.w("MainActivity", "This phone has no file list", e)
         sharing.onNoFileList()
+    } catch (e: SecurityException) {
+        Log.w("MainActivity", "The file list can't be opened", e)
+        sharing.onNoFileList()
     }
 
     @Composable
@@ -1362,6 +1370,8 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent(Intent.ACTION_VIEW, link.app.toUri()).setPackage("com.google.android.apps.maps"))
     } catch (_: ActivityNotFoundException) {
         openLink(link.web)
+    } catch (_: SecurityException) {
+        openLink(link.web)
     }
 
     private fun open(page: Intent) {
@@ -1369,6 +1379,9 @@ class MainActivity : ComponentActivity() {
             startActivity(page)
         } catch (e: ActivityNotFoundException) {
             Log.w("MainActivity", "This phone has no app for this", e)
+            options.toast = Toast(R.string.toast_no_app)
+        } catch (e: SecurityException) {
+            Log.w("MainActivity", "That app can't be opened from here", e)
             options.toast = Toast(R.string.toast_no_app)
         }
     }

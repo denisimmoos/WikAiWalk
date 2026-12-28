@@ -30,7 +30,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Error 429 | `error 429 waits as long as asked`, `error 429 without a time waits 5 seconds`, `a very long wait is handed to the caller` | |
 | An answer the app can't read | `broken answers are reported and not repeated`, `without internet the saved places stay, and the app tries again after a pause` | |
 | GPS weak or off | `without any position the search is called lost after a minute`, `lost position is said`, `switched off location shows a message and recovers` | |
-| Phone call or other audio | `a call pauses the story, and it goes on afterwards` | A real call |
+| Phone call or other audio | `a call pauses the story, and it goes on afterwards`, `after a call of a quarter of an hour, the story still goes on` | A real call |
 | Headphones removed | `removed headphones pause the story` | Real headphones |
 | The phone is full, and a change can't be saved | `on a full phone the changes wait with a message, and are saved when there is room`, `a full phone has a message on the start screen until the changes are saved` | A really full phone |
 | The phone is full, and costs can't be counted | `a full phone is never called a reached budget, by none of the six services` | |
@@ -47,6 +47,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | A question gets no answer | `without an answer there is a reason, and the story goes on`, `an answer that breaks off is spoken as far as it goes` | |
 | The beginning of the cut sentence isn't found | `a sentence without a pause before it belongs to the one before`, `odd files don't break it` | |
 | No app for speech | `a typed question is answered, and the story goes on` | Speaking a question |
+| A voice names its country in an unusual way | `a voice that names its country in the old way is still offered` | |
 | No voice for the language | `a language without a voice is reported`, `a missing voice offers to install one and shows the text` | |
 | No camera app, or no room for a photo | `a phone without a camera or without room says so`, `a camera that writes nothing, and a photo that can't be opened, are no photos` | A real camera |
 | Android ends the app behind the camera | `a photo finds its place although Android has ended the app behind the camera` | |

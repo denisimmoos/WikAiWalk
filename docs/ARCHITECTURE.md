@@ -85,7 +85,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - The user can choose woman or man for the Google voices, for all profiles or for one. A chosen voice that doesn't fit is dropped, and the first one that fits becomes the usual voice.
 - Speed and pitch are changed by the player on the phone, not by Google. So they work for every voice and at once, and cost nothing. Google [names no pitch for these voices](https://docs.cloud.google.com/text-to-speech/docs/chirp3-hd) except in the SSML tag `prosody`, and [counts such tags as characters](https://cloud.google.com/text-to-speech/pricing).
 - A tap on a voice plays a sample. Samples of Google are kept in the cache, so each one costs its characters only once.
-- Another voice counts at once, also for a story that has begun. `PlayerNarrator` keeps the text, and speaks it again from the start of the current part. A paused or finished story does so when the user goes on or repeats it.
+- Another voice counts at once, also for a story that has begun. `PlayerNarrator` keeps the text, and speaks it again from the start of the current part. A paused or finished story does so when the user goes on or repeats it. It deletes the sound files of the story before, and never begins the new ones until that is done.
 - When a Google voice fails, `PlayerNarrator` lets the phone's voice read the rest of that story. For one minute, Google isn't asked again.
 - A real key was never used in the tests. Google's answer to a wrong key was checked. That Chirp 3 HD accepts a plain API key is not in Google's documentation of the voice.
 - [Guide for the key](guides/google-voice-key.md)
@@ -186,7 +186,7 @@ The unit tests don't see what R8 removes. After a new library or a change to tha
 
 ## How photos work
 
-- **Taking one.** The camera app of the phone takes it, so the app has no permission for the camera. Two quick taps on the button open it only once. It writes into a file of the cache, which `AndroidPhotoFiles` copies into the album WikAiWalk of the phone. Photos of the phone come from Android's photo picker, which gives the app only the chosen ones. `PhotoFiles` is the interface, and nothing in it throws. `PickPhoto` asks the picker for the position in a photo, and the user decides with a switch there. If Android keeps it back, it writes zeros or nothing, and `Spot.of` takes neither.
+- **Taking one.** The camera app of the phone takes it, so the app has no permission for the camera. A tap on the camera button opens it at once, and holding the button opens the photo picker. Whoever doesn't know that finds both behind "Add a photo" in "Your places". Two quick taps open the camera only once. It writes into a file of the cache, which `AndroidPhotoFiles` copies into the album WikAiWalk of the phone. Photos of the phone come from Android's photo picker, which gives the app only the chosen ones. `PhotoFiles` is the interface, and nothing in it throws. `PickPhoto` asks the picker for the position in a photo, and the user decides with a switch there. If Android keeps it back, it writes zeros or nothing, and `Spot.of` takes neither.
 - **The gallery.** `Photos` keeps for each photo its address in the phone, its time, its place or thing and its position in `photos.json`. For a photo taken with the app it also notes where the phone was, if that is known well. Nobody gets this. It orders the gallery, and the answer of the AI is compared with it. The pictures themselves are never copied. The link lives as long as the photo is on the phone. A file that can't be read is kept as `photos-broken.json`.
 - **While another app is open**, Android may end WikAiWalk. The place that the photo is for is in the `SavedStateHandle` of `PhotoViewModel`, so nothing is lost.
 - **A photo with a position** first shows the sights around it, from Wikipedia and without the AI. Then the AI gets the names of these.
@@ -391,6 +391,7 @@ This one is off until the user switches it on.
 | The AI doesn't know a thing | It says so and asks for a photo with the sign. The photo can be kept without a name |
 | A photo can't be copied for sharing | The others are shared, and a line says that some are missing. If there is none, a message says why |
 | No app can open a link | A line says so |
+| A voice names its country in an unusual way | It is offered without the country |
 | No voice for the language | A message that says how to install it, with the text on screen |
 | Android ends the app | The story stops. The next start shows the list again. |
 | No image for a place | Wikidata is asked once. Then a clear placeholder, with name, distance and direction next to it |

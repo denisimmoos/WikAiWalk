@@ -250,7 +250,7 @@
     <string name="sources_map_reset">Use the usual map</string>
     <string name="settings_reset">Reset all settings</string>
     <string name="settings_reset_title">Reset all settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the names and the top of the map, budgets, switches, currency, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the names and the top of the map, budgets, switches, currency, the degrees of the weather, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="wikis_title">Wikipedias</string>
     <string name="wikis_text">Where the app looks for places. The Wikipedia in your own language is always one of them.</string>
@@ -798,7 +798,7 @@
     <string name="places_photos">Photos</string>
     <string name="places_no_photo">No photos yet. Tap the camera on the map, or hold it to choose a photo from your phone.</string>
     <string name="photo_add_any">Add a photo</string>
-    <string name="photo_choose">Choose a photo from your phone</string>
+    <string name="photo_hold">Choose a photo from your phone</string>
     <string name="photo_take">Take a photo</string>
     <string name="photo_save_to">Save it to %1$s</string>
     <string name="photo_of">Photo of %1$s</string>

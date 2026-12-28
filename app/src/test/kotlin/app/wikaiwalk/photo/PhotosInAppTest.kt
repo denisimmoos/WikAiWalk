@@ -620,6 +620,20 @@ class PhotosInAppTest {
         waitFor("3 photos")
     }
 
+    @Test
+    fun `after removing a photo, the next one shows and none is left out`() {
+        openGallery()
+        val (_, second) = photos().filter { it.place != null }.sortedByDescending { it.takenAtMillis }
+        screen.onAllNodes(hasContentDescription("Old mill, ", substring = true))[0].performClick()
+        waitUntil("1 of 3") { screen.onAllNodes(hasText("1 of 3", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        screen.onNodeWithText("Remove").performClick()
+        waitFor("Remove photo")
+        screen.onNodeWithText("Remove photo").performClick()
+        waitUntil("1 of 2") { screen.onAllNodes(hasText("1 of 2", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        repeat(20) { screen.waitForIdle() }
+        scenario.onActivity { assertEquals(second.id, ViewModelProvider(it, PhotoViewModel.Factory)[PhotoViewModel::class.java].page?.id) }
+    }
+
     /** What the share menu of the phone got. */
     private fun shared(): Intent {
         lateinit var menu: Intent

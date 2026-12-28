@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -90,6 +92,7 @@ class PlayerNarrator(
     /** Ended by [finish], before its last word. */
     private var isOver = false
     private var storyCounter = 0
+    private val cleaning = Mutex()
 
     init {
         player.addListener(object : Player.Listener {
@@ -138,9 +141,12 @@ class PlayerNarrator(
         mutableState.value = NarratorState.Preparing(story)
         val storyFolder = File(folder, "story-${storyCounter++}")
         work = scope.launch {
-            withContext(Dispatchers.IO) {
-                folder.deleteRecursively()
-                storyFolder.mkdirs()
+            // A clean-up that has begun can't be stopped. If it were late, it would delete the files of this story too.
+            cleaning.withLock {
+                withContext(Dispatchers.IO) {
+                    folder.deleteRecursively()
+                    storyFolder.mkdirs()
+                }
             }
             speakAll(story, first, storyFolder)
         }

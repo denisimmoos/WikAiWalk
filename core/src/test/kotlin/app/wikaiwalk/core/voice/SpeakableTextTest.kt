@@ -46,6 +46,13 @@ class SpeakableTextTest {
     }
 
     @Test
+    fun `a last section that only sounds like a list of books is read`() {
+        for (end in listOf("The hotel was closed in the 1990s.", "It moved here from the House of Commons.")) {
+            assertEquals(listOf("A text.", end), SpeakableText.article("A text.\n== Today ==\n$end"))
+        }
+    }
+
+    @Test
     fun `literature can be a list of books or a real section`() {
         val long = "Многие писатели жили в этом городе, и о нём написано много книг, которые до сих пор читают во всём мире, от первых рассказов до новых романов."
         assertEquals(listOf("Text.", long, "End."), SpeakableText.article("Text.\n== Литература ==\n$long\n== Парки ==\nEnd."))

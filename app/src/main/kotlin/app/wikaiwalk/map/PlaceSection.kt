@@ -387,5 +387,5 @@ fun ActionButton(
 @Composable
 fun CameraButton(onClick: () -> Unit, onHold: () -> Unit) = RoundButton(
     R.drawable.ic_camera, stringResource(R.string.photo_take), onClick, Modifier.softShadow(8.dp), Brand.Navy, size = 54.dp, border = 4.dp,
-    onHold = OnHold(stringResource(R.string.photo_choose), onHold),
+    onHold = OnHold(stringResource(R.string.photo_hold), onHold),
 )

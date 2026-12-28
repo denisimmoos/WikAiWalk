@@ -1,6 +1,6 @@
 # A key for Gemini
 
-With a key of your own, **Gemini** by Google retells the articles for your profile and answers your questions.
+With a key of your own, **Gemini** by Google retells the articles for your profile, answers your questions and tells what is on your photos.
 
 ## What it costs
 
