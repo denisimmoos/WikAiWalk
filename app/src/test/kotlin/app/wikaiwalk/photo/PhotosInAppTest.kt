@@ -8,19 +8,26 @@ import android.content.Context
 import android.content.Intent
 import android.location.Location
 import android.location.LocationManager
+import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -31,7 +38,11 @@ import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.Spot
+import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import java.time.Duration
@@ -123,7 +134,7 @@ class PhotosInAppTest {
     fun `the AI finds the place of a photo, and its card opens with the photo on it`() {
         open()
         takePhoto()
-        waitFor("Which place is this?")
+        waitFor("What is this?")
         // Nothing has left the phone yet.
         assertTrue(app.storyModel.prompts.isEmpty())
         app.storyModel.answer("""{"number": 1, "why": "I see a wheel."}""")
@@ -140,7 +151,7 @@ class PhotosInAppTest {
         assertEquals("Old mill", photos().single().place?.article?.title)
         // A photo that belongs to a place can get another one, and stays open.
         screen.onNodeWithText("Change place").performClick()
-        waitFor("Or choose it yourself")
+        waitFor("Or choose a place near you now")
         screen.onNodeWithText("Keep it without a place").assertDoesNotExist()
         tap("Old mill")
         waitFor("Open place")
@@ -155,7 +166,7 @@ class PhotosInAppTest {
         waitFor("Ask the AI")
         app.storyModel.answer("""{"number": 0}""")
         tap("Ask the AI")
-        waitFor("I don't recognise this")
+        waitFor("I don't know this one")
         tap("Take another photo")
         waitFor("From your phone")
         screen.onNodeWithText("Take a photo").performClick()
@@ -165,7 +176,7 @@ class PhotosInAppTest {
         assertEquals("content://media/2", photos().single().address)
         app.storyModel.answer("""{"number": 0}""")
         tap("Ask the AI")
-        waitFor("I don't recognise this")
+        waitFor("I don't know this one")
         tap("Choose the place")
         waitFor("Old mill")
         tap("Old mill")
@@ -180,6 +191,7 @@ class PhotosInAppTest {
         waitFor("From your phone")
         screen.onNodeWithText("From your phone").performClick()
         answer(Activity.RESULT_OK, Intent().setData("content://phone/5".toUri()))
+        waitFor("No location in this photo")
         waitFor("Ask the AI")
         app.storyModel.answer("""{"number": 0, "name": "Golden Fork", "town": "Example Town", "why": "The sign."}""")
         tap("Ask the AI")
@@ -193,6 +205,179 @@ class PhotosInAppTest {
         back()
         waitFor("Kept in Photos")
         assertNull(photos().single().place)
+    }
+
+    private fun ask(answer: String) {
+        waitFor("Ask the AI")
+        app.storyModel.answer(answer)
+        tap("Ask the AI")
+    }
+
+    @Test
+    fun `a painting has a card with its article, its story and questions, and stays among the objects`() {
+        open()
+        app.http.otherwise = { url ->
+            if ("The" in url || "pageids=77" in url) HttpAnswer(200, """{"query":{"pages":[{"pageid":77,"title":"The Kiss (Klimt)","fullurl":"https://x/77","extract":"The Kiss is a painting by Gustav Klimt. It is famous."}]}}""") else HttpAnswer(404, "")
+        }
+        takePhoto()
+        ask("""{"kind": "object", "name": "The Kiss", "line": "Painting by Gustav Klimt, 1908", "maker": "Gustav Klimt", "famous": true, "why": "I see gold."}""")
+        waitFor("Yes, tell me about it")
+        screen.onNodeWithText("Painting by Gustav Klimt, 1908").assertExists()
+        screen.onNodeWithText("I see gold.").assertExists()
+        tap("Yes, tell me about it")
+        waitFor("From Wikipedia")
+        waitFor("The Kiss is a painting by Gustav Klimt. It is famous.")
+        assertEquals("The Kiss", photos().single().thing?.name)
+        app.storyModel.answer("Look at all this gold.")
+        screen.onNodeWithText("Listen").performClick()
+        waitUntil("story") { app.storyModel.prompts.size == 2 }
+        assertTrue("The Kiss is a painting" in app.storyModel.prompts.last().material)
+        waitFor("Look at all this gold.")
+        // The way back leads to the map. From there, the story leads to the object again.
+        back()
+        waitForButton("Your places")
+        screen.onNodeWithText("Old mill").assertExists()
+        waitForButton("Your places").performClick()
+        screen.onNodeWithText("Heard").performClick()
+        screen.onNodeWithText("The Kiss (Klimt)").assertDoesNotExist()
+        screen.onNodeWithText("Photos").performClick()
+        waitFor("Objects")
+        screen.onNodeWithText("The Kiss").assertExists()
+        tiles("The Kiss")[0].performClick()
+        waitFor("Read about it")
+        screen.onNodeWithText("Read about it").performClick()
+        waitFor("Ask")
+        screen.onNodeWithText("Ask").performClick()
+        waitFor("What was it made for?")
+        back()
+        scenario.recreate()
+        waitFor("Painting by Gustav Klimt, 1908")
+        back()
+        waitFor("Something else")
+        screen.onNodeWithText("Something else").performClick()
+        waitFor("Or choose a place near you now")
+        tap("Old mill")
+        waitFor("Open place")
+        assertNull(photos().single().thing)
+    }
+
+    @Test
+    fun `a museum piece without an article is told from its sign`() {
+        open()
+        takePhoto()
+        ask("""{"kind": "object", "name": "Ship's compass", "line": "Museum piece", "sign": "Ship's compass, brass", "named": true, "about": "It showed sailors the way.", "why": "I read it on the sign."}""")
+        waitFor("Museum piece, named on its sign")
+        screen.onNodeWithText("The AI can misread a sign, so compare it.").assertExists()
+        tap("Yes, tell me about it")
+        waitFor("It showed sailors the way.")
+        screen.onNodeWithText("From the sign and the AI, not from Wikipedia. It can be wrong.").assertExists()
+        // Nobody has paid for a story yet.
+        assertEquals(1, app.storyModel.prompts.size)
+        app.storyModel.answer("Its needle turns to the north.")
+        screen.onNodeWithText("Listen").performClick()
+        waitFor("Its needle turns to the north.")
+        assertTrue("Ship's compass, brass" in app.storyModel.prompts.last().material)
+        tap("Web search")
+        val opened = generateSequence { shadowOf(app).nextStartedActivity }.first { it.dataString != null }
+        assertTrue("Ship%27s%20compass%20Museum%20piece" in opened.dataString!!, opened.dataString)
+    }
+
+    @Test
+    fun `an unknown object asks for its sign, or is kept without a name`() {
+        open()
+        takePhoto()
+        ask("""{"kind": "object", "name": "Vase", "why": "I see a vase."}""")
+        waitFor("No, something else")
+        tap("No, something else")
+        waitFor("I don't know this one")
+        back()
+        ask("""{"kind": "object", "name": "", "why": "I see a clay jug with one handle."}""")
+        waitFor("I see a clay jug with one handle.")
+        screen.onNodeWithText("Photo with the sign").assertExists()
+        tap("Keep it without a name")
+        waitFor("Kept in Photos")
+        waitForButton("Your places").performClick()
+        screen.onNodeWithText("Photos").performClick()
+        waitFor("Objects")
+        waitFor("No name yet")
+        tiles("No name yet")[0].performClick()
+        waitFor("Find out")
+        screen.onNodeWithText("Read about it").assertDoesNotExist()
+        screen.onNodeWithText("Find out").performClick()
+        waitFor("Ask the AI")
+        screen.onNodeWithText("Keep it without a place").assertDoesNotExist()
+    }
+
+    @Test
+    fun `photos taken close to each other stand together, with a map`() {
+        app.photoFiles.gallery += listOf("content://phone/5", "content://phone/6")
+        app.photos.add(listOf(NewPhoto("content://phone/5", 5_000, isOwn = false, Spot(43.3172, -1.9821)), NewPhoto("content://phone/6", 6_000, isOwn = false, Spot(43.3272, -1.9821))), null)
+        openGallery()
+        screen.onNodeWithText("Close together").performClick()
+        waitFor("Photos taken close to each other stand together.")
+        waitFor("4 photos, 0 m away")
+        screen.onNodeWithText("1 photo, 1112 m away").assertExists()
+        screen.onNodeWithText("No location").assertExists()
+        screen.onNodeWithText("A place without a name").assertExists()
+        waitForButton("4 photos, Old mill").performClick()
+        // The same groups can be shared.
+        tap("Select")
+        waitFor("Select photos")
+        screen.onNodeWithText("Old mill").assertExists()
+        back()
+        waitFor("4 photos, 0 m away")
+        screen.onNodeWithText("By place").performClick()
+        waitFor("3 photos")
+    }
+
+    /** A photo of the phone, taken in another town. */
+    private fun chooseFromElsewhere() {
+        app.photoFiles.spots["content://phone/5"] = Spot(40.4200, -3.7000)
+        waitForButton("Take a photo").performClick()
+        waitFor("From your phone")
+        screen.onNodeWithText("From your phone").performClick()
+        val asked = answer(Activity.RESULT_OK, Intent().setData("content://phone/5".toUri()))
+        assertTrue(asked.getBooleanExtra("android.provider.extra.REQUEST_LOCATION_METADATA_ACCESS", false))
+        waitFor("The photo knows where you stood.")
+    }
+
+    @Test
+    fun `a photo that knows where it was taken shows the sights there, for free`() {
+        open()
+        app.http.otherwise = { url ->
+            if ("40.42" in url) HttpAnswer(200, """{"query":{"pages":[{"pageid":20,"title":"Far tower","fullurl":"https://x/20","coordinates":[{"lat":40.4209,"lon":-3.7000}]}]}}""") else HttpAnswer(404, "")
+        }
+        chooseFromElsewhere()
+        waitFor("Closest to the photo")
+        waitFor("100 m from where you stood")
+        // What is around the user now has nothing to do with it.
+        screen.onNodeWithText("Old mill").assertDoesNotExist()
+        app.storyModel.answer("""{"number": 1, "why": "A tower."}""")
+        screen.onNodeWithText("Not sure? Ask the AI").assertIsDisplayed().performClick()
+        waitFor("This looks like")
+        waitFor("100 m from where you stood")
+        val prompt = app.storyModel.prompts.single()
+        assertTrue("1. Far tower" in prompt.material && "Old mill" !in prompt.material && "40.4" !in prompt.rules + prompt.material + prompt.task)
+        tap("No, another place")
+        waitFor("Far tower")
+        tap("Far tower")
+        waitFor("Photo saved here")
+        assertEquals("Far tower", photos().single().place?.article?.title)
+        assertEquals(Spot(40.4200, -3.7000), photos().single().spot)
+    }
+
+    @Test
+    fun `without sights around the photo or without Wikipedia, the AI can still help`() {
+        open()
+        app.http.otherwise = { if ("40.42" in it) null else HttpAnswer(404, "") }
+        chooseFromElsewhere()
+        waitFor("Wikipedia doesn't answer now. WikAiWalk tries it again by itself.")
+        screen.onNodeWithText("Not sure? Ask the AI").assertIsDisplayed()
+        app.http.otherwise = { HttpAnswer(200, """{"query":{"pages":[]}}""") }
+        waitFor("Wikipedia knows no sights around there.")
+        screen.onNodeWithText("Not sure? Ask the AI").assertIsDisplayed()
+        tap("Keep it without a place")
+        waitFor("Kept in Photos")
     }
 
     @Test
@@ -228,7 +413,7 @@ class PhotosInAppTest {
     fun `without a key, the user chooses the place or adds the key, and comes back to the photo`() {
         open(hasKey = false)
         takePhoto()
-        waitFor("With a key, Claude can tell you which place this is.")
+        waitFor("With a key, Claude can tell you what this is.")
         screen.onNodeWithText("Ask the AI").assertDoesNotExist()
         tap("Open key settings")
         waitFor("Global settings")
@@ -307,6 +492,92 @@ class PhotosInAppTest {
         assertEquals(2, app.photoFiles.gallery.size)
     }
 
+    /** Three of the mill and one without a place, in the list. */
+    private fun openGallery() {
+        app.photoFiles.gallery += (1..4).map { "content://phone/$it" }
+        val mill = YourPlace(Article(9, "en", "Old mill", 43.3172, -1.9821, "https://x/9", 1))
+        app.photos.add((1..3).map { NewPhoto("content://phone/$it", it * 1_000L, isOwn = false) }, mill)
+        app.photos.add(listOf(NewPhoto("content://phone/4", 4_000, isOwn = false)), null)
+        open()
+        waitForButton("Your places").performClick()
+        screen.onNodeWithText("Photos").performClick()
+        waitFor("3 photos")
+    }
+
+    /** What the share menu of the phone got. */
+    private fun shared(): Intent {
+        lateinit var menu: Intent
+        waitUntil("share menu") {
+            screen.waitForIdle()
+            shadowOf(app).nextStartedActivity?.let { menu = it } != null
+        }
+        assertEquals(Intent.ACTION_CHOOSER, menu.action)
+        return IntentCompat.getParcelableExtra(menu, Intent.EXTRA_INTENT, Intent::class.java)!!
+    }
+
+    private fun tiles(place: String) = screen.onAllNodes(hasContentDescription("$place, ", substring = true))
+
+    @Test
+    fun `one photo can be shared from its page`() {
+        openGallery()
+        tiles("Old mill")[1].performClick()
+        waitFor("Share")
+        screen.onNodeWithText("Share").performClick()
+        val sent = shared()
+        assertEquals(Intent.ACTION_SEND, sent.action)
+        assertEquals("image/jpeg", sent.type)
+        assertTrue(sent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        // Never the photo itself.
+        assertEquals("content://app/1".toUri(), IntentCompat.getParcelableExtra(sent, Intent.EXTRA_STREAM, Uri::class.java))
+        assertEquals(listOf("content://phone/2"), app.photoFiles.copies)
+        // The photo is still open.
+        screen.onNodeWithText("Open place").assertExists()
+        app.photoFiles.gallery.clear()
+        screen.onNodeWithText("Share").performClick()
+        waitFor("There is nothing to share")
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun `several photos can be ticked and shared, also of several places`() {
+        openGallery()
+        screen.onNodeWithText("Select").performClick()
+        waitFor("Select photos")
+        screen.onNodeWithText("Share").assertIsNotEnabled()
+        screen.onAllNodes(hasText("Select all"))[0].performClick()
+        waitFor("Share 3 photos")
+        tiles("Old mill")[0].assertIsOn().performClick()
+        waitFor("Share 2 photos")
+        screen.onAllNodes(hasText("Select all")).assertCountEquals(2)
+        scenario.recreate()
+        waitFor("Share 2 photos")
+        tiles("No place yet")[0].assertIsOff().performClick()
+        waitFor("Share 3 photos")
+        // One was deleted outside of the app.
+        app.photoFiles.gallery -= "content://phone/1"
+        screen.onNodeWithText("Share 3 photos").performClick()
+        val sent = shared()
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, sent.action)
+        assertEquals(2, IntentCompat.getParcelableArrayListExtra(sent, Intent.EXTRA_STREAM, Uri::class.java)!!.size)
+        assertEquals(2, sent.clipData!!.itemCount)
+        assertEquals(setOf("content://phone/2", "content://phone/4"), app.photoFiles.copies.toSet())
+        waitFor("Some photos couldn't be shared")
+        // Back in the same tab.
+        screen.onNodeWithText("Photos").assertIsSelected()
+    }
+
+    @Test
+    fun `holding a photo selects it, and back ends that`() {
+        openGallery()
+        tiles("Old mill")[2].performTouchInput { longClick() }
+        waitFor("Share 1 photo")
+        tiles("Old mill")[2].assertIsOn()
+        back()
+        waitFor("Select")
+        screen.onNodeWithText("Photos").assertIsSelected()
+        assertTrue(app.photoFiles.copies.isEmpty())
+    }
+
     @Test
     fun `a photo that is gone says so, and a cancelled camera changes nothing`() {
         open()
@@ -317,7 +588,7 @@ class PhotosInAppTest {
         screen.waitForIdle()
         assertTrue(photos().isEmpty())
         takePhoto()
-        waitFor("Which place is this?")
+        waitFor("What is this?")
         tap("Keep it without a place")
         waitFor("Kept in Photos")
         app.photoFiles.gallery.clear()
@@ -325,10 +596,10 @@ class PhotosInAppTest {
         screen.onNodeWithText("Photos").performClick()
         waitFor("No place yet")
         screen.onAllNodes(hasContentDescription("No place yet, ", substring = true))[0].performClick()
-        waitFor("Find the place")
+        waitFor("Find out")
         waitFor("This photo is no longer on your phone.")
-        screen.onNodeWithText("Find the place").performClick()
-        waitFor("Which place is this?")
+        screen.onNodeWithText("Find out").performClick()
+        waitFor("What is this?")
         waitFor("This photo is no longer on your phone.")
         screen.onNodeWithText("Ask the AI").assertDoesNotExist()
     }

@@ -26,20 +26,42 @@ import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.PhotoFinder
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.Spot
+import app.wikaiwalk.core.photo.PhotoGroup
+import app.wikaiwalk.core.photo.Thing
 import app.wikaiwalk.core.photo.asText
+import app.wikaiwalk.core.photo.closeTogether
 import app.wikaiwalk.core.photo.yourPlaceOf
+import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.places.nearestFirst
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.settings.Toast
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+enum class PhotoPart {
+    /** Large, on a dark page. */
+    Photo,
+
+    /** "What is this?" */
+    Question,
+
+    /** The card of the object on it. */
+    Object,
+}
+
 /** A page about one photo. It lies over the page from which it was opened. */
-data class PhotoPage(val id: Long, /** Asks for its place. Otherwise it shows the photo. */ val isAsking: Boolean)
+data class PhotoPage(val id: Long, val part: PhotoPart, /** The way back leads to the photo first. */ val isFromPhoto: Boolean = false)
 
 /** How far the search for the place on a photo is. */
 sealed interface Look {
@@ -58,6 +80,9 @@ sealed interface Look {
 /** Null [picture] with [isGone] means that the photo was deleted outside of the app. */
 data class ShownPhoto(val picture: ImageBitmap? = null, val isGone: Boolean = false)
 
+/** The sights around the spot where a photo was taken, the nearest first. */
+data class AroundPhoto(val places: List<Place> = emptyList(), val isSearching: Boolean = true, val isFailed: Boolean = false)
+
 sealed interface PhotoSheet {
     /** Camera or gallery. The new photo is for [place], or for one that is still to be found. */
     data class Add(val place: YourPlace?) : PhotoSheet
@@ -70,6 +95,7 @@ class PhotoViewModel(
     private val photos: Photos,
     private val files: PhotoFiles,
     private val finder: PhotoFinder,
+    private val lookAround: LookAround,
     private val clock: WallClock,
     private val background: CoroutineContext,
     private val memory: SavedStateHandle,
@@ -77,7 +103,7 @@ class PhotoViewModel(
     val all: StateFlow<List<Photo>> = photos.all
     val service get() = finder.service
 
-    var page by mutableStateOf(memory.get<Long>(PAGE)?.let { PhotoPage(it, memory[IS_ASKING] ?: false) })
+    var page by mutableStateOf(memory.get<Long>(PAGE)?.let { PhotoPage(it, memory[PART] ?: PhotoPart.Photo, memory[IS_FROM_PHOTO] ?: false) })
         private set
     var sheet by mutableStateOf<PhotoSheet?>(null)
         private set
@@ -87,22 +113,66 @@ class PhotoViewModel(
     /** For the line at the bottom of the screen. */
     var news by mutableStateOf<Toast?>(null)
 
+    /** The ids of the photos to share. Null while the user doesn't choose any. */
+    var chosen by mutableStateOf(memory.get<LongArray>(CHOSEN)?.toSet())
+        private set
+    var isPreparing by mutableStateOf(false)
+        private set
+
+    /** Copies that wait for the share menu of the phone. */
+    var outgoing by mutableStateOf<List<Uri>?>(null)
+        private set
+
+    /** The ids of the photos that a swipe shows. Null for all that belong together by themselves. */
+    private var group: Set<Long>? = memory.get<LongArray>(GROUP)?.toSet()
+        set(value) {
+            field = value
+            memory[GROUP] = value?.toLongArray()
+        }
+
     private fun show(next: PhotoPage?) {
         looking?.cancel()
+        if (next == null) group = null
+        stopSharing()
         look = Look.NotAsked
         page = next
         memory[PAGE] = next?.id
-        memory[IS_ASKING] = next?.isAsking
+        memory[PART] = next?.part
+        memory[IS_FROM_PHOTO] = next?.isFromPhoto
     }
 
-    fun open(photo: Photo) = show(PhotoPage(photo.id, isAsking = false))
+    fun open(photo: Photo) = show(PhotoPage(photo.id, PhotoPart.Photo))
 
-    /** The user swipes to another one of the same place. */
+    /** From the gallery, where it stands in a [group]. */
+    fun open(photo: Photo, group: List<Photo>) {
+        this.group = if (isCloseTogether) group.map { it.id }.toSet() else null
+        open(photo)
+    }
+
+    /** The photos beside this one, and the [photo] itself. */
+    fun besides(photo: Photo): List<Photo> {
+        val ids = group?.takeIf { photo.id in it }
+        return all.value.filter { if (ids == null) it.isWith(photo) else it.id in ids }
+    }
+
+    /** The user swipes to another one of the same place or group. */
     fun onShown(photo: Photo) {
-        if (page?.isAsking == false && page?.id != photo.id) open(photo)
+        if (page?.part == PhotoPart.Photo && page?.id != photo.id) open(photo)
     }
 
-    fun askForPlace(photo: Photo) = show(PhotoPage(photo.id, isAsking = true))
+    fun askForPlace(photo: Photo) = show(PhotoPage(photo.id, PhotoPart.Question))
+
+    /** The card of its object. */
+    fun openObject(photo: Photo) = show(PhotoPage(photo.id, PhotoPart.Object, isFromPhoto = page?.id == photo.id && page?.part == PhotoPart.Photo))
+
+    /** For the story that is told right now. False when its photo was removed. */
+    fun openObject(article: Article): Boolean {
+        val photo = all.value.firstOrNull { it.thing?.article?.key == article.key } ?: return false
+        openObject(photo)
+        return true
+    }
+
+    fun leaveObject(photo: Photo) = if (page?.isFromPhoto == true) open(photo) else close()
 
     fun close() = show(null)
 
@@ -118,8 +188,8 @@ class PhotoViewModel(
                 looking?.cancel()
                 look = Look.NotAsked
             }
-            photo.place != null -> open(photo)
-            else -> keep()
+            photo.isOpen -> keep()
+            else -> open(photo)
         }
     }
 
@@ -159,9 +229,10 @@ class PhotoViewModel(
         sheet = PhotoSheet.Problem(R.string.photo_failed_title, R.string.photo_failed)
     }
 
-    /** The user has come back from the camera, with a photo if it [isTaken]. */
-    fun onCamera(isTaken: Boolean) {
-        if (isTaken) add { listOfNotNull(files.keep()) } else memory[REPLACED] = null
+    /** The user has come back from the camera, with a photo if it [isTaken]. [position] is where the phone is, if that is known. */
+    fun onCamera(isTaken: Boolean, position: Position? = null) {
+        val at = position?.takeIf { it.accuracyMeters <= EXACT_ENOUGH_METERS }?.let { Spot.of(it.latitude, it.longitude) }
+        if (isTaken) add { listOfNotNull(files.keep()?.copy(takenAt = at)) } else memory[REPLACED] = null
     }
 
     /** Empty when the user has chosen none. */
@@ -182,7 +253,7 @@ class PhotoViewModel(
                 added.isEmpty() -> onFailed()
                 place != null -> news = Toast(if (added.size == 1) R.string.toast_photo_saved else R.string.toast_photos_saved)
                 // It can be a photo that has its place already.
-                else -> added.first().let { if (it.place == null) askForPlace(it) else open(it) }
+                else -> added.first().let { if (it.isOpen) askForPlace(it) else open(it) }
             }
         }
     }
@@ -190,8 +261,71 @@ class PhotoViewModel(
     /** The one before showed nothing. It stays in the gallery of the phone. */
     fun takeAnother(photo: Photo) {
         openSheet(PhotoSheet.Add(null))
-        memory[REPLACED] = photo.id.takeIf { photo.place == null }
+        memory[REPLACED] = photo.id.takeIf { photo.isOpen }
     }
+
+    fun select(first: Photo?) = choose(setOfNotNull(first?.id))
+
+    fun tick(photo: Photo) {
+        val before = chosen ?: return
+        choose(if (photo.id in before) before - photo.id else before + photo.id)
+    }
+
+    /** All of one place, or none of them when all are chosen already. */
+    fun tickAll(album: List<Photo>) {
+        val before = chosen ?: return
+        val ids = album.map { it.id }.toSet()
+        choose(if (before.containsAll(ids)) before - ids else before + ids)
+    }
+
+    fun stopSelecting() = choose(null)
+
+    private fun choose(next: Set<Long>?) {
+        stopSharing()
+        chosen = next
+        memory[CHOSEN] = next?.toLongArray()
+    }
+
+    private var sharing: Job? = null
+
+    private fun stopSharing() {
+        sharing?.cancel()
+        isPreparing = false
+    }
+
+    /** Makes the copies one by one, because each needs much memory. */
+    fun share(wanted: List<Photo>) {
+        if (wanted.isEmpty() || isPreparing) return
+        isPreparing = true
+        val time = clock.epochMillis()
+        sharing = viewModelScope.launch {
+            val copies = wanted.mapIndexedNotNull { index, photo -> withContext(Dispatchers.IO) { files.copy(photo.address, time, index + 1) } }
+            isPreparing = false
+            if (copies.isEmpty()) {
+                sheet = PhotoSheet.Problem(R.string.photo_not_shared_title, R.string.photo_not_shared)
+                return@launch
+            }
+            if (copies.size < wanted.size) news = Toast(R.string.toast_photos_missing)
+            outgoing = copies
+        }
+    }
+
+    /** The share menu is open. */
+    fun onShared() {
+        outgoing = null
+        stopSelecting()
+    }
+
+    /** Null for a photo of just now, because then the places around the user are the right ones. */
+    fun spotOf(photo: Photo): Spot? = photo.spot?.takeUnless { photo.isOfNow }
+
+    private val Photo.isOfNow get() = isOwn && clock.epochMillis() - takenAtMillis in 0..JUST_NOW_MILLIS
+
+    /** Asks Wikipedia, and again after a failure, as long as somebody looks. */
+    fun around(spot: Spot): Flow<AroundPhoto> = lookAround.at(flowOf(spot.position)).map { found ->
+        val places = nearestFirst(found.articles, spot.latitude, spot.longitude, found.sights)
+        AroundPhoto(places, isSearching = places.isEmpty() && (found.nearby.articles == null && found.nearby.problem == null || found.nearby.searching), isFailed = found.nearby.problem != null)
+    }.flowOn(background)
 
     private var looking: Job? = null
 
@@ -199,7 +333,7 @@ class PhotoViewModel(
     fun askAi(photo: Photo, places: List<Place>, position: Position?) {
         looking?.cancel()
         look = Look.Looking
-        val here = position?.takeIf { photo.isOwn && clock.epochMillis() - photo.takenAtMillis in 0..JUST_NOW_MILLIS }
+        val here = spotOf(photo)?.position ?: position?.takeIf { photo.isOfNow }
         looking = viewModelScope.launch {
             val jpeg = withContext(Dispatchers.IO) { files.load(photo.address, AI_SIDE)?.asJpeg() }
             look = if (jpeg == null) Look.NoPicture else try {
@@ -215,10 +349,27 @@ class PhotoViewModel(
         look = Look.ChooseYourself
     }
 
+    /** The AI was wrong, or doesn't know it. */
+    fun somethingElse() {
+        look = Look.Done(Guess.Unknown(isObject = true))
+    }
+
+    /** The user says that it is this [thing], and its card opens. */
+    fun give(photo: Photo, thing: Thing) {
+        photos.name(photo.id, thing)
+        show(PhotoPage(photo.id, PhotoPart.Object))
+    }
+
+    /** Among the objects, with [what] the AI has seen. */
+    fun keepWithoutName(photo: Photo, what: String) {
+        photos.name(photo.id, Thing(about = what))
+        keep()
+    }
+
     /** A photo without a place leads to its new one. One that had a place stays open, wherever the user came from. */
     fun give(photo: Photo, place: YourPlace) {
         photos.move(photo.id, place)
-        if (photo.place == null) close() else open(photo)
+        if (photo.isOpen) close() else open(photo)
         news = Toast(R.string.toast_photo_saved)
     }
 
@@ -230,8 +381,8 @@ class PhotoViewModel(
                 sheet = PhotoSheet.Problem(R.string.photo_not_deleted_title, R.string.photo_not_deleted)
                 return@launch
             }
-            // The next one of the same place, or back to where the user came from.
-            val same = all.value.filter { it.isOf(photo.place) }
+            // The next one of the same place or group, or back to where the user came from.
+            val same = besides(photo)
             val next = same.getOrNull(same.indexOfFirst { it.id == photo.id } + 1) ?: same.lastOrNull { it.id != photo.id }
             if (page?.id == photo.id) if (next == null) close() else open(next)
             withContext(background) { photos.remove(photo.id) }
@@ -239,6 +390,19 @@ class PhotoViewModel(
             news = Toast(if (isDeletedFromPhone) R.string.toast_photo_deleted else R.string.toast_photo_removed)
         }
     }
+
+    /** How the gallery is sorted: by place, or by where the photos were taken. */
+    var isCloseTogether by mutableStateOf(memory[IS_CLOSE_TOGETHER] ?: false)
+        private set
+
+    fun sort(isCloseTogether: Boolean) {
+        this.isCloseTogether = isCloseTogether
+        memory[IS_CLOSE_TOGETHER] = isCloseTogether
+    }
+
+    /** On the phone alone. [known] sights give a name to a group that has none. */
+    suspend fun groups(all: List<Photo>, user: Position?, known: List<Article>): List<PhotoGroup> =
+        withContext(background) { all.closeTogether(user?.let { Spot(it.latitude, it.longitude) }, known) }
 
     private val small = LruCache<String, ImageBitmap>(MOST_SMALL)
 
@@ -254,12 +418,19 @@ class PhotoViewModel(
 
     companion object {
         private const val PAGE = "photo"
-        private const val IS_ASKING = "photo-asking"
+        private const val PART = "photo-part"
+        private const val IS_FROM_PHOTO = "photo-from-photo"
+        private const val GROUP = "photo-group"
+        private const val IS_CLOSE_TOGETHER = "photos-close-together"
+        private const val CHOSEN = "photos-chosen"
         private const val TARGET = "photo-target"
         private const val REPLACED = "photo-replaced"
 
-        /** Enough to recognise a building, and small enough for a slow network. */
-        private const val AI_SIDE = 1024
+        /** Enough to read a sign, and small enough for a slow network. */
+        private const val AI_SIDE = 1400
+
+        /** Otherwise the photo could stand with those of another place. */
+        private const val EXACT_ENOUGH_METERS = 100.0
         private const val SMALL_SIDE = 360
         private const val SCREEN_SIDE = 1600
         private const val MOST_SMALL = 60
@@ -270,7 +441,7 @@ class PhotoViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.wallClock, app.background, createSavedStateHandle())
+                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle())
             }
         }
     }

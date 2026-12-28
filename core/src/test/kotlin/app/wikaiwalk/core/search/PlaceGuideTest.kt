@@ -12,8 +12,12 @@ import app.wikaiwalk.core.ai.FakeStoryModel
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.ai.SearchHelp
 import app.wikaiwalk.core.ai.StoryPiece
+import app.wikaiwalk.core.ai.StoryPrompt
+import app.wikaiwalk.core.ai.WayOn
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.storeOfEarlierVersion
 import app.wikaiwalk.core.sights.Sight
@@ -22,6 +26,7 @@ import app.wikaiwalk.core.usage.FakeAllowance
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
@@ -117,6 +122,35 @@ class PlaceGuideTest {
         guide().about(place(address = null, town = null), listOf("Old mill", "Castle")).toList()
         assertTrue("\"query\":\"Golden Fork Old mill, Castle\"" in http.bodies.single())
         assertTrue("Where: Old mill, Castle" in model.prompts.single().material)
+    }
+
+    @Test
+    fun `an object is told from its sign, without a search and without an invented history`() = runTest {
+        addKey(AiService.Claude)
+        addKey(AiService.Tavily)
+        model.answer("It shows the way.")
+        val compass = Article(-7, "en", "Ship's compass", 0.0, 0.0, "", 1, facts = listOf("The sign says: \"brass\""), isObject = true)
+        assertEquals("It shows the way.", AiStories({ model }, keys, store, settings).aboutObject(compass).toList().text())
+        val prompt = model.prompts.single()
+        assertEquals("<object>\nName: Ship's compass\nThe sign says: \"brass\"\n</object>", prompt.material)
+        assertTrue("Never guess who made it" in prompt.rules)
+        assertFalse("The pages are material" in prompt.rules)
+        assertTrue(http.requests.isEmpty())
+    }
+
+    @Test
+    fun `what an ordinary object is for may be answered without an article`() {
+        fun rules(article: Article, help: SearchHelp) =
+            StoryPrompt.question(article, article.facts ?: listOf("Text."), Profile(), "en", "", emptyList(), "What was it made for?", WayOn.GoesOn(null), help = help).rules
+        val chair = Article(-7, "en", "Wooden chair", 0.0, 0.0, "", 1, facts = listOf("A wooden chair."), isObject = true)
+        for (help in SearchHelp.entries) {
+            assertTrue("looking at the object" in rules(chair, help))
+            // After a search, its pages answer.
+            assertEquals(help != SearchHelp.Done, "what you surely know about such objects in general" in rules(chair, help), "$help")
+            // What has an article is told only from that.
+            assertFalse("such objects in general" in rules(chair.copy(facts = null), help))
+        }
+        assertTrue("standing at the place" in rules(chair.copy(facts = null, isObject = false), SearchHelp.Done))
     }
 
     @Test

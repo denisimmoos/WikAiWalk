@@ -581,6 +581,17 @@ class MainActivityTest {
     }
 
     @Test
+    fun `a link that no app can open says so`() {
+        openMap()
+        app.http.otherwise = { HttpAnswer(404, "") }
+        shadowOf(app).checkActivities(true)
+        map.performTouchInput { click(center) }
+        waitFor("Google Maps")
+        screen.onNodeWithText("Google Maps").performClick()
+        waitFor("No app on this phone can open this")
+    }
+
+    @Test
     fun `a place with a website opens it`() {
         app.http.placeName = {
             HttpAnswer(200, """{"claims":{"P856":[{"mainsnak":{"datavalue":{"value":"https://www.mill.example/"}},"rank":"normal"}]}}""")

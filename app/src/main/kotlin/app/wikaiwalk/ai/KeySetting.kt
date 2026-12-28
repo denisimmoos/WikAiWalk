@@ -1,6 +1,5 @@
 package app.wikaiwalk.ai
 
-import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -133,13 +132,7 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
 @Composable
 fun KeyGuide(service: AiService) {
     val browser = LocalUriHandler.current
-    OutlinedButton({
-        try {
-            browser.openUri(guideOf(service))
-        } catch (e: IllegalArgumentException) {
-            Log.w("KeyGuide", "This phone has no browser", e)
-        }
-    }) { Text(stringResource(R.string.key_guide, service.title)) }
+    OutlinedButton({ browser.openUri(guideOf(service)) }) { Text(stringResource(R.string.key_guide, service.title)) }
 }
 
 /** The end of the key that counts, for a line of the settings. */

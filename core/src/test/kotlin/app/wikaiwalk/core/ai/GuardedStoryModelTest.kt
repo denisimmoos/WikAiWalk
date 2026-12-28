@@ -124,8 +124,8 @@ class GuardedStoryModelTest {
     fun `a photo counts before it is sent`() = runTest {
         model.fail(AiProblem.TooSlow)
         assertFailsWith<AiException> { guarded.write(prompt.copy(picture = Picture(byteArrayOf(1))), key).toList() }
-        // 2,000 tokens for 4 dollars a million.
-        assertEquals(guess + 8_000, meter.used.value)
+        // 2,500 tokens for 4 dollars a million.
+        assertEquals(guess + 10_000, meter.used.value)
     }
 
     @Test

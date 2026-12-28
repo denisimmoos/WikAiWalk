@@ -248,7 +248,7 @@ open class WikAiWalkApplication : Application() {
 
     val voiceSamples: VoiceSamples by lazy { VoiceSamples(this, voice, File(cacheDir, "sample")) }
 
-    private val stories by lazy {
+    val stories: AiStories by lazy {
         AiStories(
             { modelOf(settings.effective.value.aiService) }, keys, store, settings,
             quickModel = { modelOf(settings.effective.value.aiService, isQuick = true) },

@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +38,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
@@ -44,6 +49,7 @@ import app.wikaiwalk.ai.problemAction
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.photo.Guess
+import app.wikaiwalk.core.photo.Thing
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.ui.BigButton
@@ -57,12 +63,19 @@ import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.softShadow
 import app.wikaiwalk.wiki.PlaceItem
+import app.wikaiwalk.wiki.distanceText
 import app.wikaiwalk.wiki.whereabouts
 
 class WhichPlaceActions(
     val onAsk: () -> Unit,
     val onChooseYourself: () -> Unit,
     val onChoose: (Place) -> Unit,
+    /** It is this object. */
+    val onObject: (Thing) -> Unit,
+    /** The AI took it for a wrong object. */
+    val onSomethingElse: () -> Unit,
+    /** Among the objects, with what the AI has seen. */
+    val onKeepObject: (String) -> Unit,
     /** To the step before, or away. */
     val onBack: () -> Unit,
     /** Null for a photo that has a place already. */
@@ -75,15 +88,24 @@ class WhichPlaceActions(
     val onOpenSettings: () -> Unit,
 )
 
-/** "Which place is this?" The AI is only asked after a tap, and the user has the last word. */
+/** What the photo says about its place. */
+sealed interface PhotoSpot {
+    /** Taken just now with the app, or it has a place already. */
+    data object NotNeeded : PhotoSpot
+    data object Unknown : PhotoSpot
+    class Known(val around: AroundPhoto, val map: @Composable (Modifier) -> Unit) : PhotoSpot
+}
+
+/** "What is this?" The AI is only asked after a tap, and the user has the last word. */
 @Composable
 fun WhichPlaceScreen(
     photo: ShownPhoto,
     look: Look,
     /** Open on the map. One tap keeps the photo with it. */
     open: Place?,
-    /** The nearest first. */
+    /** Around the photo, or else around the user, the nearest first. */
     places: List<Place>,
+    spot: PhotoSpot,
     service: AiService,
     hasKey: Boolean,
     thumbnail: suspend (Article) -> ImageBitmap?,
@@ -91,42 +113,76 @@ fun WhichPlaceScreen(
 ) {
     val scroll = rememberScrollState()
     LaunchedEffect(look) { scroll.scrollTo(0) }
-    Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().verticalScroll(scroll).padding(bottom = 20.dp), Arrangement.spacedBy(14.dp)) {
-        PhotoHeader(photo, isLarge = look is Look.Looking || look is Look.Done, isLooking = look is Look.Looking, service, actions.onBack)
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) {
-            when (look) {
-                Look.Looking -> Unit
-                Look.NotAsked -> {
-                    Heading(stringResource(R.string.photo_which))
-                    open?.let { Quiet(stringResource(R.string.photo_save_to, it.article.title)) { actions.onChoose(it) } }
-                    if (photo.isGone) Text(stringResource(R.string.photo_gone)) else if (hasKey) {
-                        Yellow(stringResource(R.string.photo_ask), actions.onAsk)
-                        SmallText(stringResource(R.string.photo_ask_text, service.title))
-                    } else {
-                        SmallText(stringResource(R.string.photo_no_key, service.title))
-                        Pill(stringResource(R.string.ai_open_key), actions.onOpenKey)
+    val known = spot as? PhotoSpot.Known
+    Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding()) {
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 20.dp), Arrangement.spacedBy(14.dp)) {
+            PhotoHeader(photo, isLarge = look is Look.Looking || look is Look.Done, isLooking = look is Look.Looking, service, actions.onBack)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) {
+                when (look) {
+                    Look.Looking -> Unit
+                    Look.NotAsked -> {
+                        Heading(stringResource(R.string.photo_which))
+                        open?.let { Quiet(stringResource(R.string.photo_save_to, it.article.title)) { actions.onChoose(it) } }
+                        if (known != null) {
+                            SmallText(stringResource(R.string.photo_spot))
+                            known.map(Modifier.fillMaxWidth().height(170.dp))
+                            if (photo.isGone) Text(stringResource(R.string.photo_gone))
+                        } else {
+                            if (spot == PhotoSpot.Unknown && !photo.isGone) NoSpot()
+                            if (photo.isGone) Text(stringResource(R.string.photo_gone)) else AskAi(false, hasKey, service, actions)
+                        }
+                        Choice(stringResource(if (known != null) R.string.photo_spot_places else R.string.photo_or_choose), places, known, thumbnail, actions)
                     }
-                    Choice(stringResource(R.string.photo_or_choose), places, thumbnail, actions)
+                    Look.ChooseYourself -> {
+                        Heading(stringResource(R.string.photo_which))
+                        Choice(stringResource(R.string.photo_choose_place), places, known, thumbnail, actions)
+                    }
+                    Look.NoPicture -> {
+                        Message(stringResource(R.string.photo_failed_title), stringResource(R.string.photo_gone))
+                        Choice(stringResource(R.string.photo_choose_place), places, known, thumbnail, actions)
+                    }
+                    is Look.Failed -> {
+                        Message(
+                            stringResource(R.string.photo_ai_failed),
+                            problemText(look.why.problem, look.why.detail, service),
+                            problemAction(look.why.problem, actions.onOpenKey, actions.onOpenUsage, actions.onOpenSettings),
+                            MessageAction(stringResource(R.string.ai_again), actions.onAsk),
+                        )
+                        Choice(stringResource(R.string.photo_choose_place), places, known, thumbnail, actions)
+                    }
+                    is Look.Done -> Answer(look.guess, known != null, actions)
                 }
-                Look.ChooseYourself -> {
-                    Heading(stringResource(R.string.photo_which))
-                    Choice(stringResource(R.string.photo_choose_place), places, thumbnail, actions)
-                }
-                Look.NoPicture -> {
-                    Message(stringResource(R.string.photo_failed_title), stringResource(R.string.photo_gone))
-                    Choice(stringResource(R.string.photo_choose_place), places, thumbnail, actions)
-                }
-                is Look.Failed -> {
-                    Message(
-                        stringResource(R.string.photo_ai_failed),
-                        problemText(look.why.problem, look.why.detail, service),
-                        problemAction(look.why.problem, actions.onOpenKey, actions.onOpenUsage, actions.onOpenSettings),
-                        MessageAction(stringResource(R.string.ai_again), actions.onAsk),
-                    )
-                    Choice(stringResource(R.string.photo_choose_place), places, thumbnail, actions)
-                }
-                is Look.Done -> Answer(look.guess, actions)
             }
+        }
+        // The list is the first choice, and it can be long.
+        if (known != null && look == Look.NotAsked && !photo.isGone) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(6.dp)) { AskAi(true, hasKey, service, actions) }
+        }
+    }
+}
+
+/** With [isLast], the user can choose from the sights around the photo first. */
+@Composable
+private fun AskAi(isLast: Boolean, hasKey: Boolean, service: AiService, actions: WhichPlaceActions) {
+    if (!hasKey) {
+        SmallText(stringResource(R.string.photo_no_key, service.title))
+        Pill(stringResource(R.string.ai_open_key), actions.onOpenKey)
+    } else if (isLast) {
+        Quiet(stringResource(R.string.photo_ask_not_sure), actions.onAsk)
+        SmallText(stringResource(R.string.photo_ask_these, service.title))
+    } else {
+        Yellow(stringResource(R.string.photo_ask), actions.onAsk)
+        SmallText(stringResource(R.string.photo_ask_text, service.title))
+    }
+}
+
+@Composable
+private fun NoSpot() = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Brand.YellowSoft) {
+    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
+        Icon(painterResource(R.drawable.ic_no_place), contentDescription = null, Modifier.size(24.dp), tint = Brand.Navy)
+        Column {
+            Text(stringResource(R.string.photo_no_spot), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.photo_no_spot_text), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -157,25 +213,51 @@ private fun Yellow(text: String, onClick: () -> Unit) = BigButton(text, onClick,
 private fun Quiet(text: String, onClick: () -> Unit) = BigButton(text, onClick, Modifier.fillMaxWidth(), Brand.Bubble, Brand.Navy)
 
 @Composable
-private fun Choice(title: String, places: List<Place>, thumbnail: suspend (Article) -> ImageBitmap?, actions: WhichPlaceActions) {
-    if (places.isEmpty()) SmallText(stringResource(R.string.photo_no_places)) else {
+private fun Choice(title: String, places: List<Place>, known: PhotoSpot.Known?, thumbnail: suspend (Article) -> ImageBitmap?, actions: WhichPlaceActions) {
+    if (places.isEmpty()) {
+        SmallText(
+            stringResource(
+                when {
+                    known == null -> R.string.photo_no_places
+                    known.around.isSearching -> R.string.photo_spot_searching
+                    known.around.isFailed -> R.string.photo_spot_failed
+                    else -> R.string.photo_spot_empty
+                },
+            ),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    } else {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        for (place in places.take(MOST_PLACES)) key(place.article.key) { PlaceItem(place, actions.onChoose, thumbnail, imageSize = DpSize(76.dp, 56.dp)) }
+        for (place in places.take(MOST_PLACES)) key(place.article.key) {
+            PlaceItem(place, actions.onChoose, thumbnail, note = if (known != null) fromSpot(place) else null, imageSize = DpSize(76.dp, 56.dp))
+        }
     }
     actions.onKeep?.let { Pill(stringResource(R.string.photo_keep), it) }
 }
 
+/** Not "on your left", because the user is somewhere else now. */
 @Composable
-private fun ColumnScope.Answer(guess: Guess, actions: WhichPlaceActions) {
+private fun fromSpot(place: Place) = stringResource(R.string.photo_spot_distance, distanceText(place))
+
+@Composable
+private fun ColumnScope.Answer(guess: Guess, hasSpot: Boolean, actions: WhichPlaceActions) {
     when (guess) {
         is Guess.Found -> {
             SmallText(stringResource(R.string.photo_looks_like))
             Heading(guess.place.article.title)
             // Without a position, nobody knows how far it is.
-            if (guess.place.distanceMeters > 0) SmallText(whereabouts(guess.place))
+            if (guess.place.distanceMeters > 0) SmallText(if (hasSpot) fromSpot(guess.place) else whereabouts(guess.place))
             Reason(guess.why)
             Yellow(stringResource(R.string.photo_yes)) { actions.onChoose(guess.place) }
             Quiet(stringResource(R.string.photo_no), actions.onChooseYourself)
+        }
+        is Guess.Object -> {
+            SmallText(stringResource(R.string.photo_looks_like))
+            Heading(guess.thing.name)
+            objectLine(guess.thing).takeIf { it.isNotEmpty() }?.let { SmallText(it) }
+            Reason(guess.why, isRead = guess.thing.isNamedOnSign)
+            Yellow(stringResource(R.string.photo_yes_object)) { actions.onObject(guess.thing) }
+            Quiet(stringResource(R.string.photo_no_object), actions.onSomethingElse)
         }
         is Guess.OnlyName -> {
             SmallText(stringResource(R.string.photo_looks_like))
@@ -189,22 +271,40 @@ private fun ColumnScope.Answer(guess: Guess, actions: WhichPlaceActions) {
             }
             Quiet(stringResource(R.string.photo_choose_place), actions.onChooseYourself)
         }
-        Guess.Unknown -> {
+        is Guess.Unknown -> {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(GuideFace.Calm.picture), contentDescription = null, Modifier.size(84.dp))
                 Text(stringResource(R.string.photo_unknown), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             }
-            Text(stringResource(R.string.photo_unknown_text))
-            Yellow(stringResource(R.string.photo_another), actions.onTakeAnother)
-            Quiet(stringResource(R.string.photo_choose_place), actions.onChooseYourself)
+            if (guess.why.isNotEmpty()) Text(guess.why)
+            if (guess.isObject) {
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(stringResource(R.string.photo_sign)) }
+                        append(' ')
+                        append(stringResource(R.string.photo_sign_text))
+                    },
+                )
+                Yellow(stringResource(R.string.photo_with_sign), actions.onTakeAnother)
+                Quiet(stringResource(R.string.photo_keep_object)) { actions.onKeepObject(guess.why) }
+                Pill(stringResource(R.string.photo_is_place), actions.onChooseYourself)
+            } else {
+                Text(stringResource(R.string.photo_unknown_text))
+                Yellow(stringResource(R.string.photo_another), actions.onTakeAnother)
+                Quiet(stringResource(R.string.photo_choose_place), actions.onChooseYourself)
+            }
         }
     }
 }
 
 @Composable
-private fun Reason(why: String) {
+private fun Reason(why: String, isRead: Boolean = false) {
     if (why.isNotEmpty()) Text(why)
-    SmallText(stringResource(R.string.photo_can_be_wrong))
+    SmallText(stringResource(if (isRead) R.string.photo_can_misread else R.string.photo_can_be_wrong))
 }
+
+/** What it is, below its name. */
+@Composable
+fun objectLine(thing: Thing) = listOfNotNull(thing.line.ifEmpty { null }, stringResource(R.string.photo_named_on_sign).takeIf { thing.isNamedOnSign }).joinToString(", ")
 
 private const val MOST_PLACES = 20

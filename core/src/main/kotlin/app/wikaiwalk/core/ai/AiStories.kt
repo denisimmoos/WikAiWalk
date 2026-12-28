@@ -103,7 +103,7 @@ class AiStories(
      * Tells about a place that has no article, from [pages] and from what the AI surely knows itself.
      * [near] says where it is. Ends like [tell].
      */
-    fun guide(article: Article, near: String, pages: List<String>, sources: GuideSources): Flow<StoryPiece> = flow {
+    fun guide(article: Article, near: String, pages: List<String>, sources: GuideSources?): Flow<StoryPiece> = flow {
         val model = model()
         val profile = settings.user.value.chosen
         val now = settings.effective.value
@@ -126,6 +126,9 @@ class AiStories(
     private fun nextWayBack(): String = WayBack.after(wayBack).also { wayBack = it }.text
 
     private fun nextOpening(): String = Opening.after(opening).also { opening = it }.text
+
+    /** Tells about a thing on a photo that has no article, from its sign and from what the AI surely knows itself. Ends like [tell]. */
+    fun aboutObject(article: Article): Flow<StoryPiece> = guide(article, near = "", pages = emptyList(), sources = null)
 
     /** From the saved stories, or from the AI. */
     private suspend fun FlowCollector<StoryPiece>.tell(
@@ -219,6 +222,9 @@ class AiStories(
         }
         return text.toString()
     }
+
+    /** Who answers in [look]. */
+    val photoWriter: String get() = photoModel().writer
 
     /** Who writes in [sumUp]. */
     val quickWriter: String get() = quickModel().writer

@@ -2,10 +2,12 @@ package app.wikaiwalk.core.places
 
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.sights.Sight
+import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.Article
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class YourPlacesTest {
     private val store = MemoryTextStore()
@@ -25,6 +27,13 @@ class YourPlacesTest {
         val again = YourPlaces(store) { now }
         assertEquals(listOf(3L, 2L, 1L) to listOf(2L, 9L), again.titles())
         assertEquals(yours.places.value, again.places.value)
+    }
+
+    @Test
+    fun `the story of an object is not a heard place`() {
+        yours.onHeard(article(1).copy(isObject = true))
+        HeardPlaces(store).add(article(1).copy(isObject = true))
+        assertTrue(yours.places.value.isEmpty() && HeardPlaces(store).keys.value.isEmpty())
     }
 
     @Test

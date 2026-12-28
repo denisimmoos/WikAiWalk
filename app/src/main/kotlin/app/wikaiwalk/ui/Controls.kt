@@ -117,6 +117,7 @@ fun BigButton(
     color: Color = Brand.Green,
     textColor: Color = Color.White,
     enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
 ) = Surface(
     onClick,
     modifier,
@@ -125,7 +126,12 @@ fun BigButton(
     color = if (enabled) color else Brand.Bubble,
     contentColor = if (enabled) textColor else Brand.SecondText,
 ) {
-    Box(Modifier.heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+    Row(
+        Modifier.heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+        Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp))
         Text(text, style = MaterialTheme.typography.titleMedium)
     }
 }

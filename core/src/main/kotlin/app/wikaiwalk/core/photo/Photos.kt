@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.photo
 
+import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.savedByUser
@@ -9,6 +10,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+
+/** Where a photo was taken, as the camera has written it into the file. */
+@Serializable
+data class Spot(val latitude: Double, val longitude: Double) {
+    val position: Position get() = Position(latitude, longitude, 0.0, 0)
+
+    companion object {
+        /** Null when it can't be right. Android writes zeros where it hides the position from an app. */
+        fun of(latitude: Double, longitude: Double): Spot? =
+            Spot(latitude, longitude).takeIf { latitude in -90.0..90.0 && longitude in -180.0..180.0 && (latitude != 0.0 || longitude != 0.0) }
+    }
+}
 
 /** A photo of the user. The picture itself is in the gallery of the phone, and this only knows its [address] there. */
 @Serializable
@@ -20,15 +33,31 @@ data class Photo(
     val place: YourPlace? = null,
     /** Taken with this app, so the app may also delete it from the phone. */
     val isOwn: Boolean = false,
+    /** Null when the file doesn't say it, or the phone has kept it back. */
+    val spot: Spot? = null,
+    /** It shows an object and not a place. The [place] stays, because it says where the photo belongs. */
+    val thing: Thing? = null,
+    /** Where the phone was when the app took the photo. Only for the order in the gallery, so nobody gets it. */
+    val takenAt: Spot? = null,
 ) {
-    fun isOf(other: YourPlace?) = if (place == null || other == null) place == other else place.isAbout(other.article)
+    fun isOf(other: YourPlace) = thing == null && place?.isAbout(other.article) == true
+
+    /** They stand together in the gallery: all objects, all without a place, or all of the same place. */
+    fun isWith(other: Photo) = when {
+        thing != null || other.thing != null -> thing != null && other.thing != null
+        place == null || other.place == null -> place == other.place
+        else -> isOf(other.place)
+    }
+
+    /** Still without place and without object. */
+    val isOpen: Boolean get() = place == null && thing == null
 }
 
 /** A photo that is not in the list yet. */
-data class NewPhoto(val address: String, val takenAtMillis: Long, val isOwn: Boolean)
+data class NewPhoto(val address: String, val takenAtMillis: Long, val isOwn: Boolean, val spot: Spot? = null, val takenAt: Spot? = null)
 
-/** All photos of one place, or of none. */
-data class Album(val place: YourPlace?, val photos: List<Photo>)
+/** All photos of one place, of none, or of objects. */
+data class Album(val place: YourPlace?, val photos: List<Photo>, val isOfObjects: Boolean = false)
 
 /** Which photo belongs to which place. Nothing of it leaves the phone, also not in a backup. */
 class Photos(private val store: TextStore) {
@@ -43,15 +72,19 @@ class Photos(private val store: TextStore) {
         val before = all.value
         var next = (before.maxOfOrNull { it.id } ?: 0) + 1
         val added = new.distinctBy { it.address }.map { photo ->
-            before.firstOrNull { it.address == photo.address }?.let { it.copy(place = place?.withoutTimes() ?: it.place) }
-                ?: Photo(next++, photo.address, photo.takenAtMillis, place?.withoutTimes(), photo.isOwn)
+            before.firstOrNull { it.address == photo.address }?.let { it.copy(place = place?.withoutTimes() ?: it.place, thing = it.thing.takeIf { place == null }, spot = photo.spot ?: it.spot) }
+                ?: Photo(next++, photo.address, photo.takenAtMillis, place?.withoutTimes(), photo.isOwn, photo.spot, takenAt = photo.takenAt)
         }
         save(added + before.filter { old -> added.none { it.id == old.id } })
         return added
     }
 
     @Synchronized
-    fun move(id: Long, place: YourPlace) = save(all.value.map { if (it.id == id) it.copy(place = place.withoutTimes()) else it })
+    fun move(id: Long, place: YourPlace) = save(all.value.map { if (it.id == id) it.copy(place = place.withoutTimes(), thing = null) else it })
+
+    /** It shows an object. */
+    @Synchronized
+    fun name(id: Long, thing: Thing) = save(all.value.map { if (it.id == id) it.copy(thing = thing) else it })
 
     @Synchronized
     fun remove(id: Long) = save(all.value.filter { it.id != id })
@@ -70,14 +103,12 @@ class Photos(private val store: TextStore) {
     }
 }
 
-/** The place with the newest photo first. Photos without a place come at the end. */
+/** First the objects, then the place with the newest photo. Photos without a place come at the end. */
 fun List<Photo>.albums(): List<Album> {
-    val albums = mutableListOf<Album>()
-    for (photo in this) {
-        val index = albums.indexOfFirst { photo.isOf(it.place) }
-        if (index < 0) albums += Album(photo.place, listOf(photo)) else albums[index] = albums[index].let { it.copy(photos = it.photos + photo) }
-    }
-    return albums.sortedBy { it.place == null }
+    val together = mutableListOf<MutableList<Photo>>()
+    for (photo in this) together.firstOrNull { it.first().isWith(photo) }?.add(photo) ?: together.add(mutableListOf(photo))
+    return together.map { photos -> photos.first().let { Album(if (it.thing == null) it.place else null, photos, isOfObjects = it.thing != null) } }
+        .sortedBy { if (it.isOfObjects) 0 else if (it.place != null) 1 else 2 }
 }
 
 /** For the time while another app takes the photo. Android may end this one meanwhile. */

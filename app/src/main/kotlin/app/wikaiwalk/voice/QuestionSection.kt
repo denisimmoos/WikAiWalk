@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.foundation.background
@@ -56,12 +57,12 @@ import kotlinx.coroutines.launch
 
 /** What was asked and answered about a place, in place of its text. */
 @Composable
-fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit, onStop: () -> Unit, onAddSearchKey: () -> Unit, onReport: ((Exchange) -> Unit)? = null) {
+fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit, onStop: () -> Unit, onAddSearchKey: () -> Unit, onReport: ((Exchange) -> Unit)? = null, @StringRes example: Int = R.string.question_example) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.question_about, place), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
         if (state.talk.isEmpty()) {
             SmallText(stringResource(R.string.question_hint))
-            val example = stringResource(R.string.question_example)
+            val example = stringResource(example)
             Pill(example, { onAsk(example) })
         }
         val newest = remember { BringIntoViewRequester() }

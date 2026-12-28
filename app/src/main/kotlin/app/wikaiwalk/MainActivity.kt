@@ -21,12 +21,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.viewModels
@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
@@ -55,6 +57,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -81,16 +85,20 @@ import app.wikaiwalk.core.ai.KeyStatus
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.map.tapped
+import app.wikaiwalk.core.photo.Photo
+import app.wikaiwalk.core.photo.PhotoGroup
 import app.wikaiwalk.core.photo.albums
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.TappedState
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.search.FactsState
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.search.webSearch
 import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.UserSettings
+import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.StoryState
@@ -110,22 +118,38 @@ import app.wikaiwalk.location.coordinates
 import app.wikaiwalk.map.ActionButton
 import app.wikaiwalk.map.CameraButton
 import app.wikaiwalk.map.CardState
+import app.wikaiwalk.map.GroupMap
 import app.wikaiwalk.map.MapSection
 import app.wikaiwalk.map.MapViewModel
+import app.wikaiwalk.map.PhotoMap
 import app.wikaiwalk.map.PlaceActions
 import app.wikaiwalk.map.PlaceSection
 import app.wikaiwalk.map.TappedSection
 import app.wikaiwalk.map.YourPlacesScreen
+import app.wikaiwalk.photo.AndroidPhotoFiles
+import app.wikaiwalk.photo.AroundPhoto
 import app.wikaiwalk.photo.Gallery
+import app.wikaiwalk.photo.GalleryActions
+import app.wikaiwalk.photo.GalleryGroup
 import app.wikaiwalk.photo.Look
+import app.wikaiwalk.photo.ObjectActions
+import app.wikaiwalk.photo.ObjectScreen
+import app.wikaiwalk.photo.ObjectText
+import app.wikaiwalk.photo.ObjectViewModel
 import app.wikaiwalk.photo.PhotoActions
+import app.wikaiwalk.photo.PhotoPart
 import app.wikaiwalk.photo.PhotoScreen
 import app.wikaiwalk.photo.PhotoSheet
 import app.wikaiwalk.photo.PhotoSheets
+import app.wikaiwalk.photo.PhotoSpot
 import app.wikaiwalk.photo.PhotoViewModel
+import app.wikaiwalk.photo.PickPhoto
+import app.wikaiwalk.photo.SelectActions
+import app.wikaiwalk.photo.SelectPhotosScreen
 import app.wikaiwalk.photo.ShownPhoto
 import app.wikaiwalk.photo.WhichPlaceActions
 import app.wikaiwalk.photo.WhichPlaceScreen
+import app.wikaiwalk.photo.asGroups
 import app.wikaiwalk.search.SearchSetting
 import app.wikaiwalk.settings.GuidedStartActions
 import app.wikaiwalk.settings.GuidedStartScreen
@@ -191,6 +215,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -210,8 +235,9 @@ class MainActivity : ComponentActivity() {
     private val folderQuestion = registerForActivityResult(OpenDocumentTree()) { sharing.onFolder(it) }
 
     private val photos: PhotoViewModel by viewModels { PhotoViewModel.Factory }
-    private val cameraQuestion = registerForActivityResult(StartActivityForResult()) { photos.onCamera(it.resultCode == RESULT_OK) }
-    private val photoQuestion = registerForActivityResult(PickVisualMedia()) { photos.onChosen(listOfNotNull(it)) }
+    private val objects: ObjectViewModel by viewModels { ObjectViewModel.Factory }
+    private val cameraQuestion = registerForActivityResult(StartActivityForResult()) { photos.onCamera(it.resultCode == RESULT_OK, foundPosition()) }
+    private val photoQuestion = registerForActivityResult(PickPhoto()) { photos.onChosen(listOfNotNull(it)) }
     private val photosQuestion = registerForActivityResult(PickMultipleVisualMedia(MOST_PHOTOS)) { photos.onChosen(it) }
 
     private val locationQuestion = registerForActivityResult(RequestMultiplePermissions()) {
@@ -240,18 +266,23 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
                 // The compass changes all the time, and only a new step builds the screen again.
                 val way by remember { derivedStateOf { map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP } } }
-                CompositionLocalProvider(LocalWay provides way) {
+                CompositionLocalProvider(LocalWay provides way, LocalUriHandler provides links) {
                     val isReady by app.consent.isGiven.collectAsStateWithLifecycle()
                     // A file that the user has opened waits until then.
                     if (isReady) Sharing(user)
                     // It lies over the page from which it was opened, and that one is as before when the user comes back.
                     val pages = rememberSaveableStateHolder()
-                    LaunchedEffect(options.page) { if (options.page != Page.Places) pages.removeState(Page.Places) }
+                    LaunchedEffect(options.page) {
+                        if (options.page != Page.Places) {
+                            pages.removeState(Page.Places)
+                            photos.stopSelecting()
+                        }
+                    }
                     val hasPhoto = photos.page != null && (options.page == Page.Start || options.page == Page.Places)
                     if (!isReady) ConsentScreen(legalFacts(version), app.consent::give) else if (guided.step != null) GuidedStart(user) else if (hasPhoto) PhotoPages() else when (options.page) {
                         Page.Start -> Start()
                         Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, ::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)
-                        Page.Places -> pages.SaveableStateProvider(Page.Places) { YourPlaces() }
+                        Page.Places -> if (photos.chosen == null) pages.SaveableStateProvider(Page.Places) { YourPlaces() } else SelectPhotos()
                         Page.Profile -> ProfileScreen(
                             draft = options.draft,
                             global = user.global,
@@ -285,6 +316,7 @@ class MainActivity : ComponentActivity() {
                         else -> GlobalSettings(version, user)
                     }
                     if (isReady && guided.step == null) PhotoSheets(photos, ::takePhoto, ::choosePhoto)
+                    OutgoingPhotos()
                     News()
                 }
                 if (isOpening) OpeningScreen { isOpening = false }
@@ -379,9 +411,53 @@ class MainActivity : ComponentActivity() {
             },
             onStar = map::star,
             onClose = options::close,
-            gallery = photos.all.collectAsStateWithLifecycle().value.takeIf { it.isNotEmpty() }?.let { all ->
-                { Gallery(remember(all) { all.albums() }, photos::thumbnail, photos::open) { photos.openSheet(PhotoSheet.Add(it)) } }
+            gallery = photos.all.collectAsStateWithLifecycle().value.takeIf { it.isNotEmpty() }?.let { all -> { Photos(all) } },
+        )
+    }
+
+    @Composable
+    private fun Photos(all: List<Photo>) {
+        val user by options.user.collectAsStateWithLifecycle()
+        val actions = GalleryActions(photos::sort, photos::open, photos::select) { photos.openSheet(PhotoSheet.Add(it)) }
+        val close = closeTogether(all)
+        val groups = groupsOf(all, close)
+        Gallery(
+            groups, photos.isCloseTogether, photos::thumbnail, actions,
+            map = close?.takeIf { groups != null && it.first().spot != null }?.let { spots ->
+                { onGroup ->
+                    GroupMap(
+                        map, spots, groups.orEmpty().map { it.title }, user.effective(options.phoneLanguage()).mapLanguage, ::openLink, onGroup,
+                        Modifier.fillMaxWidth().height(200.dp),
+                    )
+                }
             },
+        )
+    }
+
+    /**
+     * Null while the photos are sorted by place, or as long as it is being found out. The position of now counts, so that
+     * the groups don't change places while the user walks and looks at them.
+     */
+    @Composable
+    private fun closeTogether(all: List<Photo>): List<PhotoGroup>? = if (!photos.isCloseTogether) null else {
+        produceState<List<PhotoGroup>?>(null, all) {
+            val known = (map.places + model.state.value.places).map { it.article } + map.saved.value.map { it.article }
+            value = photos.groups(all, map.position, known)
+        }.value
+    }
+
+    @Composable
+    private fun groupsOf(all: List<Photo>, close: List<PhotoGroup>?): List<GalleryGroup>? =
+        if (photos.isCloseTogether) close?.asGroups() else remember(all) { all.albums() }.asGroups()
+
+    /** Lies over [YourPlaces], which is as before when the user comes back. */
+    @Composable
+    private fun SelectPhotos() {
+        BackHandler(onBack = photos::stopSelecting)
+        val all by photos.all.collectAsStateWithLifecycle()
+        SelectPhotosScreen(
+            groupsOf(all, closeTogether(all)).orEmpty(), photos.chosen.orEmpty(), photos.isPreparing, photos::thumbnail,
+            SelectActions(photos::tick, photos::tickAll, photos::share, photos::stopSelecting),
         )
     }
 
@@ -395,16 +471,20 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(page) { photos.closeIfGone() }
             return
         }
-        if (!page.isAsking) {
+        if (page.part == PhotoPart.Object) return ObjectPage(photo)
+        if (page.part == PhotoPart.Photo) {
             BackHandler(onBack = photos::close)
             LightIcons()
             PhotoScreen(
-                remember(all, photo.place) { all.filter { it.isOf(photo.place) } },
+                remember(all, photo) { photos.besides(photo) },
                 photo,
                 photos::picture,
+                photos.isPreparing,
                 PhotoActions(
+                    onShare = { photos.share(listOf(it)) },
                     onShown = photos::onShown,
                     onOpenPlace = ::openPlaceOfPhoto,
+                    onOpenObject = photos::openObject,
                     onFindPlace = photos::askForPlace,
                     onRemove = { photos.openSheet(PhotoSheet.Remove(it)) },
                     onClose = photos::close,
@@ -417,26 +497,40 @@ class MainActivity : ComponentActivity() {
         val state by model.state.collectAsStateWithLifecycle()
         val user by options.user.collectAsStateWithLifecycle()
         val storyActions = storyActions(user.chosen)
-        // Around the user, and where the user has looked on the map.
-        val places = remember(state.places, map.places) { (state.places + map.places).distinctBy { it.article.key } }
+        val spot = remember(photo) { photos.spotOf(photo) }
+        val around by remember(spot) { spot?.let(photos::around) ?: flowOf(AroundPhoto(isSearching = false)) }.collectAsStateWithLifecycle(AroundPhoto())
+        // Around the photo, or else around the user and where the user has looked on the map.
+        val near = remember(state.places, map.places) { (state.places + map.places).distinctBy { it.article.key } }
+        val places = if (spot != null) around.places else near
         val shown by produceState(ShownPhoto(), photo.address) { value = photos.picture(photo) }
         // The place whose card is open on the map, because the photo is probably of it.
-        val open = map.card?.takeIf { options.page == Page.Start && photo.place == null }?.let(map::placeOf)
+        val open = map.card?.takeIf { options.page == Page.Start && photo.isOpen }?.let(map::placeOf)
         fun choose(place: Place) {
             val isTappedPoint = map.card?.takeIf { it.place.article.key == place.article.key }?.isTappedPoint
                 ?: (place.article.facts != null && places.none { it.article.key == place.article.key })
             val chosen = YourPlace(place.article, place.sight, isTappedPoint)
             photos.give(photo, chosen)
-            if (photo.place == null) openPlaceOfPhoto(chosen)
+            if (photo.isOpen) openPlaceOfPhoto(chosen)
         }
         WhichPlaceScreen(
-            shown, photos.look, open, places, photos.service, hasKey(photos.service), map::thumbnail,
+            shown, photos.look, open, places,
+            when {
+                spot != null -> PhotoSpot.Known(around) {
+                    PhotoMap(map, spot, around.places, user.effective(options.phoneLanguage()).mapLanguage, ::openLink, it)
+                }
+                photo.isOwn -> PhotoSpot.NotNeeded
+                else -> PhotoSpot.Unknown
+            },
+            photos.service, hasKey(photos.service), map::thumbnail,
             WhichPlaceActions(
-                onAsk = { photos.askAi(photo, places, (state.location as? LocationStatus.Found)?.position) },
+                onAsk = { photos.askAi(photo, places, foundPosition()) },
                 onChooseYourself = photos::chooseYourself,
                 onChoose = ::choose,
+                onObject = { photos.give(photo, it) },
+                onSomethingElse = photos::somethingElse,
+                onKeepObject = { photos.keepWithoutName(photo, it) },
                 onBack = ::back,
-                onKeep = photos::keep.takeIf { photo.place == null },
+                onKeep = photos::keep.takeIf { photo.isOpen },
                 onTakeAnother = { photos.takeAnother(photo) },
                 onOpenMaps = { openLink(MapsLink.search(it.words)) },
                 onWebSearch = { openLink(webSearch(it.words, user.effective(options.phoneLanguage())).url) },
@@ -446,6 +540,98 @@ class MainActivity : ComponentActivity() {
             ),
         )
     }
+
+    /** The card of an object on a photo. It has its own page, because it has no point on the map. */
+    @Composable
+    private fun ObjectPage(photo: Photo) {
+        val thing = photo.thing
+        val article = thing?.article
+        if (thing == null || article == null) {
+            LaunchedEffect(photo) { photos.open(photo) }
+            return
+        }
+        val user by options.user.collectAsStateWithLifecycle()
+        val playing by model.story.collectAsStateWithLifecycle()
+        val ai by model.ai.collectAsStateWithLifecycle()
+        val talk by app.questions.state.collectAsStateWithLifecycle()
+        val shown by produceState(ShownPhoto(), photo.address) { value = photos.picture(photo) }
+        val language = user.effective(options.phoneLanguage()).language
+        val scroll = rememberScrollState()
+        if (thing.isFromWikipedia) LaunchedEffect(article.key, language) { objects.show(article) }
+        val story = (playing as? StoryState.About)?.takeIf { it.article.key == article.key }
+        var isAsking by rememberSaveable(photo.id) { mutableStateOf(false) }
+        fun closeQuestion() {
+            isAsking = false
+            app.questions.cancel()
+        }
+        LaunchedEffect(isAsking) { scroll.scrollTo(0) }
+        fun back() {
+            if (isAsking) return closeQuestion()
+            // Its message belongs to this page.
+            if (story is StoryState.Failed) model.teller.stop()
+            photos.leaveObject(photo)
+        }
+        BackHandler(onBack = ::back)
+        ReportSheet(reports) { options.toast = Toast(R.string.toast_reported) }
+        ObjectScreen(
+            shown, thing, objects.text?.takeIf { it.article.key == article.key } ?: ObjectText(article).takeIf { thing.isFromWikipedia }, language,
+            ObjectActions(
+                onBack = ::back,
+                onWebSearch = { openLink(webSearch(listOf(thing.name, thing.line).joinToString(" ").trim(), user.effective(options.phoneLanguage())).url) },
+                onRead = { read(article) },
+                onOriginal = objects::showOriginal,
+                onTranslate = { objects.translate(mayUseMobileData = true) },
+                onOpenGoogleTranslate = { openLink("https://translate.google.com") },
+                onReport = if (!reports.isPossible) null else {
+                    { reports.open(isAnswer = false, listOf(thing.line, thing.about).joinToString("\n"), thing.name, thing.writer) }
+                },
+            ),
+            buttons = {
+                StoryButton(story, onTap = { isAsking = false }) {
+                    ActionButton(stringResource(R.string.listen), it { tellObject(article) }, R.drawable.ic_listen, Brand.Yellow)
+                }
+                AskButton(isAsking) {
+                    if (isAsking) closeQuestion() else {
+                        isAsking = true
+                        app.questions.open(article)
+                    }
+                }
+            },
+            notices = {
+                (playing as? StoryState.About)?.let {
+                    if (story == null) StoryBar(it, storyActions(user.chosen), ::openStory)
+                    StoryProblems(it, user.chosen)
+                }
+            },
+            story = if (story == null || story is StoryState.Failed) null else {
+                { Told(story, ai, user.chosen, hours = null, facts = null, storyReport(article, ai)) }
+            },
+            talk = if (!isAsking) null else {
+                {
+                    QuestionSection(article.title, talk, ::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, questionReport(article), R.string.object_question_example)
+                }
+            },
+            footer = if (!isAsking) null else {
+                { QuestionField(article.key, language, app.questions::listen, ::ask) }
+            },
+            scroll,
+        )
+    }
+
+    private fun tellObject(article: Article) = speak { model.teller.tell(article, if (article.facts == null) null else { { app.stories.aboutObject(article) } }) }
+
+    /** The place or the object that the story is about. */
+    private fun openStory(article: Article) {
+        if (!article.isObject) {
+            photos.close()
+            if (options.page == Page.Places) options.close()
+            map.show(article)
+        } else if (!photos.openObject(article)) {
+            options.toast = Toast(R.string.photo_gone)
+        }
+    }
+
+    private fun foundPosition() = (model.state.value.location as? LocationStatus.Found)?.position
 
     private fun openPlaceOfPhoto(place: YourPlace) {
         photos.close()
@@ -490,6 +676,15 @@ class MainActivity : ComponentActivity() {
     } catch (e: SecurityException) {
         Log.w("MainActivity", "The app for photos can't be opened", e)
         photos.onNoCamera()
+    }
+
+    /** The share menu of the phone, once the copies are ready. */
+    @Composable
+    private fun OutgoingPhotos() = LaunchedEffect(photos.outgoing) {
+        photos.outgoing?.let {
+            photos.onShared()
+            open(AndroidPhotoFiles.shareIntent(it))
+        }
     }
 
     /** A short line at the bottom, whatever page is open. */
@@ -572,21 +767,21 @@ class MainActivity : ComponentActivity() {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CameraButton { photos.openSheet(PhotoSheet.Add(null)) }
                         if (card != null) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
-                            StoryButton(card, story) { if (isAsking) asked = null }
-                            ActionButton(
-                                stringResource(R.string.question_open),
-                                {
-                                    if (isAsking) closeQuestion() else {
-                                        asked = card.place.article.key
-                                        // The text field needs room.
-                                        options.isPanelFolded = false
-                                        app.questions.open(card.place.article)
-                                    }
-                                },
-                                R.drawable.ic_ask,
-                                if (isAsking) Brand.AskOpen else Color.White,
-                                Modifier.semantics { selected = isAsking },
-                            )
+                            StoryButton(story, onTap = { if (isAsking) asked = null }) {
+                                if (card.place.article.facts != null) {
+                                    ActionButton(stringResource(R.string.guide), it { askGuide(map.placeOf(card)) }, icon = null, Brand.Yellow, isGuide = true)
+                                } else {
+                                    ActionButton(stringResource(R.string.listen), it { tell(card.place.article) }, R.drawable.ic_listen, Brand.Yellow)
+                                }
+                            }
+                            AskButton(isAsking) {
+                                if (isAsking) closeQuestion() else {
+                                    asked = card.place.article.key
+                                    // The text field needs room.
+                                    options.isPanelFolded = false
+                                    app.questions.open(card.place.article)
+                                }
+                            }
                         }
                     }
                 },
@@ -621,7 +816,7 @@ class MainActivity : ComponentActivity() {
             if (fold.isFolded) return@StartScreen
             Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
                 (playing as? StoryState.About)?.takeIf { story == null }?.let {
-                    StoryBar(it, storyActions(user.chosen), map::show)
+                    StoryBar(it, storyActions(user.chosen), ::openStory)
                     StoryProblems(it, user.chosen)
                 }
                 UsageAlertMessage(user.global)
@@ -668,7 +863,7 @@ class MainActivity : ComponentActivity() {
         val nearest = (if (map.looked == null) state.places else map.places).firstOrNull()
         when {
             playing is StoryState.About && playing !is StoryState.Finished && playing !is StoryState.Failed ->
-                StoryBar(playing, storyActions(chosen), map::show)
+                StoryBar(playing, storyActions(chosen), ::openStory)
             nearest != null -> key(nearest.article.key) {
                 PlaceItem(
                     nearest, map::selectFromList, map::thumbnail,
@@ -711,10 +906,9 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(now) { options.onWarnings(now) }
     }
 
-    /** Listen, and while the story is told, Pause. A place without an article has the guide. */
+    /** Pause while the story is told, and otherwise the button that [begins] it. That one wraps what its tap does. */
     @Composable
-    private fun StoryButton(card: CardState, story: StoryState.About?, onTap: () -> Unit) {
-        val article = card.place.article
+    private fun StoryButton(story: StoryState.About?, onTap: () -> Unit, begins: @Composable (wrap: (() -> Unit) -> () -> Unit) -> Unit) {
         fun tap(what: () -> Unit) = {
             onTap()
             app.questions.stop()
@@ -724,12 +918,25 @@ class MainActivity : ComponentActivity() {
             is StoryState.Speaking -> ActionButton(stringResource(R.string.story_pause), tap(model.teller::pause), R.drawable.ic_pause, Brand.Yellow)
             is StoryState.Paused -> ActionButton(stringResource(R.string.story_resume), tap(model.teller::resume), R.drawable.ic_listen, Brand.Yellow)
             is StoryState.Preparing -> ActionButton(stringResource(R.string.story_stop), tap(model.teller::stop), icon = null, Brand.Yellow)
-            else -> if (article.facts != null) {
-                ActionButton(stringResource(R.string.guide), tap { askGuide(map.placeOf(card)) }, icon = null, Brand.Yellow, isGuide = true)
-            } else {
-                ActionButton(stringResource(R.string.listen), tap { tell(article) }, R.drawable.ic_listen, Brand.Yellow)
-            }
+            else -> begins(::tap)
         }
+    }
+
+    @Composable
+    private fun AskButton(isAsking: Boolean, onClick: () -> Unit) = ActionButton(
+        stringResource(R.string.question_open), onClick, R.drawable.ic_ask, if (isAsking) Brand.AskOpen else Color.White, Modifier.semantics { selected = isAsking },
+    )
+
+    /** The words of a story, with the sentence that is spoken now. */
+    @Composable
+    private fun Told(story: StoryState.About, ai: AiState, chosen: Profile, hours: HoursState?, facts: FactsState?, onReport: ((List<String>) -> Unit)?) {
+        val speed by model.speed.collectAsStateWithLifecycle()
+        val parts by model.teller.parts.collectAsStateWithLifecycle()
+        val part by model.teller.part.collectAsStateWithLifecycle()
+        StorySection(
+            story, ai, chosen, speed, StoryWords(parts, part, model.teller::progress), storyActions(chosen), hours, facts,
+            onReport = onReport?.let { { it(parts) } },
+        )
     }
 
     @Composable
@@ -739,12 +946,7 @@ class MainActivity : ComponentActivity() {
         val saved by map.saved.collectAsStateWithLifecycle()
         val talk by app.questions.state.collectAsStateWithLifecycle()
         val ai by model.ai.collectAsStateWithLifecycle()
-        val speed by model.speed.collectAsStateWithLifecycle()
         val article = card.place.article
-        val actions = storyActions(user.chosen)
-        val onReport: ((Exchange) -> Unit)? = if (!reports.isPossible) null else {
-            { reports.open(isAnswer = true, it.answer, article.title, it.writer) }
-        }
         PlaceSection(
             state = card,
             place = map.placeOf(card),
@@ -770,18 +972,11 @@ class MainActivity : ComponentActivity() {
             original = model.teller.originals.collectAsStateWithLifecycle().value,
             isToldInOriginal = story != null && story !is StoryState.Preparing && story !is StoryState.Failed && !ai.isRetold && ai.translatedFrom == null,
             talk = if (!isAsking) null else {
-                { QuestionSection(article.title, talk, ::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, onReport) }
+                { QuestionSection(article.title, talk, ::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, questionReport(article)) }
             },
             notices = { if (story != null) StoryProblems(story, user.chosen) },
             story = if (story == null || story is StoryState.Failed) null else {
-                {
-                    val parts by model.teller.parts.collectAsStateWithLifecycle()
-                    val part by model.teller.part.collectAsStateWithLifecycle()
-                    StorySection(
-                        story, ai, user.chosen, speed, StoryWords(parts, part, model.teller::progress), actions, card.hours, facts[article.key],
-                        onReport = storyReport(article, ai)?.let { { it(parts) } },
-                    )
-                }
+                { Told(story, ai, user.chosen, card.hours, facts[article.key], storyReport(article, ai)) }
             },
             fold = fold,
             onUnfold = onUnfold,
@@ -797,6 +992,10 @@ class MainActivity : ComponentActivity() {
     /** Null while there is no place for reports. */
     private fun storyReport(article: Article, ai: AiState): ((List<String>) -> Unit)? = if (!reports.isPossible) null else {
         { reports.open(isAnswer = false, it.joinToString(" "), article.title, ai.writer) }
+    }
+
+    private fun questionReport(article: Article): ((Exchange) -> Unit)? = if (!reports.isPossible) null else {
+        { reports.open(isAnswer = true, it.answer, article.title, it.writer) }
     }
 
     /** What went wrong with the current story, also when the user already looks at another place. */
@@ -1059,6 +1258,11 @@ class MainActivity : ComponentActivity() {
 
     private fun openLink(url: String) = open(Intent(Intent.ACTION_VIEW, url.toUri()))
 
+    /** For links inside a text, which would else say nothing when they can't be opened. */
+    private val links = object : UriHandler {
+        override fun openUri(uri: String) = openLink(uri)
+    }
+
     private fun legalFacts(version: AppVersion) = LegalFacts(version.label, app.provider, app.reportForm?.receiver, ::openLink) {
         open(Intent(Intent.ACTION_SENDTO, "mailto:$it".toUri()))
     }
@@ -1074,6 +1278,7 @@ class MainActivity : ComponentActivity() {
             startActivity(page)
         } catch (e: ActivityNotFoundException) {
             Log.w("MainActivity", "This phone has no app for this", e)
+            options.toast = Toast(R.string.toast_no_app)
         }
     }
 

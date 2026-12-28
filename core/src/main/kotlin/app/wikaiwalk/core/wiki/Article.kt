@@ -24,6 +24,8 @@ data class Article(
     val facts: List<String>? = null,
     /** For its pin. */
     val symbol: Symbol = Symbol.Place,
+    /** A statue, a painting or a museum piece on a photo of the user. The map and the lists of places don't show it. */
+    val isObject: Boolean = false,
 ) {
     /** The same number can mean another article in another language. */
     val key: String get() = "$language:$id"

@@ -1,6 +1,5 @@
 package app.wikaiwalk.settings
 
-import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -382,13 +381,7 @@ private fun ColumnScope.KeyField(model: KeysViewModel, notice: KeyNotice?, key: 
     LaunchedEffect(notice != null) { if (notice != null) focus.clearFocus() }
     Text(stringResource(R.string.start_get_key), style = MaterialTheme.typography.titleSmall)
     Surface(
-        {
-            try {
-                browser.openUri(guideOf(model.service))
-            } catch (e: IllegalArgumentException) {
-                Log.w("GuidedStart", "This phone has no browser", e)
-            }
-        },
+        { browser.openUri(guideOf(model.service)) },
         Modifier.fillMaxWidth(),
         shape = CircleShape,
         color = Brand.Bubble,

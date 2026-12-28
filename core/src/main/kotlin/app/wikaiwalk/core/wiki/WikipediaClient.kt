@@ -86,6 +86,31 @@ class WikipediaClient(private val http: HttpClient) {
     suspend fun search(settings: Settings, language: String, words: String): List<Article> =
         articles(settings, language, mapOf("generator" to "search", "gsrsearch" to words, "gsrlimit" to MOST_FOUND.toString()))
 
+    /** An article about a thing, which needs no point on the map. [intro] is how it begins. */
+    data class ObjectArticle(val article: Article, val intro: String)
+
+    /** Like [titled], for paintings, statues and other things. */
+    @Throws(WikiException::class)
+    suspend fun objectsTitled(settings: Settings, language: String, titles: List<String>): List<ObjectArticle> =
+        objects(settings, language, mapOf("titles" to titles.joinToString("|"), "redirects" to "1"))
+
+    /** Like [search], for paintings, statues and other things. */
+    @Throws(WikiException::class)
+    suspend fun searchObjects(settings: Settings, language: String, words: String): List<ObjectArticle> =
+        objects(settings, language, mapOf("generator" to "search", "gsrsearch" to words, "gsrlimit" to MOST_FOUND.toString()))
+
+    private suspend fun objects(settings: Settings, language: String, which: Map<String, String>): List<ObjectArticle> {
+        val details = mapOf(
+            "prop" to "coordinates|description|pageprops|info|extracts",
+            "ppprop" to "wikibase_item|disambiguation",
+            "inprop" to "url",
+            "exintro" to "1",
+            "explaintext" to "1",
+            "exlimit" to "max",
+        )
+        return request(settings, language, COMMON + which + details).query?.pages.orEmpty().sortedBy { it.index }.mapNotNull { it.toObject(language) }
+    }
+
     private suspend fun articles(settings: Settings, language: String, which: Map<String, String>): List<Article> {
         val details = mapOf(
             "prop" to "coordinates|description|pageimages|pageprops|info",
@@ -290,11 +315,26 @@ class WikipediaClient(private val http: HttpClient) {
         }
     }
 
+    /** Null for a page that only lists others with the same name. */
+    private fun Page.toObject(language: String): ObjectArticle? {
+        if (pageid == 0L || pageprops?.disambiguation != null) return null
+        val at = coordinates.firstOrNull()
+        val article = Article(
+            pageid, language, title, at?.lat ?: 0.0, at?.lon ?: 0.0, fullurl ?: return null, lastrevid,
+            wikidataId = pageprops?.wikidataId, isObject = true,
+        )
+        return ObjectArticle(article, "${description.orEmpty()} ${extract.orEmpty()}".trim())
+    }
+
     @Serializable
     private data class Coordinates(val lat: Double, val lon: Double, val type: String? = null)
 
     @Serializable
-    private data class Properties(@SerialName("wikibase_item") val wikidataId: String? = null)
+    private data class Properties(
+        @SerialName("wikibase_item") val wikidataId: String? = null,
+        /** Empty, but there. */
+        val disambiguation: String? = null,
+    )
 
     @Serializable
     private data class Claim(val mainsnak: Snak? = null, val rank: String = "")
