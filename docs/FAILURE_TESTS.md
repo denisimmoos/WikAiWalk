@@ -9,6 +9,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Budget reached, stopped, or only on Wi-Fi | `at the limit nothing is sent until the next month, or until the user changes it`, `a service that is switched off gets no request`, `with the AI only on Wi-Fi, mobile data brings the plain article and the reason` | Real mobile data |
 | Budget of Google's voice or Geoapify | `stops before the free characters are used up, and starts again next month`, `stops at the free credits of the day` | |
 | A service starts to cost money | `a message comes once a month for each service, until the budget changes`, `the first costs bring a message, also as a notification while the app is away` | |
+| No real numbers from DeepSeek or Tavily | `every failure has its reason, and an old number never stays`, `a slow service is given up`, `DeepSeek and Tavily tell their real numbers, and a failure has a reason and another try` | A real key |
 | No exchange rate | `rates are loaded once in half a day, and kept without internet`, `a budget follows the rate, and still counts without one` | |
 | Wrong model | `tells the failures apart, and never shows the key`, `every cause has its own text` | |
 | The AI breaks off | `a story that breaks off ends with a whole sentence and a message`, `a story that ends early says why, also when it is over`, `an empty or broken story is not saved` | |

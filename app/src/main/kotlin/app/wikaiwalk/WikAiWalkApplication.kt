@@ -59,7 +59,9 @@ import app.wikaiwalk.core.sights.OpeningHours
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.translate.Translations
 import app.wikaiwalk.core.translate.Translator
+import app.wikaiwalk.core.usage.DeepSeekAccount
 import app.wikaiwalk.core.usage.ExchangeRates
+import app.wikaiwalk.core.usage.LiveAccounts
 import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.usage.Usage
 import app.wikaiwalk.core.voice.AllVoices
@@ -281,6 +283,11 @@ open class WikAiWalkApplication : Application() {
     }
 
     val tavily: TavilyClient by lazy { TavilyClient(http, usage.searches, usage.allowance(AiService.Tavily)) }
+    val liveAccounts: LiveAccounts by lazy {
+        LiveAccounts(mapOf(AiService.DeepSeek to DeepSeekAccount(http), AiService.Tavily to tavily), ::isOn) {
+            withContext(background) { keys.key(it.name, null) }
+        }
+    }
     private val deepSeekSearch by lazy { DeepSeekSearch(http, usage.ai(AiService.DeepSeek).costs, usage.allowance(AiService.DeepSeek)) }
     val placeNames: PlaceNames by lazy { PlaceNames(http) }
     private fun webSearch(): WebSearch =

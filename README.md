@@ -224,7 +224,7 @@ At first about 5 dollars a month for each AI, shown in your currency. The app st
 **Only on Wi-Fi**\
 Uses the AI only on Wi-Fi.
 
-The amounts are counted by the app. The bill of the service is what counts.
+The amounts are counted by the app. DeepSeek also tells how much credit you have left, and Tavily how many searches you have used. For the others, a button opens the page with your real costs. The bill of the service is what counts.
 
 <img src="docs/screenshots/settings.jpg" width="240" alt="Global settings with the bar for the costs on top" />
 </details>

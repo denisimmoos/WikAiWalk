@@ -276,6 +276,8 @@ This one is off until the user switches it on.
 - Costs are kept in millionths of a dollar, because the services charge in dollars. Each AI has its own number. The one that older versions kept for all of them belongs to Claude now.
 - A budget keeps the amount and the currency as typed, and follows the rate of the day.
 - Each AI starts with a budget of 5 in the user's currency, or a round number of about the same worth, such as 500 yen. A limit that the user changed in an older version stays.
+- DeepSeek and Tavily tell the real numbers of the account with the user's normal key: the credit left, and the searches used. The page asks for them each time it comes to the screen, and never saves them (`LiveAccounts`). They don't change the budgets, because they count other apps too.
+- Claude and ChatGPT tell costs only to an admin key, and only for days that are over. For Gemini there is no request we know of. So their costs stay an estimate, and a button opens the page with the real ones. Checked on 28 December 2026.
 - The page shows the prices of each service. After checking them again, change `PRICES_CHECKED` too.
 - Google's voice costs nothing up to 1 million characters a month. Without a budget it stops at 950,000.
 - Exchange rates come from [Frankfurter](https://frankfurter.dev/), which collects them from central banks. It needs no key and has no monthly limit. The app asks at most twice a day, only while the usage page is open and the currency is not the dollar. A real answer was read on 25 December 2026.
@@ -309,6 +311,7 @@ This one is off until the user switches it on.
 | The budget of the AI is reached, the user has stopped it, or it is only allowed on Wi-Fi | No request. The same warning as for a missing key, with a button to the usage page or the settings. No internet search either, because nobody could read its pages |
 | The budget of Google's voice or Geoapify is reached, or the user has stopped them | No request. The phone's voice reads, or saved sights are shown. A stopped Geoapify shows no sights |
 | A service starts to cost money, or its budget is reached | One message a month for each service, or a day where the budget is for a day, as a notification while the app is not on the screen. After a change of the budget, it comes again |
+| DeepSeek or Tavily don't tell the real numbers | A line with the reason and a button to ask again. No old number is shown. The count of the app and the budgets go on |
 | No exchange rate | The last known one, with its date. Without any, everything is shown in dollars. Budgets go on counting |
 | The service doesn't know the model | As for a missing key, with a button to the settings |
 | The AI breaks off after the first words | The whole sentences are spoken, and a message says that the story ends early. It is not saved. |

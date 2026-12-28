@@ -380,6 +380,7 @@ class MainActivity : ComponentActivity() {
                         usage = app.usage,
                         global = global,
                         exchange = app.exchange,
+                        accounts = app.liveAccounts,
                         hasKey = { hasKey(it) },
                         priceOf = { if (it in AiService.FOR_STORIES) app.modelOf(it).price else null },
                         onChange = options::changeGlobal,
