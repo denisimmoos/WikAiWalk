@@ -37,9 +37,19 @@ class AndroidBackupFolder(private val context: Context, folder: String, private 
     /** By name. Null when the folder can't be read. */
     private fun files(): Map<String, Uri>? = attempt("read the folder") {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id())
-        resolver.query(children, arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { row ->
-            buildMap { while (row.moveToNext()) put(row.getString(0).orEmpty(), DocumentsContract.buildDocumentUriUsingTree(tree, row.getString(1))) }
+        var isWhole: Boolean
+        var files: Map<String, Uri>? = null
+        // A cloud first shows what it knows, and goes on loading the rest.
+        for (attempt in 1..MOST_LOOKS) {
+            if (attempt > 1) Thread.sleep(LOOK_AGAIN_MILLIS)
+            isWhole = true
+            files = resolver.query(children, arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { row ->
+                isWhole = row.extras?.getBoolean(DocumentsContract.EXTRA_LOADING) != true
+                buildMap { while (row.moveToNext()) put(row.getString(0).orEmpty(), DocumentsContract.buildDocumentUriUsingTree(tree, row.getString(1))) }
+            }
+            if (isWhole) break
         }
+        files
     }
 
     private fun find(name: String): Uri? = (known ?: files().also { known = it })?.get(name)
@@ -53,7 +63,7 @@ class AndroidBackupFolder(private val context: Context, folder: String, private 
             }
             val read = resolver.openInputStream(file)?.let { DigestInputStream(it, sum()) }?.use {
                 val piece = ByteArray(64 * 1024)
-                while (it.read(piece) >= 0) Unit
+                do { val count = it.read(piece) } while (count >= 0)
                 it.messageDigest
             }
             written != null && read != null && written.digest().contentEquals(read.digest())
@@ -106,6 +116,8 @@ class AndroidBackupFolder(private val context: Context, folder: String, private 
 
     private companion object {
         const val PHOTOS = "WikAiWalk photos"
+        const val MOST_LOOKS = 10
+        const val LOOK_AGAIN_MILLIS = 1_000L
     }
 }
 

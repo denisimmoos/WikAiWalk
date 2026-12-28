@@ -61,6 +61,7 @@ import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
+import app.wikaiwalk.map.MapCredits
 import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.voice.SilentVoice
 import app.wikaiwalk.voice.StoryService
@@ -504,7 +505,7 @@ class MainActivityTest {
         screen.waitUntil(15_000) { drawn.style != null }
         assertTrue("name:de" in drawn.style!! && drawn.isRunning)
         assertEquals(43.3172, drawn.place!!.latitude, 0.001)
-        screen.onNodeWithText("OpenFreeMap © OpenMapTiles © OpenStreetMap").assertIsDisplayed()
+        screen.onNodeWithText(MapCredits.Drawn.line).assertIsDisplayed()
         assertTrue(app.files.requests.none { "tile.openstreetmap.org" in it.first })
         app.languageMaps.spots = listOf(NamedSpot(mapOf("name" to "New Shop", "name:de" to "Neuer Laden"), Point(0.0, 0.0)))
         tapRestaurant()

@@ -45,7 +45,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 enum class MapCredits(val line: String, val parts: List<Pair<String, String>>) {
     Pictures("© OpenStreetMap contributors", listOf("© OpenStreetMap contributors" to "https://www.openstreetmap.org/copyright")),
     Drawn(
-        "OpenFreeMap © OpenMapTiles © OpenStreetMap",
+        // No sign stands alone at the end of a row.
+        "OpenFreeMap ©\u00A0OpenMapTiles ©\u00A0OpenStreetMap",
         listOf(
             "OpenFreeMap" to "https://openfreemap.org",
             "© OpenMapTiles" to "https://www.openmaptiles.org",
