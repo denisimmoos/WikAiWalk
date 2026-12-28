@@ -1,5 +1,7 @@
 package app.wikaiwalk.ai
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.ApplicationInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -92,7 +94,9 @@ class KeySettingTest {
         screen.openSettings("Places and internet", "Weather for photos")
         tap("Add key")
         app.http.add(HttpAnswer(401, """{"cod":401,"message":"Invalid API key"}"""))
-        paste(key)
+        app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", " $key\n"))
+        screen.onNodeWithText("Paste").performClick()
+        screen.onNodeWithText("Save key").performClick()
         waitFor("A new one can take up to two hours")
         screen.onNodeWithText("OpenWeather key: ends in 1234").assertExists()
         app.http.add(HttpAnswer(200, """{"weather":[{"id":800,"icon":"01d"}],"main":{"temp":20.0}}"""))

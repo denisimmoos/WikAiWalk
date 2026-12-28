@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,11 +22,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
@@ -36,6 +39,9 @@ import app.wikaiwalk.R
 /** A soft one in navy, because a grey one looks dirty on white. */
 fun Modifier.softShadow(height: Dp = 6.dp): Modifier =
     shadow(height, CircleShape, clip = false, ambientColor = Brand.Navy.copy(alpha = 0.5f), spotColor = Brand.Navy.copy(alpha = 0.5f))
+
+/** What holding a button does. Nobody sees it, so it must also be reachable by a tap elsewhere. TalkBack offers it by its [label]. */
+class OnHold(val label: String, val action: () -> Unit)
 
 /** A round button that only has an icon. The [label] is for people who can't see it. */
 @Composable
@@ -49,9 +55,10 @@ fun RoundButton(
     size: Dp = 44.dp,
     border: Dp = 0.dp,
     isRaised: Boolean = false,
+    onHold: OnHold? = null,
 ) = Surface(
-    onClick,
-    modifier.minimumInteractiveComponentSize().then(if (isRaised) Modifier.softShadow() else Modifier).size(size)
+    modifier.minimumInteractiveComponentSize().then(if (isRaised) Modifier.softShadow() else Modifier).size(size).clip(CircleShape)
+        .combinedClickable(role = Role.Button, onLongClickLabel = onHold?.label, onLongClick = onHold?.action, onClick = onClick)
         .semantics { contentDescription = label },
     shape = CircleShape,
     color = color,

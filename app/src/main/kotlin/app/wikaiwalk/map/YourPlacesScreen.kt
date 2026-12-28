@@ -40,6 +40,7 @@ import app.wikaiwalk.core.places.starred
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.settings.SubScreen
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.StarButton
 import app.wikaiwalk.ui.UndoLine
 import app.wikaiwalk.wiki.PlaceItem
@@ -65,10 +66,12 @@ fun YourPlacesScreen(
     heardActions: HeardActions,
     /** From "Heard", just now. */
     removed: RemovedPlaces? = null,
+    /** With the camera or from the phone. */
+    onAddPhoto: () -> Unit,
     /** Null while there is no photo. */
     gallery: (@Composable () -> Unit)? = null,
 ) = Box(Modifier.fillMaxSize()) {
-    Places(places, placeOf, hasPosition, thumbnail, onOpen, onStar, onClose, heardActions, gallery)
+    Places(places, placeOf, hasPosition, thumbnail, onOpen, onStar, onClose, heardActions, onAddPhoto, gallery)
     if (removed != null) key(removed) {
         val gone = removed.places
         UndoLine(
@@ -89,6 +92,7 @@ private fun Places(
     onStar: (YourPlace, Boolean) -> Unit,
     onClose: () -> Unit,
     heardActions: HeardActions,
+    onAddPhoto: () -> Unit,
     gallery: (@Composable () -> Unit)?,
 ) = SubScreen(stringResource(R.string.places_title), onClose, R.drawable.ic_star, Brand.Navy, Brand.YellowSoft) {
     var tab by rememberSaveable { mutableStateOf(Tab.Starred) }
@@ -105,6 +109,7 @@ private fun Places(
         }
     }
     if (tab == Tab.Photos) {
+        Pill(stringResource(R.string.photo_add_any), onAddPhoto)
         if (gallery == null) Text(stringResource(tab.empty)) else gallery()
         return@SubScreen
     }

@@ -796,7 +796,9 @@
     <string name="start_again">Guided start</string>
     <string name="start_again_text">Add your keys step by step</string>
     <string name="places_photos">Photos</string>
-    <string name="places_no_photo">No photos yet. Tap the camera on the map.</string>
+    <string name="places_no_photo">No photos yet. Tap the camera on the map, or hold it to choose a photo from your phone.</string>
+    <string name="photo_add_any">Add a photo</string>
+    <string name="photo_choose">Choose a photo from your phone</string>
     <string name="photo_take">Take a photo</string>
     <string name="photo_save_to">Save it to %1$s</string>
     <string name="photo_of">Photo of %1$s</string>
@@ -909,7 +911,7 @@
     <string name="photo_remove_yes">Remove photo</string>
     <string name="photo_delete">Delete photo</string>
     <string name="photo_no_camera_title">This can\'t be opened</string>
-    <string name="photo_no_camera">Your phone has no app for this, or doesn\'t let WikAiWalk open it. You can try the other way.</string>
+    <string name="photo_no_camera">Your phone has no app for this, or doesn\'t let WikAiWalk open it. On the map, tap the camera to take a photo, or hold it to choose one from your phone.</string>
     <string name="photo_failed_title">There is no photo</string>
     <string name="photo_failed">The photo could not be saved or opened. Your phone may be full. Please try it again.</string>
     <string name="photo_not_deleted_title">The photo is still there</string>

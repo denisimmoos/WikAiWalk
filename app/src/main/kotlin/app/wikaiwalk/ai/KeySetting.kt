@@ -1,21 +1,30 @@
 package app.wikaiwalk.ai
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -26,8 +35,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.KeyStatus
+import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Confirmation
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /** The global key when [profile] is null, otherwise the own key of that profile. Changes count at once. */
 @Composable
@@ -91,6 +101,7 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
                 OutlinedSecureTextField(
                     state = model.input,
                     label = { Text(stringResource(R.string.key_label)) },
+                    trailingIcon = { PasteButton { model.input.setTextAndPlaceCursorAtEnd(it) } },
                     supportingText = { Text(stringResource(R.string.key_paste_text)) },
                     textObfuscationMode = TextObfuscationMode.Hidden,
                 )
@@ -127,6 +138,24 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
             },
             onNo = { isRemoving = false },
         )
+    }
+}
+
+/** One tap instead of holding a finger on a field that hides its text, which is hard to find and may not offer to paste. */
+@Composable
+fun PasteButton(onPaste: (String) -> Unit) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    Surface(
+        { scope.launch { onPaste(clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty()) } },
+        Modifier.padding(end = 6.dp),
+        shape = MaterialTheme.shapes.small,
+        color = Brand.BlueSoft,
+        contentColor = Brand.BlueText,
+    ) {
+        Box(Modifier.heightIn(min = 46.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.start_paste), style = MaterialTheme.typography.titleSmall)
+        }
     }
 }
 

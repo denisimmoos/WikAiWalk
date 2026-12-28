@@ -247,7 +247,13 @@ class MainActivity : ComponentActivity() {
 
     private val photos: PhotoViewModel by viewModels { PhotoViewModel.Factory }
     private val objects: ObjectViewModel by viewModels { ObjectViewModel.Factory }
-    private val cameraQuestion = registerForActivityResult(StartActivityForResult()) { photos.onCamera(it.resultCode == RESULT_OK, foundPosition()) }
+    private val cameraQuestion = registerForActivityResult(StartActivityForResult()) {
+        isCameraOpen = false
+        photos.onCamera(it.resultCode == RESULT_OK, foundPosition())
+    }
+
+    /** Two quick taps on the button must not open two cameras, which would write into the same file. */
+    private var isCameraOpen = false
     private val photoQuestion = registerForActivityResult(PickPhoto()) { photos.onChosen(listOfNotNull(it)) }
     private val photosQuestion = registerForActivityResult(PickMultipleVisualMedia(MOST_PHOTOS)) { photos.onChosen(it) }
 
@@ -433,7 +439,8 @@ class MainActivity : ComponentActivity() {
             onStar = map::star,
             onClose = options::close,
             HeardActions(heard::remove, heard::select, heard::undo, heard::forgetUndo),
-            heard.removed,
+            removed = heard.removed,
+            onAddPhoto = { photos.openSheet(PhotoSheet.Add(null)) },
             gallery = photos.all.collectAsStateWithLifecycle().value.takeIf { it.isNotEmpty() }?.let { all -> { Photos(all) } },
         )
     }
@@ -709,11 +716,15 @@ class MainActivity : ComponentActivity() {
 
     /** The camera app of the phone, so WikAiWalk needs no permission for it. Only that app may write to the new file. */
     private fun takePhoto(place: YourPlace?) {
+        if (isCameraOpen) return
         val file = photos.forCamera(place) ?: return
         val camera = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, file)
             .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         camera.clipData = ClipData.newRawUri(null, file)
-        askForPhoto { cameraQuestion.launch(camera) }
+        askForPhoto {
+            cameraQuestion.launch(camera)
+            isCameraOpen = true
+        }
     }
 
     /** Android's own list of photos. The app only gets the ones that are chosen there. */
@@ -827,7 +838,7 @@ class MainActivity : ComponentActivity() {
             actions = StartActions(
                 buttons = {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CameraButton { photos.openSheet(PhotoSheet.Add(null)) }
+                        CameraButton(onClick = { takePhoto(null) }, onHold = { choosePhoto(null) })
                         if (card != null) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
                             StoryButton(story, onTap = { if (isAsking) asked = null }) {
                                 if (card.place.article.facts != null) {
