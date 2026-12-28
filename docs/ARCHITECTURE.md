@@ -151,9 +151,17 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 ## The size of the app
 
-There are two APKs of each version, only for Denis. The normal one is the build type `release`: `app/shrink.pro` lets R8 remove what the app never uses from the libraries, without renaming anything. It has the same name for Android and the same test key in each version, so profiles and keys stay. The build type `trial` is the same app as "WikAiWalk-test", with the name `app.wikaiwalk.test` for Android and a yellow icon. So it installs next to the normal one and has its own data.
+There are two APKs of each version, only for Denis. The normal one is the build type `release`: `app/shrink.pro` lets R8 remove what the app and its libraries never use and shorten the rest, without renaming anything. It has the same name for Android and the same test key in each version, so profiles and keys stay. The build type `trial` is the same app as "WikAiWalk-test", with the name `app.wikaiwalk.test` for Android and a yellow icon. So it installs next to the normal one and has its own data.
 
-The unit tests don't see what R8 removes. After a new library or a change to that file, start the small APK on a phone or an emulator, open a place and translate it.
+In version 0.57.0 the APK went from 23.7 MB to 20.0 MB, with the same functions:
+
+- R8 also works on the code of the app and of ML Kit. Before, both were kept whole.
+- Of the libraries' own texts, only the English ones stay, as the app is in English. These are mainly words that a screen reader says.
+- `tools/pack-apk.sh` compresses the finished APK again with Zopfli, which takes longer but unpacks to the same files.
+
+About 15 MB of the rest are three parts in C++: the translator (6.8 MB), the reader for names on the map (4.4 MB, and 1.3 MB for its model) and the map (3.9 MB). Google also offers the reader without its model, loaded through Google Play services. That saves almost 6 MB, but names on the map can then only be tapped on phones with these services, so it was left out.
+
+The unit tests don't see what R8 removes. After a new library or a change to that file, start the small APK on a phone or an emulator, open a place, translate it, and listen to it.
 
 ## How opening hours and small sights work
 
