@@ -529,12 +529,6 @@
     </plurals>
     <string name="heard_select_title">Select places</string>
     <string name="heard_select_text">Tap the places you want to remove.</string>
-    <string name="heard_clear">Clear all</string>
-    <string name="heard_clear_title">Clear the Heard list?</string>
-    <plurals name="heard_clear_text">
-        <item quantity="one">%1$d place is removed from the list. Your stars and photos stay.</item>
-        <item quantity="other">All %1$d places are removed from the list. Your stars and photos stay.</item>
-    </plurals>
     <string name="heard_removed">%1$s removed</string>
     <plurals name="heard_removed">
         <item quantity="one">%1$d place removed</item>

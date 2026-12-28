@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -108,9 +109,9 @@ fun GuideHeading(title: String, text: String? = null) = Row(horizontalArrangemen
     }
 }
 
-/** Says that something is gone and brings it back, for a short time. The [modifier] lifts it above a button at the lower edge. */
+/** Says that something is gone and brings it back, for a short time. */
 @Composable
-fun BoxScope.UndoLine(text: String, onUndo: () -> Unit, onGone: () -> Unit, modifier: Modifier = Modifier) {
+fun BoxScope.UndoLine(text: String, onUndo: () -> Unit, onGone: () -> Unit) {
     // Longer for people who have told Android that they need more time.
     val millis = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(UNDO_MILLIS, containsText = true, containsControls = true) ?: UNDO_MILLIS
     LaunchedEffect(Unit) {
@@ -118,7 +119,7 @@ fun BoxScope.UndoLine(text: String, onUndo: () -> Unit, onGone: () -> Unit, modi
         onGone()
     }
     Row(
-        modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 14.dp).softShadow().fillMaxWidth()
+        Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(horizontal = 20.dp, vertical = 14.dp).softShadow().fillMaxWidth()
             .background(Brand.Navy, MaterialTheme.shapes.extraLarge).padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         Arrangement.spacedBy(8.dp),
         Alignment.CenterVertically,

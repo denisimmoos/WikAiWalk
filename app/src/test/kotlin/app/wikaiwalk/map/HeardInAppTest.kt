@@ -67,7 +67,7 @@ class HeardInAppTest {
         waitUntil("Your places") { screen.onAllNodes(hasContentDescription("Your places")).fetchSemanticsNodes().isNotEmpty() }
         screen.onNodeWithContentDescription("Your places").performClick()
         screen.onNodeWithText("Heard").performClick()
-        waitFor("Clear all")
+        waitFor("Select")
     }
 
     @After
@@ -161,25 +161,23 @@ class HeardInAppTest {
         screen.onNodeWithText("Select none").performClick()
         waitFor("Select places")
         back()
-        waitFor("Clear all")
+        waitFor("Select")
         expect(4, 3, 2, 1)
     }
 
     @Test
-    fun `Clear all asks first, and undo is only there for a while`() {
+    fun `holding a place and Select all empties the list, and undo is only there for a while`() {
         openHeard()
-        screen.onNodeWithText("Clear all").performClick()
-        waitFor("All 4 places are removed from the list. Your stars and photos stay.")
-        screen.onNodeWithText("Cancel").performClick()
-        expect(4, 3, 2, 1)
-        screen.onNodeWithText("Clear all").performClick()
-        waitFor("Clear the Heard list?")
-        screen.onAllNodes(hasText("Clear all"))[1].performClick()
+        screen.onNodeWithText("Clear all").assertDoesNotExist()
+        place(4).performTouchInput { longClick() }
+        waitFor("Remove 1 place")
+        screen.onNodeWithText("Select all").performClick()
+        screen.onNodeWithText("Remove 4 places").performClick()
         waitFor("Nothing heard yet. Tap Listen on a place.")
         waitFor("4 places removed")
-        screen.onNodeWithText("Clear all").assertDoesNotExist()
         expect()
         assertTrue(YourPlaces(app.store) { 0 }.places.value.single().isStarred)
+        assertEquals(1, Photos(app.store).all.value.size)
         screen.mainClock.advanceTimeBy(6_000)
         waitUntil("no undo") { screen.onAllNodes(hasText("Undo")).fetchSemanticsNodes().isEmpty() }
         expect()
