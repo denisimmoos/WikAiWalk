@@ -41,6 +41,10 @@ open class TestApplication : WikAiWalkApplication() {
     override val files = FakeFileSource()
     override val phoneVoice = SilentVoice()
     override val store = storeOfEarlierVersion()
+
+    /** Most tests look right after a tap at what is saved. */
+    override fun soon(work: () -> Unit) = work()
+    protected fun reallySoon(work: () -> Unit) = super.soon(work)
     override val keySource = MemoryKeySource()
     override val storyModel = FakeStoryModel()
     public override val quickModel = FakeStoryModel()

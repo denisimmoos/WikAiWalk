@@ -42,12 +42,15 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
     fun addMissing(content: Shared.Everything): Boolean {
         val here = settings.user.value.profiles
         val same = content.settings.profiles.mapNotNull { new -> here.firstOrNull { it.isSameAs(new) }?.let { new.id to it.id } }.toMap()
-        val new = content.keys.filterNot { (it.profile == null || it.profile in same) && keys.has(it.service, same[it.profile]) }
+        val new = content.keys.filterNot { (it.profile == null || it.profile in same) && isUsable(it.service, same[it.profile]) }
         if (!add(content.settings.profiles.filter { it.id !in same }, new, same)) return false
         takeOver(content.places, replacesAll = false)
         useNewKeys(content.keys)
         return true
     }
+
+    /** A key that the phone can't decrypt any more is as good as missing. */
+    private fun isUsable(service: String, profile: Long?) = keys.key(service, profile) != null
 
     /** The pins on the map show which places were heard, like the list does. */
     private fun takeOver(new: List<YourPlace>, replacesAll: Boolean) {
@@ -58,7 +61,7 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
     /** The file may have a key for another AI than the one that is chosen here. */
     private fun useNewKeys(new: List<SharedKey>) {
         if (new.none { it.profile == null }) return
-        settings.change { copy(global = global.withServiceThatHasKey { keys.has(it.name, null) }) }
+        settings.change { copy(global = global.withServiceThatHasKey { isUsable(it.name, null) }) }
     }
 
     /** Copies that belong to the user. The keys follow their profiles, whose numbers on this phone are [known] or new. */

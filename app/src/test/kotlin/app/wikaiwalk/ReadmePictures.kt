@@ -37,15 +37,18 @@ import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.NamedSpot
 import app.wikaiwalk.core.map.Point
+import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.settings.GuidedStart
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.translate.FakeTranslator
 import app.wikaiwalk.core.walk.FakeVibrator
+import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.FakeCountrySource
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.map.DrawnMap
 import app.wikaiwalk.map.LanguageMaps
+import app.wikaiwalk.photo.FakePhotoFiles
 import app.wikaiwalk.voice.SilentVoice
 import java.io.File
 import java.net.HttpURLConnection
@@ -83,6 +86,7 @@ open class ReadmeApplication : WikAiWalkApplication() {
     override val country = FakeCountrySource("US")
     override val translator = FakeTranslator()
     override val vibrator = FakeVibrator()
+    override val photoFiles = FakePhotoFiles()
     override fun phoneLanguage() = "en"
 
     /** The first start. */
@@ -194,6 +198,9 @@ class ReadmePictures {
         }
         icon("Your places")
         save("your-places")
+        addPhotos()
+        tap("Photos")
+        save("photos")
         icon("Close")
 
         icon("Profiles")
@@ -257,6 +264,20 @@ class ReadmePictures {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         settle()
         locate()
+    }
+
+    /** Drawn ones, as if they had been taken with the app. */
+    private fun addPhotos() {
+        val names = listOf("Monte Urgull" to "urgull", "Plaza de la Constitución" to "square", "Kursaal Congress Centre and Auditorium" to "kursaal")
+        app.photoFiles.picture = { address -> picture(address).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
+        for ((name, file) in names) {
+            val address = "content://media/$file.jpg"
+            app.photoFiles.gallery += address
+            val place = app.yourPlaces.places.value.first { it.article.title == name }
+            app.photos.add(listOf(NewPhoto(address, System.currentTimeMillis(), isOwn = true)), place)
+            app.photos.giveWeather(address, Weather(code = 801, celsius = 19.0))
+        }
+        settle()
     }
 
     private fun locate() {

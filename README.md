@@ -18,6 +18,8 @@ WikAiWalk shows the places around you that have a Wikipedia article. Tap one, an
 
 <img src="docs/screenshots/map.jpg" width="240" alt="Map with a blue dot for you and a blue pin for a sight, and the list of places below" /> <img src="docs/screenshots/place.jpg" width="240" alt="A place with its picture, a short text, Listen and Ask" />
 
+<sub>Maps in the pictures: OpenFreeMap © OpenMapTiles, data from OpenStreetMap</sub>
+
 ## 🚀 Quick start
 
 1. Open the app, confirm that you are an adult, and follow the guided start. Every key in it can be skipped.
@@ -25,7 +27,7 @@ WikAiWalk shows the places around you that have a Wikipedia article. Tap one, an
 3. Tap a place, in the list or on the map.
 4. Tap **Listen**. Put the phone away, the story goes on.
 
-It works without an account and without a key. Your phone's voice then reads the plain article. For stories made for you, add a key of an AI. The [guides](docs/guides/README.md) show each step.
+It works without an account and without a key. Your phone's voice then reads the plain article. For stories made for you, add a key of an AI. The [guides](docs/guides/README.md) show each step, and **Paste** puts the copied key in. You can add keys later too, with **Guided start** in the **Global settings**.
 
 <img src="docs/screenshots/start.jpg" width="240" alt="First screen of the guided start, with import, language and guide" /> <img src="docs/screenshots/start-key.jpg" width="240" alt="Guided start, the step for the key of an AI" />
 
@@ -40,10 +42,11 @@ Tap a feature to open it.
 | [Your guide](#your-guide) | Facts, history or a bunny for children. | |
 | [Questions](#questions) | Interrupt the guide and ask. | |
 | [Your places](#your-places) | Star a place and find it again. | |
-| [Photos](#photos) | Find out what you see, and keep your photos by place. | [Keys for the AI](docs/guides/README.md) |
+| [Photos](#photos) | Find out what you see, and keep your photos by place. | [Keys for the AI](docs/guides/README.md), [OpenWeather](docs/guides/openweather-key.md) |
 | [Languages](#languages) | Articles from other countries in your language. | |
 | [Current facts](#current-facts) | Opening hours, website, Google Maps. | [Geoapify](docs/guides/geoapify-key.md), [Tavily](docs/guides/tavily-key.md) |
-| [Costs](#costs) | A budget for each service. | |
+| [Costs](#costs) | A budget for each service, and real numbers where there are some. | |
+| [Backup](#backup) | Everything in one locked file, also for a new phone. | |
 
 ### Map and places
 The upper half is the map. Pull the white panel down to see more of it. You are the blue dot, and its beam shows where you look. The sights are blue pins.
@@ -76,7 +79,7 @@ Has its own card in the **Global settings**, behind the red button. The phone vi
 Every story is written for your profile from the Wikipedia article.
 
 <details>
-<summary><code>AI, voice, speed and length</code></summary>
+<summary><code>AI, length, voice and the lock screen</code></summary>
 
 **AI service**\
 In the **Global settings** under **Stories**. Claude, ChatGPT, Gemini or DeepSeek, with your own key. The cheapest model is chosen at first.
@@ -86,6 +89,9 @@ From 30 seconds to 5 minutes.
 
 **Voice**\
 Tap a voice to choose and hear it. The voices of your phone are free. Google's voices sound more natural and need a [key](docs/guides/google-voice-key.md).
+
+**Pause**\
+On the place, in the notification and on the lock screen. The buttons of your headphones work too. A call pauses the story, and it goes on afterwards.
 
 **When the AI doesn't answer**\
 The app says why and reads the plain article. Tap the guide to ask the AI again.
@@ -130,7 +136,7 @@ Tap a `.wikaiw` file, or **Import a file** below the profiles. On a new phone, *
 </details>
 
 ### Your places
-The star next to a name saves a place. The yellow button on the map opens all of them, and those you have heard.
+The star next to a name saves a place. The yellow button on the map opens all of them, and those you have heard. Swipe a heard place to the left to remove it, or hold it to select several. **Undo** brings it back. Its star and its photos stay.
 
 <details>
 <summary><code>Picture</code></summary>
@@ -139,10 +145,12 @@ The star next to a name saves a place. The yellow button on the map opens all of
 </details>
 
 ### Photos
-The dark blue camera button takes a photo. An AI can tell you which place it shows, or what the thing in it is: a statue, a painting, a museum piece, a sign or a chair. Your photos are then kept with their places.
+The dark blue camera button takes a photo. Hold it to choose one from your phone instead. An AI can tell you which place it shows, or what the thing in it is: a statue, a painting, a museum piece, a sign or a chair. Your photos are then kept with their places.
+
+<img src="docs/screenshots/photos.jpg" width="240" alt="Your photos, sorted by place, with room for new ones" />
 
 <details>
-<summary><code>Find a place, find out about a thing, your gallery, share photos</code></summary>
+<summary><code>Find a place or a thing, your gallery, weather, share photos</code></summary>
 
 **Which place is this?**\
 Tap **Ask the AI**, or choose the place yourself. The AI only suggests, and you confirm. Then the place opens as usual, with its article, **Listen** or **Guide**. The AI needs your [key](docs/guides/README.md). Choosing yourself needs none.
@@ -157,7 +165,7 @@ The same **Ask the AI**. You get a short text at once, from Wikipedia if there i
 Take the photo while the place is open, and tap **Save it to** with its name. **Your photos of this place** on its card opens the ones you have.
 
 **Your places**, **Photos**\
-Shows all your photos by place, with a camera for another one. Things have their own row, **Objects**. Swipe through the photos, change their place or remove them.
+Shows all your photos by place, with a camera for another one. **Add a photo** takes one or chooses one from your phone. Things have their own row, **Objects**. Swipe through the photos, change their place or remove them.
 
 **Close together**\
 In the same list. Photos taken within about 150 m of each other stand together, with a small map.
@@ -165,10 +173,13 @@ In the same list. Photos taken within about 150 m of each other stand together, 
 **Share**\
 Share one photo from its page. Or tap **Select** or hold a photo, tick several and share them at once. The copies you send don't say where and when you took them.
 
-**From your phone**\
+**Show on the map**\
+Leads from a photo to its spot on the map. **Back to the photo** returns.
+
 **The weather**\
 With a [free key from OpenWeather](docs/guides/openweather-key.md), a photo you take with the app keeps the weather of its place and time.
 
+**From your phone**\
 Photos that you have already can be added too. The app can remove these only from its own list, not from your phone.
 
 New photos are in the gallery of your phone, in the album **WikAiWalk**. The [backup](#backup) of the app can save them too.
@@ -213,7 +224,7 @@ Off at first. Adds current facts to a story, with a [free key from Tavily](docs/
 The app is free. You pay an AI service only for what you use with your key.
 
 <details>
-<summary><code>Budgets, currency and Wi-Fi</code></summary>
+<summary><code>Budgets, real costs and Wi-Fi</code></summary>
 
 **Usage and costs**\
 In the **Global settings**. A bar for each service shows what this phone has used.
@@ -224,7 +235,8 @@ At first about 5 dollars a month for each AI, shown in your currency. The app st
 **Only on Wi-Fi**\
 Uses the AI only on Wi-Fi.
 
-The amounts are counted by the app. The bill of the service is what counts.
+**Real numbers**\
+The app counts the amounts itself. DeepSeek also tells how much credit you have left, and Tavily how many searches you have used. For the AI services, a button opens the page with your real costs. The bill of the service is what counts.
 
 <img src="docs/screenshots/settings.jpg" width="240" alt="Global settings with the bar for the costs on top" />
 </details>
@@ -245,7 +257,7 @@ Goes into the folder that you choose. The latest 7 are kept, or as many as you s
 Off at first. **Smaller** looks good on a phone, **Original** keeps every detail, and the page shows how much space each needs. The photos lie beside the backups in the folder **WikAiWalk photos**, each only once and locked. Keep this folder together with the backups. If your folder is on the internet, photos go there only over Wi-Fi.
 
 **Import**\
-Replaces everything, or only adds what is missing. Also the way to a new phone. For the photos, Android asks you once for the folder with your backups. Then they come back into the album **WikAiWalk**, each with its place.
+Replaces everything, or only adds what is missing. Also the way to a new phone. For the photos, the app then asks you for the folder with your backups. Then they come back into the album **WikAiWalk**, each with its place.
 
 <img src="docs/screenshots/backup.jpg" width="240" alt="Backup with a password, now or every day" />
 </details>
@@ -260,7 +272,7 @@ There is no account, no advertising and no server of ours. Profiles, places, pho
 | OpenFreeMap | The part of the map you see, also around a photo |
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
-| Geoapify | Only with a key: the place you tap. With **small sights** switched on, also your position, to within about 10 m |
+| Geoapify | Only with a key: the place you tap, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m |
 | OpenWeather | Only with a key: your position when you take a photo with the app, to within about 1 km |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |
@@ -291,27 +303,16 @@ The app has no permission for the microphone, the camera or your photos. When yo
 ## 🐞 Common issues
 
 <details>
-<summary><code>I hear the plain article instead of a story</code></summary>
+<summary><code>Plain article, no vibration, no opening hours, no weather, no voice</code></summary>
 
-The red message says why. Often there is no key, no credit at the service, or the AI is busy. A subscription such as Claude Pro doesn't pay for a key. Tap the guide in the message to try again.
-</details>
-
-<details>
-<summary><code>The app doesn't vibrate</code></summary>
-
-Check that vibration is on in the settings of your phone. The same sight vibrates again only when you have left it and the time in **Vibrate near a sight** is over, 5 minutes at first. It stays still when your position is too rough, after you have swiped the app away, and after 30 minutes in one place until you open the app again.
-</details>
-
-<details>
-<summary><code>No opening hours</code></summary>
-
-They come from OpenStreetMap, where many places have none. **Website** or **Google Maps** often helps.
-</details>
-
-<details>
-<summary><code>No voice for my language</code></summary>
-
-Install one in the settings of your phone, under text-to-speech. The app shows a button for it.
+| Problem | Fix |
+|---|---|
+| I hear the plain article instead of a story | The red message says why. Often there is no key, no credit at the service, or the AI is busy. A subscription such as Claude Pro doesn't pay for a key. Tap the guide in the message to try again. |
+| The app doesn't vibrate | Check that vibration is on in the settings of your phone. The same sight vibrates again only when you have left it and the time in **Vibrate near a sight** is over. |
+| It has stopped vibrating | It stops after you swipe the app away, and after 30 minutes in one place. Open the app again. It also stays still while your position is too rough. |
+| No opening hours | They come from OpenStreetMap, where many places have none. **Website** or **Google Maps** often helps. |
+| My photo has no weather | It needs a key from OpenWeather. A new key can take up to two hours before it works. Only photos that you take with the app get the weather. |
+| No voice for my language | Install one in the settings of your phone, under text-to-speech. The app shows a button for it. |
 </details>
 
 Something else? [Report a bug](https://github.com/denisimmoos/WikAiWalk/issues/new/choose). Never write a key or your position into it.

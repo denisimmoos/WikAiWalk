@@ -7,6 +7,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.CostMeter
 import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Allowance
+import app.wikaiwalk.core.usage.takeOrFail
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.withTimeoutOrNull
@@ -28,10 +29,7 @@ class DeepSeekSearch(
 
     override suspend fun search(question: String, website: String?, key: ApiKey): List<WebPage> {
         if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
-        if (!costs.take(MICRO_DOLLARS, allowance.limit)) {
-            allowance.onBudgetReached()
-            throw AiException(AiProblem.LimitReached)
-        }
+        costs.takeOrFail(MICRO_DOLLARS, allowance)
         val body = StringBuilder()
         val request = buildJsonObject {
             put("query", question)

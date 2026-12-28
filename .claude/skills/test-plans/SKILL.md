@@ -7,8 +7,9 @@ description: How to hand a version of WikAiWalk to Denis, as the normal app and 
 1. Raise the version, see `branches`. Run all tests, lint and both builds.
 2. Look at every changed screen in a picture, also with the largest font.
 3. Write `docs/test-plans/YYYY-MM-DD-<version>.md`.
-4. Check that both APKs have the test key of the version before: `apksigner verify --print-certs`.
-5. Send both files in the chat, as `WikAiWalk-<version>.apk` and `WikAiWalk-<version>-test.apk`. No debug APK, it is too large for Denis. Never put an APK into the repository or on GitHub.
+4. Pack both APKs: `tools/pack-apk.sh <built APK> <file to send>`. It makes them 4 percent smaller, takes 3 minutes each, and both can run at the same time.
+5. Check that both APKs have the test key of the version before: `apksigner verify --print-certs`.
+6. Send both files in the chat, as `WikAiWalk-<version>.apk` and `WikAiWalk-<version>-test.apk`. No debug APK, it is too large for Denis. Never put an APK into the repository or on GitHub.
 
 | APK | Command | For |
 |---|---|---|

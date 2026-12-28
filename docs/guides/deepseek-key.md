@@ -1,6 +1,6 @@
 # A key for DeepSeek
 
-With a key of your own, **DeepSeek** retells the articles for your profile and answers your questions. The same key is good for the internet search.
+With a key of your own, **DeepSeek** retells the articles for your profile, answers your questions and tells what is on your photos. The same key is good for the internet search.
 
 ## What it costs
 
@@ -27,7 +27,7 @@ For the internet search, tap **Places and internet**, then **AI internet search*
 
 ## Good to know
 
-- DeepSeek [keeps what it gets in China](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html): the article, the words of your profile and your questions, or the name and town of a place. It never gets your position.
+- DeepSeek [keeps what it gets in China](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html): the article, the words of your profile and your questions, the name and town of a place, or a photo that you ask about. It never gets your position.
 - If the app says that there is not enough credit, add money under **Top up**.
 - The app stops at a monthly budget. At first that is about 5 dollars, shown in your currency, and you can change it under **Usage and costs**. It only counts what this phone uses.
 - Never send the key to anybody, and don't write it into a chat. The app keeps it encrypted on your phone.

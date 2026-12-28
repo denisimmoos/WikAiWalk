@@ -29,6 +29,7 @@ import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.voice.VoiceOption
 import app.wikaiwalk.core.voice.VoiceResult
 import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.wiki.HttpAnswer
@@ -199,6 +200,15 @@ class SettingsScreensTest {
         save()
         assertEquals("https://a.example/{search}", app.settings.effective.value.searchAddress)
         assertEquals(Settings.DEFAULT_SEARCH_ADDRESS, global())
+    }
+
+    @Test
+    fun `a voice that names its country in the old way is still offered`() {
+        app.phoneVoice.options = listOf(VoiceOption("old", "USA", 400, needsInternet = false), VoiceOption("odd", "?", 300, needsInternet = false))
+        screen.openSettings("Voice", "Voice")
+        tap("Choose voice for English")
+        screen.waitUntil(15_000) { screen.onAllNodes(hasText("Voice 1, United States, high quality, on the phone")).fetchSemanticsNodes().isNotEmpty() }
+        screen.onNodeWithText("Voice 2, normal quality, on the phone").assertExists()
     }
 
     @Test

@@ -14,8 +14,11 @@ import app.wikaiwalk.core.share.BackupProblem
 import app.wikaiwalk.core.usage.AlertKind
 import app.wikaiwalk.core.usage.UsageAlert
 import app.wikaiwalk.core.voice.AiState
+import app.wikaiwalk.core.voice.StoryProblem
+import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.share.textOf
 import app.wikaiwalk.usage.AlertText
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -36,6 +39,7 @@ class AiNotice(private val context: Context) {
             if (!value) return
             manager.cancel(NOTIFICATION)
             manager.cancel(BACKUP_NOTIFICATION)
+            manager.cancel(STORY_NOTIFICATION)
             for (service in AiService.entries) for (kind in AlertKind.entries) manager.cancel(idOf(service, kind))
         }
 
@@ -46,6 +50,19 @@ class AiNotice(private val context: Context) {
         val texts = aiMessage(ai.isRetold, readsPlainArticle, ai.isGuide)
         val text = context.getString(reason(problem), service.title, service.site) + detail + " " + context.getString(texts.text)
         show(NOTIFICATION, context.getString(texts.title), text)
+    }
+
+    /** A story that ends early while nobody looks. The AI has its own message. */
+    fun onStoryFailed(state: StoryState.Failed) {
+        if (isAppVisible) return
+        val (title, text) = when (state.problem) {
+            StoryProblem.NoAi -> return
+            StoryProblem.NoText -> context.getString(R.string.story_no_text_title, state.article.title) to context.getString(R.string.story_no_text)
+            StoryProblem.NoVoice ->
+                context.getString(R.string.story_no_voice_title) to context.getString(R.string.story_no_voice, Locale.forLanguageTag(state.language).displayLanguage)
+            StoryProblem.VoiceFailed -> context.getString(R.string.story_voice_failed_title) to context.getString(R.string.story_voice_failed)
+        }
+        show(STORY_NOTIFICATION, title, text)
     }
 
     /** About costs and budgets. */
@@ -87,6 +104,7 @@ class AiNotice(private val context: Context) {
         const val CHANNEL = "warnings"
         const val NOTIFICATION = 2
         const val BACKUP_NOTIFICATION = 4
+        const val STORY_NOTIFICATION = 5
         const val FIRST_USAGE_NOTIFICATION = 100
     }
 }

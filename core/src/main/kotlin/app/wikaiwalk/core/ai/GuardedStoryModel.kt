@@ -5,6 +5,7 @@ import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.usage.AiMeters
 import app.wikaiwalk.core.usage.Allowance
+import app.wikaiwalk.core.usage.takeOrFail
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.time.ZoneOffset
@@ -58,10 +59,7 @@ class GuardedStoryModel(
         // The real number comes with the end of the answer. When the answer is cut off, the guess stays,
         // because the part before is paid as well.
         val guess = price.of(guess(prompt))
-        if (!meters.costs.take(guess, allowance.limit)) {
-            allowance.onBudgetReached()
-            throw AiException(AiProblem.LimitReached)
-        }
+        meters.costs.takeOrFail(guess, allowance)
         val answers = when (prompt.kind) {
             PromptKind.Story -> meters.stories
             PromptKind.Question -> meters.questions

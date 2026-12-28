@@ -15,6 +15,7 @@ import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.ai.StoryPiece
 import app.wikaiwalk.core.ai.Usage
+import app.wikaiwalk.core.ai.WayOn
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
@@ -142,6 +143,29 @@ class StoryTellerTest {
         assertEquals(StoryState.Failed(kursaal, StoryProblem.NoAi, emptyList()), teller.state.value)
         assertEquals(AiProblem.TooSlow, teller.ai.value.problem)
         assertTrue(teller.ai.value.isGuide && http.requests.isEmpty())
+    }
+
+    @Test
+    fun `after quick taps at two places, the story still goes on after a question`() = runTest {
+        addKey()
+        val teller = teller()
+        for (place in listOf(kursaal, other)) {
+            model.answer {
+                emit(AiPiece.Text("The first sentence is here. The next one ha"))
+                delay(5_000)
+                emit(AiPiece.Text("s an end. And a third."))
+                emit(AiPiece.Done(Usage(1, 1)))
+            }
+        }
+        http.otherwise = { FakeHttpClient.saved("text-kursaal-en") }
+        teller.tell(kursaal)
+        testScheduler.advanceTimeBy(1_000)
+        teller.tell(other)
+        testScheduler.advanceTimeBy(1_000)
+        assertEquals(StoryState.Speaking(other), teller.state.value)
+        teller.interrupt()
+        assertIs<WayOn.GoesOn>(teller.wayOn())
+        teller.stop()
     }
 
     private fun addKey() = keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)

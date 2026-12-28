@@ -1,12 +1,15 @@
 package app.wikaiwalk.core.usage
 
 import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.AiException
+import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.CostMeter
 import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.storage.Meter
+import app.wikaiwalk.core.storage.Take
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.voice.CharacterMeter
 import app.wikaiwalk.core.weather.WeatherMeter
@@ -22,6 +25,17 @@ interface Allowance {
 
     fun onCosts()
     fun onBudgetReached()
+}
+
+/** Counts what a request will use before it is sent. */
+@Throws(AiException::class)
+fun Meter.takeOrFail(amount: Long, allowance: Allowance) = when (take(amount, allowance.limit)) {
+    Take.Taken -> Unit
+    Take.OverLimit -> {
+        allowance.onBudgetReached()
+        throw AiException(AiProblem.LimitReached)
+    }
+    Take.NotSaved -> throw AiException(AiProblem.NotCounted)
 }
 
 /** Of one AI in a month. */

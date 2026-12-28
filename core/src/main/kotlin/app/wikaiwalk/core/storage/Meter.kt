@@ -10,6 +10,15 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 
+/** Whether something may be used. */
+enum class Take {
+    Taken,
+    OverLimit,
+
+    /** The phone can't save or read the number, probably because it is full. What can't be counted is not used. */
+    NotSaved,
+}
+
 /**
  * Adds up what is used in a month or a day, by the time in [zone]. It only knows what this app has used on
  * this phone since it was installed. When the saved number can't be read, [whenBroken] stands in for it.
@@ -27,38 +36,50 @@ open class Meter(
     /** In this month or day, as of the last change or [refresh]. */
     val used: StateFlow<Long> = mutableUsed
 
-    /** Counts before anything is used. False when it would be more than [limit], or when the phone can't save the number. */
+    /** How often in a row the file was there, but not readable. */
+    private var unreadable = 0
+
+    /** Counts before anything is used. */
     @Synchronized
-    fun take(amount: Long, limit: Long): Boolean {
-        val now = read()
-        return now.used + amount <= limit && save(now.copy(used = now.used + amount))
+    fun take(amount: Long, limit: Long): Take {
+        val now = read() ?: return Take.NotSaved
+        return when {
+            now.used + amount > limit -> Take.OverLimit
+            save(now.copy(used = now.used + amount)) -> Take.Taken
+            else -> Take.NotSaved
+        }
     }
 
     /** Replaces what was taken as a guess by the real amount. */
     @Synchronized
     fun correct(guess: Long, real: Long) {
-        val now = read()
+        val now = read() ?: return
         save(now.copy(used = (now.used - guess + real).coerceAtLeast(0)))
     }
 
     @Synchronized
     fun refresh() {
-        mutableUsed.value = read().used
+        mutableUsed.value = (read() ?: return).used
     }
 
     private fun save(period: Period): Boolean {
         val text = Json.encodeToString(period)
-        store.write(file, text)
-        if (store.read(file) != text) return false
+        if (!store.write(file, text) || store.read(file) != text) return false
         mutableUsed.value = period.used
         return true
     }
 
-    private fun read(): Period {
+    /** Null when nobody knows the number now. Once is bad luck, and beginning again at 0 would be a second budget. */
+    private fun read(): Period? {
         val today = Instant.ofEpochMilli(clock.epochMillis()).atZone(zone).toLocalDate()
         fun nameOf(day: LocalDate) = if (isDaily) "$day" else "${YearMonth.from(day)}"
         val now = nameOf(today)
-        val text = store.read(file) ?: return Period(now, 0)
+        val text = store.read(file) ?: return when {
+            !store.exists(file) -> Period(now, 0)
+            ++unreadable < BROKEN_AFTER -> null
+            else -> Period(now, whenBroken)
+        }
+        unreadable = 0
         val saved = try {
             Json.decodeFromString<Period>(text)
         } catch (_: IllegalArgumentException) {
@@ -77,4 +98,8 @@ open class Meter(
     /** Files of older versions call it [month], also when it is a day. */
     @Serializable
     private data class Period(val month: String, val used: Long)
+
+    private companion object {
+        const val BROKEN_AFTER = 5
+    }
 }

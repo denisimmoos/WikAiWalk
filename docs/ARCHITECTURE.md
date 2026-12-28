@@ -26,7 +26,7 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | GPS | Android `LocationManager` with the fused provider, behind `LocationSource` | No Google services needed. Can be swapped if field tests show poor positions. |
 | Background | A foreground service of type `mediaPlayback`, started by the user's tap on a place | A service started while the app is visible may go on playing [3]. A second one of type `location` runs during a walk, for the vibration. |
 | Audio | Phone voice writes each part to a sound file; Media3 ExoPlayer plays it in a media session | Pause, repeat, headphone buttons and phone calls then work the usual Android way. Paid voices can use the same path. |
-| Storage | Small JSON files behind `TextStore`, written so that a crash keeps the old file. Settings and profiles are in `settings.json`. If that file can't be read, the app keeps a copy as `settings-broken.json` and starts with the profiles of the app (`DefaultProfile`). | Survives restarts and crashes. The data is small and read as a whole, so a database (Room) would only add weight. Add it when something needs real queries. |
+| Storage | Small JSON files behind `TextStore`, written so that a crash keeps the old file. Settings and profiles are in `settings.json`. `SafeStore` stands in front: it writes what the user has made in the background, lets changes wait while the phone is full, and never writes over a file that could not be read. If the content of `settings.json` is broken, the app keeps a copy as `settings-broken.json` and starts with the profiles of the app (`DefaultProfile`). | Survives restarts and crashes. The data is small and read as a whole, so a database (Room) would only add weight. Add it when something needs real queries. |
 | Internet | Android's own `HttpURLConnection` behind `HttpClient`, kotlinx.serialization for the answers | One request at a time needs no networking library. The serialization works in `core` without Android. |
 | Keys | Encrypted with a key from the Android Keystore, left out of Android's own backups | A key goes only to its own service, or into a backup, which is always locked with a password |
 | Map | [MapLibre](https://maplibre.org) draws the map of [OpenFreeMap](https://openfreemap.org), and the app draws the pins on it. A small map of our own draws the pictures of OpenStreetMap for those who choose them, and on a phone that can't draw the other one | OpenFreeMap allows every use and sets no limit. Its names can be in many languages. MapLibre adds about 5 MB to the APK. The tests here can't run its native code, so it sits behind `LanguageMaps` with a fake |
@@ -85,7 +85,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - The user can choose woman or man for the Google voices, for all profiles or for one. A chosen voice that doesn't fit is dropped, and the first one that fits becomes the usual voice.
 - Speed and pitch are changed by the player on the phone, not by Google. So they work for every voice and at once, and cost nothing. Google [names no pitch for these voices](https://docs.cloud.google.com/text-to-speech/docs/chirp3-hd) except in the SSML tag `prosody`, and [counts such tags as characters](https://cloud.google.com/text-to-speech/pricing).
 - A tap on a voice plays a sample. Samples of Google are kept in the cache, so each one costs its characters only once.
-- Another voice counts at once, also for a story that has begun. `PlayerNarrator` keeps the text, and speaks it again from the start of the current part. A paused or finished story does so when the user goes on or repeats it.
+- Another voice counts at once, also for a story that has begun. `PlayerNarrator` keeps the text, and speaks it again from the start of the current part. A paused or finished story does so when the user goes on or repeats it. It deletes the sound files of the story before, and never begins the new ones until that is done.
 - When a Google voice fails, `PlayerNarrator` lets the phone's voice read the rest of that story. For one minute, Google isn't asked again.
 - A real key was never used in the tests. Google's answer to a wrong key was checked. That Chirp 3 HD accepts a plain API key is not in Google's documentation of the voice.
 - [Guide for the key](guides/google-voice-key.md)
@@ -151,9 +151,17 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 ## The size of the app
 
-There are two APKs of each version, only for Denis. The normal one is the build type `release`: `app/shrink.pro` lets R8 remove what the app never uses from the libraries, without renaming anything. It has the same name for Android and the same test key in each version, so profiles and keys stay. The build type `trial` is the same app as "WikAiWalk-test", with the name `app.wikaiwalk.test` for Android and a yellow icon. So it installs next to the normal one and has its own data.
+There are two APKs of each version, only for Denis. The normal one is the build type `release`: `app/shrink.pro` lets R8 remove what the app and its libraries never use and shorten the rest, without renaming anything. It has the same name for Android and the same test key in each version, so profiles and keys stay. The build type `trial` is the same app as "WikAiWalk-test", with the name `app.wikaiwalk.test` for Android and a yellow icon. So it installs next to the normal one and has its own data.
 
-The unit tests don't see what R8 removes. After a new library or a change to that file, start the small APK on a phone or an emulator, open a place and translate it.
+In version 0.57.0 the APK went from 23.7 MB to 20.0 MB, with the same functions:
+
+- R8 also works on the code of the app and of ML Kit. Before, both were kept whole.
+- Of the libraries' own texts, only the English ones stay, as the app is in English. These are mainly words that a screen reader says.
+- `tools/pack-apk.sh` compresses the finished APK again with Zopfli, which takes longer but unpacks to the same files.
+
+About 15 MB of the rest are three parts in C++: the translator (6.8 MB), the reader for names on the map (4.4 MB, and 1.3 MB for its model) and the map (3.9 MB). Google also offers the reader without its model, loaded through Google Play services. That saves almost 6 MB, but names on the map can then only be tapped on phones with these services, so it was left out.
+
+The unit tests don't see what R8 removes. After a new library or a change to that file, start the small APK on a phone or an emulator, open a place, translate it, and listen to it.
 
 ## How opening hours and small sights work
 
@@ -172,11 +180,13 @@ The unit tests don't see what R8 removes. After a new library or a change to tha
 - `YourPlaces` keeps each place with all that its card needs in `your-places.json`. So a starred place opens without internet and from far away. Pictures come from the usual cache, or are loaded again.
 - The same place in another language is one place, when its number in Wikidata is the same.
 - A star is never dropped. Of the places that were only heard, the last 500 stay.
+- `HeardList` removes places from "Heard" and brings them back. The list and the pins (`HeardPlaces`, `heard.txt`) are two files, and it always changes both. For that, a place remembers its keys in other languages. When the list is empty, no pin looks heard. An undo keeps what has happened since: a star, or a story heard again.
+- Photos have their own copy of their place in `photos.json`, so nothing of this touches them.
 - A file that can't be read is kept as `your-places-broken.json`, and the lists start empty.
 
 ## How photos work
 
-- **Taking one.** The camera app of the phone takes it, so the app has no permission for the camera. It writes into a file of the cache, which `AndroidPhotoFiles` copies into the album WikAiWalk of the phone. Photos of the phone come from Android's photo picker, which gives the app only the chosen ones. `PhotoFiles` is the interface, and nothing in it throws. `PickPhoto` asks the picker for the position in a photo, and the user decides with a switch there. If Android keeps it back, it writes zeros or nothing, and `Spot.of` takes neither.
+- **Taking one.** The camera app of the phone takes it, so the app has no permission for the camera. A tap on the camera button opens it at once, and holding the button opens the photo picker. Whoever doesn't know that finds both behind "Add a photo" in "Your places". Two quick taps open the camera only once. It writes into a file of the cache, which `AndroidPhotoFiles` copies into the album WikAiWalk of the phone. Photos of the phone come from Android's photo picker, which gives the app only the chosen ones. `PhotoFiles` is the interface, and nothing in it throws. `PickPhoto` asks the picker for the position in a photo, and the user decides with a switch there. If Android keeps it back, it writes zeros or nothing, and `Spot.of` takes neither.
 - **The gallery.** `Photos` keeps for each photo its address in the phone, its time, its place or thing and its position in `photos.json`. For a photo taken with the app it also notes where the phone was, if that is known well. Nobody gets this. It orders the gallery, and the answer of the AI is compared with it. The pictures themselves are never copied. The link lives as long as the photo is on the phone. A file that can't be read is kept as `photos-broken.json`.
 - **While another app is open**, Android may end WikAiWalk. The place that the photo is for is in the `SavedStateHandle` of `PhotoViewModel`, so nothing is lost.
 - **A photo with a position** first shows the sights around it, from Wikipedia and without the AI. Then the AI gets the names of these.
@@ -263,6 +273,7 @@ This one is off until the user switches it on.
 ## How the screens are built
 
 - `Theme.kt` holds every colour, the shapes and the font [Figtree](https://github.com/erikdkennedy/figtree) (Open Font License, in the app, so it needs no internet). The theme is always light.
+- `MainActivity` holds the lifecycle, the permissions, what other apps give back, and the choice of the page. Each group of pages is a class of its own that extends `Pages`: `StartPage`, `PhotoPages`, `YourPlacesPages`, `SettingsPages`, `VoicePages` and `SharingPages`. `StoryParts` is what a place and an object share. `OtherApps` opens every other app and says so when that fails. They keep nothing that must stay, because that is in the view models.
 - `StartScreen` puts a panel over the lower edge of the map, or next to it when the phone is turned. It knows nothing about places. `PlaceSection`, `StorySection` and `QuestionSection` fill it. The edge between both is read only while laying out, so that a moving finger doesn't build the screen again. What is folded says how high it is, so nothing is cut off with large text. `PanelFold` tells the content which of both to show.
 - The tiles of the map are drawn paler with a colour matrix. The reader of names gets the original picture.
 - `symbolOf` finds the symbol of a pin from the short description in Wikipedia, or else the title. Without a match, the pin has a general one.
@@ -276,6 +287,8 @@ This one is off until the user switches it on.
 - Costs are kept in millionths of a dollar, because the services charge in dollars. Each AI has its own number. The one that older versions kept for all of them belongs to Claude now.
 - A budget keeps the amount and the currency as typed, and follows the rate of the day.
 - Each AI starts with a budget of 5 in the user's currency, or a round number of about the same worth, such as 500 yen. A limit that the user changed in an older version stays.
+- DeepSeek and Tavily tell the real numbers of the account with the user's normal key: the credit left, and the searches used. The page asks for them each time it comes to the screen, and never saves them (`LiveAccounts`). They don't change the budgets, because they count other apps too.
+- Claude and ChatGPT tell costs only to an admin key, and only for days that are over. For Gemini there is no request we know of. So their costs stay an estimate, and a button opens the page with the real ones. Checked on 28 December 2026.
 - The page shows the prices of each service. After checking them again, change `PRICES_CHECKED` too.
 - Google's voice costs nothing up to 1 million characters a month. Without a budget it stops at 950,000.
 - Exchange rates come from [Frankfurter](https://frankfurter.dev/), which collects them from central banks. It needs no key and has no monthly limit. The app asks at most twice a day, only while the usage page is open and the currency is not the dollar. A real answer was read on 25 December 2026.
@@ -309,6 +322,7 @@ This one is off until the user switches it on.
 | The budget of the AI is reached, the user has stopped it, or it is only allowed on Wi-Fi | No request. The same warning as for a missing key, with a button to the usage page or the settings. No internet search either, because nobody could read its pages |
 | The budget of Google's voice or Geoapify is reached, or the user has stopped them | No request. The phone's voice reads, or saved sights are shown. A stopped Geoapify shows no sights |
 | A service starts to cost money, or its budget is reached | One message a month for each service, or a day where the budget is for a day, as a notification while the app is not on the screen. After a change of the budget, it comes again |
+| DeepSeek or Tavily don't tell the real numbers | A line with the reason and a button to ask again. No old number is shown. The count of the app and the budgets go on |
 | No exchange rate | The last known one, with its date. Without any, everything is shown in dollars. Budgets go on counting |
 | The service doesn't know the model | As for a missing key, with a button to the settings |
 | The AI breaks off after the first words | The whole sentences are spoken, and a message says that the story ends early. It is not saved. |
@@ -332,6 +346,10 @@ This one is off until the user switches it on.
 | The phone can't vibrate, or Android doesn't allow the service | The setting says so when there is no motor. Without the service, the list still shows the sights |
 | Phone call or other audio | Pause, and go on afterwards if the interruption was short |
 | Headphones removed | Pause |
+| The phone is full, and a change can't be saved | It waits in the memory, with a message on the start screen. The app tries again with the next change and when the user comes back |
+| The phone is full, and what a service costs can't be counted | The service is not asked, and the message says why. It is never called a reached budget |
+| A file of the user is there, but can't be read | It is tried three times. Then nothing writes over it until the next start, no backup is made without it, and a message says so. If it fails at the next start too, it is kept as `…-broken`, and the app begins anew with it |
+| The phone's own voice fails in the middle of a story | The good parts are played to their end. Then a message with the text to read, and a notification while the screen is off |
 | The chosen voice fails, for example without internet | The phone's own voice reads the rest of the story |
 | Google's voice fails or its free characters are used up | The phone's own voice reads, and a line says why |
 | A new address for Wikipedia or the map doesn't work | It is tried once before it is saved. If it fails, the old one stays, and a message says why |
@@ -350,9 +368,12 @@ This one is off until the user switches it on.
 | The phone can't save the keys of an import | Nothing changes, and a message says so |
 | A backup fails: the folder is gone, there is no space, the password is lost | The older ones stay. A message on the start screen and in the backup settings says why, with a button to repair it. The daily one also sends a notification |
 | Photos can't all be saved with a backup, for example without space | The backup itself is there. A message says so, with "Try again", and the next daily backup goes on with the rest |
+| A photo is on the phone, but can't be opened or read | All others are saved. A message says that some can't be opened, and the notification comes only once. A deleted photo brings no message |
+| A folder in a cloud still shows only a part of its files | Nothing is deleted, nothing counts as lost, and no second folder is made. The next time looks again |
 | The folder for the photos is on the internet, and there is no Wi-Fi | The backup itself is saved. A line says that the photos wait, and Android goes on when there is Wi-Fi |
 | Android ends the app while photos are saved or come back | It goes on with the next photo. Half a file is written again |
-| The photos of an imported backup are in another folder, or some are missing or damaged | Everything else is imported. A message says how many are missing, and the user chooses the folder again or goes on without them |
+| The user goes back without choosing the folder of the photos, or Android ends the app meanwhile | Everything else is imported. A window says how many photos are missing and stays until there is a folder, or the user taps "Later". The page for backups goes on saying it. A folder that is chosen later is looked through too |
+| The photos of an imported backup are in another folder, or some are missing or damaged | Everything else is imported, and all good photos come back, however many are damaged. A message says how many are missing, and the user chooses the folder again or goes on without them |
 | The phone is full while photos come back | A message says how many are back. Choosing the folder again goes on from there |
 | The phone has no app to choose a file or a folder | A message says so |
 | The translator doesn't know a language, for example Basque | The original is shown and read, and a line says so |
@@ -372,6 +393,7 @@ This one is off until the user switches it on.
 | The AI doesn't know a thing | It says so and asks for a photo with the sign. The photo can be kept without a name |
 | A photo can't be copied for sharing | The others are shared, and a line says that some are missing. If there is none, a message says why |
 | No app can open a link | A line says so |
+| A voice names its country in an unusual way | It is offered without the country |
 | No voice for the language | A message that says how to install it, with the text on screen |
 | Android ends the app | The story stops. The next start shows the list again. |
 | No image for a place | Wikidata is asked once. Then a clear placeholder, with name, distance and direction next to it |

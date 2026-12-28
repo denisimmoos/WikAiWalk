@@ -36,14 +36,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -63,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.KeyNotice
 import app.wikaiwalk.ai.KeysViewModel
+import app.wikaiwalk.ai.PasteButton
 import app.wikaiwalk.ai.guideOf
 import app.wikaiwalk.ai.noticeText
 import app.wikaiwalk.core.ai.AiProblem
@@ -88,7 +87,6 @@ import app.wikaiwalk.ui.GuideHeading
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
-import kotlinx.coroutines.launch
 
 /** Everything that the guided start needs from outside. */
 class GuidedStartActions(
@@ -386,8 +384,6 @@ private fun Costs(service: AiService, global: GlobalSettings, money: Money) {
 @Composable
 private fun ColumnScope.KeyField(model: KeysViewModel, notice: KeyNotice?, key: KeyStatus.Saved?) {
     val browser = LocalUriHandler.current
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     // The keyboard would hide what came out.
     LaunchedEffect(notice != null) { if (notice != null) focus.clearFocus() }
@@ -411,19 +407,7 @@ private fun ColumnScope.KeyField(model: KeysViewModel, notice: KeyNotice?, key: 
     OutlinedSecureTextField(
         state = model.input,
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-        trailingIcon = {
-            Surface(
-                { scope.launch { model.paste(clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty()) } },
-                Modifier.padding(end = 6.dp),
-                shape = MaterialTheme.shapes.small,
-                color = Brand.BlueSoft,
-                contentColor = Brand.BlueText,
-            ) {
-                Box(Modifier.heightIn(min = 46.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.start_paste), style = MaterialTheme.typography.titleSmall)
-                }
-            }
-        },
+        trailingIcon = { PasteButton(model::paste) },
         isError = isWrong,
         textObfuscationMode = TextObfuscationMode.Hidden,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),

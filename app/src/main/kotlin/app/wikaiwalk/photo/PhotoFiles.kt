@@ -120,7 +120,7 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
 
     override fun open(address: String, isSmaller: Boolean): InputStream? =
         if (!isSmaller) attempt("open a photo") { resolver.openInputStream(address.toUri()) }
-        else load(address, BACKUP_SIDE)?.let { picture -> picture.asJpeg().inputStream().also { picture.recycle() } }
+        else load(address, BACKUP_SIDE)?.let { picture -> attempt("make a photo smaller") { picture.asJpeg().inputStream() }.also { picture.recycle() } }
 
     override fun putBack(takenAtMillis: Long, type: String, write: (OutputStream) -> Boolean): String? = insert(takenAtMillis, type, isRestored = true, write)
 

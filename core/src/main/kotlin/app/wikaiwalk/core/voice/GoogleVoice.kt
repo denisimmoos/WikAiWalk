@@ -5,6 +5,7 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyTester
+import app.wikaiwalk.core.storage.Take
 import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Allowance
 import app.wikaiwalk.core.wiki.HttpClient
@@ -88,9 +89,13 @@ class GoogleVoice(
     /** Null when the budget is used up. */
     private suspend fun ask(text: String, voice: String, key: ApiKey): ByteArray? {
         if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
-        if (!withContext(background) { meter.take(text.length.toLong(), allowance.limit) }) {
-            allowance.onBudgetReached()
-            return null
+        when (withContext(background) { meter.take(text.length.toLong(), allowance.limit) }) {
+            Take.Taken -> Unit
+            Take.OverLimit -> {
+                allowance.onBudgetReached()
+                return null
+            }
+            Take.NotSaved -> throw AiException(AiProblem.NotCounted)
         }
         val body = buildJsonObject {
             putJsonObject("input") { put("text", text) }

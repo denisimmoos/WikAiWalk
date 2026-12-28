@@ -10,6 +10,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.MediaStyleNotificationHelper
 import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.core.voice.VoiceResult
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import kotlinx.coroutines.awaitCancellation
@@ -150,6 +151,16 @@ class StoryServiceTest {
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         app.storyTeller.tell(article.copy(id = 2))
         waitUntil { app.storyTeller.state.value is StoryState.Speaking }
+        assertEquals(0, warnings().size)
+    }
+
+    @Test
+    fun `with the screen off, a voice that fails in the middle is a notification`() {
+        app.phoneVoice.result = { if (it == 1) VoiceResult.Failed else VoiceResult.Done }
+        tell()
+        waitUntil { app.storyTeller.state.value is StoryState.Failed }
+        assertTrue(warnings().any { it.contentTitle.toString() == "The voice doesn't work" })
+        app.notice.isAppVisible = true
         assertEquals(0, warnings().size)
     }
 

@@ -1,6 +1,6 @@
 # A key for ChatGPT
 
-With a key of your own, **ChatGPT** by OpenAI retells the articles for your profile and answers your questions.
+With a key of your own, **ChatGPT** by OpenAI retells the articles for your profile, answers your questions and tells what is on your photos.
 
 ## What it costs
 

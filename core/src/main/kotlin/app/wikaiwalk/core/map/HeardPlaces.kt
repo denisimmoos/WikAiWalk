@@ -20,9 +20,21 @@ class HeardPlaces(private val store: TextStore) {
     fun takeOver(articles: List<Article>, replacesAll: Boolean) =
         save((if (replacesAll) emptySet() else keys.value) + articles.map { it.key })
 
+    /** Gives back those that were there. */
+    @Synchronized
+    internal fun forget(keys: Set<String>): Set<String> {
+        val gone = this.keys.value intersect keys
+        if (gone.isNotEmpty()) save(this.keys.value - gone)
+        return gone
+    }
+
+    @Synchronized
+    internal fun putBack(gone: Set<String>) = save(gone + keys.value)
+
     private fun save(all: Set<String>) {
-        mutableKeys.value = all.toList().takeLast(MAX_SAVED).toSet()
-        store.write(FILE, keys.value.joinToString("\n"))
+        val kept = all.toList().takeLast(MAX_SAVED).toSet()
+        mutableKeys.value = kept
+        store.writeSoon(FILE) { kept.joinToString("\n") }
     }
 
     private companion object {

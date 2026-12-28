@@ -71,6 +71,7 @@ import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FloatingPill
 import app.wikaiwalk.ui.GuideFace
 import app.wikaiwalk.ui.LimitedFont
+import app.wikaiwalk.ui.OnHold
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
@@ -384,5 +385,7 @@ fun ActionButton(
 
 /** Smaller than its neighbours, and a little higher, so that it stays away from the picture below. */
 @Composable
-fun CameraButton(onClick: () -> Unit) =
-    RoundButton(R.drawable.ic_camera, stringResource(R.string.photo_take), onClick, Modifier.softShadow(8.dp), Brand.Navy, size = 54.dp, border = 4.dp)
+fun CameraButton(onClick: () -> Unit, onHold: () -> Unit) = RoundButton(
+    R.drawable.ic_camera, stringResource(R.string.photo_take), onClick, Modifier.softShadow(8.dp), Brand.Navy, size = 54.dp, border = 4.dp,
+    onHold = OnHold(stringResource(R.string.photo_hold), onHold),
+)

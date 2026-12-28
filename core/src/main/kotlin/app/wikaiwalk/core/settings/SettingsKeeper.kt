@@ -24,7 +24,7 @@ class SettingsKeeper(private val store: TextStore, val phoneLanguage: () -> Stri
     fun change(how: UserSettings.() -> UserSettings) {
         val changed = mutableUser.value.how()
         if (changed == mutableUser.value) return
-        store.write(FILE, json.encodeToString(changed))
+        store.writeSoon(FILE) { json.encodeToString(changed) }
         mutableUser.value = changed
         refresh()
     }

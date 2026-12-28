@@ -32,7 +32,8 @@ import kotlin.test.assertTrue
 class SharingTest {
     private class Phone(val store: TextStore = MemoryTextStore()) {
         val settings = SettingsKeeper(store) { "en" }
-        val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
+        val source = MemoryKeySource()
+        val keys = KeyKeeper(store, KeyCipher(source))
         val places = YourPlaces(store, WallClock { 1_000 })
         val heard = HeardPlaces(store)
         val sharing = Sharing(settings, keys, places, heard)
@@ -208,6 +209,19 @@ class SharingTest {
     }
 
     @Test
+    fun `keys that the phone has lost come back when missing things are added`() {
+        val content = backupIn(phone.sharing.writeEverything(password, nowMillis = 5_000))
+        phone.source.create()
+        // The user has pasted one of them again already.
+        phone.key(AiService.Claude, "not-a-real-key-newer", phone.chosen.id)
+        assertEquals(null, phone.secret(AiService.Claude))
+        assertTrue(phone.sharing.addMissing(content))
+        assertEquals(global, phone.secret(AiService.Claude))
+        assertEquals("not-a-real-key-newer", phone.secret(AiService.Claude, phone.chosen.id))
+        assertEquals(AiService.Claude, phone.settings.user.value.global.aiService)
+    }
+
+    @Test
     fun `the same backup twice adds nothing`() {
         val content = backupIn(phone.sharing.writeEverything(password, nowMillis = 5_000))
         val before = phone.settings.user.value
@@ -221,9 +235,7 @@ class SharingTest {
         val content = backupIn(phone.sharing.writeEverything(password, nowMillis = 5_000))
         val memory = MemoryTextStore()
         val other = Phone(object : TextStore by memory {
-            override fun write(name: String, text: String) {
-                if (name != KeyKeeper.FILE) memory.write(name, text)
-            }
+            override fun write(name: String, text: String) = name != KeyKeeper.FILE && memory.write(name, text)
         })
         val before = other.settings.user.value
         assertFalse(other.sharing.replaceAll(content))

@@ -80,7 +80,7 @@ class KeysTest {
         }
         val full = object : TextStore {
             override fun read(name: String): String? = null
-            override fun write(name: String, text: String) = Unit
+            override fun write(name: String, text: String) = false
         }
         assertFalse(KeyKeeper(full, KeyCipher(source)).save(claude, null, first))
     }

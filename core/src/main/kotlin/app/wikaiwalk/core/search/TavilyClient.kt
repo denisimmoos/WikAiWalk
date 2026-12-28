@@ -9,10 +9,14 @@ import app.wikaiwalk.core.ai.KeyTester
 import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.tolerantJson
+import app.wikaiwalk.core.usage.Account
+import app.wikaiwalk.core.usage.AccountReader
 import app.wikaiwalk.core.usage.Allowance
+import app.wikaiwalk.core.usage.takeOrFail
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -38,15 +42,12 @@ class TavilyClient(
     private val http: HttpClient,
     private val meter: SearchMeter,
     private val allowance: Allowance,
-) : WebSearch, KeyTester {
+) : WebSearch, KeyTester, AccountReader {
     override val service = AiService.Tavily
 
     override suspend fun search(question: String, website: String?, key: ApiKey): List<WebPage> {
         if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
-        if (!meter.take(1, allowance.limit)) {
-            allowance.onBudgetReached()
-            throw AiException(AiProblem.LimitReached)
-        }
+        meter.takeOrFail(1, allowance)
         val body = StringBuilder()
         suspend fun ask(host: String?) = ask { http.post("$ADDRESS/search", headers(key), request(question, host)) { body.append(it).append('\n') } }
         // Nobody knows if Tavily has counted a lost question, so that one stays in the count.
@@ -72,6 +73,18 @@ class TavilyClient(
         if (answer.status == 200) null else problem(answer, key)
     } catch (e: AiException) {
         e
+    }
+
+    /** Counts everything that uses the account, so it can be more than what this phone has counted. */
+    override suspend fun read(key: ApiKey): Account {
+        val answer = ask { http.get("$ADDRESS/usage", headers(key)) }
+        if (answer.status != 200) throw problem(answer, key)
+        val account = try {
+            tolerantJson.decodeFromString<Used>(answer.body).account
+        } catch (e: IllegalArgumentException) {
+            throw AiException(AiProblem.Unclear, cause = e)
+        }
+        return Account.Searches(account.used, account.limit)
     }
 
     private suspend fun ask(what: suspend () -> HttpAnswer): HttpAnswer = try {
@@ -112,6 +125,12 @@ class TavilyClient(
 
     @Serializable
     private data class Detail(val error: String? = null)
+
+    @Serializable
+    private data class Used(val account: Plan)
+
+    @Serializable
+    private data class Plan(@SerialName("plan_usage") val used: Long, @SerialName("plan_limit") val limit: Long? = null)
 
     @Serializable
     private data class Results(val results: List<Result>)

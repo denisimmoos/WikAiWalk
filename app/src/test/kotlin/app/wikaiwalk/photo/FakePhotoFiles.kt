@@ -8,13 +8,14 @@ import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Spot
 import java.util.Collections
 
-/** A phone whose camera takes grey photos. */
+/** A phone whose camera takes empty photos, or those of [picture]. */
 class FakePhotoFiles : PhotoFiles {
     /** What is in the gallery of the phone. */
     val gallery: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
     /** What the phone tells about where a photo was taken. */
     val spots: MutableMap<String, Spot> = Collections.synchronizedMap(mutableMapOf())
     var isFull = false
+    var picture: (address: String) -> Bitmap = { createBitmap(40, 30) }
     var refusesToDelete = false
     var now: () -> Long = System::currentTimeMillis
 
@@ -24,7 +25,7 @@ class FakePhotoFiles : PhotoFiles {
 
     override fun hold(chosen: List<Uri>) = chosen.map { NewPhoto(it.toString(), 1_000, isOwn = false, spots[it.toString()]) }.onEach { gallery += it.address }
 
-    override fun load(address: String, side: Int): Bitmap? = if (address in gallery) createBitmap(40, 30) else null
+    override fun load(address: String, side: Int): Bitmap? = if (address in gallery) picture(address) else null
 
     /** The names of the copies that were made. */
     val copies: MutableList<String> = Collections.synchronizedList(mutableListOf())

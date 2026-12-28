@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.util.Log
 import app.wikaiwalk.WikAiWalkApplication
 import app.wikaiwalk.core.ai.NetworkSource
 import app.wikaiwalk.core.share.BackupFolder
@@ -109,7 +110,12 @@ class PhotoJob : JobService() {
             if (scheduler.getPendingJob(ID) != null) return
             val job = JobInfo.Builder(ID, ComponentName(context, PhotoJob::class.java)).setPersisted(true).setMinimumLatency(0)
             if (needsWifi) job.setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
-            scheduler.schedule(job.build())
+            try {
+                scheduler.schedule(job.build())
+            } catch (e: RuntimeException) {
+                // Then it goes on only as long as the app is open, and again at the next start.
+                Log.w("PhotoJob", "Android doesn't take the job", e)
+            }
         }
     }
 }

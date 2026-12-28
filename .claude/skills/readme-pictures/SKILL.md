@@ -18,7 +18,7 @@ Without `-PreadmePictures` it does nothing, so the checks on GitHub don't make p
 
 - **Denis sees every new picture before it goes online.**
 - The places are in San Sebastián, the pictures of them are drawn. No photo, because each has its own licence.
-- The names of the map's sources stay visible on it.
+- The names of the map's sources stand below the first picture, because the app folds them away after five seconds.
 - Never a real position, a real key or a screenshot from someone's phone.
 - English, usual font size, 390 x 844 dp, JPEG. One idea for each picture, two pictures side by side at most.
 - What a story says in a picture must be true.

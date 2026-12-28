@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -84,9 +86,13 @@ class PlayerNarrator(
     private var pictureBytes: ByteArray? = null
     private var allPartsReady = false
 
+    /** Why the voice has stopped before the last part. The listener hears the good ones first. */
+    private var endedBy: VoiceResult? = null
+
     /** Ended by [finish], before its last word. */
     private var isOver = false
     private var storyCounter = 0
+    private val cleaning = Mutex()
 
     init {
         player.addListener(object : Player.Listener {
@@ -129,14 +135,18 @@ class PlayerNarrator(
         askedVoice = null
         isVoiceOld = false
         allPartsReady = false
+        endedBy = null
         isOver = false
         playingPart.value = first
         mutableState.value = NarratorState.Preparing(story)
         val storyFolder = File(folder, "story-${storyCounter++}")
         work = scope.launch {
-            withContext(Dispatchers.IO) {
-                folder.deleteRecursively()
-                storyFolder.mkdirs()
+            // A clean-up that has begun can't be stopped. If it were late, it would delete the files of this story too.
+            cleaning.withLock {
+                withContext(Dispatchers.IO) {
+                    folder.deleteRecursively()
+                    storyFolder.mkdirs()
+                }
             }
             speakAll(story, first, storyFolder)
         }
@@ -183,6 +193,7 @@ class PlayerNarrator(
             if (result != VoiceResult.Done) {
                 // What is there is still played to its end.
                 Log.w(TAG, "Part $next can't be spoken: $result")
+                endedBy = result
                 break
             }
             append(story, next++, file)
@@ -268,6 +279,7 @@ class PlayerNarrator(
     /** Silences everything. The story goes first, so that the player's last events change nothing. */
     private fun end() {
         story = null
+        endedBy = null
         reading?.cancel()
         voiceCheck?.cancel()
         work?.cancel()
@@ -282,6 +294,7 @@ class PlayerNarrator(
         val story = story ?: return
         if (goOnAfterGap()) return // The player reports again by itself.
         playingPart.value = firstPart + player.currentMediaItemIndex
+        if (!isOver && player.playbackState == Player.STATE_ENDED && allPartsReady) endedBy?.let { return fail(it) }
         val isInterrupted = player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
         mutableState.value = when {
             isOver || player.playbackState == Player.STATE_ENDED && allPartsReady -> {

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.media.AudioManager
 import android.os.Looper
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.voice.NarratorState
@@ -19,6 +20,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -240,6 +245,52 @@ class PlayerNarratorTest {
     }
 
     @Test
+    fun `after a call of a quarter of an hour, the story still goes on`() {
+        voice.millisPerPart = SilentVoice.LONG
+        narrator.play(story(1))
+        waitFor<NarratorState.Speaking>()
+        val request = shadowOf(app.getSystemService(AudioManager::class.java)).lastAudioFocusRequest
+        request.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        waitFor<NarratorState.Paused>()
+        repeat(15) {
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(1))
+            Thread.sleep(20) // The player has a thread of its own.
+        }
+        assertIs<NarratorState.Paused>(narrator.state.value)
+        request.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        waitFor<NarratorState.Speaking>()
+    }
+
+    /** Lists its files late the first time, like a phone that is busy. */
+    private class SlowFolder(folder: File, private val until: CountDownLatch) : File(folder.path) {
+        private val wasAsked = AtomicBoolean()
+
+        override fun listFiles(): Array<File>? {
+            if (!wasAsked.getAndSet(true)) until.await(1, TimeUnit.SECONDS)
+            return super.listFiles()
+        }
+    }
+
+    @Test
+    fun `the clean-up of the story before doesn't delete the new one`() {
+        val isNewThere = CountDownLatch(1)
+        val narrator = PlayerNarrator(app, voice, SlowFolder(folder.root, isNewThere), scope, { null })
+        voice.beforePart = {
+            isNewThere.countDown()
+            // Enough for the late clean-up.
+            Thread.sleep(300)
+        }
+        voice.result = { if (folder.root.list().orEmpty().isEmpty()) VoiceResult.Failed else VoiceResult.Done }
+        narrator.play(story(2))
+        Thread.sleep(100) // The first clean-up has begun.
+        narrator.play(story(2, id = 2))
+        waitUntil("the end") { narrator.state.value is NarratorState.Finished || narrator.state.value is NarratorState.Failed }
+        assertIs<NarratorState.Finished>(narrator.state.value)
+        narrator.stop()
+        narrator.player.release()
+    }
+
+    @Test
     fun `a missing voice is reported, and the next story works`() {
         voice.result = { if (it == 0) VoiceResult.NoVoice else VoiceResult.Done }
         narrator.play(story(3))
@@ -250,11 +301,26 @@ class PlayerNarratorTest {
     }
 
     @Test
-    fun `a voice that fails in the middle ends the story after the good parts`() {
+    fun `a voice that fails in the middle says so after the good parts`() {
         voice.result = { if (it == 2) VoiceResult.Failed else VoiceResult.Done }
+        val heard = mutableSetOf<Int>()
+        narrator.player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) heard += narrator.player.currentMediaItemIndex
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (mediaItem != null) heard += narrator.player.currentMediaItemIndex
+            }
+        })
         narrator.play(story(5))
-        waitFor<NarratorState.Finished>()
+        waitFor<NarratorState.Failed>()
         assertEquals(3, voice.spoken.size)
+        assertEquals(setOf(0, 1), heard)
+        // The next story knows nothing of it.
+        voice.result = { VoiceResult.Done }
+        narrator.play(story(2, id = 2))
+        waitFor<NarratorState.Finished>()
     }
 
     @Test

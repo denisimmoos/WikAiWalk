@@ -29,6 +29,9 @@ enum class AiProblem {
     /** The user's own budget. */
     LimitReached,
 
+    /** The phone can't save what it would cost, probably because it is full. So nothing was asked. */
+    NotCounted,
+
     /** The user has stopped this service. */
     SwitchedOff,
 

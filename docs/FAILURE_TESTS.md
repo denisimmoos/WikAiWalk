@@ -9,6 +9,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Budget reached, stopped, or only on Wi-Fi | `at the limit nothing is sent until the next month, or until the user changes it`, `a service that is switched off gets no request`, `with the AI only on Wi-Fi, mobile data brings the plain article and the reason` | Real mobile data |
 | Budget of Google's voice or Geoapify | `stops before the free characters are used up, and starts again next month`, `stops at the free credits of the day` | |
 | A service starts to cost money | `a message comes once a month for each service, until the budget changes`, `the first costs bring a message, also as a notification while the app is away` | |
+| No real numbers from DeepSeek or Tavily | `every failure has its reason, and an old number never stays`, `a slow service is given up`, `DeepSeek and Tavily tell their real numbers, and a failure has a reason and another try` | A real key |
 | No exchange rate | `rates are loaded once in half a day, and kept without internet`, `a budget follows the rate, and still counts without one` | |
 | Wrong model | `tells the failures apart, and never shows the key`, `every cause has its own text` | |
 | The AI breaks off | `a story that breaks off ends with a whole sentence and a message`, `a story that ends early says why, also when it is over`, `an empty or broken story is not saved` | |
@@ -29,8 +30,12 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Error 429 | `error 429 waits as long as asked`, `error 429 without a time waits 5 seconds`, `a very long wait is handed to the caller` | |
 | An answer the app can't read | `broken answers are reported and not repeated`, `without internet the saved places stay, and the app tries again after a pause` | |
 | GPS weak or off | `without any position the search is called lost after a minute`, `lost position is said`, `switched off location shows a message and recovers` | |
-| Phone call or other audio | `a call pauses the story, and it goes on afterwards` | A real call |
+| Phone call or other audio | `a call pauses the story, and it goes on afterwards`, `after a call of a quarter of an hour, the story still goes on` | A real call |
 | Headphones removed | `removed headphones pause the story` | Real headphones |
+| The phone is full, and a change can't be saved | `on a full phone the changes wait with a message, and are saved when there is room`, `a full phone has a message on the start screen until the changes are saved` | A really full phone |
+| The phone is full, and costs can't be counted | `a full phone is never called a reached budget, by none of the six services` | |
+| A file of the user can't be read | `no failed read leads to an overwritten file of the user`, `what can't be read at two starts is kept under another name, and the app can save again`, `no backup is made of only a part of the data`, `a file that can't be read has a message on the start screen` | |
+| The phone's own voice fails in the middle | `a voice that fails in the middle says so after the good parts`, `with the screen off, a voice that fails in the middle is a notification` | |
 | The chosen voice fails | `when the chosen voice stops working, the phone's own one goes on` | |
 | Google's voice fails | `when Google's voice fails, the phone's voice reads and the app says why`, `after a failure it is not asked for a minute, unless a key works` | |
 | A new address doesn't work | `a wrong address is not saved, a working one is, and one tap resets it` | |
@@ -42,6 +47,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | A question gets no answer | `without an answer there is a reason, and the story goes on`, `an answer that breaks off is spoken as far as it goes` | |
 | The beginning of the cut sentence isn't found | `a sentence without a pause before it belongs to the one before`, `odd files don't break it` | |
 | No app for speech | `a typed question is answered, and the story goes on` | Speaking a question |
+| A voice names its country in an unusual way | `a voice that names its country in the old way is still offered` | |
 | No voice for the language | `a language without a voice is reported`, `a missing voice offers to install one and shows the text` | |
 | No camera app, or no room for a photo | `a phone without a camera or without room says so`, `a camera that writes nothing, and a photo that can't be opened, are no photos` | A real camera |
 | Android ends the app behind the camera | `a photo finds its place although Android has ended the app behind the camera` | |
@@ -56,9 +62,13 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | The AI doesn't know a thing | `an unknown object asks for its sign, or is kept without a name` | Real photos |
 | A photo can't be copied for sharing | `several photos can be ticked and shared, also of several places` | Android's list of apps | |
 | Photos can't all be saved with a backup | `a full folder is a problem of the photos only, and is solved by itself when there is room`, `photos go into the backup in the chosen size, and a full folder can be tried again` | A real full folder |
+| A photo can't be opened or read for the backup | `a photo that can't be opened is told, and one that was deleted is not`, `photos that break off never keep the others out of the backup` | |
+| A folder in a cloud is still loading | `a cloud that is still loading loses no photo, and is tidied up later`, `the folder of the photos is not made twice while a cloud is still loading`, `a folder that is still loading after the last look is not complete` | A real cloud |
+| A backup runs into the one before | `a backup that begins while the one before is tidied up keeps all its photos` | |
 | The folder for the photos is on the internet, and there is no Wi-Fi | `photos wait for the Wi-Fi when the folder is in a cloud` | A real cloud |
 | Android ends the app while photos are saved or come back | `what was interrupted goes on later, and half a file is written again`, `a full phone stops, and it goes on from there` | Many photos on a phone |
-| Photos of an imported backup are elsewhere, missing or damaged | `without the right folder they wait, and what is missing is told`, `the photos of a backup come back from the folder, and go on without those that are missing` | |
+| No folder is chosen for the photos of a backup, or the app was ended meanwhile | `without the folder of the photos the app goes on, says so and asks again`, `the photos also come when Android has ended the app while the user was choosing the folder` | The real list of folders |
+| Photos of an imported backup are elsewhere, missing or damaged | `without the right folder they wait, and what is missing is told`, `the photos of a backup come back from the folder, and go on without those that are missing`, `damaged photos of a backup never keep the others from coming back` | |
 | The phone is full while photos come back | `a full phone stops, and it goes on from there` | |
 | No app can open a link | `a link that no app can open says so` | |
 | Android ends the app | `when Android ends the service, the story stops too`, `everything survives a restart`, `heard places survive a restart` | Android ending the app |

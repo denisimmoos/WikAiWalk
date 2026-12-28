@@ -19,6 +19,9 @@ interface BackupFolder {
     /** Null when the folder is gone or may not be read any more. */
     fun names(): List<String>?
 
+    /** False when the last answer of [names] can be incomplete, because a cloud was still loading. */
+    val isWhole: Boolean get() = true
+
     /** False when the file isn't there completely afterwards. */
     fun write(name: String, content: (OutputStream) -> Unit): Boolean
 
@@ -33,13 +36,19 @@ interface BackupFolder {
     val isInCloud: Boolean get() = false
 }
 
-enum class BackupProblem {
+enum class BackupProblem(val isOfPhotos: Boolean = false) {
     NoFolder,
     NotWritten,
     NoPassword,
 
+    /** Some of the user's data could not be read. A backup without it would push the good ones out. */
+    NotComplete,
+
     /** The backup itself is there. */
-    PhotosNotSaved,
+    PhotosNotSaved(isOfPhotos = true),
+
+    /** The backup is there with all other photos. These are on the phone, but can't be opened. */
+    PhotosNotReadable(isOfPhotos = true),
 }
 
 /** What the user has set for backups on this phone. It is not in a backup itself. */
@@ -73,6 +82,8 @@ class Backups(
     private val photos: PhotoBackup,
     private val clock: WallClock,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    /** False when the app could not read all that the user has made. */
+    private val isComplete: () -> Boolean = { true },
     private val folderOf: (String) -> BackupFolder,
 ) {
     private val mutablePlan = MutableStateFlow(store.saved<BackupPlan>(FILE) ?: BackupPlan())
@@ -83,8 +94,9 @@ class Backups(
 
     @Synchronized
     fun change(how: BackupPlan.() -> BackupPlan) {
-        mutablePlan.value = plan.value.how()
-        store.write(FILE, Json.encodeToString(plan.value))
+        val changed = plan.value.how()
+        mutablePlan.value = changed
+        store.writeSoon(FILE) { Json.encodeToString(changed) }
     }
 
     /** False when the phone can't encrypt it. Then the old one stays. */
@@ -110,13 +122,14 @@ class Backups(
     /** After a backup, as long as it [goesOn]. It takes long, and what is left is saved the next time. */
     fun savePhotos(goesOn: () -> Boolean) {
         val address = plan.value.folder ?: return
-        val isDone = photos.save(address, folderOf(address), goesOn)
-        if (!isDone) change { copy(problem = problem ?: BackupProblem.PhotosNotSaved) }
-        else if (plan.value.problem == BackupProblem.PhotosNotSaved) change { copy(problem = null) }
+        val found = photos.save(address, folderOf(address), goesOn)
+        // A problem of the backup itself matters more.
+        if (plan.value.problem != found) change { if (problem == null || problem.isOfPhotos) copy(problem = found) else this }
     }
 
     private fun isDue(): Boolean = plan.value.isDaily &&
-        (plan.value.problem != null || plan.value.lastMillis.let { it == null || clock.epochMillis() - it !in 0..FRESH_MILLIS })
+        // Another backup doesn't make a broken photo readable.
+        (plan.value.problem.let { it != null && it != BackupProblem.PhotosNotReadable } || plan.value.lastMillis.let { it == null || clock.epochMillis() - it !in 0..FRESH_MILLIS })
 
     private fun write(isDaily: Boolean): BackupProblem? {
         val password = plan.value.password?.let(cipher::decrypt) ?: return BackupProblem.NoPassword
@@ -127,6 +140,8 @@ class Backups(
         val name = (if (isDaily) DAILY else BY_HAND) + time + SharedFile.ENDING
         val list = if (plan.value.includesPhotos) photos.list(address, plan.value.hasSmallerPhotos) else emptyList()
         val everything = sharing.writeEverything(password, clock.epochMillis(), list).encodeToByteArray()
+        // Only now all of it was read.
+        if (!isComplete()) return BackupProblem.NotComplete
         if (!folder.write(name) { it.write(everything) }) return BackupProblem.NotWritten
         photos.onWritten(address, name, list)
         if (isDaily) {

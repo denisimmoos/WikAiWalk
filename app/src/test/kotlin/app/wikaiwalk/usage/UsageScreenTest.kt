@@ -21,7 +21,9 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.usage.Budget
+import app.wikaiwalk.core.usage.DeepSeekAccount
 import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.openSettings
 import app.wikaiwalk.openTopic
 import org.junit.Rule
@@ -66,7 +68,7 @@ class UsageScreenTest {
         app.usage.ai(AiService.Claude).stories.take(1, Long.MAX_VALUE)
         app.usage.characters.take(12_345, Long.MAX_VALUE)
         open()
-        waitFor("Costs this month: USD 1.25 of USD 5.00")
+        waitFor("Costs this month: about USD 1.25 of USD 5.00")
         screen.onNodeWithText("This month: 1 story, 0 questions").assertExists()
         screen.onNodeWithText("Characters this month: 12,345. Free from Google: 1,000,000.").assertExists()
         // The keys are read in the background.
@@ -82,10 +84,10 @@ class UsageScreenTest {
         tap("Choose currency")
         tap("CHF, Swiss Franc")
         waitFor("There is no exchange rate yet")
-        screen.onNodeWithText("Costs this month: USD 1.25 of USD 5.00").assertExists()
+        screen.onNodeWithText("Costs this month: about USD 1.25 of USD 5.00").assertExists()
         app.http.add(FakeHttpClient.rates())
         tap("Try again")
-        waitFor("Costs this month: CHF 1.00 of CHF 5.00")
+        waitFor("Costs this month: about CHF 1.00 of CHF 5.00")
         screen.onNode(hasText("Price: CHF 24.00 for a million characters", substring = true)).assertExists()
         screen.onNode(hasText("1 USD = 0.8000 CHF on", substring = true)).assertExists()
 
@@ -94,12 +96,12 @@ class UsageScreenTest {
         screen.onNodeWithText("Cancel").performClick()
         setBudget("Claude", "7,5")
         screen.onNodeWithText("Save budget").performClick()
-        waitFor("Costs this month: CHF 1.00 of CHF 7.50")
+        waitFor("Costs this month: about CHF 1.00 of CHF 7.50")
         assertEquals(9_375_000L, app.usage.allowance(AiService.Claude).limit)
         assertEquals(6_250_000L, app.usage.allowance(AiService.Gemini).limit)
         setBudget("Google voice", "3")
         screen.onNodeWithText("Save budget").performClick()
-        waitFor("Costs this month: CHF 0.00 of CHF 3.00")
+        waitFor("Costs this month: about CHF 0.00 of CHF 3.00")
 
         screen.onNodeWithText("Use Google voice").performScrollTo().assertIsOn().performClick()
         screen.onNodeWithText("Use Google voice").assertIsOff()
@@ -135,6 +137,31 @@ class UsageScreenTest {
         screen.onNode(hasSetTextAction()).performTextReplacement("50")
         screen.onNodeWithText("Save budget").performClick()
         waitFor("Questions this month: 0 of 50. No costs.")
+    }
+
+    @Test
+    fun `DeepSeek and Tavily tell their real numbers, and a failure has a reason and another try`() {
+        addKey(AiService.DeepSeek)
+        addKey(AiService.Tavily)
+        var credit: HttpAnswer? = null
+        app.http.otherwise = { url ->
+            when {
+                url == DeepSeekAccount.ADDRESS -> credit
+                "tavily" in url -> HttpAnswer(200, """{"account":{"plan_usage":150,"plan_limit":1000}}""")
+                else -> null
+            }
+        }
+        open()
+        waitFor("Tavily says right now: 150 of 1,000 searches used in your account.")
+        waitFor("Your real numbers are missing.")
+        screen.onNodeWithText("See the real costs at DeepSeek").assertExists()
+        screen.onNodeWithText("See the real costs at Claude").assertDoesNotExist() // It has no key.
+        credit = HttpAnswer(200, """{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"4.20"}]}""")
+        tap("Ask again")
+        waitFor("DeepSeek says right now: USD 4.20 of credit left.")
+
+        tap("Use DeepSeek")
+        screen.onNode(hasText("DeepSeek says right now", substring = true)).assertDoesNotExist()
     }
 
     @Test

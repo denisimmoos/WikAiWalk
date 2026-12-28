@@ -2,7 +2,9 @@ package app.wikaiwalk.map
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -30,14 +33,16 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.places.RemovedPlaces
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.places.heard
 import app.wikaiwalk.core.places.starred
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.settings.SubScreen
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.StarButton
-import app.wikaiwalk.ui.momentText
+import app.wikaiwalk.ui.UndoLine
 import app.wikaiwalk.wiki.PlaceItem
 
 private enum class Tab(@StringRes val title: Int, @StringRes val empty: Int) {
@@ -58,8 +63,37 @@ fun YourPlacesScreen(
     onOpen: (YourPlace) -> Unit,
     onStar: (YourPlace, Boolean) -> Unit,
     onClose: () -> Unit,
+    heardActions: HeardActions,
+    /** From "Heard", just now. */
+    removed: RemovedPlaces? = null,
+    /** With the camera or from the phone. */
+    onAddPhoto: () -> Unit,
     /** Null while there is no photo. */
     gallery: (@Composable () -> Unit)? = null,
+) = Box(Modifier.fillMaxSize()) {
+    Places(places, placeOf, hasPosition, thumbnail, onOpen, onStar, onClose, heardActions, onAddPhoto, gallery)
+    if (removed != null) key(removed) {
+        val gone = removed.places
+        UndoLine(
+            gone.singleOrNull()?.let { stringResource(R.string.heard_removed, it.article.title) } ?: pluralStringResource(R.plurals.heard_removed, gone.size, gone.size),
+            heardActions.onUndo,
+            heardActions.onUndoGone,
+        )
+    }
+}
+
+@Composable
+private fun Places(
+    places: List<YourPlace>,
+    placeOf: (YourPlace) -> Place,
+    hasPosition: Boolean,
+    thumbnail: suspend (Article) -> ImageBitmap?,
+    onOpen: (YourPlace) -> Unit,
+    onStar: (YourPlace, Boolean) -> Unit,
+    onClose: () -> Unit,
+    heardActions: HeardActions,
+    onAddPhoto: () -> Unit,
+    gallery: (@Composable () -> Unit)?,
 ) = SubScreen(stringResource(R.string.places_title), onClose, R.drawable.ic_star, Brand.Navy, Brand.YellowSoft) {
     var tab by rememberSaveable { mutableStateOf(Tab.Starred) }
     Row(Modifier.fillMaxWidth().background(Brand.Bubble, CircleShape).padding(4.dp).selectableGroup()) {
@@ -75,23 +109,30 @@ fun YourPlacesScreen(
         }
     }
     if (tab == Tab.Photos) {
+        Pill(stringResource(R.string.photo_add_any), onAddPhoto)
         if (gallery == null) Text(stringResource(tab.empty)) else gallery()
         return@SubScreen
     }
+    val star = @Composable { row: YourPlace ->
+        StarButton(places.any { it.isStarred && it.isAbout(row.article) }, row.article.title, { onStar(row, it) })
+    }
+    if (tab == Tab.Heard) {
+        val heard = remember(places) { places.heard() }
+        if (heard.isEmpty()) Text(stringResource(tab.empty)) else HeardPlacesList(heard, placeOf, thumbnail, onOpen, heardActions, star)
+        return@SubScreen
+    }
     // A place stays in the list when its star is taken away, so that a wrong tap can be undone.
-    val rows = remember(tab) { if (tab == Tab.Starred) places.starred() else places.heard() }
+    val rows = remember { places.starred() }
     if (rows.isEmpty()) Text(stringResource(tab.empty))
     for (row in rows) {
-        key(tab, row.article.key) {
+        key(row.article.key) {
             PlaceItem(
                 placeOf(row),
                 { onOpen(row) },
                 thumbnail,
-                note = row.heardAtMillis?.takeIf { tab == Tab.Heard }?.let { momentText(it) } ?: "".takeUnless { hasPosition },
+                note = "".takeUnless { hasPosition },
                 imageSize = DpSize(76.dp, 56.dp),
-            ) {
-                StarButton(places.any { it.isStarred && it.isAbout(row.article) }, row.article.title, { onStar(row, it) })
-            }
+            ) { star(row) }
         }
     }
 }

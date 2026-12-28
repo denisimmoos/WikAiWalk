@@ -5,6 +5,9 @@ import app.wikaiwalk.core.photo.PhotoGallery
 import app.wikaiwalk.core.photo.Photos
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +54,9 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
     private data class State(val copies: List<Copy> = emptyList(), val folders: Map<String, Lists> = emptyMap())
 
     private var state = store.saved<State>(FILE) ?: State()
+
+    /** In a backup that is just being written. [clean] may run at the same time and must not forget them. */
+    private var beingListed = emptySet<String>()
     private val mutableProgress = MutableStateFlow<PhotoProgress?>(null)
 
     /** Null while nothing is being saved. */
@@ -58,8 +64,9 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
 
     @Synchronized
     private fun change(how: State.() -> State) {
-        state = state.how()
-        store.write(FILE, Json.encodeToString(state))
+        val changed = state.how()
+        state = changed
+        store.writeSoon(FILE) { Json.encodeToString(changed) }
     }
 
     /** For the next backup in this [folder]. A photo that is gone from the phone is only in it when it was saved before. */
@@ -79,12 +86,15 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
             }
             copy?.let { SavedPhoto(photo, it.file, it.key, it.type) }
         }
+        beingListed = list.map { it.file }.toSet()
         if (new.isNotEmpty()) change { copy(copies = copies + new) }
         return list
     }
 
     /** The [backup] is there, with this [list] in it. */
+    @Synchronized
     fun onWritten(folder: String, backup: String, list: List<SavedPhoto>) {
+        beingListed = emptySet()
         // Nothing to remember for somebody without photos in the backups.
         if (list.isEmpty() && folder !in state.folders) return
         change { copy(folders = folders + (folder to Lists(backup, folders[folder]?.files.orEmpty() + (backup to list.map { it.file }.toSet())))) }
@@ -99,31 +109,38 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
     fun isUnfinished(folder: String): Boolean = wanted(folder).any { !it.isSaved }
 
     /**
-     * Saves what the latest backup lists and is not there yet, as long as it [goesOn]. False when the folder doesn't
-     * take it. A photo that was deleted in the phone meanwhile is left out.
+     * Saves what the latest backup lists and is not there yet, as long as it [goesOn]. Null when nothing went wrong.
+     * A photo that was deleted in the phone meanwhile is left out.
      */
-    fun save(address: String, folder: BackupFolder, goesOn: () -> Boolean): Boolean {
+    fun save(address: String, folder: BackupFolder, goesOn: () -> Boolean): BackupProblem? {
+        var problem: BackupProblem? = null
         try {
             val all = wanted(address)
             if (all.isNotEmpty()) {
-                val place = folder.photos(isNeeded = true) ?: return false
-                val there = place.names()?.toSet() ?: return false
-                // Somebody has deleted them in the folder.
-                val lost = all.filter { it.isSaved && it.file !in there }.map { it.file }.toSet()
+                val place = placeIn(folder, all) ?: return BackupProblem.PhotosNotSaved
+                val there = place.names()?.toSet() ?: return BackupProblem.PhotosNotSaved
+                // Somebody has deleted them in the folder. As long as a cloud is still loading, nobody knows that.
+                val lost = if (place.isWhole) all.filter { it.isSaved && it.file !in there }.map { it.file }.toSet() else emptySet()
                 if (lost.isNotEmpty()) change { copy(copies = copies.map { if (it.file in lost) it.copy(isSaved = false) else it }) }
-                if (!saveMissing(address, place, there, goesOn)) return false
+                problem = saveMissing(address, place, there, goesOn)
+                if (problem == BackupProblem.PhotosNotSaved) return problem
             }
             clean(address, folder)
-            return true
+            return problem
         } finally {
             mutableProgress.value = null
         }
     }
 
-    private fun saveMissing(address: String, place: BackupFolder, there: Set<String>, goesOn: () -> Boolean): Boolean {
+    /** A second folder for the photos must not be made only because the cloud doesn't show the first one yet. */
+    private fun placeIn(folder: BackupFolder, all: List<Copy>): BackupFolder? =
+        folder.photos(isNeeded = false) ?: if (!folder.isWhole && all.any { it.isSaved }) null else folder.photos(isNeeded = true)
+
+    private fun saveMissing(address: String, place: BackupFolder, there: Set<String>, goesOn: () -> Boolean): BackupProblem? {
         val tried = mutableSetOf<String>()
         var failed = 0
-        var saved = 0
+        var isOneUnreadable = false
+        var isOneNotTaken = false
         while (goesOn()) {
             // Asked anew each time, because the next backup can be written meanwhile.
             val all = wanted(address)
@@ -132,18 +149,50 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
             tried += next.file
             // Half of one, from the time when the app was ended.
             if (next.file in there) place.delete(next.file)
-            val photo = gallery.open(next.address, next.isSmaller) ?: continue
+            val photo = gallery.open(next.address, next.isSmaller)?.let(::Watched)
+            if (photo == null) {
+                if (gallery.isThere(next.address)) isOneUnreadable = true
+                continue
+            }
             val isThere = photo.use { from -> place.write(next.file) { PhotoCipher.lock(from, it, next.key, next.file) } }
             if (isThere) {
-                saved++
                 failed = 0
                 change { copy(copies = copies.map { if (it.file == next.file) it.copy(isSaved = true) else it }) }
-            } else if (++failed == 2) {
-                // One can be broken itself. After two in a row, it is the folder.
-                return false
+            } else if (photo.hasFailed) {
+                // The photo itself is broken, which says nothing about the folder. Or it was deleted right now.
+                if (gallery.isThere(next.address)) isOneUnreadable = true
+            } else {
+                isOneNotTaken = true
+                if (++failed == 2) return BackupProblem.PhotosNotSaved
             }
         }
-        return failed == 0 || saved > 0
+        return when {
+            // Without Wi-Fi it just goes on later.
+            isOneNotTaken && goesOn() -> BackupProblem.PhotosNotSaved
+            isOneUnreadable -> BackupProblem.PhotosNotReadable
+            else -> null
+        }
+    }
+
+    /** Tells a photo that can't be read from a folder that can't be written. */
+    private class Watched(photo: InputStream) : FilterInputStream(photo) {
+        var hasFailed = false
+            private set
+
+        override fun read(): Int = watch { super.read() }
+
+        override fun read(to: ByteArray, offset: Int, length: Int): Int = watch { super.read(to, offset, length) }
+
+        private fun watch(read: () -> Int): Int = try {
+            read()
+        } catch (e: IOException) {
+            hasFailed = true
+            throw e
+        } catch (e: RuntimeException) {
+            // It comes from another app, which may throw whatever it likes.
+            hasFailed = true
+            throw IOException(e)
+        }
     }
 
     /** Only what this phone has saved, and only when no backup that is still there lists it. */
@@ -151,11 +200,13 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
     private fun clean(address: String, folder: BackupFolder) {
         val lists = state.folders[address] ?: return
         val there = folder.names().orEmpty()
-        // A cloud without a connection may show only a part.
-        if (lists.latest !in there) return
+        // A cloud may show only a part, without a connection or while it is loading.
+        if (!folder.isWhole || lists.latest !in there) return
         val kept = lists.files.filterKeys { it in there }
         val listed = kept.values.flatten().toSet()
-        val old = state.copies.filter { it.folder == address && it.file !in listed }
+        // What no backup has ever listed belongs to one that is being written, or waits for the next one.
+        val everListed = lists.files.values.flatten().toSet()
+        val old = state.copies.filter { it.folder == address && it.file !in listed && it.file in everListed && it.file !in beingListed }
         if (old.isEmpty() && kept.size == lists.files.size) return
         val files = old.map { it.file }.toSet()
         folder.photos(isNeeded = false)?.let { place -> old.filterNot { it.isFromBefore }.forEach { place.delete(it.file) } }

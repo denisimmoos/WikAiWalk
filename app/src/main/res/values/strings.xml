@@ -151,6 +151,13 @@
     <string name="ai_no_answer">%1$s gave no complete story for this place.</string>
     <string name="ai_unclear">%1$s didn\'t accept the request of the app.</string>
     <string name="ai_limit_reached">Your budget for %1$s is reached. It starts again next month, or when you raise it.</string>
+    <string name="ai_not_counted">The phone can’t save what this costs, maybe because it is full. So %1$s was not asked, and nothing was used.</string>
+    <string name="store_full_title">Your last changes are not saved</string>
+    <string name="store_full">The phone is full. Make some room, and come back to the app. Then it saves them.</string>
+    <string name="store_unreadable_title">Some of your data can’t be read now</string>
+    <string name="store_unreadable">Nothing of it is deleted. Please restart the phone, and the app tries again. Until then, some changes are not saved.</string>
+    <string name="store_anew_title">Some of your data is damaged</string>
+    <string name="store_anew">The app had to begin anew with it. If you have a backup, import it to get everything back.</string>
     <string name="ai_only_wifi">You use mobile data, and your settings allow the AI only on Wi-Fi.</string>
     <string name="ai_open_costs">Open settings</string>
     <string name="ai_open_key">Open key settings</string>
@@ -243,7 +250,7 @@
     <string name="sources_map_reset">Use the usual map</string>
     <string name="settings_reset">Reset all settings</string>
     <string name="settings_reset_title">Reset all settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the names and the top of the map, budgets, switches, currency, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the names and the top of the map, budgets, switches, currency, the degrees of the weather, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="wikis_title">Wikipedias</string>
     <string name="wikis_text">Where the app looks for places. The Wikipedia in your own language is always one of them.</string>
@@ -428,11 +435,18 @@
     <string name="ai_switched_off">You have switched off %1$s under \"Usage and costs\".</string>
     <string name="usage_title">Usage and costs</string>
     <string name="usage_total">All services this month: about %1$s</string>
-    <string name="usage_text">Wikipedia, the map and your phone\'s voice are free. The costs are an estimate of this app, for this phone only. The bills of the services are what counts, and they are usually in dollars.</string>
+    <string name="usage_text">Wikipedia, the map and your phone\'s voice are free. The costs are an estimate of this app, for this phone only. Claude, ChatGPT and Gemini don\'t tell an app with a normal key what you really pay. Their bills are what counts, and they are usually in dollars.</string>
+    <string name="live_loading">Asking %1$s for your real numbers…</string>
+    <string name="live_credit">%1$s says right now: %2$s of credit left.</string>
+    <string name="live_searches_of">%1$s says right now: %2$,d of %3$,d searches used in your account.</string>
+    <string name="live_searches">%1$s says right now: %2$,d searches used in your account.</string>
+    <string name="live_failed">Your real numbers are missing.</string>
+    <string name="live_again">Ask again</string>
+    <string name="live_bill">See the real costs at %1$s</string>
     <string name="usage_no_key">No key yet. You add it in the global settings.</string>
     <string name="usage_geoapify">Geoapify (opening hours and small sights)</string>
-    <string name="usage_month">Costs this month: %1$s</string>
-    <string name="usage_month_of">Costs this month: %1$s of %2$s</string>
+    <string name="usage_month">Costs this month: about %1$s</string>
+    <string name="usage_month_of">Costs this month: about %1$s of %2$s</string>
     <string name="usage_answers">This month: %1$s, %2$s</string>
     <plurals name="usage_stories">
         <item quantity="one">%1$d story</item>
@@ -516,6 +530,25 @@
     <string name="places_heard">Heard</string>
     <string name="places_no_star">Nothing starred yet. Tap the star on a place.</string>
     <string name="places_not_heard">Nothing heard yet. Tap Listen on a place.</string>
+    <plurals name="places">
+        <item quantity="one">%1$d place</item>
+        <item quantity="other">%1$d places</item>
+    </plurals>
+    <string name="heard_hint">Swipe left to remove a place, or hold it to select several.</string>
+    <string name="heard_remove_short">Remove</string>
+    <string name="heard_remove">Remove from Heard</string>
+    <plurals name="heard_remove">
+        <item quantity="one">Remove %1$d place</item>
+        <item quantity="other">Remove %1$d places</item>
+    </plurals>
+    <string name="heard_select_title">Select places</string>
+    <string name="heard_select_text">Tap the places you want to remove.</string>
+    <string name="heard_removed">%1$s removed</string>
+    <plurals name="heard_removed">
+        <item quantity="one">%1$d place removed</item>
+        <item quantity="other">%1$d places removed</item>
+    </plurals>
+    <string name="undo">Undo</string>
     <string name="place_star">Star for %1$s</string>
     <string name="toast_star">Saved in Your places</string>
     <string name="toast_star_gone">Star taken away</string>
@@ -635,7 +668,7 @@
     <string name="backup_photos_text">Smaller looks good on a phone. Original keeps every detail. Each photo is saved only once, and your password locks it too.</string>
     <string name="backup_photo_of">Saving photo %1$d of %2$d. You can go on using the app.</string>
     <string name="backup_photos_wifi">The photos wait for Wi-Fi, because your folder is on the internet.</string>
-    <string name="backup_photos_folder">For the photos, Android asks you once for the folder with your backups.</string>
+    <string name="backup_photos_folder">For the photos, the app then asks you for the folder with your backups.</string>
     <string name="backup_inside_photos">Photos: %1$d.</string>
     <string name="photos_coming_title">Your photos from the backup</string>
     <string name="photos_coming">%1$d of %2$d are back, in the album WikAiWalk</string>
@@ -649,6 +682,12 @@
         <item quantity="one">%1$d photo is not in this folder. All others are back.</item>
         <item quantity="other">%1$d photos are not in this folder. All others are back.</item>
     </plurals>
+    <plurals name="photos_coming_where">
+        <item quantity="one">Everything else is imported. %1$d photo is still missing. Choose the folder where your backup is. The photos are beside it.</item>
+        <item quantity="other">Everything else is imported. %1$d photos are still missing. Choose the folder where your backup is. The photos are beside it.</item>
+    </plurals>
+    <string name="photos_coming_later">Later</string>
+    <string name="photos_coming_later_text">You can also do it later: Global settings, Backup.</string>
     <string name="photos_coming_forget">Go on without them</string>
     <string name="backup_now">Back up now</string>
     <string name="backup_working">Backing up…</string>
@@ -673,7 +712,9 @@
     <string name="backup_failed_title">The last backup didn’t work</string>
     <string name="backup_failed_folder">The folder is no longer there, or the app may not use it. Your older backups are safe.</string>
     <string name="backup_failed_write">The file can’t be written. Maybe there is no space left. Your older backups are safe.</string>
+    <string name="backup_failed_incomplete">Some of your data can’t be read now, so no backup was made. Your older backups are safe. Please restart the phone and try again.</string>
     <string name="backup_failed_photos">The backup is there, but not all photos. Maybe there is no space left in the folder.</string>
+    <string name="backup_failed_unreadable">The backup is there, but some photos can’t be opened on this phone, so they are not in it. All others are safe. Under Photos you can remove those that don’t show.</string>
     <string name="backup_failed_password">The phone has lost the password. Type it again.</string>
     <string name="backup_choose_folder">Choose a folder</string>
     <string name="backup_restore_title">Backup of %1$s</string>
@@ -761,7 +802,9 @@
     <string name="start_again">Guided start</string>
     <string name="start_again_text">Add your keys step by step</string>
     <string name="places_photos">Photos</string>
-    <string name="places_no_photo">No photos yet. Tap the camera on the map.</string>
+    <string name="places_no_photo">No photos yet. Tap the camera on the map, or hold it to choose a photo from your phone.</string>
+    <string name="photo_add_any">Add a photo</string>
+    <string name="photo_hold">Choose a photo from your phone</string>
     <string name="photo_take">Take a photo</string>
     <string name="photo_save_to">Save it to %1$s</string>
     <string name="photo_of">Photo of %1$s</string>
@@ -874,7 +917,7 @@
     <string name="photo_remove_yes">Remove photo</string>
     <string name="photo_delete">Delete photo</string>
     <string name="photo_no_camera_title">This can\'t be opened</string>
-    <string name="photo_no_camera">Your phone has no app for this, or doesn\'t let WikAiWalk open it. You can try the other way.</string>
+    <string name="photo_no_camera">Your phone has no app for this, or doesn\'t let WikAiWalk open it. On the map, tap the camera to take a photo, or hold it to choose one from your phone.</string>
     <string name="photo_failed_title">There is no photo</string>
     <string name="photo_failed">The photo could not be saved or opened. Your phone may be full. Please try it again.</string>
     <string name="photo_not_deleted_title">The photo is still there</string>

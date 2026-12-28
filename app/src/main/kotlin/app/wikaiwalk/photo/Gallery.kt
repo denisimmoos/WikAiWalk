@@ -85,6 +85,7 @@ import app.wikaiwalk.ui.LimitedFont
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.Tick
 import app.wikaiwalk.ui.momentText
 import app.wikaiwalk.wiki.distanceText
 import kotlinx.coroutines.launch
@@ -217,11 +218,7 @@ fun SelectPhotosScreen(groups: List<GalleryGroup>, chosen: Set<Long>, isPreparin
                 tile.bringIntoViewRequester(sight).toggleable(isChosen, role = Role.Checkbox) { actions.onTick(photo) }
                     .then(if (isChosen) Modifier.border(4.dp, Brand.Blue, MaterialTheme.shapes.medium) else Modifier),
             ) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(9.dp).size(28.dp)
-                        .background(if (isChosen) Brand.Blue else Brand.Shade, CircleShape).border(2.dp, if (isChosen) Brand.Blue else Color.White, CircleShape),
-                    Alignment.Center,
-                ) { if (isChosen) Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp), tint = Color.White) }
+                Tick(isChosen, Modifier.align(Alignment.TopEnd).padding(9.dp), Brand.Shade, Color.White)
             }
         }
     }

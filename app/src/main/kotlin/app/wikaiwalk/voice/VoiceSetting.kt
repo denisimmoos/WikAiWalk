@@ -20,6 +20,7 @@ import app.wikaiwalk.core.voice.of
 import app.wikaiwalk.core.voice.usual
 import app.wikaiwalk.settings.Choice
 import app.wikaiwalk.settings.languageName
+import java.util.IllformedLocaleException
 import java.util.Locale
 
 /**
@@ -106,13 +107,23 @@ private fun voiceName(all: List<VoiceOption>, option: VoiceOption, isShort: Bool
         option.quality >= NORMAL -> R.string.voice_quality_normal
         else -> R.string.voice_quality_low
     }
-    val country = if (option.country.isEmpty()) null else Locale.Builder().setRegion(option.country).build().displayCountry
+    val country = countryName(option.country)
     return listOfNotNull(
         stringResource(R.string.voice_number, number),
         country,
         stringResource(quality),
         stringResource(if (option.needsInternet) R.string.voice_online else R.string.voice_on_phone),
     ).joinToString()
+}
+
+/** Older voices write USA in place of US, or something that is no country. Then it is left out. */
+private fun countryName(code: String): String? {
+    val country = if (code.length != 3) code else Locale.getISOCountries().firstOrNull { Locale.Builder().setRegion(it).build().isO3Country.equals(code, ignoreCase = true) }
+    return try {
+        Locale.Builder().setRegion(country).build().displayCountry.ifEmpty { null }
+    } catch (_: IllformedLocaleException) {
+        null
+    }
 }
 
 private const val VERY_HIGH = android.speech.tts.Voice.QUALITY_VERY_HIGH

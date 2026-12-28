@@ -57,7 +57,7 @@ class UsageAlerts(private val store: TextStore, private val clock: WallClock, pr
     private fun save(changed: List<UsageAlert>) {
         all = changed
         mutableOpen.value = changed.filterNot { it.isClosed }
-        store.write(FILE, Json.encodeToString(changed))
+        store.writeSoon(FILE) { Json.encodeToString(changed) }
     }
 
     /** After a broken file, a message comes twice. */
