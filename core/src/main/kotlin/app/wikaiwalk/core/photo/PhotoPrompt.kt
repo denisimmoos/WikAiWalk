@@ -14,22 +14,24 @@ object PhotoPrompt {
     fun of(picture: Picture, places: List<Place>, isHere: Boolean, language: String): Prompt {
         val languageName = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
         val where = if (isHere) {
-            "The places around the spot where I took it are in the list, the nearest first."
+            "Some places around the spot where I took it are in the list, the nearest first. Most of them can't be seen from there."
         } else {
             "I may have taken it somewhere else. The places around me now are in the list, but it can also show another place in the world."
         }
         val rules = """
             I took a photo and want to know what it shows. It can be a place that one can visit: a building, a monument, a bridge, a park, a hill or a beach. Or it is an object: a statue, a painting, a museum piece, a sign, or something ordinary like a chair or a tool. $where
 
-            A place: if it fits one in the list, give its number. If it surely shows another place that you know, give the number 0 and its name. That a place is near is not enough.
+            A place: if it fits one in the list, give its number. If it surely shows another place that you know, give the number 0 and its name. That a place is near, or in the list, is not enough.
+            An ordinary street, square or house looks like many others. Name it only if you can read its name on the photo or surely recognise something on it that no other place has. Otherwise it is a place that you don't know.
             An object: give the number 0. If you surely know this very work, name it. Otherwise use the name on a sign next to it. Otherwise say in a few words what kind of thing it is, like "Wooden armchair" or "Information sign".
             If you are not sure which place it is, or if you can't tell what kind of thing it is, leave name, local, town and about empty. Never guess. Do not guess a maker, an age, an origin or a history either.
             Say nothing about people on the photo.
 
             Answer only with one JSON object:
-            {"kind": "place", "number": 0, "name": "", "local": "", "town": "", "why": "", "line": "", "maker": "", "famous": false, "sign": "", "named": false, "about": ""}
+            {"kind": "place", "number": 0, "name": "", "local": "", "town": "", "how": "", "why": "", "line": "", "maker": "", "famous": false, "sign": "", "named": false, "about": ""}
             kind: "place" or "object".
             name: the title of its Wikipedia article in $languageName, or else its name in $languageName. local: its name in the language of its country. town: the town it is in.
+            how: how you know which one it is. "sign" if you read its name on the photo, "known" if you surely recognise it, "guess" if it only could be this one.
             why: one short and simple sentence in $languageName that says what you see on the photo. It begins like "I see", or "I read it on the sign" if you do.
             Only for an object:
             line: what it is, in at most eight words in $languageName, like "Sculpture by Eduardo Chillida, 1976". maker: the artist or maker, if you know it.
@@ -66,6 +68,8 @@ data class PhotoAnswer(
     val name: String = "",
     val local: String = "",
     val town: String = "",
+    /** "sign", "known" or "guess". */
+    val how: String = "",
     val why: String = "",
     val kind: String = "",
     val line: String = "",
@@ -75,5 +79,6 @@ data class PhotoAnswer(
     val named: Boolean = false,
     val about: String = "",
 ) {
+    val isGuess: Boolean get() = how.equals("guess", ignoreCase = true)
     val isObject: Boolean get() = kind.equals("object", ignoreCase = true)
 }

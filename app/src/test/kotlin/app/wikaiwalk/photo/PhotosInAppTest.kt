@@ -128,6 +128,24 @@ class PhotosInAppTest {
         assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, asked.action)
     }
 
+    @Test
+    fun `a place far away comes with a warning and the places nearby`() {
+        open()
+        app.http.otherwise = { url ->
+            if ("titles" in url) HttpAnswer(200, """{"query":{"pages":[{"pageid":20,"title":"Long Street","fullurl":"https://x/20","coordinates":[{"lat":43.3244,"lon":-1.9821}]}]}}""") else HttpAnswer(404, "")
+        }
+        takePhoto()
+        waitFor("What is this?")
+        app.storyModel.answer("""{"name": "Long Street", "how": "known", "why": "I see a street with trees."}""")
+        tap("Ask the AI")
+        waitFor("Probably not: it is 801 m from where you stood")
+        screen.onNodeWithText("This looks like").assertDoesNotExist()
+        screen.onNodeWithText("It is right, open it").assertExists()
+        tap("Old mill")
+        waitFor("Photo saved here")
+        assertEquals("Old mill", photos().single().place?.article?.title)
+    }
+
     private fun photos() = Photos(app.store).all.value
 
     @Test

@@ -37,7 +37,7 @@ data class Photo(
     val spot: Spot? = null,
     /** It shows an object and not a place. The [place] stays, because it says where the photo belongs. */
     val thing: Thing? = null,
-    /** Where the phone was when the app took the photo. Only for the order in the gallery, so nobody gets it. */
+    /** Where the phone was when the app took the photo. For the order in the gallery, and to check what the AI says. Nobody gets it. */
     val takenAt: Spot? = null,
 ) {
     fun isOf(other: YourPlace) = thing == null && place?.isAbout(other.article) == true

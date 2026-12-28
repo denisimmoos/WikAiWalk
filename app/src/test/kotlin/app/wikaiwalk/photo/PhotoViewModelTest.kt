@@ -14,6 +14,7 @@ import app.wikaiwalk.core.photo.Guess
 import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Photos
 import app.wikaiwalk.core.photo.Spot
+import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.HttpAnswer
@@ -106,6 +107,27 @@ class PhotoViewModelTest {
         model.onChosen(listOf("content://phone/1".toUri()))
         waitUntil { app.photos.all.value.isNotEmpty() }
         assertIs<Guess.OnlyName>(ask())
+    }
+
+    @Test
+    fun `the answer is compared with where the photo was taken, not with where the user is now`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.photoFiles.now = { now }
+        val mill = Place(place.article, 0.0)
+        val model = started()
+        model.forCamera(null)
+        model.onCamera(isTaken = true, Position(43.3172, -1.9821, 5.0, 0))
+        waitUntil { model.page != null }
+        fun ask(): Guess.Found {
+            app.storyModel.answer("""{"name": "Old mill", "how": "known"}""")
+            // The user has walked on for about 800 m.
+            model.askAi(app.photos.all.value.first(), listOf(mill), Position(43.3244, -1.9821, 5.0, 0))
+            waitUntil { model.look !is Look.Looking }
+            return assertIs<Guess.Found>(assertIs<Look.Done>(model.look).guess)
+        }
+        assertEquals(false, ask().isFar)
+        now += 11 * 60_000
+        assertEquals(false, ask().isFar)
     }
 
     @Test

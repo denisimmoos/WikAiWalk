@@ -14,6 +14,7 @@ import app.wikaiwalk.core.ai.Picture
 import app.wikaiwalk.core.ai.PromptKind
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.places.seenFrom
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.storeOfEarlierVersion
 import app.wikaiwalk.core.wiki.Article
@@ -41,7 +42,7 @@ class PhotoFinderTest {
     private val finder = PhotoFinder(AiStories({ story }, keys, store, settings, photoModel = { model }), WikipediaClient(http), settings)
     private val picture = Picture(byteArrayOf(1, 2, 3))
     private val here = Position(50.9402, 6.9612, 5.0, 0)
-    private val places = listOf(place(1, "Hohenzollern Bridge"), place(2, "Museum Ludwig"))
+    private val places = listOf(place(1, "Hohenzollern Bridge"), place(2, "Museum Ludwig")).map { it.seenFrom(here.latitude, here.longitude) }
 
     private fun place(id: Long, title: String) = Place(Article(id, "de", title, 50.9410, 6.9620, "https://x/$id", 1), 100.0)
     private fun nothing() = HttpAnswer(200, """{"query":{"pages":[{"title":"x","missing":true}]}}""")
@@ -57,6 +58,51 @@ class PhotoFinderTest {
         val all = prompt.rules + prompt.material + prompt.task
         for (secret in listOf("50.9", "6.96", "100")) assertFalse(secret in all, secret)
         assertTrue(http.requests.isEmpty() && story.prompts.isEmpty())
+    }
+
+    /** About 800 m to the north. */
+    private val farStreet = Place(Article(9, "de", "Long Street", 50.9474, 6.9612, "https://x/9", 1), 0.0)
+
+    @Test
+    fun `the AI doesn't hear of places that are too far away for the photo, nearest first`() = runTest {
+        model.answer("""{"number": 2, "how": "known"}""")
+        val nearer = Place(Article(3, "de", "Fountain", 50.9403, 6.9612, "https://x/3", 1), 0.0)
+        assertEquals("Hohenzollern Bridge", (finder.find(picture, listOf(farStreet) + places + nearer, here) as Guess.Found).place.article.title)
+        val material = model.prompts.single().material
+        assertTrue("1. Fountain" in material, material)
+        assertFalse("Long Street" in material, material)
+        // Nobody knows where this photo is from, so all of them count.
+        model.answer("""{"number": 1, "how": "known"}""")
+        assertEquals(Guess.Found(farStreet, ""), finder.find(picture, listOf(farStreet) + places, here = null))
+    }
+
+    @Test
+    fun `a place far away from the photo comes with a warning, as exactly as the position is known`() = runTest {
+        suspend fun find(from: Position): Guess.Found {
+            model.answer("""{"name": "Long Street", "how": "known", "why": "I see trees."}""")
+            return finder.find(picture, places + farStreet, from) as Guess.Found
+        }
+        val far = find(here)
+        assertTrue(far.isFar)
+        assertTrue(far.place.distanceMeters in 790.0..810.0)
+        assertFalse(find(here.copy(accuracyMeters = 600.0)).isFar)
+        // Also one that only Wikipedia knows.
+        http.otherwise = { FakeHttpClient.saved("title-cologne-en") }
+        model.answer("""{"name": "Kölner Dom", "how": "known"}""")
+        assertTrue((finder.find(picture, places, here.copy(latitude = 50.9502)) as Guess.Found).isFar)
+    }
+
+    @Test
+    fun `a guess of the AI counts only for a place right there`() = runTest {
+        suspend fun find(answer: String, from: Position?): Guess {
+            model.answer(answer)
+            return finder.find(picture, places + farStreet, from)
+        }
+        assertEquals(Guess.Found(places[0], ""), find("""{"number": 1, "how": "guess"}""", here))
+        val street = Guess.Unknown("I see a street.")
+        assertEquals(street, find("""{"name": "Long Street", "how": "Guess", "why": "I see a street."}""", here))
+        assertEquals(street, find("""{"number": 1, "how": "guess", "why": "I see a street."}""", null))
+        assertTrue(http.requests.isEmpty())
     }
 
     @Test

@@ -19,8 +19,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the AI thinks of a photo. The user has the last word. */
 sealed interface Guess {
-    /** [why] says what the AI sees, or is empty. */
-    data class Found(val place: Place, val why: String) : Guess
+    /**
+     * [why] says what the AI sees, or is empty. When it [isFar] from where the photo was taken, the AI is probably
+     * wrong, or it is something big that can be seen from there.
+     */
+    data class Found(val place: Place, val why: String, val isFar: Boolean = false) : Guess
 
     /** The AI knows the place, but no article about it was found, and nobody knows where it is. */
     data class OnlyName(val name: String, val town: String, val why: String) : Guess {
@@ -43,29 +46,43 @@ class PhotoFinder(
     val service: AiService get() = stories.service
 
     /**
-     * [places] are the ones around the photo, or else around the user, the nearest first. [here] is where the photo
-     * was taken, if that is known. The AI doesn't get it.
+     * [places] are the ones around the photo, or else around the user and where the user has looked on the map. [here]
+     * is where the photo was taken, if that is known. The AI doesn't get it, so its answer is compared with it here.
      */
     @Throws(AiException::class)
     suspend fun find(picture: Picture, places: List<Place>, here: Position?): Guess {
         val language = settings.effective.value.language
-        val answer = PhotoPrompt.read(stories.look(PhotoPrompt.of(picture, places, here != null, language))) ?: throw AiException(AiProblem.NoAnswer)
+        // What can't be on the photo only leads the AI astray. Something big it can name by itself.
+        val listed = if (here == null) places else places.map { it.from(here) }
+            .filter { it.distanceMeters <= FURTHEST_LISTED_METERS + here.accuracyMeters }.sortedBy { it.distanceMeters }
+        fun found(place: Place, why: String): Guess {
+            val isFar = here != null && place.from(here).distanceMeters > FAR_METERS + here.accuracyMeters
+            return if (here == null) Guess.Found(place, why) else Guess.Found(place.from(here), why, isFar)
+        }
+        val answer = PhotoPrompt.read(stories.look(PhotoPrompt.of(picture, listed, here != null, language))) ?: throw AiException(AiProblem.NoAnswer)
         val why = answer.why.trim().take(LONGEST_REASON)
-        places.take(PhotoPrompt.MOST_PLACES).getOrNull(answer.number - 1)?.let { return Guess.Found(it, why) }
+        val inList = listed.take(PhotoPrompt.MOST_PLACES).getOrNull(answer.number - 1)
+        // A guess is only worth something when the user can stand in front of it.
+        if (answer.isGuess && !answer.isObject) {
+            return inList?.takeIf { here != null }?.let { found(it, why) }?.takeIf { it is Guess.Found && !it.isFar } ?: Guess.Unknown(why)
+        }
+        inList?.let { return found(it, why) }
         val names = listOf(answer.name, answer.local).map(::clean).filter { it.isNotEmpty() }.distinct()
         val town = clean(answer.town)
         val name = names.firstOrNull() ?: return Guess.Unknown(why, answer.isObject)
         // The AI may have missed it in the list.
-        places.firstOrNull { place -> names.any { it.equals(place.article.title, ignoreCase = true) } }?.let { return Guess.Found(it, why) }
+        places.firstOrNull { place -> names.any { it.equals(place.article.title, ignoreCase = true) } }?.let { return found(it, why) }
         if (answer.isObject) return Guess.Object(thing(answer, names, languages(language, places), here), why)
         // The user is waiting, and the name alone is worth something too.
         val article = withTimeoutOrNull(LONGEST_SEARCH) { article(names, town, languages(language, places), here) }
         if (article != null) {
             val known = places.firstOrNull { it.article.wikidataId != null && it.article.wikidataId == article.wikidataId }
-            return Guess.Found(known ?: Place(article, 0.0).let { if (here == null) it else it.seenFrom(here.latitude, here.longitude) }, why)
+            return found(known ?: Place(article, 0.0), why)
         }
         return if (here == null) Guess.OnlyName(name, town, why) else Guess.Found(placeWithOnlyName(name, here.latitude, here.longitude, town.ifEmpty { null }), why)
     }
+
+    private fun Place.from(here: Position) = seenFrom(here.latitude, here.longitude)
 
     private fun languages(own: String, places: List<Place>) = (listOf(own) + places.map { it.article.language } + "en").distinct().take(MOST_LANGUAGES)
 
@@ -127,6 +144,12 @@ class PhotoFinder(
         const val SHORTEST_PART_OF_NAME = 4
         const val MOST_LANGUAGES = 3
         val LONGEST_SEARCH = 10.seconds
+
+        /** From here on, the user sees a warning. */
+        const val FAR_METERS = 300
+
+        /** Large parks and long streets have their point on the map far from their edge. */
+        const val FURTHEST_LISTED_METERS = 500
 
         /** A mountain can be seen from far away, but the church with the same name in another country can't. */
         const val FURTHEST_METERS = 100_000
