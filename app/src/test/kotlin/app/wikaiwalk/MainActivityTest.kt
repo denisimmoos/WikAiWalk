@@ -531,6 +531,26 @@ class MainActivityTest {
     }
 
     @Test
+    fun `the makers of the map fold into a small button after five seconds`() {
+        openMap()
+        waitFor("© OpenStreetMap contributors")
+        screen.mainClock.advanceTimeBy(4_000)
+        screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
+        screen.mainClock.advanceTimeBy(1_500)
+        screen.onNodeWithText("© OpenStreetMap contributors").assertDoesNotExist()
+        // Not again when the user comes back to the map, but always with a tap.
+        screen.onNodeWithContentDescription("Global settings").performClick()
+        screen.onNodeWithContentDescription("Close").performClick()
+        screen.onNodeWithText("© OpenStreetMap contributors").assertDoesNotExist()
+        screen.onNodeWithContentDescription("Who made the map").performClick()
+        screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
+        screen.mainClock.advanceTimeBy(10_000)
+        screen.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed()
+        screen.onNodeWithContentDescription("Who made the map").performClick()
+        screen.onNodeWithText("© OpenStreetMap contributors").assertDoesNotExist()
+    }
+
+    @Test
     fun `a phone that can't draw the other map shows the usual one and says why`() {
         app.settings.change { copy(global = global.copy(mapLanguage = "de")) }
         openMap()

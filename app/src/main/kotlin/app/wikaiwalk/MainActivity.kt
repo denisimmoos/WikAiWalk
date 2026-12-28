@@ -280,7 +280,7 @@ class MainActivity : ComponentActivity() {
                     }
                     val hasPhoto = photos.page != null && (options.page == Page.Start || options.page == Page.Places)
                     if (!isReady) ConsentScreen(legalFacts(version), app.consent::give) else if (guided.step != null) GuidedStart(user) else if (hasPhoto) PhotoPages() else when (options.page) {
-                        Page.Start -> Start()
+                        Page.Start -> Start(isOpening)
                         Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, ::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)
                         Page.Places -> if (photos.chosen == null) pages.SaveableStateProvider(Page.Places) { YourPlaces() } else SelectPhotos()
                         Page.Profile -> ProfileScreen(
@@ -710,7 +710,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Start() {
+    private fun Start(isOpening: Boolean) {
         val state by model.state.collectAsStateWithLifecycle()
         val user by options.user.collectAsStateWithLifecycle()
         val playing by model.story.collectAsStateWithLifecycle()
@@ -756,6 +756,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenLicence = ::openLink,
                         modifier,
+                        isCovered = isOpening,
                     )
                 }
             },

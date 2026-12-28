@@ -31,6 +31,7 @@
     <string name="map_waiting">The map appears when your position is known.</string>
     <string name="map_closer">Zoom in</string>
     <string name="map_further">Zoom out</string>
+    <string name="map_credits">Who made the map</string>
     <string name="map_top">Top of the map</string>
     <string name="map_turns">Your direction</string>
     <string name="map_north">North</string>

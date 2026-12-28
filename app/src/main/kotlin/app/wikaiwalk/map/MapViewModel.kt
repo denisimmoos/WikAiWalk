@@ -136,6 +136,9 @@ class MapViewModel(
         private set
 
     /** The own position stays in the middle, until the user looks around. */
+    /** The names of the makers were on the map for long enough since the app has started. */
+    var seenCredits by mutableStateOf(emptySet<MapCredits>())
+
     var isFollowing by mutableStateOf(true)
         private set
 
