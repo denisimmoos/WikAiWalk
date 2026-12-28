@@ -51,6 +51,8 @@ fun problemText(problem: AiProblem, detail: String?, service: AiService): String
         isGoogle && problem == AiProblem.NoKey -> R.string.google_no_key
         service == AiService.Geoapify && problem == AiProblem.LimitReached -> R.string.geoapify_used_up
         service == AiService.Tavily && problem == AiProblem.LimitReached -> R.string.tavily_used_up
+        service == AiService.OpenWeather && problem == AiProblem.LimitReached -> R.string.weather_used_up
+        service == AiService.OpenWeather && problem == AiProblem.Refused -> R.string.weather_refused
         else -> reason(problem)
     }
     val reason = stringResource(text, service.title, service.site)

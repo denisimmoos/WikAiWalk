@@ -4,6 +4,7 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.voice.CharacterMeter
+import app.wikaiwalk.core.weather.WeatherMeter
 import kotlinx.serialization.Serializable
 
 /**
@@ -65,4 +66,5 @@ fun Budget.limitOf(service: AiService, rates: Rates?): Long = when (service) {
     }
     AiService.Tavily -> (amount ?: SearchMeter.LIMIT).coerceIn(0, SearchMeter.LIMIT)
     AiService.Geoapify -> (amount ?: CreditMeter.LIMIT).coerceIn(0, CreditMeter.LIMIT)
+    AiService.OpenWeather -> (amount ?: WeatherMeter.LIMIT).coerceIn(0, WeatherMeter.LIMIT)
 }

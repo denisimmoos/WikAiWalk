@@ -55,6 +55,7 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
                 AiService.DeepSeek -> R.string.key_deepseek_text
                 AiService.Geoapify -> R.string.key_geoapify_text
                 AiService.Tavily -> R.string.key_tavily_text
+                AiService.OpenWeather -> R.string.key_weather_text
                 else -> R.string.key_text
             }
             Text(stringResource(text, service.site))
@@ -114,6 +115,7 @@ fun KeySetting(model: KeysViewModel, profile: Long?) {
                     service == AiService.GoogleVoice -> R.string.key_remove_google_text
                     service == AiService.Geoapify -> R.string.key_remove_geoapify_text
                     service == AiService.Tavily -> R.string.key_remove_tavily_text
+                    service == AiService.OpenWeather -> R.string.key_remove_weather_text
                     profile == null -> R.string.key_remove_text
                     else -> R.string.key_remove_own_text
                 },
@@ -162,6 +164,7 @@ fun noticeText(notice: KeyNotice, service: AiService) = when (notice) {
                     AiService.GoogleVoice -> R.string.key_google_works
                     AiService.Geoapify -> R.string.key_geoapify_works
                     AiService.Tavily -> R.string.key_tavily_works
+                    AiService.OpenWeather -> R.string.key_weather_works
                     else -> R.string.key_works
                 },
             )

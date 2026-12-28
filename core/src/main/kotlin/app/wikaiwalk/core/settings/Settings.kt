@@ -18,6 +18,8 @@ import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.voice.speaks
 import app.wikaiwalk.core.walk.NearSights
 import app.wikaiwalk.core.walk.Vibration
+import app.wikaiwalk.core.weather.Degrees
+import app.wikaiwalk.core.weather.WeatherMeter
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -135,6 +137,8 @@ data class GlobalSettings(
     val turnsMap: Boolean = true,
     val ages: Ages = Ages.Adults,
     val groupSize: GroupSize = GroupSize.One,
+    /** For the weather of a photo. Null means as on the phone. */
+    val degrees: Degrees? = null,
 ) {
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
         AiService.Claude, AiService.ChatGpt, AiService.Gemini, AiService.DeepSeek -> when (aiLimitDollars) {
@@ -145,7 +149,10 @@ data class GlobalSettings(
         AiService.GoogleVoice -> Budget.dollars(0) // Only what is free.
         AiService.Geoapify -> Budget(CreditMeter.LIMIT)
         AiService.Tavily -> Budget(SearchMeter.LIMIT)
+        AiService.OpenWeather -> Budget(WeatherMeter.LIMIT)
     }
+
+    fun withService(service: AiService, isOn: Boolean) = copy(switchedOff = if (isOn) switchedOff - service else switchedOff + service)
 
     fun model(service: AiService): AiModel = AiModels.find(service, aiModels[service])
 

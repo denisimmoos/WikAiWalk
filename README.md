@@ -166,6 +166,9 @@ In the same list. Photos taken within about 150 m of each other stand together, 
 Share one photo from its page. Or tap **Select** or hold a photo, tick several and share them at once. The copies you send don't say where and when you took them.
 
 **From your phone**\
+**The weather**\
+With a [free key from OpenWeather](docs/guides/openweather-key.md), a photo you take with the app keeps the weather of its place and time.
+
 Photos that you have already can be added too. The app can remove these only from its own list, not from your phone.
 
 New photos are in the gallery of your phone, in the album **WikAiWalk**. The [backup](#backup) of the app can save them too.
@@ -258,6 +261,7 @@ There is no account, no advertising and no server of ours. Profiles, places, pho
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
 | Geoapify | Only with a key: the place you tap. With **small sights** switched on, also your position, to within about 10 m |
+| OpenWeather | Only with a key: your position when you take a photo with the app, to within about 1 km |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |
 

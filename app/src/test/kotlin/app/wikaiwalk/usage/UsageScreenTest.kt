@@ -71,7 +71,7 @@ class UsageScreenTest {
         screen.onNodeWithText("Characters this month: 12,345. Free from Google: 1,000,000.").assertExists()
         // The keys are read in the background.
         screen.waitUntil(15_000) {
-            screen.onAllNodes(hasText("No key yet. You add it in the global settings.")).fetchSemanticsNodes().size == 5
+            screen.onAllNodes(hasText("No key yet. You add it in the global settings.")).fetchSemanticsNodes().size == 6
         }
         screen.onNode(hasText("Prices: USD 0.10 for a million tokens it reads, USD 0.50", substring = true)).assertExists()
         screen.onNodeWithContentDescription("Used by Claude").assertExists()
@@ -124,6 +124,17 @@ class UsageScreenTest {
         screen.onNode(hasSetTextAction()).performTextReplacement("100")
         screen.onNodeWithText("Save budget").performClick()
         waitFor("Credits today: 0 of 100. No costs.")
+    }
+
+    @Test
+    fun `OpenWeather has a budget in questions`() {
+        addKey(AiService.OpenWeather)
+        open()
+        waitFor("Questions this month: 0 of")
+        screen.onNodeWithContentDescription("Change budget: OpenWeather (weather for photos)").performScrollTo().performClick()
+        screen.onNode(hasSetTextAction()).performTextReplacement("50")
+        screen.onNodeWithText("Save budget").performClick()
+        waitFor("Questions this month: 0 of 50. No costs.")
     }
 
     @Test

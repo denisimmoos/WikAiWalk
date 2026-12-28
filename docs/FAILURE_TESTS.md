@@ -52,6 +52,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | The phone doesn't let the app delete a photo | `photos are kept by place, and can be looked at and removed` | |
 | A photo has no position, or the phone keeps it back | `zeros and impossible numbers are no position`, `the position is read from the file, also when only the original has it` | The switch in Android's photo picker |
 | Wikipedia knows nothing around the photo or doesn't answer | `without sights around the photo or without Wikipedia, the AI can still help` | |
+| No weather for a photo | `without internet it tries again, but not when the weather may have changed`, `a refused key is asked once and never shown`, `without the weather, a photo is as before, and one from the phone never asks for it` | A real key |
 | The AI doesn't know a thing | `an unknown object asks for its sign, or is kept without a name` | Real photos |
 | A photo can't be copied for sharing | `several photos can be ticked and shared, also of several places` | Android's list of apps | |
 | Photos can't all be saved with a backup | `a full folder is a problem of the photos only, and is solved by itself when there is room`, `photos go into the backup in the chosen size, and a full folder can be tried again` | A real full folder |

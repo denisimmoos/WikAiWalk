@@ -42,7 +42,7 @@ enum class SettingsRow(val page: Page) {
     Service(Page.StorySettings), Model(Page.StorySettings), Key(Page.StorySettings), Ages(Page.StorySettings), GroupSize(Page.StorySettings), Length(Page.StorySettings), Network(Page.StorySettings), Fallback(Page.StorySettings),
     Voice(Page.VoiceSettings), Speed(Page.VoiceSettings), Pitch(Page.VoiceSettings), Google(Page.VoiceSettings),
     MapNames(Page.LanguageSettings), Wikis(Page.LanguageSettings), Translation(Page.LanguageSettings),
-    Position(Page.PlacesSettings), Sights(Page.PlacesSettings), WebSearch(Page.PlacesSettings), AiSearch(Page.PlacesSettings),
+    Position(Page.PlacesSettings), Sights(Page.PlacesSettings), WebSearch(Page.PlacesSettings), AiSearch(Page.PlacesSettings), Weather(Page.PlacesSettings),
 }
 
 /** A short line on the start screen after something was done. */

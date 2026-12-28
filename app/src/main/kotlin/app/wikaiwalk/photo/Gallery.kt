@@ -28,6 +28,11 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -71,6 +76,7 @@ import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.whereabouts
 import app.wikaiwalk.core.photo.PhotoGroup
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.weather.Degrees
 import app.wikaiwalk.settings.SubScreen
 import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
@@ -317,30 +323,26 @@ fun PhotoScreen(
     picture: suspend (Photo) -> ShownPhoto,
     /** The copy to share is being made. */
     isPreparing: Boolean,
+    /** For the weather. Null means as on the phone. */
+    degrees: Degrees?,
     actions: PhotoActions,
-) = Column(Modifier.fillMaxSize().background(Brand.Dark).safeDrawingPadding()) {
+) = BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Dark).safeDrawingPadding()) {
     val index = photos.indexOfFirst { it.id == current.id }.coerceAtLeast(0)
     val pager = rememberPagerState(index) { photos.size }
     val scope = rememberCoroutineScope()
     // The last one was removed, or another one was chosen elsewhere.
     LaunchedEffect(index, photos.size) { if (!pager.isScrollInProgress && pager.currentPage != index) pager.scrollToPage(index) }
     LaunchedEffect(photos) { snapshotFlow { pager.settledPage }.collect { page -> photos.getOrNull(page)?.let(actions.onShown) } }
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                current.title(),
-                Modifier.semantics { heading() },
-                color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall,
-            )
-            val moment = momentText(current.takenAtMillis)
-            Text(
-                if (photos.size > 1) stringResource(R.string.photo_number, moment, index + 1, photos.size) else moment,
-                color = Brand.DarkText, style = MaterialTheme.typography.bodySmall,
-            )
-        }
+
+    @Composable
+    fun top() = Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        val number = if (photos.size > 1) stringResource(R.string.photo_number, index + 1, photos.size) else ""
+        Text(number, Modifier.weight(1f), color = Brand.DarkText, style = MaterialTheme.typography.bodyMedium)
         RoundButton(R.drawable.ic_close, stringResource(R.string.close), actions.onClose, color = Brand.DarkButton)
     }
-    Box(Modifier.fillMaxWidth().weight(1f)) {
+
+    @Composable
+    fun picture(modifier: Modifier) = Box(modifier) {
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { photos.getOrNull(it)?.id ?: it }) { page ->
             photos.getOrNull(page)?.let { photo ->
                 val shown by produceState(ShownPhoto(), photo.address) { value = picture(photo) }
@@ -354,25 +356,57 @@ fun PhotoScreen(
         if (index > 0) RoundButton(R.drawable.ic_back, stringResource(R.string.photo_before), turn(index - 1), Modifier.align(Alignment.CenterStart).padding(start = 10.dp), iconColor = Brand.Navy)
         if (index < photos.lastIndex) RoundButton(R.drawable.ic_next, stringResource(R.string.photo_next), turn(index + 1), Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), iconColor = Brand.Navy)
     }
-    if (current.whereabouts != null) FloatingPill(
-        R.drawable.ic_place, stringResource(R.string.photo_on_map), { actions.onShowOnMap(current) },
-        Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp),
-    )
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
-        val place = current.place
-        DarkButton(R.drawable.ic_share, stringResource(if (isPreparing) R.string.photos_preparing else R.string.share), Modifier.weight(1f)) { actions.onShare(current) }
-        val thing = current.thing
-        if (current.isOpen || thing?.name == "") {
-            DarkButton(R.drawable.ic_search, stringResource(R.string.object_find), Modifier.weight(1f)) { actions.onFindPlace(current) }
-        } else if (thing != null) {
-            DarkButton(R.drawable.ic_guide_book, stringResource(R.string.object_open), Modifier.weight(1f)) { actions.onOpenObject(current) }
-            DarkButton(R.drawable.ic_swap, stringResource(R.string.object_change), Modifier.weight(1f)) { actions.onFindPlace(current) }
-        } else if (place != null) {
-            DarkButton(R.drawable.ic_place, stringResource(R.string.photo_open_place), Modifier.weight(1f)) { actions.onOpenPlace(place) }
-            DarkButton(R.drawable.ic_swap, stringResource(R.string.photo_change_place), Modifier.weight(1f)) { actions.onFindPlace(current) }
+
+    @Composable
+    fun below() = Column(Modifier.fillMaxWidth()) {
+        PhotoFacts(current, degrees, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
+        if (current.whereabouts != null) FloatingPill(
+            R.drawable.ic_place, stringResource(R.string.photo_on_map), { actions.onShowOnMap(current) },
+            Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp),
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
+            val place = current.place
+            DarkButton(R.drawable.ic_share, stringResource(if (isPreparing) R.string.photos_preparing else R.string.share), Modifier.weight(1f)) { actions.onShare(current) }
+            val thing = current.thing
+            if (current.isOpen || thing?.name == "") {
+                DarkButton(R.drawable.ic_search, stringResource(R.string.object_find), Modifier.weight(1f)) { actions.onFindPlace(current) }
+            } else if (thing != null) {
+                DarkButton(R.drawable.ic_guide_book, stringResource(R.string.object_open), Modifier.weight(1f)) { actions.onOpenObject(current) }
+                DarkButton(R.drawable.ic_swap, stringResource(R.string.object_change), Modifier.weight(1f)) { actions.onFindPlace(current) }
+            } else if (place != null) {
+                DarkButton(R.drawable.ic_place, stringResource(R.string.photo_open_place), Modifier.weight(1f)) { actions.onOpenPlace(place) }
+                DarkButton(R.drawable.ic_swap, stringResource(R.string.photo_change_place), Modifier.weight(1f)) { actions.onFindPlace(current) }
+            }
+            DarkButton(R.drawable.ic_delete, stringResource(R.string.photo_remove), Modifier.weight(1f)) { actions.onRemove(current) }
         }
-        DarkButton(R.drawable.ic_delete, stringResource(R.string.photo_remove), Modifier.weight(1f)) { actions.onRemove(current) }
     }
+
+    // On a turned phone, the photo would have no room above all this.
+    if (maxWidth > maxHeight) Row(Modifier.fillMaxSize()) {
+        picture(Modifier.weight(1f).fillMaxHeight())
+        Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
+            top()
+            below()
+        }
+    } else Column(Modifier.fillMaxSize()) {
+        top()
+        picture(Modifier.fillMaxWidth().weight(1f))
+        below()
+    }
+}
+
+/** What is known about the photo. The rest is left out. */
+@Composable
+private fun PhotoFacts(photo: Photo, degrees: Degrees?, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(3.dp)) {
+    Text(
+        photo.title(), Modifier.semantics { heading() },
+        color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall,
+    )
+    // The title is the thing, or else the place itself.
+    val where = if (photo.thing != null) photo.place?.article?.title else photo.place?.sight?.let { listOfNotNull(it.address, it.town).joinToString(", ").ifEmpty { null } }
+    if (where != null) Text(where, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+    Text(momentText(photo.takenAtMillis), color = Brand.DarkText, style = MaterialTheme.typography.bodyMedium)
+    photo.weather?.let { WeatherLine(it, degrees, Modifier.padding(top = 3.dp), color = Color.White, sourceColor = Brand.DarkText) }
 }
 
 @Composable

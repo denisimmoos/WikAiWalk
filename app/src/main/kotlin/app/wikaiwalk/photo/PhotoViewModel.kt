@@ -99,6 +99,8 @@ class PhotoViewModel(
     private val clock: WallClock,
     private val background: CoroutineContext,
     private val memory: SavedStateHandle,
+    /** Finds out the weather for a photo that was just taken there. It goes on when the page is closed. */
+    private val noteWeather: (Photo, Spot?) -> Unit = { _, _ -> },
 ) : ViewModel() {
     val all: StateFlow<List<Photo>> = photos.all
     val service get() = finder.service
@@ -249,7 +251,8 @@ class PhotoViewModel(
     /** The user has come back from the camera, with a photo if it [isTaken]. [position] is where the phone is, if that is known. */
     fun onCamera(isTaken: Boolean, position: Position? = null) {
         val at = position?.takeIf { it.accuracyMeters <= EXACT_ENOUGH_METERS }?.let { Spot.of(it.latitude, it.longitude) }
-        if (isTaken) add { listOfNotNull(files.keep()?.copy(takenAt = at)) } else memory[REPLACED] = null
+        val nearby = position?.takeIf { it.accuracyMeters <= SAME_WEATHER_METERS }?.let { Spot.of(it.latitude, it.longitude) }
+        if (isTaken) add({ photo -> noteWeather(photo, nearby ?: photo.spot) }) { listOfNotNull(files.keep()?.copy(takenAt = at)) } else memory[REPLACED] = null
     }
 
     /** Empty when the user has chosen none. */
@@ -257,7 +260,7 @@ class PhotoViewModel(
         if (chosen.isNotEmpty()) add { files.hold(chosen) } else memory[REPLACED] = null
     }
 
-    private fun add(find: () -> List<NewPhoto>) {
+    private fun add(onAdded: (Photo) -> Unit = {}, find: () -> List<NewPhoto>) {
         val place = memory.get<String>(TARGET)?.let(::yourPlaceOf)
         val replaced = memory.get<Long>(REPLACED)
         memory[REPLACED] = null
@@ -266,6 +269,7 @@ class PhotoViewModel(
             val added = withContext(background) {
                 if (found.isEmpty()) emptyList() else photos.add(found, place).also { new -> replaced?.takeIf { old -> new.none { it.id == old } }?.let(photos::remove) }
             }
+            added.forEach(onAdded)
             when {
                 added.isEmpty() -> onFailed()
                 place != null -> news = Toast(if (added.size == 1) R.string.toast_photo_saved else R.string.toast_photos_saved)
@@ -449,6 +453,9 @@ class PhotoViewModel(
 
         /** Otherwise the photo could stand with those of another place. */
         private const val EXACT_ENOUGH_METERS = 100.0
+
+        /** For the weather, a rough position is enough. */
+        private const val SAME_WEATHER_METERS = 5000.0
         private const val SMALL_SIDE = 360
         private const val SCREEN_SIDE = 1600
         private const val MOST_SMALL = 60
@@ -459,7 +466,7 @@ class PhotoViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle())
+                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), app::noteWeather)
             }
         }
     }

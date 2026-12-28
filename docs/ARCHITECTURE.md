@@ -125,7 +125,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 ## How the guided start works
 
 - `GuidedStart` saves each step at once, in a file of its own. So the user is back on the same step after copying a key elsewhere, also when Android has closed the app. Without this file, it begins only when there are no settings and no keys, so not after an update.
-- Keys go through the same `KeysViewModel` as in the settings, but they are tested before they are saved. A refused key is never saved. One that can't be tested right now is saved only when there was none before.
+- Keys go through the same `KeysViewModel` as in the settings, but they are tested before they are saved. A refused key is never saved, except for OpenWeather, which refuses every new key for up to two hours. One that can't be tested right now is saved only when there was none before.
 - What is pasted is tested at once. What is typed waits for the button, so that no half key goes to a service.
 - When a file brings a key for another AI than the chosen one, and the chosen one has none, that AI is chosen. This doesn't replace an AI that has a key.
 
@@ -187,6 +187,7 @@ The unit tests don't see what R8 removes. After a new library or a change to tha
 - **Close together.** `CloseTogether` puts the photos within 150 m of the spot with the most others into a group, then goes on with the rest. A thing counts with its own position, a photo without one with that of its place. The names "Near …" come only from places that are already known, so opening the page asks nobody.
 - **On the main map.** `PhotoViewModel.isOnMap` hides the page of the photo, which waits as it is, also while the AI looks at the photo. `MapViewModel.showPhoto` remembers how the map was, and `leavePhoto` brings that back. Only a place that the user has opened meanwhile stays open, because the photo may be of it.
 - **Sharing.** The app never gives away the photo itself. It writes a new picture of at most 4,096 points into the cache, without any note in it, and Android's list of apps gets that. The next sharing deletes the copies that are older than an hour.
+- **The weather.** After a photo with the app's camera button, `PhotoWeather` asks OpenWeather for the weather of now, with the user's key, and saves number, degrees and day or night with the photo. It knows the photo by its address, because that may have moved or be gone when the answer comes. The page doesn't wait for it. After a lost connection it tries again after 20 seconds, 2 and 10 minutes, but never more than 15 minutes after the photo. The words and symbols are our own, see `Sky`. The degrees follow the phone, unless the user has chosen °C or °F. A backup has the weather too, a shared copy doesn't.
 - **Not tried yet** with a real key. How well each AI knows places is only known from real photos.
 
 ## How the link on the card works
@@ -270,7 +271,7 @@ This one is off until the user switches it on.
 
 ## Usage and budgets
 
-`Usage` holds the meters of all services, and `Allowance` is what the user permits one of them. Every request of the AI, of Google's voice, of Geoapify and of the internet search asks its `Allowance` first, also the test of a key.
+`Usage` holds the meters of all services, and `Allowance` is what the user permits one of them. Every request of the AI, of Google's voice, of Geoapify, of OpenWeather and of the internet search asks its `Allowance` first, also the test of a key.
 
 - Costs are kept in millionths of a dollar, because the services charge in dollars. Each AI has its own number. The one that older versions kept for all of them belongs to Claude now.
 - A budget keeps the amount and the currency as typed, and follows the rate of the day.
@@ -285,6 +286,8 @@ This one is off until the user switches it on.
 
 **Tavily.** [1,000 searches a month are free](https://docs.tavily.com/documentation/api-credits), without a payment card.
 
+**OpenWeather.** [1,000,000 questions a month and 60 a minute are free](https://openweathermap.org/price), also for commercial use, and more are refused without costs. The past is only in One Call, which needs a payment card, so photos from the phone have no weather. [Its rules](https://openweathermap.org/faq) want "Weather data provided by OpenWeather", a link and its logo in the app. The logo is still missing: its file could not be loaded here. Add it before a release (checked on 28 December 2026).
+
 **Google voice.** 5,000 bytes for each text and [200 requests a minute](https://docs.cloud.google.com/text-to-speech/quotas). [Free up to 1 million characters a month, then $30 per million](https://cloud.google.com/text-to-speech/pricing), charged automatically. Google's [spend caps](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps) don't cover this service yet.
 
 **Wikipedia.** Requests that identify the app properly get 200 per minute, unidentified ones only 10 [4]. The `User-Agent` must name the app, its version and a contact. On error 429, wait as long as `Retry-After` says, or at least 5 seconds. Nearby search covers a radius of 10 to 10,000 m and returns up to 500 results [5].
@@ -293,7 +296,7 @@ This one is off until the user switches it on.
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** During a walk with the vibration on, the Wikipedia server also gets the position with the screen off, about every 300 m. The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. After a tap on "Guide", Tavily and the AI get name, address and town of that place, or the names of two places next to it. If the user chooses DeepSeek, it gets the same as the AI or as Tavily, and [keeps it in China](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html). The setting says so. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. Translating also happens on the phone. Google learns which languages are loaded. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone, the reading and the translating, such as model, speed and errors. Wikidata gets the number of the place.
+**Privacy.** During a walk with the vibration on, the Wikipedia server also gets the position with the screen off, about every 300 m. The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. Only with small sights switched on, it also gets the position to within about 10 m. OpenWeather gets the position to within about 1 km when the user takes a photo with the app, only with its key. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. After a tap on "Guide", Tavily and the AI get name, address and town of that place, or the names of two places next to it. If the user chooses DeepSeek, it gets the same as the AI or as Tavily, and [keeps it in China](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html). The setting says so. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. Translating also happens on the phone. Google learns which languages are loaded. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone, the reading and the translating, such as model, speed and errors. Wikidata gets the number of the place.
 
 ## When something fails
 
@@ -359,6 +362,7 @@ This one is off until the user switches it on.
 | The AI doesn't know the place on a photo | It says so. The user takes another photo or chooses the place. The app never guesses for it |
 | The AI names a place far away from the photo | A warning with the distance, and the places nearby to choose from |
 | Geoapify has no key or doesn't know the street of a photo | The page is as without it |
+| OpenWeather has no key, refuses it or can't be reached | The photo is as without it. It tries again for a while when only the connection is lost. The setting "Weather for photos" says why the last photo has none |
 | The AI can't be asked about a photo | The reason, with the way to the key, the costs or the settings. The photo stays, and the place can be chosen by hand |
 | The place on a photo has no article, or Wikipedia doesn't answer | Its name with the usual card for places without an article, or with Google Maps and the web search |
 | A photo was deleted in the phone | A sign in the list and a line in the viewer. It is never sent. It can be removed from the list |

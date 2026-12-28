@@ -53,6 +53,8 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.photo.Guess
 import app.wikaiwalk.core.photo.Thing
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.weather.Degrees
+import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
@@ -112,6 +114,9 @@ fun WhichPlaceScreen(
     spot: PhotoSpot,
     service: AiService,
     hasKey: Boolean,
+    /** It comes a moment after the photo. */
+    weather: Weather?,
+    degrees: Degrees?,
     thumbnail: suspend (Article) -> ImageBitmap?,
     actions: WhichPlaceActions,
 ) {
@@ -122,6 +127,7 @@ fun WhichPlaceScreen(
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 20.dp), Arrangement.spacedBy(14.dp)) {
             PhotoHeader(photo, isLarge = look is Look.Looking || look is Look.Done, isLooking = look is Look.Looking, service, actions.onBack, actions.onShowOnMap)
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) {
+                if (weather != null) WeatherLine(weather, degrees)
                 when (look) {
                     Look.Looking -> Unit
                     Look.NotAsked -> {

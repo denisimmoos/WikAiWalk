@@ -14,6 +14,7 @@ import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.Article
 import java.io.ByteArrayOutputStream
 import java.time.ZoneOffset
@@ -25,6 +26,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
 
 class PhotoBackupTest {
     /** Everything that is on one phone. */
@@ -116,6 +118,44 @@ class PhotoBackupTest {
             phone.backUp(isDaily = true)
         }
         assertEquals(setOf("holiday.photo"), inside.files.keys)
+    }
+
+    @Test
+    fun `everything that is known about a photo comes back, also the weather`() {
+        val spot = Spot(43.3, -1.9)
+        val statue = Thing("Whale", "Sculpture, 1998", isNamedOnSign = true, about = "Made of steel.", article = mill.article, writer = "Claude")
+        phone.photos.add(listOf(NewPhoto("a", 1, isOwn = true, spot, takenAt = Spot(43.31, -1.91))), mill)
+        phone.photos.name(phone.photos.all.value.single().id, statue)
+        phone.photos.giveWeather("a", Weather(500, 11.6, isNight = true))
+        phone.gallery.add("a", 1_000)
+        val before = phone.photos.all.value.single()
+        assertEquals(null, phone.backUp())
+        val other = Phone(folder, clock)
+        other.import()
+        val after = other.photos.all.value.single()
+        assertEquals(before, after.copy(id = before.id, address = before.address))
+        // Also after the next start of the app.
+        assertEquals(after, Photos(other.store).all.value.single())
+    }
+
+    @Test
+    fun `a photo that is still here gets its missing weather, but keeps its place and its own weather`() {
+        val old = phone.take("a", 1, mill)
+        phone.photos.giveWeather("a", Weather(500, 11.6))
+        phone.backUp()
+        val town = mill.copy(article = mill.article.copy(id = 10, title = "Town"))
+        phone.photos.put(old.copy(place = town, weather = null))
+        phone.import()
+        phone.photos.all.value.single().run { assertEquals("Town" to 500, place?.article?.title to weather?.code) }
+        phone.photos.giveWeather("a", Weather(800, 20.0))
+        phone.import(replacesAll = true)
+        phone.photos.all.value.single().run { assertEquals("Old mill" to 800, place?.article?.title to weather?.code) }
+    }
+
+    @Test
+    fun `a list of an older version has no weather and still opens`() {
+        val old = """{"photo":{"id":1,"address":"a","takenAtMillis":1,"isOwn":true,"spot":{"latitude":43.3,"longitude":-1.9}},"file":"f","key":"k","type":"image/jpeg"}"""
+        assertEquals(null, Json.decodeFromString<SavedPhoto>(old).photo.weather)
     }
 
     @Test

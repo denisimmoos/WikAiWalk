@@ -42,6 +42,7 @@ import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Photos
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.weather.Degrees
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
@@ -206,6 +207,43 @@ class PhotosInAppTest {
     }
 
     private fun photos() = Photos(app.store).all.value
+
+    @Test
+    fun `with a key, the weather comes to a new photo and stays with it`() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-5678")!!)
+        open()
+        app.http.otherwise = { url ->
+            if ("openweathermap" in url) HttpAnswer(200, """{"weather":[{"id":802,"icon":"03d"}],"main":{"temp":11.6}}""") else HttpAnswer(404, "")
+        }
+        takePhoto()
+        waitFor("Some clouds, 53 °F") // The phone of the test is American.
+        screen.onNodeWithText("Weather data provided by OpenWeather").assertExists()
+        assertEquals(1, app.http.requests.count { "openweathermap" in it })
+        assertTrue("lat=43.32&lon=-1.98&" in app.http.requests.single { "openweathermap" in it })
+        tap("Old mill")
+        waitFor("Photo saved here")
+        assertEquals(802 to "Old mill", photos().single().run { weather?.code to place?.article?.title })
+        scenario.onActivity { ViewModelProvider(it)[PhotoViewModel::class.java].open(app.photos.all.value.single()) }
+        waitFor("Open place")
+        app.settings.change { copy(global = global.copy(degrees = Degrees.Celsius)) }
+        waitFor("Some clouds, 12 °C")
+        screen.onNodeWithText("Weather data provided by OpenWeather").performClick()
+        assertEquals("https://openweathermap.org", shadowOf(app).nextStartedActivity.dataString)
+    }
+
+    @Test
+    fun `without the weather, a photo is as before, and one from the phone never asks for it`() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-5678")!!)
+        open()
+        takePhoto()
+        waitFor("What is this?")
+        waitUntil("asked") { app.http.requests.any { "openweathermap" in it } }
+        screen.onNodeWithText("Weather data provided by OpenWeather").assertDoesNotExist()
+        val asked = app.http.requests.count { "openweathermap" in it }
+        scenario.onActivity { ViewModelProvider(it)[PhotoViewModel::class.java].onChosen(listOf("content://phone/1".toUri())) }
+        waitUntil("added") { photos().size == 2 }
+        assertEquals(asked, app.http.requests.count { "openweathermap" in it })
+    }
 
     @Test
     fun `the AI finds the place of a photo, and its card opens with the photo on it`() {
@@ -533,7 +571,7 @@ class PhotosInAppTest {
         // Its own photo is the newest, and can be deleted from the phone too.
         screen.onAllNodes(hasContentDescription("Old mill, ", substring = true))[0].performClick()
         waitFor("Open place")
-        screen.onNode(hasText(", 1 of 3", substring = true)).assertExists()
+        screen.onNode(hasText("1 of 3", substring = true)).assertExists()
         screen.onNodeWithText("Remove").performClick()
         waitFor("Remove this photo?")
         screen.onNodeWithText("Delete it from the phone too").performClick()
@@ -550,11 +588,11 @@ class PhotosInAppTest {
         waitFor("Deleted")
         assertEquals(setOf("content://phone/1", "content://phone/2"), app.photoFiles.gallery)
         // The next one of the same place, which the app can't delete from the phone.
-        waitUntil("1 of 2") { screen.onAllNodes(hasText(", 1 of 2", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil("1 of 2") { screen.onAllNodes(hasText("1 of 2", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         screen.onNodeWithContentDescription("Next photo").performClick()
-        waitUntil("2 of 2") { screen.onAllNodes(hasText(", 2 of 2", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil("2 of 2") { screen.onAllNodes(hasText("2 of 2", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         scenario.recreate()
-        waitUntil("2 of 2") { screen.onAllNodes(hasText(", 2 of 2", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil("2 of 2") { screen.onAllNodes(hasText("2 of 2", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         repeat(2) {
             waitFor("Remove")
             screen.onNodeWithText("Remove").performClick()

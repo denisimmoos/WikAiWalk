@@ -43,6 +43,7 @@ import app.wikaiwalk.core.usage.limitOf
 import app.wikaiwalk.core.usage.voiceCosts
 import app.wikaiwalk.core.voice.CharacterMeter
 import app.wikaiwalk.core.voice.of
+import app.wikaiwalk.core.weather.WeatherMeter
 import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.Brand
 import kotlinx.coroutines.flow.map
@@ -64,6 +65,7 @@ fun UsageSummary(usage: Usage, global: GlobalSettings, rates: Rates?, hasKey: @C
                     AiService.GoogleVoice -> stringResource(R.string.usage_short_characters, serviceName(service), used, limit)
                     AiService.Geoapify -> stringResource(R.string.usage_short_credits, serviceName(service), used, limit)
                     AiService.Tavily -> stringResource(R.string.usage_short_searches, serviceName(service), used, limit)
+                    AiService.OpenWeather -> stringResource(R.string.usage_short_weather, serviceName(service), used, limit)
                     else -> stringResource(
                         R.string.usage_short_money,
                         serviceName(service),
@@ -106,6 +108,7 @@ private fun usedOf(service: AiService, usage: Usage): Long = when (service) {
     AiService.GoogleVoice -> usage.characters.used.collectAsStateWithLifecycle().value
     AiService.Tavily -> usage.searches.used.collectAsStateWithLifecycle().value
     AiService.Geoapify -> usage.credits.used.collectAsStateWithLifecycle().value
+    AiService.OpenWeather -> usage.weather.used.collectAsStateWithLifecycle().value
     else -> usage.ai(service).costs.used.collectAsStateWithLifecycle().value
 }
 
@@ -164,12 +167,13 @@ private fun ServiceUsage(
         AiService.GoogleVoice -> VoiceUsage(usage, budget, money)
         AiService.Tavily -> Text(stringResource(R.string.usage_searches, usedOf(service, usage), limit))
         AiService.Geoapify -> Text(stringResource(R.string.usage_credits, usedOf(service, usage), limit))
+        AiService.OpenWeather -> Text(stringResource(R.string.usage_weather_month, usedOf(service, usage), limit))
         else -> AiUsage(service, usage, budget, money)
     }
     Prices(service, price, money)
     val isOn = service !in global.switchedOff
     SwitchRow(stringResource(R.string.usage_switch, name), isOn) {
-        onChange(global.copy(switchedOff = if (it) global.switchedOff - service else global.switchedOff + service))
+        onChange(global.withService(service, it))
     }
     if (!isOn) Text(stringResource(R.string.usage_off))
     BudgetSetting(service, name, budget, rates, money) {
@@ -220,6 +224,7 @@ private fun Prices(service: AiService, price: Price?, money: Money) {
         service == AiService.GoogleVoice -> stringResource(R.string.price_google, money.text(MICRO_DOLLARS_PER_CHARACTER * 1_000_000))
         service == AiService.Geoapify -> stringResource(R.string.price_geoapify)
         service == AiService.Tavily -> stringResource(R.string.price_tavily)
+        service == AiService.OpenWeather -> stringResource(R.string.price_weather)
         price == null -> return
         else -> stringResource(
             R.string.price_ai,
@@ -244,11 +249,12 @@ private fun BudgetSetting(
     onChange: (Budget) -> Unit,
 ) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
-    val isMoney = service != AiService.Geoapify && service != AiService.Tavily
+    val isMoney = service != AiService.Geoapify && service != AiService.Tavily && service != AiService.OpenWeather
     /** What is free. */
     val most = when (service) {
         AiService.Geoapify -> CreditMeter.LIMIT
         AiService.Tavily -> SearchMeter.LIMIT
+        AiService.OpenWeather -> WeatherMeter.LIMIT
         else -> Long.MAX_VALUE
     }
     Text(
@@ -257,6 +263,7 @@ private fun BudgetSetting(
             service == AiService.GoogleVoice && budget.microDollars <= 0 -> stringResource(R.string.budget_free)
             isMoney -> stringResource(R.string.budget_money, money.text(budget))
             service == AiService.Geoapify -> stringResource(R.string.budget_credits, budget.amount!!)
+            service == AiService.OpenWeather -> stringResource(R.string.budget_weather, budget.amount!!)
             else -> stringResource(R.string.budget_searches, budget.amount!!)
         },
     )
@@ -270,11 +277,12 @@ private fun BudgetSetting(
         label = when {
             isMoney -> stringResource(R.string.budget_label_money, money.currency)
             service == AiService.Geoapify -> stringResource(R.string.budget_label_credits)
+            service == AiService.OpenWeather -> stringResource(R.string.budget_label_weather)
             else -> stringResource(R.string.budget_label_searches)
         },
         help = when (service) {
             AiService.GoogleVoice -> stringResource(R.string.budget_help_google)
-            AiService.Geoapify, AiService.Tavily -> stringResource(R.string.budget_help_geoapify, most)
+            AiService.Geoapify, AiService.Tavily, AiService.OpenWeather -> stringResource(R.string.budget_help_geoapify, most)
             else -> null
         },
         start = if (budget.amount == null) "" else if (isMoney) money.plain(budget) else "${budget.amount}",

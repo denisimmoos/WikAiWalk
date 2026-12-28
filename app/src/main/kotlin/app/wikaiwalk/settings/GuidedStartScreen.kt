@@ -136,6 +136,7 @@ fun GuidedStartScreen(start: GuidedStart, user: UserSettings, phoneLanguage: Str
                             StartStep.Stories -> global.aiService
                             StartStep.Voice -> AiService.GoogleVoice
                             StartStep.Search -> global.searchService
+                            StartStep.Weather -> AiService.OpenWeather
                             else -> AiService.Geoapify
                         },
                     )
@@ -146,6 +147,8 @@ fun GuidedStartScreen(start: GuidedStart, user: UserSettings, phoneLanguage: Str
                 val key = keys.status(null) as? KeyStatus.Saved
                 val hasInput = model.input.text.isNotEmpty()
                 val isWorking = (notice as? KeyNotice.Tested)?.problem == null && notice is KeyNotice.Tested
+                // A new key of this service works only after some time, and it is saved already.
+                val isWaiting = step == StartStep.Weather && key != null && (notice as? KeyNotice.Tested)?.problem == AiProblem.Refused
                 val others = AiService.FOR_STORIES.associateWith { hasKey(actions.keysOf(it)) }
 
                 LaunchedEffect(model) { snapshotFlow { model.input.text.toString() }.collect { model.onInput() } }
@@ -165,6 +168,7 @@ fun GuidedStartScreen(start: GuidedStart, user: UserSettings, phoneLanguage: Str
                         step == StartStep.Stories -> copy(aiService = service)
                         // Who only goes through the steps again doesn't want to switch it on.
                         step == StartStep.Search && (isWorking || !state.isAgain) -> copy(searchService = service, searchesInternet = true)
+                        step == StartStep.Weather && (isWorking || isWaiting || !state.isAgain) -> withService(AiService.OpenWeather, isOn = true)
                         else -> this
                     }
                 }
@@ -174,13 +178,13 @@ fun GuidedStartScreen(start: GuidedStart, user: UserSettings, phoneLanguage: Str
                 page({
                     when {
                         notice == KeyNotice.Testing -> YellowStart(stringResource(R.string.key_testing), isOn = false) {}
-                        isWorking || (notice == null && key != null && !hasInput) -> YellowStart(stringResource(R.string.start_continue), ::goOn)
+                        isWorking || isWaiting || (notice == null && key != null && !hasInput) -> YellowStart(stringResource(R.string.start_continue), ::goOn)
                         notice == null && hasInput -> YellowStart(stringResource(R.string.key_test), model::tryOut)
                         notice is KeyNotice.Tested && notice.problem !in setOf(AiProblem.Refused, AiProblem.NotAllowed) || notice == KeyNotice.NotSaved ->
                             YellowStart(stringResource(R.string.ai_again)) { if (hasInput) model.tryOut() else model.test(null) }
                         else -> YellowStart(stringResource(R.string.start_continue), isOn = false) {}
                     }
-                    if (!isWorking && (key == null || notice != null || hasInput)) {
+                    if (!isWorking && !isWaiting && (key == null || notice != null || hasInput)) {
                         SkipButton(
                             if (step == StartStep.Stories && others[global.aiService] == true) {
                                 stringResource(R.string.start_stories_keep, global.aiService.title)
@@ -190,6 +194,7 @@ fun GuidedStartScreen(start: GuidedStart, user: UserSettings, phoneLanguage: Str
                                         StartStep.Stories -> R.string.start_stories_skip
                                         StartStep.Voice -> R.string.start_voice_skip
                                         StartStep.Search -> R.string.start_search_skip
+                                        StartStep.Weather -> R.string.start_weather_skip
                                         else -> R.string.start_places_skip
                                     },
                                 )
@@ -318,6 +323,7 @@ private fun KeyHeading(step: StartStep) {
     val texts = when (step) {
         StartStep.Voice -> Texts(R.drawable.ic_voice, R.string.start_voice, R.string.start_voice_text)
         StartStep.Search -> Texts(R.drawable.ic_search, R.string.start_search, R.string.start_search_text)
+        StartStep.Weather -> Texts(R.drawable.ic_weather_sun_cloud, R.string.weather_title, R.string.start_weather_text)
         StartStep.Places -> Texts(R.drawable.ic_place, R.string.start_places, R.string.start_places_text)
         else -> Texts(R.drawable.ic_listen, R.string.start_stories, R.string.start_stories_text)
     }
@@ -366,6 +372,7 @@ private fun Costs(service: AiService, global: GlobalSettings, money: Money) {
             stringResource(if (budget.amount == 0L) R.string.start_google_text else R.string.start_google_paid)
         AiService.Tavily -> stringResource(R.string.start_free) to stringResource(R.string.start_tavily_text)
         AiService.Geoapify -> stringResource(R.string.start_free) to stringResource(R.string.start_geoapify_text)
+        AiService.OpenWeather -> stringResource(R.string.start_weather_free) to stringResource(R.string.start_weather_free_text)
     }
     val isPaid = service in setOf(AiService.Claude, AiService.ChatGpt, AiService.DeepSeek)
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = if (isPaid) Brand.YellowSoft else Brand.GreenSoft) {
@@ -468,6 +475,7 @@ private fun ColumnScope.Done(user: UserSettings, coming: ComingPhotos, photoWork
             line(AiService.GoogleVoice, R.string.start_voice, stringResource(R.string.start_voice_on), R.string.start_voice_skip)
             line(global.searchService, R.string.start_search, stringResource(R.string.start_search_on), R.string.start_search_skip, isWanted = global.searchesInternet)
             line(AiService.Geoapify, R.string.start_places, stringResource(R.string.start_places_on), R.string.start_places_off)
+            line(AiService.OpenWeather, R.string.weather_title, stringResource(R.string.start_weather_on), R.string.start_weather_skip)
         }
     }
     SmallText(stringResource(R.string.start_later))

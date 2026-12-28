@@ -16,6 +16,7 @@ private fun nameOf(service: AiService): Int? = when (service) {
     AiService.GoogleVoice -> R.string.google_title
     AiService.Geoapify -> R.string.usage_geoapify
     AiService.Tavily -> R.string.usage_tavily
+    AiService.OpenWeather -> R.string.usage_weather
     else -> null
 }
 
@@ -32,6 +33,7 @@ fun Resources.alertText(alert: UsageAlert, budget: Budget, money: Money): AlertT
             AiService.GoogleVoice -> R.string.alert_budget_google
             AiService.Geoapify -> R.string.alert_budget_geoapify
             AiService.Tavily -> R.string.alert_budget_tavily
+            AiService.OpenWeather -> R.string.alert_budget_weather
             else -> R.string.alert_budget_ai
         }
         return AlertText(getString(R.string.alert_budget_title, name), getString(text))

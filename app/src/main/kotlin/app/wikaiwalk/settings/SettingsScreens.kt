@@ -353,6 +353,7 @@ class SettingsParts(
     val vibration: @Composable () -> Unit,
     val sights: @Composable () -> Unit,
     val aiSearch: @Composable () -> Unit,
+    val weather: @Composable () -> Unit,
     val sources: @Composable () -> Unit,
 )
 
@@ -452,6 +453,7 @@ fun SettingsScreen(
             SearchAddressSetting(global.searchAddress) { onChange(global.copy(searchAddress = it)) }
         }
         row(SettingsRow.AiSearch, R.string.search_title, stringResource(if (global.searchesInternet) R.string.value_on else R.string.value_off)) { parts.aiSearch() }
+        row(SettingsRow.Weather, R.string.weather_title, if (AiService.OpenWeather in global.switchedOff) stringResource(R.string.value_off) else parts.keyStatus(AiService.OpenWeather).capital()) { parts.weather() }
     }
     topic(Page.Sources, R.string.sources_title, R.string.topic_sources_text) { parts.sources() }
     LinkCard(icon = null, stringResource(R.string.start_again), stringResource(R.string.start_again_text), onGuidedStart)

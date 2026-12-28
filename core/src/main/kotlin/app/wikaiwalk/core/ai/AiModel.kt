@@ -54,7 +54,7 @@ object AiModels {
         AiService.ChatGpt -> chatGpt
         AiService.Gemini -> gemini
         AiService.DeepSeek -> deepSeek
-        AiService.GoogleVoice, AiService.Geoapify, AiService.Tavily -> emptyList()
+        AiService.GoogleVoice, AiService.Geoapify, AiService.Tavily, AiService.OpenWeather -> emptyList()
     }
 
     fun usual(service: AiService): AiModel = of(service).first()
