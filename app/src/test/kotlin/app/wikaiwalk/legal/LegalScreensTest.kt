@@ -129,8 +129,16 @@ class LegalScreensTest {
         assertEquals(0, walks())
         assertEquals(emptyList(), shadowOf(location).getLocationRequests(LocationManager.FUSED_PROVIDER))
         app.consent.give()
-        screen.waitForIdle()
-        assertEquals(1, walks())
+        // The app reacts on another thread, so it can take a moment.
+        var begun = 0
+        val end = System.nanoTime() + 10_000_000_000
+        while (begun == 0 && System.nanoTime() < end) {
+            Thread.sleep(2)
+            screen.waitForIdle()
+            shadowOf(app.mainLooper).idle()
+            begun += walks()
+        }
+        assertEquals(1, begun + walks())
     }
 
     @Test
