@@ -5,13 +5,15 @@ enum class AiService(
     val title: String,
     /** Where the user gets a key and pays. */
     val site: String,
+    /** The page with the real costs, where the service has one. */
+    val bill: String? = null,
 ) {
-    Claude("Claude", "platform.claude.com"),
-    ChatGpt("ChatGPT", "platform.openai.com"),
-    Gemini("Gemini", "aistudio.google.com"),
+    Claude("Claude", "platform.claude.com", "https://platform.claude.com/spending/cost"),
+    ChatGpt("ChatGPT", "platform.openai.com", "https://platform.openai.com/settings/organization/analytics/usage"),
+    Gemini("Gemini", "aistudio.google.com", "https://aistudio.google.com/spend"),
 
     /** Its key is also good for an internet search. */
-    DeepSeek("DeepSeek", "platform.deepseek.com"),
+    DeepSeek("DeepSeek", "platform.deepseek.com", "https://platform.deepseek.com/usage"),
 
     /** Google's voice, not its AI. */
     GoogleVoice("Google", "console.cloud.google.com"),

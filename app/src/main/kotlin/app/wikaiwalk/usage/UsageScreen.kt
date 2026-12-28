@@ -15,25 +15,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import app.wikaiwalk.R
+import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.Price
 import app.wikaiwalk.core.search.DeepSeekSearch
 import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.sights.CreditMeter
+import app.wikaiwalk.core.usage.Account
+import app.wikaiwalk.core.usage.AccountState
 import app.wikaiwalk.core.usage.Budget
 import app.wikaiwalk.core.usage.ExchangeRates
+import app.wikaiwalk.core.usage.LiveAccounts
 import app.wikaiwalk.core.usage.MICRO_DOLLARS_PER_CHARACTER
 import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.usage.PRICES_CHECKED
@@ -47,6 +56,7 @@ import app.wikaiwalk.core.weather.WeatherMeter
 import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.Brand
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** The bars of the services in use, always with the chosen AI. */
 @Composable
@@ -129,6 +139,7 @@ fun UsageDetails(
     usage: Usage,
     global: GlobalSettings,
     exchange: ExchangeRates,
+    accounts: LiveAccounts,
     hasKey: @Composable (AiService) -> Boolean,
     priceOf: (AiService) -> Price?,
     onChange: (GlobalSettings) -> Unit,
@@ -140,7 +151,7 @@ fun UsageDetails(
     CurrencySetting(global.currency, rates, exchange) { onChange(global.copy(currency = it)) }
     for ((service, isInUse) in AiService.entries.map { it to hasKey(it) }.sortedByDescending { it.second }) {
         HorizontalDivider()
-        ServiceUsage(service, isInUse, priceOf(service), usage, global, rates, money, onChange)
+        ServiceUsage(service, isInUse, priceOf(service), usage, accounts, global, rates, money, onChange)
     }
     HorizontalDivider()
     Text(stringResource(R.string.usage_text), style = MaterialTheme.typography.bodySmall)
@@ -152,6 +163,7 @@ private fun ServiceUsage(
     isInUse: Boolean,
     price: Price?,
     usage: Usage,
+    accounts: LiveAccounts,
     global: GlobalSettings,
     rates: Rates?,
     money: Money,
@@ -170,8 +182,10 @@ private fun ServiceUsage(
         AiService.OpenWeather -> Text(stringResource(R.string.usage_weather_month, usedOf(service, usage), limit))
         else -> AiUsage(service, usage, budget, money)
     }
-    Prices(service, price, money)
     val isOn = service !in global.switchedOff
+    if (isInUse && isOn && accounts.knows(service)) LiveAccount(service, accounts)
+    if (isInUse) service.bill?.let { RealBill(service, it) }
+    Prices(service, price, money)
     SwitchRow(stringResource(R.string.usage_switch, name), isOn) {
         onChange(global.withService(service, it))
     }
@@ -215,6 +229,37 @@ private fun VoiceUsage(usage: Usage, budget: Budget, money: Money) {
             stringResource(R.string.usage_stays_free, CharacterMeter.LIMIT)
         },
     )
+}
+
+/** What the service itself says right now. It is asked again each time the page comes to the screen. */
+@Composable
+private fun LiveAccount(service: AiService, accounts: LiveAccounts) {
+    val states by accounts.states.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(service, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { accounts.refresh(service) } }
+    when (val state = states[service]) {
+        null -> Unit
+        AccountState.Loading -> Text(stringResource(R.string.live_loading, service.title))
+        is AccountState.Known -> Text(
+            when (val account = state.account) {
+                is Account.Credit -> stringResource(R.string.live_credit, service.title, account.amounts.joinToString(", "))
+                is Account.Searches -> account.limit?.let { stringResource(R.string.live_searches_of, service.title, account.used, it) }
+                    ?: stringResource(R.string.live_searches, service.title, account.used)
+            },
+        )
+        is AccountState.Failed -> {
+            Text(stringResource(R.string.live_failed) + " " + problemText(state.problem, state.detail, service))
+            OutlinedButton({ scope.launch { accounts.refresh(service) } }) { Text(stringResource(R.string.live_again)) }
+        }
+    }
+}
+
+/** The app can only count. What the user really pays stands on the page of the service. */
+@Composable
+private fun RealBill(service: AiService, address: String) {
+    val browser = LocalUriHandler.current
+    OutlinedButton({ browser.openUri(address) }) { Text(stringResource(R.string.live_bill, service.title)) }
 }
 
 /** What the service charges, in the chosen currency. */
