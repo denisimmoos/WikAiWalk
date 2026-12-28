@@ -829,6 +829,8 @@
     <string name="photo_only_name">Wikipedia has no article with this name. You can look it up here:</string>
     <string name="photo_unknown">I don\'t know this one</string>
     <string name="photo_unknown_text">Step back so that more of the building is in the photo, or choose the place yourself.</string>
+    <string name="photo_street">By your position, you were in or near %1$s.</string>
+    <string name="photo_street_open">Open this street</string>
     <string name="photo_another">Take another photo</string>
     <string name="photo_ai_failed">The AI can\'t help now</string>
     <string name="photo_gone">This photo is no longer on your phone.</string>

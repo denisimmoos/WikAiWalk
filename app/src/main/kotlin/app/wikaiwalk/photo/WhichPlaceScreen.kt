@@ -244,6 +244,13 @@ private fun Choice(title: String, places: List<Place>, known: PhotoSpot.Known?, 
 @Composable
 private fun fromSpot(place: Place) = stringResource(R.string.photo_spot_distance, distanceText(place))
 
+/** Where the photo was taken, by its position. */
+@Composable
+private fun Street(street: Place, actions: WhichPlaceActions) {
+    Text(stringResource(R.string.photo_street, listOfNotNull(street.article.title, street.sight?.town).joinToString(", ")))
+    Yellow(stringResource(R.string.photo_street_open)) { actions.onChoose(street) }
+}
+
 /** The AI doesn't know where the user stood, but the app does. The places around there are below. */
 @Composable
 private fun FarAway(guess: Guess.Found, actions: WhichPlaceActions) {
@@ -251,6 +258,7 @@ private fun FarAway(guess: Guess.Found, actions: WhichPlaceActions) {
     Heading(guess.place.article.title)
     if (guess.why.isNotEmpty()) Text(guess.why)
     Hint(stringResource(R.string.photo_far, distanceText(guess.place)), stringResource(R.string.photo_far_text))
+    guess.street?.let { Street(it, actions) }
     Quiet(stringResource(R.string.photo_far_yes)) { actions.onChoose(guess.place) }
 }
 
@@ -304,8 +312,14 @@ private fun ColumnScope.Answer(guess: Guess, hasSpot: Boolean, actions: WhichPla
                 Quiet(stringResource(R.string.photo_keep_object)) { actions.onKeepObject(guess.why) }
                 Pill(stringResource(R.string.photo_is_place), actions.onChooseYourself)
             } else {
-                Text(stringResource(R.string.photo_unknown_text))
-                Yellow(stringResource(R.string.photo_another), actions.onTakeAnother)
+                val street = guess.street
+                if (street == null) {
+                    Text(stringResource(R.string.photo_unknown_text))
+                    Yellow(stringResource(R.string.photo_another), actions.onTakeAnother)
+                } else {
+                    Street(street, actions)
+                    Quiet(stringResource(R.string.photo_another), actions.onTakeAnother)
+                }
                 Quiet(stringResource(R.string.photo_choose_place), actions.onChooseYourself)
             }
         }

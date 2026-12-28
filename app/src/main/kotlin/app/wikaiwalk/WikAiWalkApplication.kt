@@ -214,7 +214,7 @@ open class WikAiWalkApplication : Application() {
     val photoBackup: PhotoBackup by lazy { PhotoBackup(store, photos, photoGallery) }
     val photoReturn: PhotoReturn by lazy { PhotoReturn(store, photos, photoGallery, photoBackup) }
     val photoWork: PhotoWork by lazy { PhotoWork(this, backups, photoReturn, network, scope, ::backupFolder) }
-    val photoFinder: PhotoFinder by lazy { PhotoFinder(stories, wikipedia, settings) }
+    val photoFinder: PhotoFinder by lazy { PhotoFinder(stories, wikipedia, settings, geoapify) { keys.key(AiService.Geoapify.name, null) } }
 
     val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard) }
     val sharedFiles: SharedFiles by lazy { SharedFiles(this) }
