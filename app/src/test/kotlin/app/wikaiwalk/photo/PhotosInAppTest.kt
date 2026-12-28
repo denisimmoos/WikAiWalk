@@ -121,10 +121,14 @@ class PhotosInAppTest {
         return asked
     }
 
+    private fun chooseFromPhone() {
+        waitForButton("Take a photo").performTouchInput { longClick() }
+        waitFor("From your phone")
+        screen.onNodeWithText("From your phone").performClick()
+    }
+
     private fun takePhoto() {
         waitForButton("Take a photo").performClick()
-        waitFor("From your phone")
-        screen.onNodeWithText("Take a photo").performClick()
         val asked = answer(Activity.RESULT_OK)
         assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, asked.action)
     }
@@ -302,9 +306,7 @@ class PhotosInAppTest {
     @Test
     fun `a place far from here without an article can be looked up elsewhere`() {
         open()
-        waitForButton("Take a photo").performClick()
-        waitFor("From your phone")
-        screen.onNodeWithText("From your phone").performClick()
+        chooseFromPhone()
         answer(Activity.RESULT_OK, Intent().setData("content://phone/5".toUri()))
         waitFor("No location in this photo")
         waitFor("Ask the AI")
@@ -448,9 +450,7 @@ class PhotosInAppTest {
     /** A photo of the phone, taken in another town. */
     private fun chooseFromElsewhere() {
         app.photoFiles.spots["content://phone/5"] = Spot(40.4200, -3.7000)
-        waitForButton("Take a photo").performClick()
-        waitFor("From your phone")
-        screen.onNodeWithText("From your phone").performClick()
+        chooseFromPhone()
         val asked = answer(Activity.RESULT_OK, Intent().setData("content://phone/5".toUri()))
         assertTrue(asked.getBooleanExtra("android.provider.extra.REQUEST_LOCATION_METADATA_ACCESS", false))
         waitFor("The photo knows where you stood.")
@@ -545,7 +545,11 @@ class PhotosInAppTest {
         waitForButton("Your places").performClick()
         waitFor("Photos")
         screen.onNodeWithText("Photos").performClick()
-        screen.onNodeWithText("No photos yet. Tap the camera on the map.").assertIsDisplayed()
+        screen.onNodeWithText("No photos yet. Tap the camera on the map, or hold it to choose a photo from your phone.").assertIsDisplayed()
+        // Nobody has to know that the button can be held.
+        screen.onNodeWithText("Add a photo").performClick()
+        waitFor("From your phone")
+        back()
         screen.onNodeWithContentDescription("Close").performClick()
         tap("Old mill")
         takePhoto()
@@ -602,7 +606,7 @@ class PhotosInAppTest {
             waitUntil("removed") { photos().size == 1 - it }
         }
         // Back in the same list, in the same tab.
-        waitFor("No photos yet. Tap the camera on the map.")
+        waitFor("No photos yet. Tap the camera on the map, or hold it to choose a photo from your phone.")
         screen.onNodeWithText("Photos").assertIsSelected()
         assertEquals(2, app.photoFiles.gallery.size)
     }
@@ -697,9 +701,12 @@ class PhotosInAppTest {
     fun `a photo that is gone says so, and a cancelled camera changes nothing`() {
         open()
         waitForButton("Take a photo").performClick()
-        waitFor("From your phone")
-        screen.onNodeWithText("Take a photo").performClick()
-        answer(Activity.RESULT_CANCELED)
+        // The second of two quick taps.
+        screen.onNodeWithContentDescription("Take a photo").performClick()
+        scenario.onActivity {
+            val cameras = generateSequence { shadowOf(it).nextStartedActivityForResult }.map { asked -> asked.intent }.filter { asked -> asked.action == MediaStore.ACTION_IMAGE_CAPTURE }.toList()
+            shadowOf(it).receiveResult(cameras.single(), Activity.RESULT_CANCELED, null)
+        }
         screen.waitForIdle()
         assertTrue(photos().isEmpty())
         takePhoto()
@@ -724,15 +731,11 @@ class PhotosInAppTest {
         open()
         shadowOf(app).checkActivities(true)
         waitForButton("Take a photo").performClick()
-        waitFor("From your phone")
-        screen.onNodeWithText("Take a photo").performClick()
-        waitFor("Your phone has no app for this, or doesn't let WikAiWalk open it. You can try the other way.")
+        waitFor("Your phone has no app for this, or doesn't let WikAiWalk open it. On the map, tap the camera to take a photo, or hold it to choose one from your phone.")
         screen.onNodeWithText("OK").performClick()
         shadowOf(app).checkActivities(false)
         app.photoFiles.isFull = true
         waitForButton("Take a photo").performClick()
-        waitFor("From your phone")
-        screen.onNodeWithText("Take a photo").performClick()
         waitFor("There is no photo")
         screen.onNodeWithText("OK").performClick()
         screen.onAllNodes(hasText("There is no photo")).assertCountEquals(0)

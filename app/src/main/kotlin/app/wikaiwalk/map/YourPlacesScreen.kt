@@ -36,6 +36,7 @@ import app.wikaiwalk.core.places.starred
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.settings.SubScreen
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.StarButton
 import app.wikaiwalk.ui.momentText
 import app.wikaiwalk.wiki.PlaceItem
@@ -58,6 +59,8 @@ fun YourPlacesScreen(
     onOpen: (YourPlace) -> Unit,
     onStar: (YourPlace, Boolean) -> Unit,
     onClose: () -> Unit,
+    /** With the camera or from the phone. */
+    onAddPhoto: () -> Unit,
     /** Null while there is no photo. */
     gallery: (@Composable () -> Unit)? = null,
 ) = SubScreen(stringResource(R.string.places_title), onClose, R.drawable.ic_star, Brand.Navy, Brand.YellowSoft) {
@@ -75,6 +78,7 @@ fun YourPlacesScreen(
         }
     }
     if (tab == Tab.Photos) {
+        Pill(stringResource(R.string.photo_add_any), onAddPhoto)
         if (gallery == null) Text(stringResource(tab.empty)) else gallery()
         return@SubScreen
     }

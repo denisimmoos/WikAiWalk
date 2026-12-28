@@ -139,7 +139,7 @@ The star next to a name saves a place. The yellow button on the map opens all of
 </details>
 
 ### Photos
-The dark blue camera button takes a photo. An AI can tell you which place it shows, or what the thing in it is: a statue, a painting, a museum piece, a sign or a chair. Your photos are then kept with their places.
+The dark blue camera button takes a photo. Hold it to choose one from your phone instead. An AI can tell you which place it shows, or what the thing in it is: a statue, a painting, a museum piece, a sign or a chair. Your photos are then kept with their places.
 
 <details>
 <summary><code>Find a place, find out about a thing, your gallery, share photos</code></summary>
@@ -157,7 +157,7 @@ The same **Ask the AI**. You get a short text at once, from Wikipedia if there i
 Take the photo while the place is open, and tap **Save it to** with its name. **Your photos of this place** on its card opens the ones you have.
 
 **Your places**, **Photos**\
-Shows all your photos by place, with a camera for another one. Things have their own row, **Objects**. Swipe through the photos, change their place or remove them.
+Shows all your photos by place, with a camera for another one. **Add a photo** takes one or chooses one from your phone. Things have their own row, **Objects**. Swipe through the photos, change their place or remove them.
 
 **Close together**\
 In the same list. Photos taken within about 150 m of each other stand together, with a small map.
