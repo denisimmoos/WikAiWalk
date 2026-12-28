@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -287,7 +289,13 @@ class GuidedStartScreenTest {
             }
             screen.runOnUiThread { shadowOf(screen.activity).receiveResult(question, if (answer == null) Activity.RESULT_CANCELED else Activity.RESULT_OK, answer) }
         }
+        // A window says what the folder is for. It is still there for whoever comes back without one.
+        val question = "Everything else is imported. 1 photo is still missing. Choose the folder where your backup is. The photos are beside it."
+        waitFor(question)
+        screen.onAllNodesWithText("Choose a folder").onLast().performClick()
         folder(null)
+        waitFor(question)
+        tap("Later")
         waitFor("1 photo is still missing. Choose the folder where your backups are.")
         assertNull(saved.save("x", app.backupFolder) { true })
         tap("Choose a folder")

@@ -50,7 +50,8 @@ internal class SharingPages(activity: MainActivity) : Pages(activity) {
         val progress by app.photoBackup.progress.collectAsStateWithLifecycle()
         val coming by app.photoReturn.state.collectAsStateWithLifecycle()
         val work by app.photoWork.state.collectAsStateWithLifecycle()
-        LaunchedEffect(all.size, plan.includesPhotos) { if (plan.includesPhotos) sharing.measurePhotos() }
+        // Not after each single one that comes back. Measuring opens some of them, which takes memory and time.
+        LaunchedEffect(all.size, plan.includesPhotos, work.isBringingBack) { if (plan.includesPhotos && !work.isBringingBack) sharing.measurePhotos() }
         BackupScreen(
             plan,
             BackupPhotos(all.size, sharing.photoSizes, progress, coming, work),

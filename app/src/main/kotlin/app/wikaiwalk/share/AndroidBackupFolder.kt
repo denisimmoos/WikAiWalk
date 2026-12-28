@@ -115,6 +115,10 @@ class AndroidBackupFolder(private val context: Context, folder: String, private 
     } catch (e: Exception) {
         Log.w("BackupFolder", "Can't $what", e)
         null
+    } catch (e: OutOfMemoryError) {
+        // A photo can be larger than what is free.
+        Log.w("BackupFolder", "Can't $what", e)
+        null
     }
 
     private companion object {
