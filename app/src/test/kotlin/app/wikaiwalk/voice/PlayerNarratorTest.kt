@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.media.AudioManager
 import android.os.Looper
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.voice.NarratorState
@@ -250,11 +251,26 @@ class PlayerNarratorTest {
     }
 
     @Test
-    fun `a voice that fails in the middle ends the story after the good parts`() {
+    fun `a voice that fails in the middle says so after the good parts`() {
         voice.result = { if (it == 2) VoiceResult.Failed else VoiceResult.Done }
+        val heard = mutableSetOf<Int>()
+        narrator.player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) heard += narrator.player.currentMediaItemIndex
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (mediaItem != null) heard += narrator.player.currentMediaItemIndex
+            }
+        })
         narrator.play(story(5))
-        waitFor<NarratorState.Finished>()
+        waitFor<NarratorState.Failed>()
         assertEquals(3, voice.spoken.size)
+        assertEquals(setOf(0, 1), heard)
+        // The next story knows nothing of it.
+        voice.result = { VoiceResult.Done }
+        narrator.play(story(2, id = 2))
+        waitFor<NarratorState.Finished>()
     }
 
     @Test

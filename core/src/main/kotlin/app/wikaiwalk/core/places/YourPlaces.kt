@@ -88,8 +88,9 @@ class YourPlaces(private val store: TextStore, private val clock: WallClock) {
     private fun save(all: List<YourPlace>) {
         // A star is never dropped, only what was heard long ago.
         val tooOld = all.filter { !it.isStarred }.sortedByDescending { it.heardAtMillis }.drop(MAX_HEARD).toSet()
-        mutablePlaces.value = all.filter { it !in tooOld }
-        store.write(FILE, Json.encodeToString(places.value))
+        val kept = all.filter { it !in tooOld }
+        mutablePlaces.value = kept
+        store.writeSoon(FILE) { Json.encodeToString(kept) }
     }
 
     private fun read(): List<YourPlace> = store.savedByUser<List<YourPlace>>(FILE, BROKEN_FILE).orEmpty()

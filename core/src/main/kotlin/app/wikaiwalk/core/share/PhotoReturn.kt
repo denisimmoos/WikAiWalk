@@ -42,8 +42,9 @@ class PhotoReturn(private val store: TextStore, private val photos: Photos, priv
 
     @Synchronized
     private fun change(how: ComingPhotos.() -> ComingPhotos) {
-        mutableState.value = state.value.how()
-        store.write(FILE, Json.encodeToString(state.value))
+        val changed = state.value.how()
+        mutableState.value = changed
+        store.writeSoon(FILE) { Json.encodeToString(changed) }
     }
 
     /** From a backup. Photos that are on this phone already don't come a second time. */

@@ -70,8 +70,7 @@ class KeyKeeper(private val store: TextStore, private val cipher: KeyCipher) {
 
     private fun write(entries: List<Entry>): Boolean {
         val text = Json.encodeToString(entries)
-        store.write(FILE, text)
-        return store.read(FILE) == text
+        return store.write(FILE, text) && store.read(FILE) == text
     }
 
     /**

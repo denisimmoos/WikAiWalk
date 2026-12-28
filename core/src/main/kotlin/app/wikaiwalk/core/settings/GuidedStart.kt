@@ -30,7 +30,7 @@ class GuidedStart(private val store: TextStore) {
 
     /** Whoever comes from an older version has set up the app already. */
     private fun firstState(): State {
-        val isNew = listOf(FILE, SettingsKeeper.FILE, KeyKeeper.FILE).all { store.read(it) == null }
+        val isNew = listOf(FILE, SettingsKeeper.FILE, KeyKeeper.FILE).none(store::exists)
         return State(if (isNew) StartStep.Welcome else null).also(::write)
     }
 
@@ -56,7 +56,7 @@ class GuidedStart(private val store: TextStore) {
         mutableState.value = state
     }
 
-    private fun write(state: State) = store.write(FILE, Json.encodeToString(state))
+    private fun write(state: State) = store.writeSoon(FILE) { Json.encodeToString(state) }
 
     companion object {
         const val FILE = "guided-start.json"

@@ -260,6 +260,10 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
             app.photoWork.start()
             return
         }
+        if (problem == BackupProblem.NotComplete) {
+            work { go(step) }
+            return
+        }
         if (problem == BackupProblem.NoPassword) open(ShareSheet.NewPassword(step)) else chooseFolder(step)
     }
 

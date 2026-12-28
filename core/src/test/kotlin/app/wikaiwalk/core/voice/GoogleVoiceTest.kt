@@ -7,6 +7,7 @@ import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.storage.Take
 import app.wikaiwalk.core.usage.AlertKind
 import app.wikaiwalk.core.usage.FakeAllowance
 import app.wikaiwalk.core.wiki.FakeHttpClient
@@ -105,28 +106,28 @@ class GoogleVoiceTest {
 
     @Test
     fun `stops before the free characters are used up, and starts again next month`() = runTest {
-        assertTrue(meter.take(CharacterMeter.LIMIT - 5, CharacterMeter.LIMIT))
+        assertEquals(Take.Taken, meter.take(CharacterMeter.LIMIT - 5, CharacterMeter.LIMIT))
         assertEquals(VoiceResult.Failed, google.speakToFile("Too long", file, kore))
         assertEquals(GoogleVoiceFailure(null), google.failure.value)
         assertEquals(emptyList(), http.requests)
         // It is already January in London, but not yet in California.
         time = Instant.parse("2027-01-01T07:00:00Z")
-        assertFalse(meter.take(6, CharacterMeter.LIMIT))
+        assertEquals(Take.OverLimit, meter.take(6, CharacterMeter.LIMIT))
         time = Instant.parse("2027-01-01T09:00:00Z")
         http.add(good)
         assertEquals(VoiceResult.Done, google.speakToFile("Too long", file, kore))
         assertEquals(8L, meter.used.value)
         time = Instant.parse("2026-12-25T12:00:00Z")
-        assertTrue(meter.take(1, CharacterMeter.LIMIT))
+        assertEquals(Take.Taken, meter.take(1, CharacterMeter.LIMIT))
         assertEquals(9L, meter.used.value)
     }
 
     @Test
     fun `a clock that was far ahead doesn't stop the count from starting again`() {
         time = Instant.parse("2031-05-01T12:00:00Z")
-        assertTrue(meter.take(7, CharacterMeter.LIMIT))
+        assertEquals(Take.Taken, meter.take(7, CharacterMeter.LIMIT))
         time = Instant.parse("2026-12-25T12:00:00Z")
-        assertTrue(meter.take(1, CharacterMeter.LIMIT))
+        assertEquals(Take.Taken, meter.take(1, CharacterMeter.LIMIT))
         assertEquals(8L, meter.used.value)
         time = Instant.parse("2027-01-25T12:00:00Z")
         meter.refresh()
@@ -166,14 +167,14 @@ class GoogleVoiceTest {
         restarted.refresh()
         assertEquals(100L, restarted.used.value)
         store.texts[CharacterMeter.FILE] = "broken"
-        assertFalse(meter.take(1, CharacterMeter.LIMIT))
+        assertEquals(Take.OverLimit, meter.take(1, CharacterMeter.LIMIT))
         time = Instant.parse("2027-01-15T12:00:00Z")
-        assertTrue(meter.take(1, CharacterMeter.LIMIT))
+        assertEquals(Take.Taken, meter.take(1, CharacterMeter.LIMIT))
         val full = object : app.wikaiwalk.core.storage.TextStore {
             override fun read(name: String): String? = null
-            override fun write(name: String, text: String) = Unit
+            override fun write(name: String, text: String) = false
         }
-        assertFalse(CharacterMeter(full, WallClock { 0 }).take(1, CharacterMeter.LIMIT))
+        assertEquals(Take.NotSaved, CharacterMeter(full, WallClock { 0 }).take(1, CharacterMeter.LIMIT))
     }
 
     @Test

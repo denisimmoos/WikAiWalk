@@ -9,6 +9,7 @@ import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Allowance
+import app.wikaiwalk.core.usage.takeOrFail
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.withTimeoutOrNull
@@ -33,10 +34,7 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
     @Throws(AiException::class)
     suspend fun now(latitude: Double, longitude: Double, key: ApiKey): Weather {
         if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
-        if (!meter.take(1, allowance.limit)) {
-            allowance.onBudgetReached()
-            throw AiException(AiProblem.LimitReached)
-        }
+        meter.takeOrFail(1, allowance)
         // Two decimals are about 1 km. The weather is the same there, and more is nobody's business.
         val here = String.format(Locale.ROOT, "lat=%.2f&lon=%.2f", latitude, longitude)
         val answer = try {

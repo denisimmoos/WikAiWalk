@@ -35,6 +35,37 @@ class SpeakableTextTest {
     }
 
     @Test
+    fun `the lists at the end are left out in every language that is known`() {
+        val headings = listOf(
+            "Ver também", "Referências", "Zie ook", "Zobacz też", "Vegeu també", "Se även", "Примечания", "См. также", "Виноски",
+            "Ikus, gainera", "Véxase tamén", "Se også", "Katso myös", "Δείτε επίσης", "Ayrıca bakınız", "関連項目", "外部链接", "انظر أيضا", "ראו גם",
+        )
+        for (heading in headings) {
+            assertEquals(listOf("A text."), SpeakableText.article("A text.\n\n\n== $heading ==\nAn entry of the list\n\n== X ==\nMore"), heading)
+        }
+    }
+
+    @Test
+    fun `literature can be a list of books or a real section`() {
+        val long = "Многие писатели жили в этом городе, и о нём написано много книг, которые до сих пор читают во всём мире, от первых рассказов до новых романов."
+        assertEquals(listOf("Text.", long, "End."), SpeakableText.article("Text.\n== Литература ==\n$long\n== Парки ==\nEnd."))
+        assertEquals(listOf("Text."), SpeakableText.article("Text.\n== Литература ==\nИванов И. Город. Москва, 1990"))
+        val book = "Иванов И. И., Петров П. П. История города с древнейших времён до наших дней, с картами, рисунками и указателем имён. — М.: Наука, 1990. — 350 с."
+        assertEquals(listOf("Text."), SpeakableText.article("Text.\n== Литература ==\n$book"))
+        assertEquals(listOf("Text.", long), SpeakableText.article("Text.\n== Литература ==\n=== XX век ===\n$long"))
+    }
+
+    @Test
+    fun `in an unknown language, books and what follows the footnotes are left out, but no real section`() {
+        val start = "A text.\n== One ==\nMore text."
+        assertEquals(listOf("A text.", "More text."), SpeakableText.article("$start\n== Zyx ==\nA. Writer: A book. ISBN 978-3-16-148410-0\nB. Writer: Two. ISBN 1"))
+        assertEquals(listOf("A text.", "More text."), SpeakableText.article("$start\n== Zyx ==\n\n== Wvu ==\nAnother place\nA town"))
+        // The towns are a real list, and so is one with a title of its own below another one.
+        assertEquals(listOf("A text.", "More text.", "Kyoto, Japan", "Florence, Italy"), SpeakableText.article("$start\n== Towns ==\nKyoto, Japan\nFlorence, Italy\n== Zyx ==\n"))
+        assertEquals(listOf("A text.", "More text.", "Club one"), SpeakableText.article("$start\n== Sport ==\n=== Clubs ===\nClub one"))
+    }
+
+    @Test
     fun `brackets for the eye are removed`() {
         fun clean(text: String) = SpeakableText.article(text).single()
         assertEquals("Bern is a city.", clean("Bern (German: [bɛrn] (listen)) is a city.[3]"))

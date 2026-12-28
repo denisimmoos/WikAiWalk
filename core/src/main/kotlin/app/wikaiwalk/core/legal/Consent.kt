@@ -20,7 +20,7 @@ class Consent(private val store: TextStore) {
     val isGiven: StateFlow<Boolean> = mutableIsGiven
 
     fun give() {
-        store.write(FILE, Json.encodeToString(Saved(TERMS)))
+        store.writeSoon(FILE) { Json.encodeToString(Saved(TERMS)) }
         mutableIsGiven.value = true
     }
 

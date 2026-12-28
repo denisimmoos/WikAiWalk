@@ -32,6 +32,10 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | GPS weak or off | `without any position the search is called lost after a minute`, `lost position is said`, `switched off location shows a message and recovers` | |
 | Phone call or other audio | `a call pauses the story, and it goes on afterwards` | A real call |
 | Headphones removed | `removed headphones pause the story` | Real headphones |
+| The phone is full, and a change can't be saved | `on a full phone the changes wait with a message, and are saved when there is room`, `a full phone has a message on the start screen until the changes are saved` | A really full phone |
+| The phone is full, and costs can't be counted | `a full phone is never called a reached budget, by none of the six services` | |
+| A file of the user can't be read | `no failed read leads to an overwritten file of the user`, `what can't be read at two starts is kept under another name, and the app can save again`, `no backup is made of only a part of the data`, `a file that can't be read has a message on the start screen` | |
+| The phone's own voice fails in the middle | `a voice that fails in the middle says so after the good parts`, `with the screen off, a voice that fails in the middle is a notification` | |
 | The chosen voice fails | `when the chosen voice stops working, the phone's own one goes on` | |
 | Google's voice fails | `when Google's voice fails, the phone's voice reads and the app says why`, `after a failure it is not asked for a minute, unless a key works` | |
 | A new address doesn't work | `a wrong address is not saved, a working one is, and one tap resets it` | |

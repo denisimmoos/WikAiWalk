@@ -185,6 +185,7 @@ import app.wikaiwalk.share.ShareSheets
 import app.wikaiwalk.share.SharedFiles
 import app.wikaiwalk.share.SharingViewModel
 import app.wikaiwalk.sights.SightsSetting
+import app.wikaiwalk.storage.StoreMessage
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
@@ -880,6 +881,8 @@ class MainActivity : ComponentActivity() {
                     StoryBar(it, storyActions(user.chosen), ::openStory)
                     StoryProblems(it, user.chosen)
                 }
+                val store by app.safeStore.problem.collectAsStateWithLifecycle()
+                store?.let { StoreMessage(it) }
                 UsageAlertMessage(user.global)
                 val plan by sharing.plan.collectAsStateWithLifecycle()
                 plan.problem?.takeIf { plan.isDaily }?.let { BackupMessage(it, sharing::repair) }
@@ -952,8 +955,10 @@ class MainActivity : ComponentActivity() {
         val voice by app.googleVoice.failure.collectAsStateWithLifecycle()
         val alerts by app.usage.alerts.open.collectAsStateWithLifecycle()
         val backup by sharing.plan.collectAsStateWithLifecycle()
+        val store by app.safeStore.problem.collectAsStateWithLifecycle()
         val location = state.location
         val now = setOfNotNull(
+            store?.let { "store $it" },
             (playing as? StoryState.Failed)?.let { "story ${it.article.key} ${it.problem}" },
             ai.problem?.takeIf { ai.isNews }?.let { "ai $it" },
             voice?.let { "voice $it" },
@@ -1306,10 +1311,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.notice.isAppVisible = true
+        // The user may have made room meanwhile.
+        app.saveSoon()
     }
 
     override fun onStop() {
         app.notice.isAppVisible = false
+        // From now on, Android may end the app at any time.
+        app.safeStore.flush()
         super.onStop()
     }
 

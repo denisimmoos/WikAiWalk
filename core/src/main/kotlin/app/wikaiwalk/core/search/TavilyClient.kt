@@ -12,6 +12,7 @@ import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Account
 import app.wikaiwalk.core.usage.AccountReader
 import app.wikaiwalk.core.usage.Allowance
+import app.wikaiwalk.core.usage.takeOrFail
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.withTimeoutOrNull
@@ -46,10 +47,7 @@ class TavilyClient(
 
     override suspend fun search(question: String, website: String?, key: ApiKey): List<WebPage> {
         if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
-        if (!meter.take(1, allowance.limit)) {
-            allowance.onBudgetReached()
-            throw AiException(AiProblem.LimitReached)
-        }
+        meter.takeOrFail(1, allowance)
         val body = StringBuilder()
         suspend fun ask(host: String?) = ask { http.post("$ADDRESS/search", headers(key), request(question, host)) { body.append(it).append('\n') } }
         // Nobody knows if Tavily has counted a lost question, so that one stays in the count.

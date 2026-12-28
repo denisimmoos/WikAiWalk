@@ -127,6 +127,9 @@ class StoryTeller(
     /** No more [parts] will come. */
     private var isWritten = false
 
+    /** A story that was given up ends a moment later, and must not change what is known about the new one. */
+    private var storyNumber = 0
+
     /** The part that was cut by a question, and the number of the sentence in it. */
     private var cut: Deferred<Pair<Int, Int>>? = null
 
@@ -174,6 +177,7 @@ class StoryTeller(
 
     /** The AI writes faster than the voice speaks, so the parts wait in [parts] and the request ends soon. */
     private suspend fun CoroutineScope.retell(article: Article, tapped: Long) {
+        val number = storyNumber
         val stream = SpeakableStream()
         val parts = Channel<String>(Channel.UNLIMITED)
         val text = MutableStateFlow(emptyList<String>())
@@ -224,7 +228,7 @@ class StoryTeller(
             mutableAi.update { it.copy(problem = e.problem, detail = e.detail, service = stories.service, isNews = true) }
         } finally {
             parts.close()
-            isWritten = true
+            if (number == storyNumber) isWritten = true
         }
     }
 
@@ -340,6 +344,7 @@ class StoryTeller(
     }
 
     private fun silence() {
+        storyNumber++
         work?.cancel()
         work = null
         isGiven = false

@@ -32,8 +32,9 @@ class HeardPlaces(private val store: TextStore) {
     internal fun putBack(gone: Set<String>) = save(gone + keys.value)
 
     private fun save(all: Set<String>) {
-        mutableKeys.value = all.toList().takeLast(MAX_SAVED).toSet()
-        store.write(FILE, keys.value.joinToString("\n"))
+        val kept = all.toList().takeLast(MAX_SAVED).toSet()
+        mutableKeys.value = kept
+        store.writeSoon(FILE) { kept.joinToString("\n") }
     }
 
     private companion object {

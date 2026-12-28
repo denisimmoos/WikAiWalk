@@ -9,6 +9,7 @@ import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Allowance
+import app.wikaiwalk.core.usage.takeOrFail
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.withTimeoutOrNull
@@ -114,10 +115,7 @@ class GeoapifyClient(
 
     private suspend fun properties(address: String, parameters: Map<String, String>, credits: Long, key: ApiKey): List<Properties> {
         if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
-        if (!meter.take(credits, allowance.limit)) {
-            allowance.onBudgetReached()
-            throw AiException(AiProblem.LimitReached)
-        }
+        meter.takeOrFail(credits, allowance)
         val url = "$address?" + (parameters + ("apiKey" to key.secret)).entries.joinToString("&") { (name, value) -> "$name=${URLEncoder.encode(value, "UTF-8")}" }
         val answer = try {
             withTimeoutOrNull(LONGEST_WAIT_MILLIS) { http.get(url) } ?: throw AiException(AiProblem.TooSlow)

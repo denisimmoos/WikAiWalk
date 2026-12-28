@@ -57,6 +57,7 @@ import app.wikaiwalk.core.share.Sharing
 import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.NearbySights
 import app.wikaiwalk.core.sights.OpeningHours
+import app.wikaiwalk.core.storage.SafeStore
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.translate.Translations
 import app.wikaiwalk.core.translate.Translator
@@ -127,6 +128,17 @@ open class WikAiWalkApplication : Application() {
     open val http: HttpClient by lazy { AndroidHttpClient(USER_AGENT) }
     open val store: TextStore by lazy { FileTextStore(filesDir) }
 
+    /** Everything goes through here, so that nothing of the user is lost without a message. */
+    open val safeStore: SafeStore by lazy { SafeStore(store, soon = ::soon) }
+    private val writing = Dispatchers.IO.limitedParallelism(1)
+
+    /** Writing waits for the storage of the phone, so never on the thread that draws. */
+    protected open fun soon(work: () -> Unit) {
+        scope.launch(writing) { work() }
+    }
+
+    fun saveSoon() = soon(safeStore::flush)
+
     open val country: CountrySource by lazy { Countries() }
 
     open val phoneVoice: Voice by lazy { AndroidVoice(this) }
@@ -146,9 +158,9 @@ open class WikAiWalkApplication : Application() {
         settings.effective.value.let { it.voices[language] ?: voice.usual(language, it.voiceGender) }
             .also { if (it == null || !isGoogleVoice(it)) googleVoice.onNotWanted() }
 
-    val settings: SettingsKeeper by lazy { SettingsKeeper(store, ::phoneLanguage) }
+    val settings: SettingsKeeper by lazy { SettingsKeeper(safeStore, ::phoneLanguage) }
 
-    val consent: Consent by lazy { Consent(store) }
+    val consent: Consent by lazy { Consent(safeStore) }
 
     /** Both come from outside the repository, see `legal.properties` in docs/ARCHITECTURE.md. */
     open val provider: Provider? =
@@ -159,21 +171,21 @@ open class WikAiWalkApplication : Application() {
     /** Null while there is nowhere to send a report. Then the app doesn't offer it. */
     open val reportSender: ReportSender? by lazy { reportForm?.let { FormReportSender(http, it) } }
 
-    val guidedStart: GuidedStart by lazy { GuidedStart(store) }
+    val guidedStart: GuidedStart by lazy { GuidedStart(safeStore) }
 
     protected open fun phoneLanguage(): String = appLanguageOf(Locale.getDefault().toLanguageTag())
 
     open val keySource: SecretKeySource by lazy { AndroidKeySource() }
-    val keys: KeyKeeper by lazy { KeyKeeper(store, KeyCipher(keySource)) }
+    val keys: KeyKeeper by lazy { KeyKeeper(safeStore, KeyCipher(keySource)) }
     open val storyModel: StoryModel by lazy { ClaudeStoryModel(http) }
 
     /** Sums up what a search has found. */
     protected open val quickModel: StoryModel by lazy { ClaudeStoryModel(http) }
     open val network: NetworkSource by lazy { AndroidNetworkSource(this) }
-    val exchange: ExchangeRates by lazy { ExchangeRates(http, store, wallClock) }
+    val exchange: ExchangeRates by lazy { ExchangeRates(http, safeStore, wallClock) }
     val money: Money get() = Money(exchange.rates.value, settings.user.value.global.currency)
     val usage: Usage by lazy {
-        Usage(store, wallClock, { settings.effective.value }, { exchange.rates.value }) {
+        Usage(safeStore, wallClock, { settings.effective.value }, { exchange.rates.value }) {
             notice.onUsage(it, resources.alertText(it, settings.user.value.global.budget(it.service), money))
         }
     }
@@ -213,14 +225,14 @@ open class WikAiWalkApplication : Application() {
     val styles: WebFiles by lazy { WebFiles(files, File(cacheDir, "style"), wallClock, maxBytes = 1_000_000, isRight = LanguageMap::isStyle) }
     open val languageMaps: LanguageMaps by lazy { MapLibreMaps(USER_AGENT) }
     val notice: AiNotice by lazy { AiNotice(this) }
-    val heard: HeardPlaces by lazy { HeardPlaces(store) }
-    val yourPlaces: YourPlaces by lazy { YourPlaces(store, wallClock) }
+    val heard: HeardPlaces by lazy { HeardPlaces(safeStore) }
+    val yourPlaces: YourPlaces by lazy { YourPlaces(safeStore, wallClock) }
     val heardList: HeardList by lazy { HeardList(yourPlaces, heard) }
-    val photos: Photos by lazy { Photos(store) }
+    val photos: Photos by lazy { Photos(safeStore) }
     open val photoFiles: PhotoFiles by lazy { AndroidPhotoFiles(this, wallClock) }
     open val photoGallery: PhotoGallery by lazy { AndroidPhotoFiles(this, wallClock) }
-    val photoBackup: PhotoBackup by lazy { PhotoBackup(store, photos, photoGallery) }
-    val photoReturn: PhotoReturn by lazy { PhotoReturn(store, photos, photoGallery, photoBackup) }
+    val photoBackup: PhotoBackup by lazy { PhotoBackup(safeStore, photos, photoGallery) }
+    val photoReturn: PhotoReturn by lazy { PhotoReturn(safeStore, photos, photoGallery, photoBackup) }
     val photoWork: PhotoWork by lazy { PhotoWork(this, backups, photoReturn, network, scope, ::backupFolder) }
     val photoFinder: PhotoFinder by lazy { PhotoFinder(stories, wikipedia, settings, geoapify) { keys.key(AiService.Geoapify.name, null) } }
 
@@ -232,7 +244,7 @@ open class WikAiWalkApplication : Application() {
 
     val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard) }
     val sharedFiles: SharedFiles by lazy { SharedFiles(this) }
-    val backups: Backups by lazy { Backups(store, KeyCipher(keySource), sharing, photoBackup, wallClock, folderOf = ::backupFolder) }
+    val backups: Backups by lazy { Backups(safeStore, KeyCipher(keySource), sharing, photoBackup, wallClock, isComplete = { !safeStore.isIncomplete }, folderOf = ::backupFolder) }
     open fun backupFolder(address: String): BackupFolder = AndroidBackupFolder(this, address)
 
     /** Its name, or null when the app may not go on using it after the next start of the phone. */
@@ -255,19 +267,19 @@ open class WikAiWalkApplication : Application() {
     val wikipedia by lazy { WikipediaClient(http) }
 
     private val nearbyArticles by lazy {
-        NearbyArticles(wikipedia, store, clock, wallClock, country, network::isConnected) { settings.effective.value }
+        NearbyArticles(wikipedia, safeStore, clock, wallClock, country, network::isConnected) { settings.effective.value }
     }
 
     val geoapify: GeoapifyClient by lazy { GeoapifyClient(http, usage.credits, usage.allowance(AiService.Geoapify), wallClock) }
     val openingHours: OpeningHours by lazy {
-        OpeningHours(geoapify, store, wallClock, background) { keys.key(AiService.Geoapify.name, null) }
+        OpeningHours(geoapify, safeStore, wallClock, background) { keys.key(AiService.Geoapify.name, null) }
     }
     open val nameReader: NameReader by lazy { MlKitNameReader() }
     protected open val translator: Translator by lazy { MlKitTranslator() }
     val translations: Translations by lazy { Translations(translator, network, scope) { settings.effective.value.language } }
     val tappedPlaces: TappedPlaces by lazy { TappedPlaces(geoapify, background) { keys.key(AiService.Geoapify.name, null) } }
     private val nearbySights by lazy {
-        NearbySights(geoapify, store, clock, wallClock, network::isConnected) {
+        NearbySights(geoapify, safeStore, clock, wallClock, network::isConnected) {
             if (settings.user.value.global.showsSmallSights && isOn(AiService.Geoapify)) withContext(background) { keys.key(AiService.Geoapify.name, null) } else null
         }
     }
@@ -282,7 +294,7 @@ open class WikAiWalkApplication : Application() {
 
     val stories: AiStories by lazy {
         AiStories(
-            { modelOf(settings.effective.value.aiService) }, keys, store, settings,
+            { modelOf(settings.effective.value.aiService) }, keys, safeStore, settings,
             quickModel = { modelOf(settings.effective.value.aiService, isQuick = true) },
             photoModel = { modelOf(settings.effective.value.aiService, isForPhotos = true) },
         )
@@ -299,7 +311,7 @@ open class WikAiWalkApplication : Application() {
     private fun webSearch(): WebSearch =
         if (settings.user.value.global.searchService == AiService.DeepSeek) deepSeekSearch else tavily
 
-    val webFacts: WebFacts by lazy { WebFacts(::webSearch, placeNames, stories, keys, store, settings, wallClock, background) }
+    val webFacts: WebFacts by lazy { WebFacts(::webSearch, placeNames, stories, keys, safeStore, settings, wallClock, background) }
 
     val placeGuide: PlaceGuide by lazy { PlaceGuide(webFacts, stories) }
 
@@ -311,7 +323,7 @@ open class WikAiWalkApplication : Application() {
 
     val storyTeller: StoryTeller by lazy {
         StoryTeller(
-            ArticleTexts(wikipedia, store) { settings.effective.value },
+            ArticleTexts(wikipedia, safeStore) { settings.effective.value },
             stories,
             narrator,
             clock,
@@ -329,6 +341,7 @@ open class WikAiWalkApplication : Application() {
             }
             scope.launch {
                 teller.state.collect {
+                    if (it is StoryState.Failed) notice.onStoryFailed(it)
                     if (it !is StoryState.Speaking) return@collect
                     // Writes hundreds of places into a file, so never on the thread that draws.
                     withContext(background) {
@@ -343,7 +356,7 @@ open class WikAiWalkApplication : Application() {
     val lookAround: LookAround by lazy { LookAround(nearbyArticles, nearbySights, background, notice.visible) }
     val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, nearbySights, scope, background) }
     open val vibrator: Vibrator by lazy { AndroidVibrator(this) }
-    val nearSights: NearSights by lazy { NearSights(store, wallClock) { settings.user.value.global.vibratesAgainAfterMinutes } }
+    val nearSights: NearSights by lazy { NearSights(safeStore, wallClock) { settings.user.value.global.vibratesAgainAfterMinutes } }
 
     companion object {
         /** Wikipedia wants every app to name itself and a contact. */

@@ -106,8 +106,9 @@ class Photos(private val store: TextStore) {
         save(all.value.filter { it.id != lost?.id } + photo.copy(id = (all.value.maxOfOrNull { it.id } ?: 0) + 1))
 
     private fun save(photos: List<Photo>) {
-        mutableAll.value = photos.sortedWith(compareByDescending<Photo> { it.takenAtMillis }.thenByDescending { it.id })
-        store.write(FILE, Json.encodeToString(all.value))
+        val sorted = photos.sortedWith(compareByDescending<Photo> { it.takenAtMillis }.thenByDescending { it.id })
+        mutableAll.value = sorted
+        store.writeSoon(FILE) { Json.encodeToString(sorted) }
     }
 
     /** Star and story belong to [app.wikaiwalk.core.places.YourPlaces]. */

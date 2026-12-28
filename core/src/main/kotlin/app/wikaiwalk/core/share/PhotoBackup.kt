@@ -64,8 +64,9 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
 
     @Synchronized
     private fun change(how: State.() -> State) {
-        state = state.how()
-        store.write(FILE, Json.encodeToString(state))
+        val changed = state.how()
+        state = changed
+        store.writeSoon(FILE) { Json.encodeToString(changed) }
     }
 
     /** For the next backup in this [folder]. A photo that is gone from the phone is only in it when it was saved before. */

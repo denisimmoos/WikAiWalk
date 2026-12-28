@@ -151,6 +151,13 @@
     <string name="ai_no_answer">%1$s gave no complete story for this place.</string>
     <string name="ai_unclear">%1$s didn\'t accept the request of the app.</string>
     <string name="ai_limit_reached">Your budget for %1$s is reached. It starts again next month, or when you raise it.</string>
+    <string name="ai_not_counted">The phone can’t save what this costs, maybe because it is full. So %1$s was not asked, and nothing was used.</string>
+    <string name="store_full_title">Your last changes are not saved</string>
+    <string name="store_full">The phone is full. Make some room, and come back to the app. Then it saves them.</string>
+    <string name="store_unreadable_title">Some of your data can’t be read now</string>
+    <string name="store_unreadable">Nothing of it is deleted. Please restart the phone, and the app tries again. Until then, some changes are not saved.</string>
+    <string name="store_anew_title">Some of your data is damaged</string>
+    <string name="store_anew">The app had to begin anew with it. If you have a backup, import it to get everything back.</string>
     <string name="ai_only_wifi">You use mobile data, and your settings allow the AI only on Wi-Fi.</string>
     <string name="ai_open_costs">Open settings</string>
     <string name="ai_open_key">Open key settings</string>
@@ -699,6 +706,7 @@
     <string name="backup_failed_title">The last backup didn’t work</string>
     <string name="backup_failed_folder">The folder is no longer there, or the app may not use it. Your older backups are safe.</string>
     <string name="backup_failed_write">The file can’t be written. Maybe there is no space left. Your older backups are safe.</string>
+    <string name="backup_failed_incomplete">Some of your data can’t be read now, so no backup was made. Your older backups are safe. Please restart the phone and try again.</string>
     <string name="backup_failed_photos">The backup is there, but not all photos. Maybe there is no space left in the folder.</string>
     <string name="backup_failed_unreadable">The backup is there, but some photos can’t be opened on this phone, so they are not in it. All others are safe. Under Photos you can remove those that don’t show.</string>
     <string name="backup_failed_password">The phone has lost the password. Type it again.</string>

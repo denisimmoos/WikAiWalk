@@ -41,6 +41,9 @@ enum class BackupProblem(val isOfPhotos: Boolean = false) {
     NotWritten,
     NoPassword,
 
+    /** Some of the user's data could not be read. A backup without it would push the good ones out. */
+    NotComplete,
+
     /** The backup itself is there. */
     PhotosNotSaved(isOfPhotos = true),
 
@@ -79,6 +82,8 @@ class Backups(
     private val photos: PhotoBackup,
     private val clock: WallClock,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    /** False when the app could not read all that the user has made. */
+    private val isComplete: () -> Boolean = { true },
     private val folderOf: (String) -> BackupFolder,
 ) {
     private val mutablePlan = MutableStateFlow(store.saved<BackupPlan>(FILE) ?: BackupPlan())
@@ -89,8 +94,9 @@ class Backups(
 
     @Synchronized
     fun change(how: BackupPlan.() -> BackupPlan) {
-        mutablePlan.value = plan.value.how()
-        store.write(FILE, Json.encodeToString(plan.value))
+        val changed = plan.value.how()
+        mutablePlan.value = changed
+        store.writeSoon(FILE) { Json.encodeToString(changed) }
     }
 
     /** False when the phone can't encrypt it. Then the old one stays. */
@@ -134,6 +140,8 @@ class Backups(
         val name = (if (isDaily) DAILY else BY_HAND) + time + SharedFile.ENDING
         val list = if (plan.value.includesPhotos) photos.list(address, plan.value.hasSmallerPhotos) else emptyList()
         val everything = sharing.writeEverything(password, clock.epochMillis(), list).encodeToByteArray()
+        // Only now all of it was read.
+        if (!isComplete()) return BackupProblem.NotComplete
         if (!folder.write(name) { it.write(everything) }) return BackupProblem.NotWritten
         photos.onWritten(address, name, list)
         if (isDaily) {
