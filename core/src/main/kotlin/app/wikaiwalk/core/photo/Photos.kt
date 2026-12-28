@@ -5,6 +5,7 @@ import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.savedByUser
 import app.wikaiwalk.core.storage.tolerantJson
+import app.wikaiwalk.core.weather.Weather
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +40,8 @@ data class Photo(
     val thing: Thing? = null,
     /** Where the phone was when the app took the photo. For the order in the gallery, and to check what the AI says. Nobody gets it. */
     val takenAt: Spot? = null,
+    /** When and where it was taken. Null for a photo from the phone, and when nobody could say it. */
+    val weather: Weather? = null,
 ) {
     fun isOf(other: YourPlace) = thing == null && place?.isAbout(other.article) == true
 
@@ -85,6 +88,10 @@ class Photos(private val store: TextStore) {
     /** It shows an object. */
     @Synchronized
     fun name(id: Long, thing: Thing) = save(all.value.map { if (it.id == id) it.copy(thing = thing) else it })
+
+    /** It comes some time after the photo, which may have moved or be gone by then. A number could belong to another one now. */
+    @Synchronized
+    fun giveWeather(address: String, weather: Weather) = save(all.value.map { if (it.address == address) it.copy(weather = weather) else it })
 
     @Synchronized
     fun remove(id: Long) = save(all.value.filter { it.id != id })

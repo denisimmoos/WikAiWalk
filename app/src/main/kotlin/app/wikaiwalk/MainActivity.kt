@@ -150,6 +150,7 @@ import app.wikaiwalk.photo.SelectActions
 import app.wikaiwalk.photo.SelectPhotosScreen
 import app.wikaiwalk.photo.ShownPhoto
 import app.wikaiwalk.photo.WhichPlaceActions
+import app.wikaiwalk.photo.WeatherSetting
 import app.wikaiwalk.photo.WhichPlaceScreen
 import app.wikaiwalk.photo.asGroups
 import app.wikaiwalk.search.SearchSetting
@@ -401,6 +402,7 @@ class MainActivity : ComponentActivity() {
                 vibration = { VibrationSetting(global, app.vibrator, { open(Intent(Settings.ACTION_SOUND_SETTINGS)) }, options::changeGlobal) },
                 sights = { SightsSetting(keysOf(AiService.Geoapify), global, options::changeGlobal) },
                 aiSearch = { SearchSetting(keysOf(global.searchService), global, options::changeGlobal) },
+                weather = { WeatherSetting(keysOf(AiService.OpenWeather), app.photoWeather, global, options::changeGlobal) },
                 sources = { SourcesSetting(options.addresses, options::typeAddress, options::saveAddress, options::resetAddress) },
             ),
         )
@@ -489,6 +491,7 @@ class MainActivity : ComponentActivity() {
                 photo,
                 photos::picture,
                 photos.isPreparing,
+                options.user.collectAsStateWithLifecycle().value.global.degrees,
                 PhotoActions(
                     onShare = { photos.share(listOf(it)) },
                     onShown = photos::onShown,
@@ -531,7 +534,7 @@ class MainActivity : ComponentActivity() {
                 photo.isOwn -> PhotoSpot.NotNeeded
                 else -> PhotoSpot.Unknown
             },
-            photos.service, hasKey(photos.service), map::thumbnail,
+            photos.service, hasKey(photos.service), photo.weather, user.global.degrees, map::thumbnail,
             WhichPlaceActions(
                 onAsk = { photos.askAi(photo, places, foundPosition()) },
                 onChooseYourself = photos::chooseYourself,

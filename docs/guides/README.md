@@ -11,6 +11,7 @@ The app works without any key: it finds places, and the voice of your phone read
 | A natural voice | [Google voice](google-voice-key.md) |
 | Opening hours, small sights, and names you tap on the map | [Geoapify](geoapify-key.md), free |
 | Current facts from the internet | [Tavily](tavily-key.md), free |
+| The weather on your photos | [OpenWeather](openweather-key.md), free |
 
 ## Change a guide
 

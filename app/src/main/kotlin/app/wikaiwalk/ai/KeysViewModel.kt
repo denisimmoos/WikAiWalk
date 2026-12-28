@@ -96,7 +96,8 @@ class KeysViewModel(
     }
 
     /**
-     * For the guided start: tests what is in the field and then saves it. A key that is refused is not saved, and
+     * For the guided start: tests what is in the field and then saves it. A key that is refused is not saved, except
+     * for OpenWeather, and
      * one that can't be tested right now never takes the place of another.
      */
     fun tryOut() {
@@ -108,9 +109,11 @@ class KeysViewModel(
             notice(null, KeyNotice.Testing)
             val failure = tester.test(key)
             val isSaved = withContext(background) {
-                when (failure?.problem) {
-                    null -> keeper.save(service.name, null, key)
-                    AiProblem.Refused, AiProblem.NotAllowed -> true
+                val problem = failure?.problem
+                when {
+                    // OpenWeather refuses every new key for up to two hours.
+                    problem == null || (service == AiService.OpenWeather && problem == AiProblem.Refused) -> keeper.save(service.name, null, key)
+                    problem == AiProblem.Refused || problem == AiProblem.NotAllowed -> true
                     else -> keeper.has(service.name, null) || keeper.save(service.name, null, key)
                 }
             }
@@ -180,6 +183,7 @@ class KeysViewModel(
                     })
                     AiService.Tavily -> KeysViewModel(app.keys, app.tavily, app.background, service)
                     AiService.Geoapify -> KeysViewModel(app.keys, app.geoapify, app.background, service)
+                    AiService.OpenWeather -> KeysViewModel(app.keys, app.openWeather, app.background, service)
                     else -> KeysViewModel(app.keys, KeyTest { app.modelOf(service) }, app.background, service)
                 }
             }

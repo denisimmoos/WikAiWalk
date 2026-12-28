@@ -172,4 +172,5 @@ private val SOURCE_LINKS = listOf(
     "OpenFreeMap" to "https://openfreemap.org",
     "OpenMapTiles" to "https://www.openmaptiles.org",
     "Geoapify" to "https://www.geoapify.com",
+    "OpenWeather" to "https://openweathermap.org",
 )

@@ -12,6 +12,7 @@ fun guideOf(service: AiService): String {
         AiService.GoogleVoice -> "google-voice"
         AiService.Geoapify -> "geoapify"
         AiService.Tavily -> "tavily"
+        AiService.OpenWeather -> "openweather"
     }
     return "https://github.com/denisimmoos/WikAiWalk/blob/development/docs/guides/$name-key.md"
 }

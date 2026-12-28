@@ -41,5 +41,6 @@ It brings others along: [MapLibre Java](https://github.com/maplibre/maplibre-jav
 - **Articles:** Wikipedia, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app links the article below each text.
 - **Pictures:** mostly Wikimedia Commons. Each has its own license, which the app shows with its author.
 - **Opening hours, and the map of pictures:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License. Searches by [Geoapify](https://www.geoapify.com).
+- **Weather:** Weather data provided by [OpenWeather](https://openweathermap.org), Open Database License.
 - **Map:** [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
 - **Exchange rates:** [Frankfurter](https://frankfurter.dev).

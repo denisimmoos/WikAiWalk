@@ -21,7 +21,7 @@ class GuidedStartTest {
             assertEquals(next, step)
         }
         GuidedStart(store).back()
-        assertEquals(StartStep.Places, step)
+        assertEquals(StartStep.Weather, step)
         repeat(2) { GuidedStart(store).next() }
         assertNull(step)
     }

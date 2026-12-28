@@ -99,7 +99,7 @@ class GuidedStartScreenTest {
     fun `every key can be skipped, and then it is over`() {
         tap("History Expert")
         assertEquals("History Expert", app.settings.user.value.chosen.name)
-        open("Continue", "Skip", "Skip", "Skip", "Skip")
+        open("Continue", "Skip", "Skip", "Skip", "Skip", "Skip")
         screen.onNodeWithText("History Expert guides you.").assertExists()
         screen.onNodeWithText("You hear the plain Wikipedia text").assertExists()
         tap("Open the map")
@@ -148,6 +148,14 @@ class GuidedStartScreenTest {
         paste(key)
         waitFor("Geoapify doesn't accept this key")
         tap("Skip")
+        // A new key of OpenWeather needs up to two hours, so it is kept.
+        app.http.add(HttpAnswer(401, """{"cod":401,"message":"Invalid API key"}"""))
+        paste(key)
+        waitFor("A new one can take up to two hours")
+        assertEquals(key, secret(AiService.OpenWeather))
+        screen.onNodeWithText("Skip").assertDoesNotExist()
+        tap("Continue")
+        screen.onNodeWithText("The key doesn’t work yet").assertExists()
         screen.onNodeWithText("Told by Claude").assertExists()
         screen.onNodeWithText("Google reads").assertExists()
         screen.onNodeWithText("Hours, prices and events").assertExists()

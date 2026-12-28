@@ -26,6 +26,7 @@ import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.openSettings
 import app.wikaiwalk.openTopic
+import app.wikaiwalk.core.weather.Degrees
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,6 +85,24 @@ class KeySettingTest {
         tap("Remove key")
         screen.onNodeWithText("Remove").performClick()
         waitFor("Claude key: none yet")
+    }
+
+    @Test
+    fun `the weather for photos has a switch, a key and its own degrees`() {
+        screen.openSettings("Places and internet", "Weather for photos")
+        tap("Add key")
+        app.http.add(HttpAnswer(401, """{"cod":401,"message":"Invalid API key"}"""))
+        paste(key)
+        waitFor("A new one can take up to two hours")
+        screen.onNodeWithText("OpenWeather key: ends in 1234").assertExists()
+        app.http.add(HttpAnswer(200, """{"weather":[{"id":800,"icon":"01d"}],"main":{"temp":20.0}}"""))
+        tap("Test key")
+        waitFor("The key works. The next photo you take keeps its weather.")
+        tap("Celsius, °C")
+        assertEquals(Degrees.Celsius, app.settings.user.value.global.degrees)
+        tap("Save the weather with new photos")
+        assertEquals(setOf(AiService.OpenWeather), app.settings.user.value.global.switchedOff)
+        screen.onNodeWithText("Test key").assertDoesNotExist()
     }
 
     @Test

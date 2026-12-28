@@ -9,6 +9,7 @@ import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.voice.CharacterMeter
+import app.wikaiwalk.core.weather.WeatherMeter
 import java.time.ZoneOffset
 
 /** What the user allows a service, and what must be told when it is used. */
@@ -48,6 +49,7 @@ class Usage(
     val characters = CharacterMeter(store, clock)
     val credits = CreditMeter(store, clock)
     val searches = SearchMeter(store, clock)
+    val weather = WeatherMeter(store, clock)
     val alerts = UsageAlerts(store, clock, onAlert)
 
     fun ai(service: AiService): AiMeters = ais.getValue(service)
@@ -58,6 +60,7 @@ class Usage(
         characters.refresh()
         credits.refresh()
         searches.refresh()
+        weather.refresh()
     }
 
     fun allowance(service: AiService): Allowance = object : Allowance {

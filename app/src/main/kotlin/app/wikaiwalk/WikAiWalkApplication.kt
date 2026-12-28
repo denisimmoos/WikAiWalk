@@ -29,9 +29,11 @@ import app.wikaiwalk.core.map.FileSource
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.map.WebFiles
+import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.PhotoFinder
 import app.wikaiwalk.core.photo.PhotoGallery
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.places.TappedPlaces
@@ -69,6 +71,8 @@ import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.walk.NearSights
 import app.wikaiwalk.core.walk.Vibrator
+import app.wikaiwalk.core.weather.OpenWeatherClient
+import app.wikaiwalk.core.weather.PhotoWeather
 import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.CountrySource
@@ -184,7 +188,7 @@ open class WikAiWalkApplication : Application() {
             AiService.ChatGpt -> ChatStoryModel.chatGpt(http, AiModels.find(service, chosen))
             AiService.Gemini -> ChatStoryModel.gemini(http, AiModels.find(service, chosen))
             AiService.DeepSeek -> ChatStoryModel.deepSeek(http, AiModels.find(service, chosen))
-            AiService.Claude, AiService.GoogleVoice, AiService.Geoapify, AiService.Tavily -> when {
+            AiService.Claude, AiService.GoogleVoice, AiService.Geoapify, AiService.Tavily, AiService.OpenWeather -> when {
                 isQuick -> quickModel
                 chosen == null -> storyModel
                 else -> ClaudeStoryModel(http, AiModels.find(AiService.Claude, chosen))
@@ -215,6 +219,12 @@ open class WikAiWalkApplication : Application() {
     val photoReturn: PhotoReturn by lazy { PhotoReturn(store, photos, photoGallery, photoBackup) }
     val photoWork: PhotoWork by lazy { PhotoWork(this, backups, photoReturn, network, scope, ::backupFolder) }
     val photoFinder: PhotoFinder by lazy { PhotoFinder(stories, wikipedia, settings, geoapify) { keys.key(AiService.Geoapify.name, null) } }
+
+    val openWeather: OpenWeatherClient by lazy { OpenWeatherClient(http, usage.weather, usage.allowance(AiService.OpenWeather)) }
+    val photoWeather: PhotoWeather by lazy { PhotoWeather(openWeather, photos, wallClock) { keys.key(AiService.OpenWeather.name, null) } }
+    fun noteWeather(photo: Photo, spot: Spot?) {
+        scope.launch(background) { photoWeather.note(photo, spot) }
+    }
 
     val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard) }
     val sharedFiles: SharedFiles by lazy { SharedFiles(this) }

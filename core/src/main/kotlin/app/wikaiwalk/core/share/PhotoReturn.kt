@@ -57,7 +57,12 @@ class PhotoReturn(private val store: TextStore, private val photos: Photos, priv
                 twins[saved] = it
             }
         }
-        for ((saved, twin) in twins) if (replacesAll || twin.isOpen) photos.put(twin.copy(place = saved.photo.place, thing = saved.photo.thing))
+        for ((saved, twin) in twins) {
+            // What is only in the backup comes back in any case.
+            val whole = twin.copy(spot = twin.spot ?: saved.photo.spot, takenAt = twin.takenAt ?: saved.photo.takenAt, weather = twin.weather ?: saved.photo.weather)
+            val next = if (replacesAll || twin.isOpen) whole.copy(place = saved.photo.place, thing = saved.photo.thing) else whole
+            if (next != twin) photos.put(next)
+        }
         change {
             val waiting = this.photos.map { it.file }.toSet()
             val new = list.filter { it !in twins && it.file !in waiting }
