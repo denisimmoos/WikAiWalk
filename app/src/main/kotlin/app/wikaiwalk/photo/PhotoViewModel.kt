@@ -333,7 +333,8 @@ class PhotoViewModel(
     fun askAi(photo: Photo, places: List<Place>, position: Position?) {
         looking?.cancel()
         look = Look.Looking
-        val here = spotOf(photo)?.position ?: position?.takeIf { photo.isOfNow }
+        // The user may have walked on since then, so where the photo was taken counts first.
+        val here = (photo.takenAt ?: photo.spot)?.position ?: position?.takeIf { photo.isOfNow }
         looking = viewModelScope.launch {
             val jpeg = withContext(Dispatchers.IO) { files.load(photo.address, AI_SIDE)?.asJpeg() }
             look = if (jpeg == null) Look.NoPicture else try {

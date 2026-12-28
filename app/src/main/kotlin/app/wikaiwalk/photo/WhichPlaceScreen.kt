@@ -128,7 +128,7 @@ fun WhichPlaceScreen(
                             known.map(Modifier.fillMaxWidth().height(170.dp))
                             if (photo.isGone) Text(stringResource(R.string.photo_gone))
                         } else {
-                            if (spot == PhotoSpot.Unknown && !photo.isGone) NoSpot()
+                            if (spot == PhotoSpot.Unknown && !photo.isGone) Hint(stringResource(R.string.photo_no_spot), stringResource(R.string.photo_no_spot_text))
                             if (photo.isGone) Text(stringResource(R.string.photo_gone)) else AskAi(false, hasKey, service, actions)
                         }
                         Choice(stringResource(if (known != null) R.string.photo_spot_places else R.string.photo_or_choose), places, known, thumbnail, actions)
@@ -150,7 +150,12 @@ fun WhichPlaceScreen(
                         )
                         Choice(stringResource(R.string.photo_choose_place), places, known, thumbnail, actions)
                     }
-                    is Look.Done -> Answer(look.guess, known != null, actions)
+                    is Look.Done -> if ((look.guess as? Guess.Found)?.isFar == true) {
+                        FarAway(look.guess, actions)
+                        Choice(stringResource(if (known != null) R.string.photo_spot_places else R.string.photo_or_choose), places, known, thumbnail, actions)
+                    } else {
+                        Answer(look.guess, known != null, actions)
+                    }
                 }
             }
         }
@@ -177,12 +182,12 @@ private fun AskAi(isLast: Boolean, hasKey: Boolean, service: AiService, actions:
 }
 
 @Composable
-private fun NoSpot() = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Brand.YellowSoft) {
+private fun Hint(title: String, text: String) = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Brand.YellowSoft) {
     Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
         Icon(painterResource(R.drawable.ic_no_place), contentDescription = null, Modifier.size(24.dp), tint = Brand.Navy)
         Column {
-            Text(stringResource(R.string.photo_no_spot), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.photo_no_spot_text), style = MaterialTheme.typography.bodyMedium)
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(text, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -238,6 +243,16 @@ private fun Choice(title: String, places: List<Place>, known: PhotoSpot.Known?, 
 /** Not "on your left", because the user is somewhere else now. */
 @Composable
 private fun fromSpot(place: Place) = stringResource(R.string.photo_spot_distance, distanceText(place))
+
+/** The AI doesn't know where the user stood, but the app does. The places around there are below. */
+@Composable
+private fun FarAway(guess: Guess.Found, actions: WhichPlaceActions) {
+    SmallText(stringResource(R.string.photo_could_be))
+    Heading(guess.place.article.title)
+    if (guess.why.isNotEmpty()) Text(guess.why)
+    Hint(stringResource(R.string.photo_far, distanceText(guess.place)), stringResource(R.string.photo_far_text))
+    Quiet(stringResource(R.string.photo_far_yes)) { actions.onChoose(guess.place) }
+}
 
 @Composable
 private fun ColumnScope.Answer(guess: Guess, hasSpot: Boolean, actions: WhichPlaceActions) {
