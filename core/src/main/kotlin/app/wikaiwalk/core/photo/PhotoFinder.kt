@@ -4,6 +4,7 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
+import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.Picture
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.map.isSameName
@@ -11,6 +12,7 @@ import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.placeWithOnlyName
 import app.wikaiwalk.core.places.seenFrom
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.WikipediaClient
@@ -21,9 +23,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 sealed interface Guess {
     /**
      * [why] says what the AI sees, or is empty. When it [isFar] from where the photo was taken, the AI is probably
-     * wrong, or it is something big that can be seen from there.
+     * wrong, or it is something big that can be seen from there. Then the [street] can help.
      */
-    data class Found(val place: Place, val why: String, val isFar: Boolean = false) : Guess
+    data class Found(val place: Place, val why: String, val isFar: Boolean = false, val street: Place? = null) : Guess
 
     /** The AI knows the place, but no article about it was found, and nobody knows where it is. */
     data class OnlyName(val name: String, val town: String, val why: String) : Guess {
@@ -33,8 +35,8 @@ sealed interface Guess {
     /** A thing and not a place. It has an article only if a fitting one was found. */
     data class Object(val thing: Thing, val why: String) : Guess
 
-    /** [why] says what the AI sees anyway, or is empty. */
-    data class Unknown(val why: String = "", val isObject: Boolean = false) : Guess
+    /** [why] says what the AI sees anyway, or is empty. The [street] is where the photo was taken, if that is known. */
+    data class Unknown(val why: String = "", val isObject: Boolean = false, val street: Place? = null) : Guess
 }
 
 /** Finds the place or the object on a photo: with the AI, and what isn't in the list, with Wikipedia. */
@@ -42,6 +44,8 @@ class PhotoFinder(
     private val stories: AiStories,
     private val wikipedia: WikipediaClient,
     private val settings: SettingsKeeper,
+    private val geoapify: GeoapifyClient,
+    private val geoapifyKey: () -> ApiKey?,
 ) {
     val service: AiService get() = stories.service
 
@@ -50,7 +54,25 @@ class PhotoFinder(
      * is where the photo was taken, if that is known. The AI doesn't get it, so its answer is compared with it here.
      */
     @Throws(AiException::class)
-    suspend fun find(picture: Picture, places: List<Place>, here: Position?): Guess {
+    suspend fun find(picture: Picture, places: List<Place>, here: Position?): Guess = when (val guess = look(picture, places, here)) {
+        is Guess.Found if guess.isFar -> guess.copy(street = street(here))
+        is Guess.Unknown if !guess.isObject -> guess.copy(street = street(here))
+        else -> guess
+    }
+
+    /** From the position and not from the AI. Null when it isn't known, because nothing depends on it. */
+    private suspend fun street(here: Position?): Place? {
+        if (here == null || here.accuracyMeters > FURTHEST_STREET_METERS) return null
+        return try {
+            val key = geoapifyKey() ?: return null
+            val address = withTimeoutOrNull(LONGEST_STREET_SEARCH) { geoapify.addressAt(here.latitude, here.longitude, key) }
+            address?.street?.let { placeWithOnlyName(it, here.latitude, here.longitude, address.town) }
+        } catch (_: AiException) {
+            null
+        }
+    }
+
+    private suspend fun look(picture: Picture, places: List<Place>, here: Position?): Guess {
         val language = settings.effective.value.language
         // What can't be on the photo only leads the AI astray. Something big it can name by itself.
         val listed = if (here == null) places else places.map { it.from(here) }
@@ -147,6 +169,10 @@ class PhotoFinder(
 
         /** From here on, the user sees a warning. */
         const val FAR_METERS = 300
+
+        /** With a worse position it could be another street. */
+        const val FURTHEST_STREET_METERS = 100
+        val LONGEST_STREET_SEARCH = 5.seconds
 
         /** Large parks and long streets have their point on the map far from their edge. */
         const val FURTHEST_LISTED_METERS = 500

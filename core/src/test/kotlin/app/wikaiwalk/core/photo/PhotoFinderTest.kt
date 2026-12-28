@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.photo
 
+import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiModels
 import app.wikaiwalk.core.ai.AiProblem
@@ -15,6 +16,9 @@ import app.wikaiwalk.core.ai.PromptKind
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.seenFrom
+import app.wikaiwalk.core.sights.CreditMeter
+import app.wikaiwalk.core.sights.GeoapifyClient
+import app.wikaiwalk.core.usage.FakeAllowance
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.storeOfEarlierVersion
 import app.wikaiwalk.core.wiki.Article
@@ -39,7 +43,10 @@ class PhotoFinderTest {
     private val settings = SettingsKeeper(store) { "en" }
     private val story = FakeStoryModel()
     private val model = FakeStoryModel()
-    private val finder = PhotoFinder(AiStories({ story }, keys, store, settings, photoModel = { model }), WikipediaClient(http), settings)
+    private val clock = WallClock { 0 }
+    private var geoapifyKey: ApiKey? = null
+    private val geoapify = GeoapifyClient(http, CreditMeter(store, clock), FakeAllowance(), clock)
+    private val finder = PhotoFinder(AiStories({ story }, keys, store, settings, photoModel = { model }), WikipediaClient(http), settings, geoapify) { geoapifyKey }
     private val picture = Picture(byteArrayOf(1, 2, 3))
     private val here = Position(50.9402, 6.9612, 5.0, 0)
     private val places = listOf(place(1, "Hohenzollern Bridge"), place(2, "Museum Ludwig")).map { it.seenFrom(here.latitude, here.longitude) }
@@ -103,6 +110,40 @@ class PhotoFinderTest {
         assertEquals(street, find("""{"name": "Long Street", "how": "Guess", "why": "I see a street."}""", here))
         assertEquals(street, find("""{"number": 1, "how": "guess", "why": "I see a street."}""", null))
         assertTrue(http.requests.isEmpty())
+    }
+
+    @Test
+    fun `the street comes from the position, when the AI doesn't know it or is far off`() = runTest {
+        geoapifyKey = ApiKey.of("not-a-real-key-5678")
+        http.otherwise = { HttpAnswer(200, """{"features":[{"properties":{"lat":50.9402,"lon":6.9612,"street":"Short Street","city":"Example Town"}}]}""") }
+        suspend fun street(answer: String, from: Position?): Place? {
+            model.answer(answer)
+            return when (val guess = finder.find(picture, places + farStreet, from)) {
+                is Guess.Unknown -> guess.street
+                is Guess.Found -> guess.street
+                else -> null
+            }
+        }
+        val unknown = """{"number": 0, "why": "I see a street."}"""
+        for (answer in listOf(unknown, """{"name": "Long Street", "how": "known"}""")) {
+            val street = assertNotNull(street(answer, here))
+            assertEquals("Short Street" to "Example Town", street.article.title to street.sight?.town)
+            assertEquals(here.latitude, street.article.latitude)
+        }
+        assertEquals(2, http.requests.size)
+        // Not for a place that is right, for a thing, or without a good position.
+        assertNull(street("""{"number": 1, "how": "known"}""", here))
+        assertNull(street("""{"kind": "object", "why": "I see a jug."}""", here))
+        assertNull(street(unknown, null))
+        assertNull(street(unknown, here.copy(accuracyMeters = 500.0)))
+        assertEquals(2, http.requests.size)
+        // Nobody misses it when it doesn't come.
+        http.otherwise = { null }
+        assertNull(street(unknown, here))
+        http.waitFor = { awaitCancellation() }
+        assertNull(street(unknown, here))
+        geoapifyKey = null
+        assertNull(street(unknown, here))
     }
 
     @Test

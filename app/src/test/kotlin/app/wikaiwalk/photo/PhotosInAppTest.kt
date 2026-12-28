@@ -146,6 +146,23 @@ class PhotosInAppTest {
         assertEquals("Old mill", photos().single().place?.article?.title)
     }
 
+    @Test
+    fun `a street that the AI doesn't know has its name from the position`() {
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-5678")!!)
+        open()
+        app.http.otherwise = { url ->
+            if ("geocode/reverse" in url) HttpAnswer(200, """{"features":[{"properties":{"lat":43.3172,"lon":-1.9821,"street":"Short Street","city":"Example Town"}}]}""") else HttpAnswer(404, "")
+        }
+        takePhoto()
+        waitFor("What is this?")
+        app.storyModel.answer("""{"number": 0, "why": "I see a street with trees."}""")
+        tap("Ask the AI")
+        waitFor("By your position, you were in or near Short Street, Example Town.")
+        tap("Open this street")
+        waitFor("Photo saved here")
+        assertEquals("Short Street", photos().single().place?.article?.title)
+    }
+
     private fun photos() = Photos(app.store).all.value
 
     @Test

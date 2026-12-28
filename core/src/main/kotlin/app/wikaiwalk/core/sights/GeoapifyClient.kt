@@ -56,10 +56,17 @@ class GeoapifyClient(
     suspend fun at(latitude: Double, longitude: Double, radiusMeters: Int, key: ApiKey): List<Sight> =
         ask(latitude, longitude, PLACES_PER_CREDIT, key, ALL_CATEGORIES, radiusMeters, isExact = true)
 
+    /** Each is null when it isn't known. */
+    data class Address(val street: String?, val town: String?)
+
     /** The town at this point, or null. It costs one credit. */
     @Throws(AiException::class)
-    suspend fun townAt(latitude: Double, longitude: Double, key: ApiKey): String? =
-        properties(REVERSE_ADDRESS, mapOf("lat" to "$latitude", "lon" to "$longitude"), credits = 1, key).firstOrNull()?.city
+    suspend fun townAt(latitude: Double, longitude: Double, key: ApiKey): String? = addressAt(latitude, longitude, key)?.town
+
+    /** The address next to this point, or null. It costs one credit. */
+    @Throws(AiException::class)
+    suspend fun addressAt(latitude: Double, longitude: Double, key: ApiKey): Address? =
+        properties(REVERSE_ADDRESS, mapOf("lat" to "$latitude", "lon" to "$longitude"), credits = 1, key).firstOrNull()?.let { Address(it.street?.trim()?.ifEmpty { null }, it.city) }
 
     /** At the Eiffel Tower, never at the position of the user. */
     override suspend fun test(key: ApiKey): AiException? = try {
