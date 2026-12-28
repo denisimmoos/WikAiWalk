@@ -797,6 +797,8 @@
     <string name="photo_far">Probably not: it is %1$s from where you stood</string>
     <string name="photo_far_text">Only something big or long can be right from so far away.</string>
     <string name="photo_far_yes">It is right, open it</string>
+    <string name="photo_on_map">Show on the map</string>
+    <string name="map_back_to_photo">Back to the photo</string>
     <string name="photo_can_be_wrong">The AI can be wrong, so compare it with what you see.</string>
     <string name="photo_can_misread">The AI can misread a sign, so compare it.</string>
     <string name="photo_yes">Yes, open it</string>

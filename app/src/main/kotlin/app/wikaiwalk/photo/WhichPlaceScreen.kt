@@ -2,8 +2,10 @@ package app.wikaiwalk.photo
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -86,6 +88,8 @@ class WhichPlaceActions(
     val onOpenKey: () -> Unit,
     val onOpenUsage: () -> Unit,
     val onOpenSettings: () -> Unit,
+    /** Its spot on the main map. Null when nobody knows where the photo was taken. */
+    val onShowOnMap: (() -> Unit)?,
 )
 
 /** What the photo says about its place. */
@@ -116,7 +120,7 @@ fun WhichPlaceScreen(
     val known = spot as? PhotoSpot.Known
     Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding()) {
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 20.dp), Arrangement.spacedBy(14.dp)) {
-            PhotoHeader(photo, isLarge = look is Look.Looking || look is Look.Done, isLooking = look is Look.Looking, service, actions.onBack)
+            PhotoHeader(photo, isLarge = look is Look.Looking || look is Look.Done, isLooking = look is Look.Looking, service, actions.onBack, actions.onShowOnMap)
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) {
                 when (look) {
                     Look.Looking -> Unit
@@ -193,12 +197,13 @@ private fun Hint(title: String, text: String) = Surface(Modifier.fillMaxWidth(),
 }
 
 @Composable
-private fun PhotoHeader(photo: ShownPhoto, isLarge: Boolean, isLooking: Boolean, service: AiService, onBack: () -> Unit) {
+private fun PhotoHeader(photo: ShownPhoto, isLarge: Boolean, isLooking: Boolean, service: AiService, onBack: () -> Unit, onShowOnMap: (() -> Unit)?) {
     val screen = LocalWindowInfo.current.containerDpSize
     val height = screen.height * if (isLarge) 0.45f else 0.3f
-    Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp).height(height).clip(MaterialTheme.shapes.large).background(Brand.Bubble)) {
+    Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp).height(height).clip(MaterialTheme.shapes.large).background(Brand.Bubble).leadsToMap(onShowOnMap)) {
         photo.picture?.let { Image(it, stringResource(R.string.photo_yours), Modifier.fillMaxSize(), contentScale = if (isLarge) ContentScale.Fit else ContentScale.Crop) }
         RoundButton(R.drawable.ic_back, stringResource(R.string.back), onBack, Modifier.padding(8.dp), iconColor = Brand.Navy, isRaised = true)
+        ShowOnMap(onShowOnMap)
         if (isLooking) Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp).softShadow().semantics { liveRegion = LiveRegionMode.Polite }, shape = CircleShape, color = Color.White) {
             Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(20.dp), color = Brand.Navy, strokeWidth = 3.dp)
@@ -206,6 +211,16 @@ private fun PhotoHeader(photo: ShownPhoto, isLarge: Boolean, isLooking: Boolean,
             }
         }
     }
+}
+
+/** A tap on the photo does the same as its button [ShowOnMap]. */
+@Composable
+fun Modifier.leadsToMap(onShowOnMap: (() -> Unit)?) =
+    if (onShowOnMap == null) this else clickable(onClickLabel = stringResource(R.string.photo_on_map), onClick = onShowOnMap)
+
+@Composable
+fun BoxScope.ShowOnMap(onShowOnMap: (() -> Unit)?) {
+    if (onShowOnMap != null) FloatingPill(R.drawable.ic_place, stringResource(R.string.photo_on_map), onShowOnMap, Modifier.align(Alignment.TopEnd).padding(8.dp))
 }
 
 @Composable

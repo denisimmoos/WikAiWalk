@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -123,10 +124,10 @@ import kotlinx.coroutines.flow.map
 /**
  * The map with the own position and the places. A tap on a symbol selects its place in the [model]. At the
  * [bottom], something else lies over it. Names are as on the signs, or in a [language]. While it [isCovered], nobody
- * sees it yet.
+ * sees it yet. After a tap on a [photo], its spot has a sign.
  */
 @Composable
-fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier, isCovered: Boolean = false) {
+fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier, isCovered: Boolean = false, photo: PhotoOnMap? = null) {
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val screen = with(density) { MapScreen(size.width.toDouble(), size.height.toDouble(), TILE.toPx().toDouble()) }
@@ -149,7 +150,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
         val lifecycle = LocalLifecycleOwner.current
         LaunchedEffect(lifecycle, model) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.followCompass() } }
         val languageMap = language?.let { languageMap(model, it) }
-        Drawing(model, view, screen, language, languageMap)
+        Drawing(model, view, screen, language, languageMap, photo)
         Column(corner, Arrangement.spacedBy(4.dp)) {
             TurnButton(turnsMap, onTurn)
             ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
@@ -157,14 +158,9 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
         }
         // After the other buttons, so that it lies on top where a small screen has no room for all.
         val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Top)
-        if (!model.isFollowing) {
-            FloatingPill(
-                R.drawable.ic_back_to_me,
-                stringResource(R.string.map_back_to_me),
-                model::follow,
-                Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(12.dp),
-                textColor = Brand.BlueText,
-            )
+        Column(Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(start = 12.dp, top = if (photo == null) 12.dp else 36.dp, bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
+            if (photo != null) FloatingPill(R.drawable.ic_back, stringResource(R.string.map_back_to_photo), photo.onBack)
+            if (!model.isFollowing) FloatingPill(R.drawable.ic_back_to_me, stringResource(R.string.map_back_to_me), model::follow, textColor = Brand.BlueText)
         }
         val credits = if (languageMap == null) MapCredits.Pictures else MapCredits.Drawn
         CreditsButton(
@@ -265,7 +261,7 @@ private fun ZoomButtons(onCloser: () -> Unit, onFurther: () -> Unit) {
 }
 
 @Composable
-private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, language: String?, languageMap: DrawnMap?) {
+private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, language: String?, languageMap: DrawnMap?, photo: PhotoOnMap?) {
     // Only the tiles for the end of a turn are loaded. On the way there, the saved ones show.
     val pictures = loadedTiles(model, if (languageMap == null) view.tiles(screen) else emptyList())
     val turn = remember { Animatable(view.turn.toFloat()) }
@@ -288,6 +284,8 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
     val description = stringResource(R.string.map_description, model.places.size)
     val writer = rememberTextMeasurer(cacheSize = 2)
     val label = MaterialTheme.typography.labelMedium
+    val camera = painterResource(R.drawable.ic_camera)
+    val ownPhoto by rememberUpdatedState(photo)
     Canvas(
         Modifier
             .fillMaxSize()
@@ -318,7 +316,12 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
                             val tip = shown.onScreen(it.article.latitude, it.article.longitude, now)
                             it.article.key to tip.copy(y = tip.y - headHeight(SIGHT_WIDTH).toPx())
                         }
-                        val key = tapped(symbols, Point(at.x.toDouble(), at.y.toDouble()), reach, model.card?.place?.article?.key)
+                        val sign = ownPhoto?.let {
+                            val tip = shown.onScreen(it.spot.latitude, it.spot.longitude, now)
+                            PHOTO to tip.copy(y = tip.y - headHeight(CHOSEN_WIDTH).toPx())
+                        }
+                        val key = tapped(symbols + listOfNotNull(sign), Point(at.x.toDouble(), at.y.toDouble()), reach, model.card?.place?.article?.key)
+                        if (key == PHOTO) return@detectTapGestures ownPhoto?.onBack() ?: Unit
                         val place = model.places.firstOrNull { it.article.key == key }
                         if (place != null) model.select(place) else {
                             val tap = shown.level(Point(at.x.toDouble(), at.y.toDouble()), now)
@@ -341,7 +344,12 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
         }
         // The chosen one comes last, on top of the others.
         val pins = model.places + listOfNotNull(model.card?.place?.takeIf { it.article.key !in model.places.map { place -> place.article.key } })
-        for (place in pins.sortedBy { it.article.key == chosen }) {
+        val (last, others) = pins.partition { it.article.key == chosen }
+        for (place in others + null + last) {
+            if (place == null) {
+                photo?.let { drawPhotoPin(camera, shown.onScreen(it.spot.latitude, it.spot.longitude, screen).offset()) }
+                continue
+            }
             val key = place.article.key
             val at = shown.onScreen(place.article.latitude, place.article.longitude, screen).offset()
             if (key == chosen) {
@@ -386,9 +394,23 @@ private fun loadedTiles(model: MapViewModel, tiles: List<PlacedTile>): Map<TileI
     return pictures
 }
 
-/** A small map that stands still: where a photo was taken, and the [places] around it. The list below it says the same. */
+/** The spot of a photo on the main map, and the way back to the photo. */
+class PhotoOnMap(val spot: Spot, val onBack: () -> Unit)
+
+/** Its head is above the spot, so that the user can be seen there too. */
+private fun DrawScope.drawPhotoPin(camera: Painter, tip: Offset) {
+    drawPin(tip, CHOSEN_WIDTH, Brand.Navy, symbolColor = Brand.Navy)
+    drawIcon(camera, tip.copy(y = tip.y - headHeight(CHOSEN_WIDTH).toPx()), 24.dp)
+}
+
+private fun DrawScope.drawIcon(camera: Painter, at: Offset, size: Dp) {
+    val icon = size.toPx()
+    translate(at.x - icon / 2, at.y - icon / 2) { with(camera) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(Color.White)) } }
+}
+
+/** A small map that stands still: where a photo was taken, and the [places] around it. A tap leads to the main map. The list below it says the same. */
 @Composable
-fun PhotoMap(model: MapViewModel, spot: Spot, places: List<Place>, language: String?, onOpenLicence: (String) -> Unit, modifier: Modifier) {
+fun PhotoMap(model: MapViewModel, spot: Spot, places: List<Place>, language: String?, onOpenLicence: (String) -> Unit, onTap: () -> Unit, modifier: Modifier) {
     val camera = painterResource(R.drawable.ic_camera)
     StillMap(
         model, language, onOpenLicence, modifier,
@@ -398,13 +420,12 @@ fun PhotoMap(model: MapViewModel, spot: Spot, places: List<Place>, language: Str
                 .fold(MapView.of(spot.latitude, spot.longitude)) { view, it -> view.showing(it.article.latitude, it.article.longitude, screen) }
         },
     ) { view, screen ->
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().clickable(onClickLabel = stringResource(R.string.photo_on_map), onClick = onTap)) {
             // The nearest one on top.
             for (place in places.asReversed()) drawSight(view.onScreen(place.article.latitude, place.article.longitude, screen).offset(), place.article.symbol, isHeard = false)
             drawCircle(Color.White, 19.dp.toPx())
             drawCircle(Brand.Navy, 16.dp.toPx())
-            val icon = 18.dp.toPx()
-            translate(center.x - icon / 2, center.y - icon / 2) { with(camera) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(Color.White)) } }
+            drawIcon(camera, center, 18.dp)
         }
     }
 }
@@ -517,6 +538,9 @@ private val REACH = 30.dp
 
 /** From the symbol of a restaurant to the end of its name. */
 private val NAME_REACH = 56.dp
+
+/** Among the keys of the places. */
+private const val PHOTO = "photo"
 private const val PLACES_IN_SIGHT = 3
 private const val FURTHEST_IN_SIGHT = 3_000
 private const val TRY_AGAIN_MILLIS = 15_000L

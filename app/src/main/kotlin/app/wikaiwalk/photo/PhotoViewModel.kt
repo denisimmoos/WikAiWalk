@@ -130,7 +130,24 @@ class PhotoViewModel(
             memory[GROUP] = value?.toLongArray()
         }
 
+    /** The user looks at the spot of the photo on the main map. The [page] waits as it is. */
+    var isOnMap by mutableStateOf(false)
+        private set
+    private var isFromGallery = false
+
+    fun goToMap(isFromGallery: Boolean) {
+        this.isFromGallery = isFromGallery
+        isOnMap = true
+    }
+
+    /** Whether the user came from the gallery. */
+    fun leaveMap(): Boolean {
+        isOnMap = false
+        return isFromGallery
+    }
+
     private fun show(next: PhotoPage?) {
+        isOnMap = false
         looking?.cancel()
         if (next == null) group = null
         stopSharing()

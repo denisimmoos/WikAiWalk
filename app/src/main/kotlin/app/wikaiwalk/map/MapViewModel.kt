@@ -31,6 +31,7 @@ import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.ShownName
 import app.wikaiwalk.core.map.TileId
 import app.wikaiwalk.core.map.WebFiles
+import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.LookedAt
 import app.wikaiwalk.core.places.Place
@@ -492,6 +493,36 @@ class MapViewModel(
         select(place, saved.isTappedPoint)
     }
 
+    /** How the map was before it showed the spot of a photo. */
+    private class Before(val view: MapView?, val card: CardState?)
+    private var before: Before? = null
+    private var photoPlace: String? = null
+
+    /** The map goes to the [spot] of a photo. Its [place] opens, if it has one, and is on the map too. */
+    fun showPhoto(spot: Spot, place: YourPlace?) {
+        before = Before(view.takeIf { !isFollowing }, card)
+        photoPlace = place?.article?.key
+        look()
+        val now = view ?: MapView.of(spot.latitude, spot.longitude)
+        view = now.centredOn(spot.latitude, spot.longitude).run { copy(zoom = zoom.coerceAtLeast(MapView.START_ZOOM)) }
+        closeCard()
+        clearTapped()
+        if (place == null) return
+        val at = place.article
+        if (at.distanceFrom(spot.latitude, spot.longitude) < FURTHEST_WITH_PHOTO_METERS) screen?.let { view = view?.showing(at.latitude, at.longitude, it) }
+        select(placeOf(place), place.isTappedPoint)
+    }
+
+    /** Back to the photo. A place that the user has opened meanwhile stays, because the photo may be of it. */
+    fun leavePhoto() {
+        val then = before ?: return
+        before = null
+        clearTapped()
+        if (card != null && card?.place?.article?.key != photoPlace) return
+        if (then.view == null) follow() else view = then.view
+        if (then.card == null) closeCard() else select(then.card.place, then.card.isTappedPoint)
+    }
+
     /** From the list, where the user doesn't see which pin it is. So the map shows it. */
     fun selectFromList(place: Place) {
         select(place)
@@ -558,6 +589,9 @@ class MapViewModel(
         /** The map and the places come first. */
         private const val PREPARE_AFTER_MILLIS = 2_000L
         private const val LONGEST_READING_MILLIS = 5_000L
+
+        /** A place that is further away would make the map too small. */
+        private const val FURTHEST_WITH_PHOTO_METERS = 3_000
         private const val MAX_NEIGHBOURS = 2
         private const val MAX_CARDS = 100
 

@@ -68,11 +68,13 @@ import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.photo.Album
 import app.wikaiwalk.core.photo.Photo
+import app.wikaiwalk.core.photo.whereabouts
 import app.wikaiwalk.core.photo.PhotoGroup
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.settings.SubScreen
 import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.FloatingPill
 import app.wikaiwalk.ui.LimitedFont
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
@@ -301,6 +303,8 @@ class PhotoActions(
     /** For the first time, or because it was wrong. */
     val onFindPlace: (Photo) -> Unit,
     val onRemove: (Photo) -> Unit,
+    /** Only for one with a spot. */
+    val onShowOnMap: (Photo) -> Unit,
     val onClose: () -> Unit,
 )
 
@@ -350,6 +354,10 @@ fun PhotoScreen(
         if (index > 0) RoundButton(R.drawable.ic_back, stringResource(R.string.photo_before), turn(index - 1), Modifier.align(Alignment.CenterStart).padding(start = 10.dp), iconColor = Brand.Navy)
         if (index < photos.lastIndex) RoundButton(R.drawable.ic_next, stringResource(R.string.photo_next), turn(index + 1), Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), iconColor = Brand.Navy)
     }
+    if (current.whereabouts != null) FloatingPill(
+        R.drawable.ic_place, stringResource(R.string.photo_on_map), { actions.onShowOnMap(current) },
+        Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp),
+    )
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
         val place = current.place
         DarkButton(R.drawable.ic_share, stringResource(if (isPreparing) R.string.photos_preparing else R.string.share), Modifier.weight(1f)) { actions.onShare(current) }
