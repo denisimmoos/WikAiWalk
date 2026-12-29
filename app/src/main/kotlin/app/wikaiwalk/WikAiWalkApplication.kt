@@ -5,9 +5,12 @@ import android.os.SystemClock
 import app.wikaiwalk.ai.AiNotice
 import app.wikaiwalk.ai.AndroidKeySource
 import app.wikaiwalk.ai.AndroidNetworkSource
+import app.wikaiwalk.area.AreaWork
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiModels
+import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.ChatStoryModel
@@ -18,6 +21,11 @@ import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.NetworkSource
 import app.wikaiwalk.core.ai.SecretKeySource
 import app.wikaiwalk.core.ai.StoryModel
+import app.wikaiwalk.core.area.AreaExtras
+import app.wikaiwalk.core.area.AreaFinder
+import app.wikaiwalk.core.area.AreaHttp
+import app.wikaiwalk.core.area.AreaSaver
+import app.wikaiwalk.core.area.SavedAreas
 import app.wikaiwalk.core.legal.Consent
 import app.wikaiwalk.core.legal.FormReportSender
 import app.wikaiwalk.core.legal.Provider
@@ -25,6 +33,7 @@ import app.wikaiwalk.core.legal.ReportForm
 import app.wikaiwalk.core.legal.ReportSender
 import app.wikaiwalk.core.location.CompassSource
 import app.wikaiwalk.core.location.LocationSource
+import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.map.FileSource
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.LanguageMap
@@ -67,6 +76,7 @@ import app.wikaiwalk.core.share.Sharing
 import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.NearbySights
 import app.wikaiwalk.core.sights.OpeningHours
+import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.storage.SafeStore
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.translate.Translations
@@ -87,6 +97,7 @@ import app.wikaiwalk.core.walk.NearSights
 import app.wikaiwalk.core.walk.Vibrator
 import app.wikaiwalk.core.weather.OpenWeatherClient
 import app.wikaiwalk.core.weather.PhotoWeather
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.CountrySource
@@ -128,6 +139,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -236,9 +248,9 @@ open class WikAiWalkApplication : Application() {
 
     /** Android may empty the cache folder when the phone is full. */
     val tiles: WebFiles by lazy { WebFiles(files, File(cacheDir, "map"), wallClock, maxBytes = 100_000_000) }
-    val images: WebFiles by lazy { WebFiles(files, File(cacheDir, "images"), wallClock, maxBytes = 50_000_000) }
-    val styles: WebFiles by lazy { WebFiles(files, File(cacheDir, "style"), wallClock, maxBytes = 1_000_000, isRight = LanguageMap::isStyle) }
-    open val languageMaps: LanguageMaps by lazy { MapLibreMaps(USER_AGENT) }
+    val images: WebFiles by lazy { WebFiles(files, File(cacheDir, "images"), wallClock, maxBytes = 50_000_000, inArea = areas::answer) }
+    val styles: WebFiles by lazy { WebFiles(files, File(cacheDir, "style"), wallClock, maxBytes = 1_000_000, inArea = areas::answer, isRight = LanguageMap::isStyle) }
+    open val languageMaps: LanguageMaps by lazy { MapLibreMaps(USER_AGENT, areas::mapPart) }
     val notice: AiNotice by lazy { AiNotice(this) }
     val heard: HeardPlaces by lazy { HeardPlaces(safeStore) }
     val yourPlaces: YourPlaces by lazy { YourPlaces(safeStore, wallClock) }
@@ -280,7 +292,7 @@ open class WikAiWalkApplication : Application() {
         scope.launch(background) { photoWeather.note(photo, spot) }
     }
 
-    val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard, ownNames) }
+    val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard, ownNames, areas) }
     val sharedFiles: SharedFiles by lazy { SharedFiles(this) }
     val backups: Backups by lazy { Backups(safeStore, KeyCipher(keySource), sharing, photoBackup, wallClock, isComplete = { !safeStore.isIncomplete }, folderOf = ::backupFolder) }
     open fun backupFolder(address: String): BackupFolder = AndroidBackupFolder(this, address)
@@ -302,22 +314,45 @@ open class WikAiWalkApplication : Application() {
     }
 
     val addressCheck: AddressCheck by lazy { AddressCheck(http, files) }
-    val wikipedia by lazy { WikipediaClient(http) }
+    val wikipedia by lazy { WikipediaClient(AreaHttp(http, areas, clock, network::isConnected)) }
+
+    /** What the user has saved for a walk without internet. */
+    val areas: SavedAreas by lazy { SavedAreas(File(filesDir, "areas"), wallClock) }
+    val areaFinder: AreaFinder by lazy { AreaFinder(country) { settings.effective.value } }
+    val areaExtras: AreaExtras by lazy {
+        object : AreaExtras {
+            override fun starred() = yourPlaces.places.value.filter { it.isStarred }.map { it.article }
+            override fun withStory(articles: List<Article>) = stories.saved(articles)
+
+            // Two stories that are saved at the same time would lose one of them.
+            override fun tell(article: Article, isNew: Boolean, paragraphs: suspend () -> List<String>) = stories.tell(article, isNew, paragraphs).flowOn(background)
+            override suspend fun sights(latitude: Double, longitude: Double): List<Sight> {
+                val key = withContext(background) { keys.key(AiService.Geoapify.name, null) } ?: throw AiException(AiProblem.NoKey)
+                return geoapify.nearby(latitude, longitude, key)
+            }
+        }
+    }
+    val areaWork: AreaWork by lazy {
+        AreaWork(this, areas, { AreaSaver(areas, http, files, areaFinder, translator, areaExtras, wallClock) { settings.effective.value } }, network, scope, notice::onAreaOld) { settings.effective.value.language }
+    }
 
     private val nearbyArticles by lazy {
-        NearbyArticles(wikipedia, safeStore, clock, wallClock, country, network::isConnected) { settings.effective.value }
+        NearbyArticles(wikipedia, safeStore, clock, wallClock, country, network::isConnected, { areas.articlesAt(it.latitude, it.longitude, WikipediaClient.SEARCH_RADIUS_METERS.toDouble()) }) { settings.effective.value }
     }
 
     val geoapify: GeoapifyClient by lazy { GeoapifyClient(http, usage.credits, usage.allowance(AiService.Geoapify), wallClock) }
     val openingHours: OpeningHours by lazy {
-        OpeningHours(geoapify, safeStore, wallClock, background) { keys.key(AiService.Geoapify.name, null) }
+        OpeningHours(geoapify, safeStore, wallClock, background, areas::sightOf) { keys.key(AiService.Geoapify.name, null) }
     }
     open val nameReader: NameReader by lazy { MlKitNameReader() }
-    protected open val translator: Translator by lazy { MlKitTranslator() }
+    open val translator: Translator by lazy { MlKitTranslator() }
     val translations: Translations by lazy { Translations(translator, network, scope) { settings.effective.value.language } }
     val tappedPlaces: TappedPlaces by lazy { TappedPlaces(geoapify, background) { keys.key(AiService.Geoapify.name, null) } }
+    private fun sightsInArea(position: Position): List<Sight>? =
+        areas.sightsAt(position.latitude, position.longitude, GeoapifyClient.RADIUS_METERS.toDouble())
+
     private val nearbySights by lazy {
-        NearbySights(geoapify, safeStore, clock, wallClock, network::isConnected) {
+        NearbySights(geoapify, safeStore, clock, wallClock, network::isConnected, ::sightsInArea) {
             if (settings.user.value.global.showsSmallSights && isOn(AiService.Geoapify)) withContext(background) { keys.key(AiService.Geoapify.name, null) } else null
         }
     }
@@ -335,6 +370,8 @@ open class WikAiWalkApplication : Application() {
             { modelOf(settings.effective.value.aiService) }, keys, safeStore, settings,
             quickModel = { modelOf(settings.effective.value.aiService, isQuick = true) },
             photoModel = { modelOf(settings.effective.value.aiService, isForPhotos = true) },
+            kept = areas::stories,
+            isConnected = network::isConnected,
         )
     }
 

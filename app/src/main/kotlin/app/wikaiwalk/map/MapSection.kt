@@ -50,16 +50,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
@@ -479,6 +485,44 @@ fun GroupMap(model: MapViewModel, groups: List<PhotoGroup>, titles: List<String>
 }
 
 private val MARKER = 44.dp
+
+/** A map that the user moves until the frame in its middle shows the right area. [onMove] gets every movement, and the size of the frame. Several of them can come before the map is drawn again. */
+@Composable
+fun FrameMap(model: MapViewModel, view: MapView, language: String?, onOpenLicence: (String) -> Unit, onMove: (how: MapView.() -> MapView, MapScreen, Double, Double) -> Unit, modifier: Modifier) {
+    val description = stringResource(R.string.area_map)
+    StillMap(model, language, onOpenLicence, modifier, viewOf = { view }) { _, screen ->
+        val width = screen.width * FRAME_WIDTH
+        val height = screen.height * FRAME_HEIGHT
+        fun move(how: MapView.() -> MapView) = onMove(how, screen, width, height)
+        LaunchedEffect(screen) { move { this } }
+        Canvas(
+            Modifier.fillMaxSize().semantics { contentDescription = description }
+                .pointerInput(screen) {
+                    detectTransformGestures { centre, pan, zoom, _ ->
+                        val focus = Point(centre.x.toDouble(), centre.y.toDouble())
+                        move { moved(pan.x.toDouble(), pan.y.toDouble(), screen).zoomed(zoom.toDouble(), focus, screen) }
+                    }
+                }
+                .pointerInput(screen) {
+                    detectTapGestures(onDoubleTap = { move { zoomed(2.0, Point(it.x.toDouble(), it.y.toDouble()), screen) } })
+                },
+        ) {
+            val corner = CornerRadius(16.dp.toPx())
+            val frame = Size(width.toFloat(), height.toFloat())
+            val at = Offset((size.width - frame.width) / 2, (size.height - frame.height) / 2)
+            val inside = Path().apply { addRoundRect(RoundRect(Rect(at, frame), corner)) }
+            clipPath(inside, ClipOp.Difference) { drawRect(Brand.Shade) }
+            drawRoundRect(Brand.Blue, at, frame, corner, Stroke(3.dp.toPx()))
+        }
+        // For everyone who can't move two fingers on the map.
+        Column(Modifier.align(Alignment.BottomStart).padding(6.dp)) {
+            ZoomButtons({ move { zoomed(1.5, screen) } }, { move { zoomed(1 / 1.5, screen) } })
+        }
+    }
+}
+
+private const val FRAME_WIDTH = 0.66
+private const val FRAME_HEIGHT = 0.86
 
 /** Nobody can move it. [content] lies on it. */
 @Composable

@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wikaiwalk.area.AreaPages
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.photo.whereabouts
@@ -67,15 +68,20 @@ import app.wikaiwalk.wiki.NearbySection
 import app.wikaiwalk.wiki.PlaceItem
 import app.wikaiwalk.wiki.whereabouts
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /** The map with the panel below it: the places around the user, or the card of one of them. */
 internal class StartPage(activity: MainActivity) : Pages(activity) {
+    private val areaPages = AreaPages(activity)
+
     @Composable
     fun Page(isOpening: Boolean) {
         val state by model.state.collectAsStateWithLifecycle()
         val user by options.user.collectAsStateWithLifecycle()
         val playing by model.story.collectAsStateWithLifecycle()
         LaunchedEffect(state) { map.onSurroundings(state) }
+        val here = (state.location as? LocationStatus.Found)?.position
+        LaunchedEffect(here) { here?.let { withContext(app.background) { app.areaWork.onVisit(it.latitude, it.longitude) } } }
         LaunchedEffect(Unit) { map.onReturn() }
         val scroll = rememberScrollState()
         // The list may be scrolled far down, and the place begins at the top.
@@ -184,6 +190,9 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 else -> PanelTitle(
                     map.searched?.let { stringResource(R.string.nearby_title_town, it) } ?: stringResource(if (map.looked == null) R.string.nearby_title else R.string.nearby_title_look),
                     stringResource(if (map.looked == null) R.string.nearby_order else R.string.nearby_order_look).takeIf { hasList },
+                    start = map.searched?.let { town ->
+                        { map.view?.let { areaPages.TownButton(town, it) } }
+                    },
                 )
             }
             if (fold.isFolded) return@StartScreen
@@ -195,9 +204,13 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 val store by app.safeStore.problem.collectAsStateWithLifecycle()
                 store?.let { StoreMessage(it) }
                 UsageAlertMessage(user.global)
+                areaPages.OldMessage()
+                areaPages.StoriesMessage()
                 val plan by sharing.plan.collectAsStateWithLifecycle()
                 plan.problem?.takeIf { plan.isDaily }?.let { BackupMessage(it, sharing::repair) }
-                if (map.isMapMissing) {
+                val nearby = map.looked?.nearby ?: state.nearby
+                if (nearby.isFromArea) areaPages.Offline(map.view, if (map.looked == null) state.places else map.places)
+                if (map.isMapMissing && !(nearby.isFromArea && map.view?.let { app.areas.hasMapAt(it.latitude, it.longitude) } == true)) {
                     SmallText(stringResource(R.string.map_missing))
                     // Whichever map doesn't come, there is the other one.
                     val hasPictures = user.global.showsMapPictures
@@ -218,14 +231,17 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 )
             }
             if (card == null && map.tapped == null && hasList) {
+                val nearby = map.looked?.nearby ?: state.nearby
+                val places = if (map.looked == null) state.places else map.places
                 NearbySection(
-                    map.looked?.nearby ?: state.nearby,
+                    nearby,
                     map.looked?.sightsState ?: state.sights,
-                    if (map.looked == null) state.places else map.places,
+                    places,
                     isLooking = map.looked != null,
                     onSelect = map::selectFromList,
                     thumbnail = map::thumbnail,
                     onOpenSettings = { options.open(SettingsRow.Wikis) },
+                    note = if (nearby.isFromArea) areaPages.notes(places) else null,
                 )
             }
         }

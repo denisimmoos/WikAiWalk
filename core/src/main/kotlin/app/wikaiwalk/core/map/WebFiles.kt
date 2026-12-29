@@ -35,6 +35,8 @@ class WebFiles(
     private val clock: WallClock,
     private val maxBytes: Long,
     private val disk: CoroutineDispatcher = Dispatchers.IO,
+    /** What is in an area that the user has saved. */
+    private val inArea: (url: String) -> ByteArray? = { null },
     private val isRight: (ByteArray) -> Boolean = ::isPicture,
 ) {
     private val few = Semaphore(PARALLEL)
@@ -46,7 +48,9 @@ class WebFiles(
     private var written = 0
 
     /** Null when it is neither saved nor reachable. */
-    suspend fun get(url: String): ByteArray? = withContext(disk) {
+    suspend fun get(url: String): ByteArray? = fresh(url) ?: withContext(disk) { inArea(url)?.takeIf(isRight) }
+
+    private suspend fun fresh(url: String): ByteArray? = withContext(disk) {
         val file = File(folder, nameOf(url))
         read(file)?.takeIf { it.isFresh() }?.let { return@withContext it.bytes }
         few.withPermit {

@@ -46,6 +46,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.wikaiwalk.ai.KeySetting
 import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.ai.keyStatus
+import app.wikaiwalk.area.AreaPages
+import app.wikaiwalk.area.AreaViewModel
 import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.location.LocationPermission
@@ -94,7 +96,9 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -108,6 +112,7 @@ class MainActivity : ComponentActivity() {
     internal val search: PlaceSearchViewModel by viewModels { PlaceSearchViewModel.Factory }
     internal val options: SettingsViewModel by viewModels { SettingsViewModel.Factory }
 
+    internal val areas: AreaViewModel by viewModels { AreaViewModel.Factory }
     internal val reports: ReportViewModel by viewModels { ReportViewModel.Factory }
     internal val sharing: SharingViewModel by viewModels { SharingViewModel.Factory }
     internal val fileQuestion = registerForActivityResult(OpenDocument()) { if (it != null) sharing.openFile(it) }
@@ -143,6 +148,7 @@ class MainActivity : ComponentActivity() {
     private val yourPlacesPages = YourPlacesPages(this)
     private val settingsPages = SettingsPages(this)
     private val sharingPages = SharingPages(this)
+    private val areaPages = AreaPages(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -151,6 +157,8 @@ class MainActivity : ComponentActivity() {
         startWalks()
         BackupJob.schedule(this, app.backups.plan.value.isDaily)
         if (savedInstanceState == null) app.photoWork.startIfLeft()
+        if (savedInstanceState == null) app.areaWork.startIfLeft()
+        lifecycleScope.launch { app.settings.effective.map { it.language }.distinctUntilChanged().drop(1).collect { app.areaWork.onLanguage() } }
         // What was recorded until Android ended the app.
         if (sounds.recording == null) app.sounds.rescue()
         if (savedInstanceState == null) openFileOf(intent)
@@ -214,12 +222,15 @@ class MainActivity : ComponentActivity() {
                             onClose = options::close,
                         )
                         Page.Backup -> sharingPages.Backup()
+                        Page.Areas -> areaPages.Saved()
+                        Page.NewArea -> areaPages.New()
                         Page.Legal -> LegalScreens(legalFacts(version), options::close)
                         Page.Prompt -> PromptScreen(options.prompt(), user.chosen.name, options::close)
                         else -> settingsPages.GlobalSettings(version, user)
                     }
                     if (isReady && guided.step == null) PhotoSheets(photos, sounds, apps::takePhoto, apps::choosePhoto, ::openAppSettings) { photoPages.Name(it) }
                     photoPages.OutgoingPhotos()
+                    areaPages.UpdateQuestion()
                     News()
                 }
                 if (isOpening) OpeningScreen { isOpening = false }

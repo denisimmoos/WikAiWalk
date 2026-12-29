@@ -109,6 +109,12 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- Only while a saved area is loaded, and once a day to delete the old ones. -->
+        <service
+            android:name=".area.AreaJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Gives a shared file to the app that the user chooses, and the camera a place for a new photo. Nothing else. -->
         <provider
             android:name="androidx.core.content.FileProvider"

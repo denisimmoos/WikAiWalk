@@ -56,6 +56,7 @@ fun RoundButton(
     border: Dp = 0.dp,
     isRaised: Boolean = false,
     onHold: OnHold? = null,
+    iconSize: Dp = 22.dp,
 ) = Surface(
     modifier.minimumInteractiveComponentSize().then(if (isRaised) Modifier.softShadow() else Modifier).size(size).clip(CircleShape)
         .combinedClickable(role = Role.Button, onLongClickLabel = onHold?.label, onLongClick = onHold?.action, onClick = onClick)
@@ -65,7 +66,7 @@ fun RoundButton(
     border = if (border > 0.dp) BorderStroke(border, Color.White) else null,
 ) {
     Box(contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp), tint = iconColor)
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(iconSize), tint = iconColor)
     }
 }
 

@@ -10,6 +10,7 @@ import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.area.SavedArea
 import app.wikaiwalk.core.share.BackupProblem
 import app.wikaiwalk.core.usage.AlertKind
 import app.wikaiwalk.core.usage.UsageAlert
@@ -18,6 +19,9 @@ import app.wikaiwalk.core.voice.StoryProblem
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.share.textOf
 import app.wikaiwalk.usage.AlertText
+import app.wikaiwalk.ui.dateText
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +44,7 @@ class AiNotice(private val context: Context) {
             manager.cancel(NOTIFICATION)
             manager.cancel(BACKUP_NOTIFICATION)
             manager.cancel(STORY_NOTIFICATION)
+            manager.cancel(AREA_NOTIFICATION)
             for (service in AiService.entries) for (kind in AlertKind.entries) manager.cancel(idOf(service, kind))
         }
 
@@ -74,6 +79,13 @@ class AiNotice(private val context: Context) {
         if (!isAppVisible) show(BACKUP_NOTIFICATION, context.getString(R.string.backup_failed_title), context.getString(textOf(problem)))
     }
 
+    /** A saved area will be deleted by itself soon. */
+    fun onAreaOld(area: SavedArea) {
+        if (isAppVisible) return
+        val day = dateText(Instant.ofEpochMilli(area.deletedAtMillis).atZone(ZoneId.systemDefault()).toLocalDate(), context.resources.configuration.locales[0])
+        show(AREA_NOTIFICATION, context.getString(R.string.area_old_title, area.name, day), context.getString(R.string.area_old_text))
+    }
+
     private fun show(id: Int, title: String, text: String) {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, context.getString(R.string.ai_channel), NotificationManager.IMPORTANCE_DEFAULT),
@@ -105,6 +117,7 @@ class AiNotice(private val context: Context) {
         const val NOTIFICATION = 2
         const val BACKUP_NOTIFICATION = 4
         const val STORY_NOTIFICATION = 5
+        const val AREA_NOTIFICATION = 6
         const val FIRST_USAGE_NOTIFICATION = 100
     }
 }

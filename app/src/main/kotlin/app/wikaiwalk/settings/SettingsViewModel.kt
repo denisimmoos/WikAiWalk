@@ -34,7 +34,10 @@ enum class Page {
     Instructions, Prompt,
 
     /** Opened from the global settings. */
-    Backup, Legal,
+    Backup, Areas, Legal,
+
+    /** From the page [Areas], or from the list after a search. */
+    NewArea,
 }
 
 /** A line of a topic that opens in place. */
@@ -95,6 +98,13 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
         page = target
     }
 
+    private var isAreaFromStart = false
+
+    fun openNewArea() {
+        isAreaFromStart = page == Page.Start
+        page = Page.NewArea
+    }
+
     fun open(target: SettingsRow) {
         open(target.page)
         row = target
@@ -136,7 +146,8 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
         page = when (page) {
             Page.Profile -> if (isProfileFromStart) Page.Start else Page.Profiles
             Page.Instructions, Page.Prompt -> Page.StorySettings
-            Page.Backup, Page.Legal -> Page.Settings
+            Page.Backup, Page.Legal, Page.Areas -> Page.Settings
+            Page.NewArea -> if (isAreaFromStart) Page.Start else Page.Areas
             else -> Page.Start
         }
     }
@@ -180,7 +191,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
 
     /** Like [close], but it closes an open topic first. */
     fun back() {
-        val isTopic = page !in setOf(Page.Start, Page.Profiles, Page.Profile, Page.Places, Page.Search, Page.Settings, Page.Instructions, Page.Prompt, Page.Backup, Page.Legal)
+        val isTopic = page !in setOf(Page.Start, Page.Profiles, Page.Profile, Page.Places, Page.Search, Page.Settings, Page.Instructions, Page.Prompt, Page.Backup, Page.Areas, Page.NewArea, Page.Legal)
         if (isTopic && !isTopicFromStart) open(Page.Settings) else close()
     }
 

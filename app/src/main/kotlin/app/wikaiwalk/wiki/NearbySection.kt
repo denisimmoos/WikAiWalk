@@ -68,6 +68,8 @@ fun NearbySection(
     onSelect: (Place) -> Unit,
     thumbnail: suspend (Article) -> ImageBitmap?,
     onOpenSettings: () -> Unit,
+    /** In place of distance and language. */
+    note: (@Composable (Place) -> String?)? = null,
 ) {
     Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) {
         state.problem?.let {
@@ -98,7 +100,7 @@ fun NearbySection(
                 Text(stringResource(if (isLooking) R.string.nearby_empty_look else R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
             }
             else -> {
-                for (place in places) key(place.article.key) { PlaceItem(place, onSelect, thumbnail) }
+                for (place in places) key(place.article.key) { PlaceItem(place, onSelect, thumbnail, note = note?.invoke(place)) }
                 SmallText(stringResource(R.string.nearby_source))
                 if (places.any { it.sight != null }) SmallText(stringResource(R.string.sights_source))
             }

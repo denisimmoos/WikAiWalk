@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.share
 
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.area.AreaPlan
 import app.wikaiwalk.core.places.OwnName
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.search.searchAddressOf
@@ -38,7 +39,7 @@ sealed interface Shared {
     }
 
     @Serializable
-    data class Everything(val settings: UserSettings, val keys: List<SharedKey>, val places: List<YourPlace>, val madeAtMillis: Long, val photos: List<SavedPhoto> = emptyList(), val names: List<OwnName> = emptyList()) : Shared
+    data class Everything(val settings: UserSettings, val keys: List<SharedKey>, val places: List<YourPlace>, val madeAtMillis: Long, val photos: List<SavedPhoto> = emptyList(), val names: List<OwnName> = emptyList(), val areas: List<AreaPlan> = emptyList()) : Shared
 }
 
 sealed interface FileResult {

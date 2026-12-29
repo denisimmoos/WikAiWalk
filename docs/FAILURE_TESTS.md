@@ -14,6 +14,9 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Wrong model | `tells the failures apart, and never shows the key`, `every cause has its own text` | |
 | The AI breaks off | `a story that breaks off ends with a whole sentence and a message`, `a story that ends early says why, also when it is over`, `an empty or broken story is not saved` | |
 | AI too slow, or no internet | `20 seconds of silence are too long, a long story is not`, `no internet and no text`, `a changed article is asked for again, but the old text helps without internet` | |
+| No internet in a saved area | `without internet, places, texts, cards, pictures and the map come from the saved area`, `a town is saved after a search, and works without internet` | Flight mode |
+| Saving an area is interrupted | `it waits for Wi-Fi, also after a new start, and Android wakes it then`, `new stories that were interrupted go on with the next one` | A real network |
+| The AI fails while it writes an area's stories anew | `a story is written anew when the user wants it, and the old one stays until then` | A real key |
 | Wikipedia not reachable | `without internet the saved places stay, and the app tries again after a pause`, `without internet the position still works` | Flight mode on a walk |
 | The search for a place fails or finds nothing | `without a connection nothing is asked, and it says why`, `after too many requests the next word waits as long as Wikipedia says`, `nothing found is said only after both searches`, `without a result or without internet, the page says what to do` | Flight mode, and a real search |
 | Geoapify fails | `failures have a reason and growing pauses, and a new key is tried at once`, `with a key for Geoapify, small sights and opening hours are shown, and a failure hides no place` | |

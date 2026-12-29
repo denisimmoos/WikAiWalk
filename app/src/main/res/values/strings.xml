@@ -671,8 +671,8 @@
     <!-- Backup -->
     <string name="backup_title">Backup</string>
     <string name="topic_backup_text">Save everything in one file</string>
-    <string name="backup_about">All profiles, settings, keys, budgets, and your starred and heard places. Always with a password.</string>
-    <string name="backup_about_photos">All profiles, settings, keys, budgets, and your starred and heard places, with your photos. Always with a password.</string>
+    <string name="backup_about">All profiles, settings, keys, budgets, your starred and heard places, and the list of your saved areas. Always with a password.</string>
+    <string name="backup_about_photos">All profiles, settings, keys, budgets, your starred and heard places, and the list of your saved areas, with your photos. Always with a password.</string>
     <string name="backup_photos">Include photos</string>
     <string name="backup_photos_none">You have no photos in the app yet.</string>
     <string name="backup_photos_off">%1$s. Now they are not in the backup.</string>
@@ -1129,4 +1129,126 @@
     <string name="sky_ash">Volcanic ash</string>
     <string name="sky_squalls">Strong gusts</string>
     <string name="sky_tornado">Tornado</string>
+    <!-- Saved areas -->
+    <string name="areas_title">Saved areas</string>
+    <string name="topic_areas_text">Walk without internet</string>
+    <string name="areas_none">Save an area while you have Wi-Fi, for example a town that you will visit. Then the map, the places and their articles work there without internet.</string>
+    <string name="areas_together">All areas together: %1$d MB</string>
+    <string name="area_new">Save an area</string>
+    <string name="area_another">Save another area</string>
+    <string name="area_save_town">Save %1$s for a walk without internet</string>
+    <string name="area_update_town">Update the saved area %1$s</string>
+    <string name="area_loading_town">%1$s is being saved. Show how far it is.</string>
+    <string name="area_update_title">Update %1$s?</string>
+    <string name="area_update_text">The map, places, articles and pictures are loaded again, for free. Then the area stays for %1$d more days.</string>
+    <string name="area_update_stories">Also write new AI stories</string>
+    <plurals name="area_update_stories_text">
+        <item quantity="one">%1$d story from the new article, about %2$s with %3$s. In the style of %4$s. The old story stays until the new one is ready.</item>
+        <item quantity="other">%1$d stories from the new articles, about %2$s with %3$s. In the style of %4$s. The old stories stay until the new ones are ready.</item>
+    </plurals>
+    <string name="area_other_stories">New stories for %1$s?</string>
+    <plurals name="area_other_stories_text">
+        <item quantity="one">The saved story doesn\'t fit the settings of %1$s. The AI can write %2$d new one from the saved article, for about %3$s.</item>
+        <item quantity="other">The saved stories don\'t fit the settings of %1$s. The AI can write %2$d new ones from the saved articles, for about %3$s.</item>
+    </plurals>
+    <string name="toast_area_update">%1$s is being updated</string>
+    <string name="area_new_text">Move the map until the frame shows where you want to walk. Pinch it to make the area larger or smaller.</string>
+    <string name="area_map">Map with a frame. Move and zoom it to choose the area.</string>
+    <string name="area_always">Always saved, free</string>
+    <string name="area_counting">Counting the places…</string>
+    <string name="area_not_counted">Wikipedia can\'t be reached. You need the internet once to save an area.</string>
+    <string name="area_try_again">Try again</string>
+    <string name="area_row_map">Map, down to single streets</string>
+    <plurals name="area_row_places">
+        <item quantity="one">%1$d place with the whole article</item>
+        <item quantity="other">%1$d places with the whole article</item>
+    </plurals>
+    <string name="area_row_pictures">Pictures of the places</string>
+    <string name="area_row_translator">Translator for %1$s</string>
+    <string name="area_megabytes">%1$d MB</string>
+    <string name="area_megabytes_once">%1$d MB, once</string>
+    <string name="area_most">There are more places. The app saves the %1$d that are nearest to the middle.</string>
+    <string name="area_no_map">Your map is not saved, because its pictures may not be loaded in advance. Choose another one under Global settings, Languages, Names on the map.</string>
+    <string name="area_voice">Your phone\'s voice reads the articles aloud. The sizes are guesses.</string>
+    <string name="area_wishes">If you want</string>
+    <string name="area_stories">AI stories</string>
+    <plurals name="area_stories_text">
+        <item quantity="one">For your starred place here, about %2$s with %3$s. In the style of %4$s.</item>
+        <item quantity="other">For your %1$d starred places here, about %2$s with %3$s. In the style of %4$s.</item>
+    </plurals>
+    <string name="area_stories_no_stars">You have no starred places here. The AI takes the %1$d places with the longest articles, about %2$s with %3$s. In the style of %4$s.</string>
+    <string name="area_stories_no_key">Needs your key for %1$s.</string>
+    <string name="area_hours">Opening hours and small sights</string>
+    <string name="area_hours_text">Uses your free credits from Geoapify. They can change, so the app shows how old they are.</string>
+    <string name="area_hours_no_key">Needs your free key from Geoapify, see Places and internet in the global settings.</string>
+    <string name="area_internet">Internet</string>
+    <string name="area_mobile">Also with mobile data</string>
+    <string name="area_mobile_off">Off: the app waits for Wi-Fi.</string>
+    <string name="area_mobile_on">On: this can cost you money.</string>
+    <string name="area_not_saved">Not saved</string>
+    <string name="area_not_saved_text">Events and prices, because they get old quickly. Ask and the voice from Google need the internet.</string>
+    <string name="area_kept">An area is deleted by itself %1$d days after you saved or updated it. The app tells you before, and never does it without internet or while you are there. Stars, photos, Heard and AI stories stay.</string>
+    <string name="area_save">Save</string>
+    <string name="area_save_size">Save %1$d MB</string>
+    <string name="area_too_large">The area is too large. Zoom in until the frame is at most 10 km wide.</string>
+    <string name="area_on_wifi">You are on Wi-Fi.</string>
+    <string name="area_waits_for_wifi">You use mobile data. The app waits for Wi-Fi.</string>
+    <string name="area_with_mobile_data">You use mobile data. This can cost you money.</string>
+    <string name="area_no_room">Your phone is full.</string>
+    <string name="area_unnamed">New area</string>
+    <string name="area_loading">Loading: %1$d of %2$d places</string>
+    <string name="area_loading_list">Looking for the places…</string>
+    <string name="area_loading_map">Loading the map…</string>
+    <string name="area_loading_rest">All places are there. Loading the rest…</string>
+    <string name="area_loading_stories">The AI writes the stories…</string>
+    <string name="area_waiting">Waits for its turn. The app tries again by itself.</string>
+    <string name="area_waiting_wifi">Waits for Wi-Fi</string>
+    <string name="area_waiting_internet">Waits for the internet</string>
+    <string name="area_leave">You can leave this page. It goes on in the background and waits when the Wi-Fi is gone.</string>
+    <string name="area_leave_internet">You can leave this page. It goes on in the background.</string>
+    <string name="area_stop">Stop</string>
+    <string name="area_go_on">Go on</string>
+    <string name="area_update">Update</string>
+    <string name="area_line">%1$d MB, saved on %2$s</string>
+    <string name="area_deleted_on">Deleted by itself on %1$s</string>
+    <string name="area_deleted_soon">Old. While you are there, the app updates it when it can. Later it is deleted.</string>
+    <string name="area_old_title">“%1$s” is deleted on %2$s</string>
+    <string name="area_old_text">You saved this area almost 30 days ago. Update it if you still need it. While you are there, it stays and the app updates it by itself.</string>
+    <string name="area_ready">Ready for offline</string>
+    <string name="area_listed">From your backup. Not on this phone yet.</string>
+    <string name="area_load">Load</string>
+    <string name="area_no_room_for_it">Your phone has not enough room. Only %1$d MB are free.</string>
+    <string name="area_delete">Delete %1$s?</string>
+    <string name="area_delete_text">Its map, articles and pictures go. Your stars, photos, Heard and AI stories stay.</string>
+    <string name="area_delete_yes">Delete</string>
+    <string name="area_stopped">Stopped after %1$d of %2$d places. They can be used.</string>
+    <string name="area_full">Your phone is full. What is saved can be used. Make room, then go on.</string>
+    <plurals name="area_missing">
+        <item quantity="one">%1$d place could not be loaded. Update tries it again.</item>
+        <item quantity="other">%1$d places could not be loaded. Update tries them again.</item>
+    </plurals>
+    <string name="area_map_missing">The map is not complete. Update tries it again.</string>
+    <string name="area_untranslated">The translator for %1$s is missing. Those articles are read in their own language.</string>
+    <string name="area_stories_stopped">Not all stories were written.</string>
+    <string name="area_hours_stopped">Not all opening hours were loaded.</string>
+    <plurals name="area_new_stories">
+        <item quantity="one">Write %1$d story</item>
+        <item quantity="other">Write %1$d stories</item>
+    </plurals>
+    <plurals name="area_new_stories_text">
+        <item quantity="one">%1$s has no story yet for %2$d of your starred places here. The AI can write it from the saved article, for about %3$s.</item>
+        <item quantity="other">%1$s has no stories yet for %2$d of your starred places here. The AI can write them from the saved articles, for about %3$s.</item>
+    </plurals>
+    <string name="area_story_ready">story is ready</string>
+    <string name="area_article_ready">article is ready</string>
+    <string name="area_offline">No internet, but this area is saved</string>
+    <string name="area_offline_map">The map, places and pictures work.</string>
+    <string name="area_offline_no_map">The places and pictures work, but not the map.</string>
+    <plurals name="area_offline_stories">
+        <item quantity="one">%1$d story is ready.</item>
+        <item quantity="other">%1$d stories are ready.</item>
+    </plurals>
+    <string name="area_offline_other_profile">This profile has no stories here yet, so you hear the article.</string>
+    <string name="area_offline_old" tools:ignore="PluralsCandidate">Saved %1$d days ago. The app updates it when it can.</string>
+    <string name="area_offline_voice">Your phone\'s voice reads.</string>
 </resources>

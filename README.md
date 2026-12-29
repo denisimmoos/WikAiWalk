@@ -200,6 +200,25 @@ Photos that you have already can be added too. The app can remove these only fro
 New photos are in the gallery of your phone, in the album **WikAiWalk**. The [backup](#backup) of the app can save them too. Sounds are only inside WikAiWalk, so remove a photo there and its sound is gone too.
 </details>
 
+### Without internet
+Save an area on Wi-Fi, and its map, places, articles and pictures work there without internet. Your phone's voice reads.
+
+<details>
+<summary><code>Saving, updating and deleting an area</code></summary>
+
+**Save an area**\
+Search a town and tap the small arrow in front of its name, or open **Saved areas** in the **Global settings**. Pinch the map to choose how large the area is, up to 10 km. The page shows about how many MB it takes.
+
+**If you want**\
+AI stories, opening hours and loading with mobile data. All three are off at first, and the page shows what the stories cost.
+
+**Update**\
+The arrow becomes an update button. It loads everything again for free. New AI stories are a switch there.
+
+**After 30 days**\
+An area is deleted by itself. The app tells you three days before. It never does it without internet or while you are there: then it updates the area by itself. Your stars, photos and AI stories stay.
+</details>
+
 ### Languages
 The app also searches the Wikipedia of the country you are in. Your phone translates it into the language of your profile.
 
@@ -283,11 +302,11 @@ There is no account, no advertising and no server of ours. Profiles, places, pho
 
 | Who | Gets what |
 |---|---|
-| Wikipedia | Your position, or the middle of the map when you look around. While the vibration is on, also with the screen off. The position in a photo, if you choose one that has it, and the name of what the AI sees in a photo. The words you type to search a place |
-| OpenFreeMap | The part of the map you see, also around a photo |
+| Wikipedia | Your position, or the middle of the map when you look around. While the vibration is on, also with the screen off. The position in a photo, if you choose one that has it, and the name of what the AI sees in a photo. The words you type to search a place. When you save an area, where it is |
+| OpenFreeMap | The part of the map you see, also around a photo, and the areas you save |
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. When you ask it for the name of a place, the names and the first sentences about it. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
-| Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m |
+| Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m. When you save an area with opening hours, where it is |
 | OpenWeather | Only with a key: your position when you take a photo with the app, to within about 1 km |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |
