@@ -17,6 +17,8 @@ class FakePhotoFiles : PhotoFiles {
     var isFull = false
     var picture: (address: String) -> Bitmap = { createBitmap(40, 30) }
     var refusesToDelete = false
+    /** Only these stay. */
+    val undeletable: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
     var now: () -> Long = System::currentTimeMillis
 
     override fun forCamera(): Uri? = if (isFull) null else "content://app/camera".toUri()
@@ -32,5 +34,5 @@ class FakePhotoFiles : PhotoFiles {
 
     override fun copy(address: String, share: Long, number: Int): Uri? = if (address in gallery) "content://app/$number".toUri().also { copies += address } else null
 
-    override fun delete(address: String) = !refusesToDelete.also { if (!it) gallery -= address }
+    override fun delete(address: String) = (!refusesToDelete && address !in undeletable).also { if (it) gallery -= address }
 }

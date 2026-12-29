@@ -90,7 +90,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         val all by photos.all.collectAsStateWithLifecycle()
         SelectPhotosScreen(
             groupsOf(all, closeTogether(all)).orEmpty(), photos.chosen.orEmpty(), photos.isPreparing, photos::thumbnail,
-            SelectActions(photos::tick, photos::tickAll, photos::share, photos::stopSelecting),
+            SelectActions(photos::tick, photos::tickAll, photos::share, { photos.openSheet(PhotoSheet.Remove(it)) }, photos::stopSelecting),
         )
     }
 
@@ -120,7 +120,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                     onOpenPlace = ::openPlaceOfPhoto,
                     onOpenObject = photos::openObject,
                     onFindPlace = photos::askForPlace,
-                    onRemove = { photos.openSheet(PhotoSheet.Remove(it)) },
+                    onRemove = { photos.openSheet(PhotoSheet.Remove(listOf(it))) },
                     onShowOnMap = ::showOnMap,
                     onClose = photos::close,
                 ),

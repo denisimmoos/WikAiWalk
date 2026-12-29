@@ -122,7 +122,7 @@ fun List<PhotoGroup>.asGroups() = map { group ->
 class GalleryActions(
     val onSort: (isCloseTogether: Boolean) -> Unit,
     val onOpen: (Photo, group: List<Photo>) -> Unit,
-    /** The user wants to share several, and may have held one. */
+    /** The user wants to share or remove several, and may have held one. */
     val onSelect: (Photo?) -> Unit,
     val onAdd: (YourPlace) -> Unit,
 )
@@ -177,10 +177,12 @@ class SelectActions(
     val onTick: (Photo) -> Unit,
     val onTickAll: (List<Photo>) -> Unit,
     val onShare: (List<Photo>) -> Unit,
+    /** Asks first. */
+    val onRemove: (List<Photo>) -> Unit,
     val onClose: () -> Unit,
 )
 
-/** The same photos with ticks, to share several at once. */
+/** The same photos with ticks, to share or remove several at once. */
 @Composable
 fun SelectPhotosScreen(groups: List<GalleryGroup>, chosen: Set<Long>, isPreparing: Boolean, thumbnail: suspend (Photo) -> ShownPhoto, actions: SelectActions) {
     val wanted = groups.flatMap { it.photos }.filter { it.id in chosen }
@@ -191,15 +193,21 @@ fun SelectPhotosScreen(groups: List<GalleryGroup>, chosen: Set<Long>, isPreparin
         actions.onClose,
         icon = null,
         footer = {
-            BigButton(
-                when {
-                    isPreparing -> stringResource(R.string.photos_preparing)
-                    wanted.isEmpty() -> stringResource(R.string.share)
-                    else -> pluralStringResource(R.plurals.photos_share, wanted.size, wanted.size)
-                },
-                { actions.onShare(wanted) },
-                Modifier.fillMaxWidth(), Brand.Yellow, Brand.Navy, enabled = wanted.isNotEmpty() && !isPreparing, icon = R.drawable.ic_share,
-            )
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                BigButton(
+                    when {
+                        isPreparing -> stringResource(R.string.photos_preparing)
+                        wanted.isEmpty() -> stringResource(R.string.share)
+                        else -> pluralStringResource(R.plurals.photos_share, wanted.size, wanted.size)
+                    },
+                    { actions.onShare(wanted) },
+                    Modifier.weight(1f), Brand.Yellow, Brand.Navy, enabled = wanted.isNotEmpty() && !isPreparing, icon = R.drawable.ic_share,
+                )
+                if (wanted.isNotEmpty() && !isPreparing) RoundButton(
+                    R.drawable.ic_delete, pluralStringResource(R.plurals.photos_remove, wanted.size, wanted.size), { actions.onRemove(wanted) },
+                    color = Brand.Red, size = 52.dp,
+                )
+            }
         },
     ) {
         SmallText(stringResource(R.string.photos_select_text))

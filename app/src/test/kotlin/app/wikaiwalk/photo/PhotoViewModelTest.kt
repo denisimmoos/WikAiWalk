@@ -153,7 +153,7 @@ class PhotoViewModelTest {
         assertEquals(listOf(mill, near), model.besides(near))
         // Also after Android has ended the app.
         assertEquals(listOf(mill, near), started().besides(near))
-        model.remove(near, isDeletedFromPhone = false)
+        model.remove(listOf(near), isDeletedFromPhone = false)
         waitUntil { app.photos.all.value.size == 2 }
         assertEquals(mill.id, model.page?.id)
         model.close()
