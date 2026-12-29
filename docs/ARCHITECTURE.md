@@ -286,6 +286,7 @@ This one is off until the user switches it on.
 - **Room.** `AreaSize` guesses the size before. 50 MB must stay free on the phone.
 - **30 days.** `SavedAreas.warn` and `clean` run at the start of the app and once a day. An area is only deleted at least a day after its warning, with internet, and two days after the last visit. An old area where the user is now is `due`, and `AreaWork` updates it. Only a refresh with "Also write new AI stories" pays anything (`isRewrite`). `rewritten` remembers which are done, so nobody pays twice after a break.
 - **Stories.** They are in the usual file of `AiStories`, which keeps those of saved areas however many there are. An old story stays until the new one is complete. `AiStories.style` changes only with settings that change a story. So the app knows when to offer new ones, and "Not now" counts until the next such change.
+- **From a backup.** An area is only a name on the list until the user taps "Load". If it had stories, a sheet asks again and shows the costs, with the switch off (`loadListed`).
 - **Another language.** `SavedArea.language` says for which language the places were chosen. `mapLanguage` says it for the names on the map. When one of them differs, `changeLanguage` loads the articles and the letters that are missing. The map and the pictures come from the folder.
 - **An update** deletes the old answers only when all new ones came. Until then, and after a failure, the old map, pictures and texts stay. An area without a map gets one with the next update after the user has chosen a map that may be saved.
 
@@ -363,7 +364,9 @@ This one is off until the user switches it on.
 | Saving an area is interrupted: no Wi-Fi, no internet, the app ends | It goes on by itself where it was. What is there can be used already |
 | The phone is full while an area is saved | It stops, and the page says so, with "Go on". Before the start, the page says when there is not enough room |
 | Some places, the map, the translator, the hours or the stories of an area can't be loaded | The rest is saved. The page says what is missing, and there is no "Ready for offline". What an update can't load again stays from before |
-| The AI fails while it writes an area's stories anew | The old stories stay, and the page says why |
+| The AI fails while it writes an area's stories anew | The old stories stay, and the page says why. The next try writes only the rest |
+| A weak signal: the phone says it is connected, but neither the AI nor the article comes | The saved story of an older version of the article is told, if there is one |
+| The description of a saved area can't be understood | The area is gone from the list, and its files are deleted at the next cleaning |
 | Wikipedia not reachable | The list shows saved places, and the app tries again with growing pauses |
 | Geoapify can't be reached, refuses the key, or its free credits are used up | Saved sights, and a line above the list with the reason. The places from Wikipedia stay, and the app tries again with growing pauses |
 | The internet search fails, is slow, has no key or no free searches left | The story is told without it, and a line on the card says why |
