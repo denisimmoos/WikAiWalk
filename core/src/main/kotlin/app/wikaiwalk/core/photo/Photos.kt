@@ -94,7 +94,9 @@ class Photos(private val store: TextStore) {
     fun giveWeather(address: String, weather: Weather) = save(all.value.map { if (it.address == address) it.copy(weather = weather) else it })
 
     @Synchronized
-    fun remove(id: Long) = save(all.value.filter { it.id != id })
+    fun remove(ids: Set<Long>) = save(all.value.filter { it.id !in ids })
+
+    fun remove(id: Long) = remove(setOf(id))
 
     /** With another place or thing. */
     @Synchronized

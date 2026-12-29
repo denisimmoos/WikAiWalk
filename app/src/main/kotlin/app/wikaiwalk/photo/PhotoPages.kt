@@ -31,6 +31,7 @@ import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.search.webSearch
 import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.legal.REPOSITORY
 import app.wikaiwalk.legal.ReportSheet
 import app.wikaiwalk.map.ActionButton
 import app.wikaiwalk.map.GroupMap
@@ -90,7 +91,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         val all by photos.all.collectAsStateWithLifecycle()
         SelectPhotosScreen(
             groupsOf(all, closeTogether(all)).orEmpty(), photos.chosen.orEmpty(), photos.isPreparing, photos::thumbnail,
-            SelectActions(photos::tick, photos::tickAll, photos::share, photos::stopSelecting),
+            SelectActions(photos::tick, photos::tickAll, photos::share, photos::preparePostcards, { photos.openSheet(PhotoSheet.Remove(it)) }, photos::stopSelecting),
         )
     }
 
@@ -120,7 +121,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                     onOpenPlace = ::openPlaceOfPhoto,
                     onOpenObject = photos::openObject,
                     onFindPlace = photos::askForPlace,
-                    onRemove = { photos.openSheet(PhotoSheet.Remove(it)) },
+                    onRemove = { photos.openSheet(PhotoSheet.Remove(listOf(it))) },
                     onShowOnMap = ::showOnMap,
                     onClose = photos::close,
                 ),
@@ -291,12 +292,19 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         }
     }
 
+    /** The links, because nobody can tap one inside of a picture. */
+    private fun textWith(postcard: ReadyPostcard): String = listOfNotNull(
+        postcard.title,
+        postcard.mapLink?.let { activity.getString(R.string.postcard_on_map, it) },
+        activity.getString(R.string.postcard_made_with, "$REPOSITORY/tree/development"),
+    ).joinToString("\n")
+
     /** The share menu of the phone, once the copies are ready. */
     @Composable
     fun OutgoingPhotos() = LaunchedEffect(photos.outgoing) {
         photos.outgoing?.let {
             photos.onShared()
-            apps.open(AndroidPhotoFiles.shareIntent(it))
+            apps.open(AndroidPhotoFiles.shareIntent(it.pictures, it.postcard?.let(::textWith)))
         }
     }
 }

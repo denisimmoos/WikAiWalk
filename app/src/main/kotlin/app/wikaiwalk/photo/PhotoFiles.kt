@@ -50,6 +50,9 @@ interface PhotoFiles {
      */
     fun copy(address: String, share: Long, number: Int): Uri?
 
+    /** The photo as a postcard with [text] below it, in the same folder as the copies. Null when it is gone or there is no space. */
+    fun postcard(address: String, text: PostcardText, share: Long, number: Int): Uri?
+
     /** Only for photos taken with the app. False when it is still there. */
     fun delete(address: String): Boolean
 }
@@ -157,13 +160,25 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
     }
 
     override fun copy(address: String, share: Long, number: Int): Uri? {
+        val picture = load(address, SHARED_SIDE) ?: return null
+        return write(picture, share, "WikAiWalk-$number.jpg")
+    }
+
+    override fun postcard(address: String, text: PostcardText, share: Long, number: Int): Uri? {
+        val photo = load(address, PostcardDrawing.PHOTO_SIDE) ?: return null
+        val card = attempt("draw a postcard") { PostcardDrawing(context).draw(photo, text) }
+        photo.recycle()
+        return card?.let { write(it, share, "WikAiWalk-postcard-$number.jpg") }
+    }
+
+    /** For other apps. The [picture] can't be used after that. */
+    private fun write(picture: Bitmap, share: Long, name: String): Uri? {
         val shares = File(context.cacheDir, "photos")
         attempt("remove old copies") {
             shares.listFiles()?.filter { share - (it.name.toLongOrNull() ?: 0) !in 0..KEPT_MILLIS }?.forEach { it.deleteRecursively() }
         }
-        val picture = load(address, SHARED_SIDE) ?: return null
-        return attempt("copy a photo to share") {
-            val copy = File(shares, "$share/WikAiWalk-$number.jpg")
+        return attempt("write a picture to share") {
+            val copy = File(shares, "$share/$name")
             copy.parentFile?.mkdirs()
             val isWritten = copy.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }
             if (!isWritten) throw IOException("The photo can't be written")
@@ -197,9 +212,11 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
         private const val KEPT_MILLIS = 60 * 60_000L
 
         /** Opens the share menu of the phone. */
-        fun shareIntent(copies: List<Uri>): Intent {
+        fun shareIntent(copies: List<Uri>, text: String? = null): Intent {
             val share = if (copies.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, copies.single())
             else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(copies))
+            // Only for one picture. Of several, some apps drop the text, and others repeat it below each.
+            if (text != null && copies.size == 1) share.putExtra(Intent.EXTRA_TEXT, text)
             // Shows small pictures in the menu, and lets the chosen app read the copies.
             share.clipData = ClipData.newRawUri(null, copies.first()).apply { copies.drop(1).forEach { addItem(ClipData.Item(it)) } }
             return Intent.createChooser(share.setType("image/jpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)

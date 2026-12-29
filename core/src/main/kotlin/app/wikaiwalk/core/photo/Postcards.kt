@@ -1,0 +1,82 @@
+package app.wikaiwalk.core.photo
+
+import app.wikaiwalk.core.search.MapsLink
+import app.wikaiwalk.core.wiki.Article
+import kotlin.math.roundToInt
+
+/** Which photos become a postcard, and what stands below them. */
+data class PostcardPlan(
+    /** All that would do, the first picked one first. The others are for when it is gone from the phone. */
+    val photos: List<Photo>,
+    val title: String,
+    /** What to describe. Null when the [note] is all there is. */
+    val article: Article?,
+    /** What the AI or the sign said about an object without an article. */
+    val note: String?,
+    /** To the place, and never to where the user stood. Null when nobody knows where it is. */
+    val mapLink: String?,
+)
+
+/** One for each place and each named object, in the order in which the user has [picked] the photos. */
+fun postcardsOf(picked: List<Photo>): List<PostcardPlan> {
+    val groups = mutableListOf<MutableList<Photo>>()
+    for (photo in picked) {
+        if (photo.isOpen || photo.thing?.article == null && photo.thing != null) continue
+        (groups.firstOrNull { it.first().isSameSubjectAs(photo) } ?: mutableListOf<Photo>().also(groups::add)) += photo
+    }
+    return groups.map(::planOf)
+}
+
+/** For the line that says why there is no postcard. */
+fun Photo.hasPostcard() = postcardsOf(listOf(this)).isNotEmpty()
+
+private fun Photo.isSameSubjectAs(other: Photo): Boolean {
+    val mine = thing?.article ?: return other.thing == null && other.place?.let(::isOf) == true
+    return mine.key == other.thing?.article?.key
+}
+
+private fun planOf(photos: List<Photo>): PostcardPlan {
+    val photo = photos.first()
+    val thing = photo.thing
+    if (thing != null) return PostcardPlan(
+        photos, thing.name,
+        article = thing.article.takeIf { thing.isFromWikipedia },
+        note = thing.line.ifBlank { thing.about }.ifBlank { null },
+        // Without an article, the position of an object is that of the photo, and that is nobody's business.
+        mapLink = mapLinkOf(photo) ?: thing.article?.takeIf { thing.isFromWikipedia }?.let { linkTo(it) },
+    )
+    val article = checkNotNull(photo.place).article
+    return PostcardPlan(photos, article.title, article, note = null, mapLinkOf(photo))
+}
+
+private fun mapLinkOf(photo: Photo): String? = photo.place?.let {
+    val where = listOfNotNull(it.sight?.address, it.sight?.town)
+    // A place without a pin can have the position of the user, so Google Maps gets only its name.
+    if (it.isTappedPoint) MapsLink.search((listOf(it.article.title) + where).distinct().joinToString(", ")) else linkTo(it.article, where)
+}
+
+private fun linkTo(article: Article, where: List<String> = emptyList()): String? {
+    // Zeros mean that there is no position.
+    if (article.latitude == 0.0 && article.longitude == 0.0) return null
+    return MapsLink.of(article.latitude, article.longitude, article.title, where.filterNot { it == article.title }).web
+}
+
+/** Where the photo lies inside of the frame, in points. The frame is [width] wide and [height] high. */
+data class PhotoFrame(val width: Int, val height: Int, val left: Int, val top: Int, val photoWidth: Int, val photoHeight: Int) {
+    companion object {
+        /** It has the shape of the photo, so nothing is cut off. A panorama and a very tall picture get white around them. */
+        fun of(width: Int, photoWidth: Int, photoHeight: Int): PhotoFrame {
+            val shape = photoHeight.coerceAtLeast(1).toDouble() / photoWidth.coerceAtLeast(1)
+            val height = (width * shape.coerceIn(FLATTEST, TALLEST)).roundToInt()
+            val scale = minOf(width.toDouble() / photoWidth.coerceAtLeast(1), height.toDouble() / photoHeight.coerceAtLeast(1))
+            val shownWidth = (photoWidth * scale).roundToInt().coerceIn(1, width)
+            val shownHeight = (photoHeight * scale).roundToInt().coerceIn(1, height)
+            return PhotoFrame(width, height, (width - shownWidth) / 2, (height - shownHeight) / 2, shownWidth, shownHeight)
+        }
+
+        private const val FLATTEST = 0.5
+
+        /** A little more than the 16 to 9 of a phone. */
+        private const val TALLEST = 1.8
+    }
+}

@@ -40,7 +40,7 @@ class PhotoViewModelTest {
 
     /** What Android keeps when it ends the app. */
     private val memory = SavedStateHandle()
-    private fun started() = PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, WallClock { now }, Dispatchers.Unconfined, memory)
+    private fun started() = PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, WallClock { now }, Dispatchers.Unconfined, memory, PostcardTexts(app.wikipedia, app.settings, app.translations))
 
     private fun waitUntil(isTrue: () -> Boolean) {
         val end = System.nanoTime() + 10_000_000_000
@@ -153,7 +153,7 @@ class PhotoViewModelTest {
         assertEquals(listOf(mill, near), model.besides(near))
         // Also after Android has ended the app.
         assertEquals(listOf(mill, near), started().besides(near))
-        model.remove(near, isDeletedFromPhone = false)
+        model.remove(listOf(near), isDeletedFromPhone = false)
         waitUntil { app.photos.all.value.size == 2 }
         assertEquals(mill.id, model.page?.id)
         model.close()

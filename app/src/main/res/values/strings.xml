@@ -890,9 +890,34 @@
     </plurals>
     <string name="photos_select">Select</string>
     <string name="photos_select_title">Select photos</string>
-    <string name="photos_select_text">Tap the photos you want to share. The copies you send don\'t say where and when you took them.</string>
+    <string name="photos_select_text">Tap the photos you want to share or remove. The copies you send don\'t say where and when you took them.</string>
     <string name="photos_select_all">Select all</string>
     <string name="photos_select_none">Select none</string>
+    <!-- Postcards -->
+    <string name="postcard_share">Share postcard</string>
+    <string name="postcard_none">A postcard needs a photo with a place, or with an object that has a name.</string>
+    <plurals name="postcards">
+        <item quantity="one">%1$d postcard</item>
+        <item quantity="other">%1$d postcards</item>
+    </plurals>
+    <string name="postcards_text">One for each place, from the first photo you picked there. A postcard says which place it is, but not when you were there.</string>
+    <string name="postcard_text">It says which place it is, but not when you were there.</string>
+    <string name="postcard_of">Postcard: %1$s</string>
+    <string name="postcards_all">%1$d pictures in all</string>
+    <string name="postcards_photos">Your %1$d photos and the postcards. The links go along only with a single postcard.</string>
+    <string name="postcard_links">With two links to tap</string>
+    <string name="postcard_links_text">To the place on the map, and to WikAiWalk.</string>
+    <string name="postcard_one_link">With a link to tap</string>
+    <string name="postcard_one_link_text">To WikAiWalk. Nobody knows where this is on the map.</string>
+    <string name="postcard_failed_title">There is no postcard</string>
+    <string name="postcard_failed">The photo is no longer on your phone, or your phone has no space left for a postcard. You can still share the photos.</string>
+    <string name="toast_postcards_missing">Some postcards couldn\'t be made</string>
+    <string name="postcard_on_map">On the map: %1$s</string>
+    <string name="postcard_made_with">Made with WikAiWalk: %1$s</string>
+    <string name="postcard_from_wikipedia">Text: Wikipedia, CC BY-SA</string>
+    <string name="postcard_from_map">Place: © OpenStreetMap contributors</string>
+    <string name="postcard_translated">Translated by Google</string>
+    <string name="postcard_weather">Weather: OpenWeather</string>
     <string name="photos_preparing">Preparing…</string>
     <plurals name="photos_share">
         <item quantity="one">Share %1$d photo</item>
@@ -916,12 +941,32 @@
     <string name="photo_remove_phone_text">It can\'t be brought back.</string>
     <string name="photo_remove_yes">Remove photo</string>
     <string name="photo_delete">Delete photo</string>
+    <plurals name="photos_remove_title">
+        <item quantity="one">Remove %1$d photo?</item>
+        <item quantity="other">Remove %1$d photos?</item>
+    </plurals>
+    <string name="photos_remove_here_text">They stay in the gallery of your phone.</string>
+    <string name="photos_remove_phone">Delete them from the phone too</string>
+    <string name="photos_remove_phone_text">They can\'t be brought back.</string>
+    <string name="photos_remove_phone_some">%1$d of %2$d. They can\'t be brought back.</string>
+    <string name="photos_remove_not_own">WikAiWalk can delete only photos that were taken with it.</string>
+    <string name="photos_remove_others">WikAiWalk can delete only photos that were taken with it. The others stay in the gallery of your phone.</string>
+    <plurals name="photos_remove">
+        <item quantity="one">Remove %1$d photo</item>
+        <item quantity="other">Remove %1$d photos</item>
+    </plurals>
+    <plurals name="photos_delete">
+        <item quantity="one">Delete %1$d photo</item>
+        <item quantity="other">Delete %1$d photos</item>
+    </plurals>
     <string name="photo_no_camera_title">This can\'t be opened</string>
     <string name="photo_no_camera">Your phone has no app for this, or doesn\'t let WikAiWalk open it. On the map, tap the camera to take a photo, or hold it to choose one from your phone.</string>
     <string name="photo_failed_title">There is no photo</string>
     <string name="photo_failed">The photo could not be saved or opened. Your phone may be full. Please try it again.</string>
     <string name="photo_not_deleted_title">The photo is still there</string>
     <string name="photo_not_deleted">Your phone didn\'t let WikAiWalk delete it. You can delete it in the gallery of your phone.</string>
+    <string name="photos_not_deleted_title">Some photos are still there</string>
+    <string name="photos_not_deleted">Your phone didn\'t let WikAiWalk delete them. You can delete them in the gallery of your phone.</string>
     <string name="toast_photo_kept">Kept in Photos</string>
     <string name="toast_photo_saved">Photo saved here</string>
     <string name="toast_photos_saved">Photos saved here</string>
