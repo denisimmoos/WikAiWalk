@@ -460,4 +460,88 @@ class SavedAreasTest {
         save()
         assertTrue(currentTime >= http.requests.size * 500L)
     }
+
+    @Test
+    fun `an update that brings no map or no picture keeps the old one`() = runTest {
+        val area = save()
+        val tile = Bounds.around(43.7696, 11.2558, 10.0).tiles(14).first().run { "https://tiles.openfreemap.org/planet/2026_1_pt/14/$x/$y.pbf" }
+        val picture = files.requests.map { it.first }.first { it.endsWith(".jpg") }
+        now += 1_000
+        files.answerFor = { null }
+        areas.refresh(area.id)
+        assertTrue(saver().load(area.id) { true })
+        assertEquals(AreaState.Saved, areas.find(area.id)?.state)
+        assertTrue(areas.hasMapAt(43.7696, 11.2558))
+        assertNotNull(areas.mapPart(tile))
+        assertNotNull(areas.answer(picture))
+    }
+
+    @Test
+    fun `an area that is not loaded yet doesn't say that places are there`() = runTest {
+        val area = areas.add("Florence", bounds, AreaWishes(hours = true))
+        assertNull(areas.articlesAt(43.7696, 11.2558, 1_000.0))
+        assertNull(areas.sightsAt(43.7696, 11.2558, 1_000.0))
+        saver().load(area.id) { true }
+        assertEquals(3, areas.articlesAt(43.7696, 11.2558, 1_000.0)?.size)
+        assertEquals(1, areas.sightsAt(43.7696, 11.2558, 1_000.0)?.size)
+    }
+
+    @Test
+    fun `other names on the map bring their letters, and nothing else is loaded again`() = runTest {
+        files.answerFor = { url -> if (url.endsWith(".pbf") && "/fonts/" !in url) Download(200, tileWith("name" to "Firenze", "name:ru" to "Флоренция")) else web(url) }
+        val area = save()
+        assertEquals(emptyList(), areas.foreign(settings))
+        assertEquals(emptyList(), areas.foreign(settings.copy(mapLanguage = null)), "the pictures need no letters")
+        settings = settings.copy(mapLanguage = "ru")
+        assertEquals(listOf(area.id), areas.foreign(settings).map { it.id })
+        val loaded = files.requests.size
+        areas.changeLanguage(area.id)
+        saver().load(area.id) { true }
+        val new = files.requests.drop(loaded).map { it.first }
+        assertTrue(new.isNotEmpty() && new.all { "/fonts/" in it && "1024-1279" in it }, "$new")
+        assertEquals(emptyList(), areas.foreign(settings))
+    }
+
+    @Test
+    fun `a translator that never answers doesn't hold up the area`() = runTest {
+        settings = settings.copy(language = "de", wikis = listOf("en"))
+        translator.gate = CompletableDeferred()
+        val area = save()
+        assertEquals(AreaState.Saved, area.state)
+        assertEquals(listOf("en"), area.untranslated)
+    }
+
+    @Test
+    fun `an update after a stop is not taken for the work before it`() = runTest {
+        val area = save(AreaWishes(stories = true))
+        val count = extras.told.size
+        now += 1_000
+        areas.writeStories(area.id)
+        val isDone = saver().load(area.id) {
+            if (extras.told.size == count + 1 && areas.find(area.id)!!.storiesOnly) {
+                areas.change(area.id) { copy(state = AreaState.Saved, storiesOnly = false) }
+                areas.refresh(area.id)
+            }
+            true
+        }
+        assertFalse(isDone)
+        assertEquals(count + 1, extras.told.size)
+        assertEquals(AreaState.Loading, areas.find(area.id)?.state)
+        assertTrue(saver().load(area.id) { true })
+        assertEquals(now, areas.find(area.id)?.savedAtMillis)
+        assertEquals(count + 1, extras.told.size, "an update costs nothing")
+    }
+
+    @Test
+    fun `an area without a map gets one with an update after the user has chosen another map`() = runTest {
+        val area = areas.add("Florence", bounds, AreaWishes(), isMapWanted = false)
+        saver().load(area.id) { true }
+        now += 1_000
+        areas.refresh(area.id)
+        saver().load(area.id) { true }
+        assertFalse(areas.find(area.id)!!.hasMap)
+        areas.refresh(area.id, isMapWanted = true)
+        saver().load(area.id) { true }
+        assertTrue(areas.find(area.id)!!.run { hasMap && isReady })
+    }
 }

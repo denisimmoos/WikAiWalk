@@ -106,6 +106,11 @@ class MapLibreMaps(
             if (!chain.call().isCanceled() && before == network) isMissing.value = true
             throw e
         }
+        // A server in trouble doesn't hide what is saved.
+        if (answer.code == 429 || answer.code >= 500) inArea(chain.request().url.toString())?.let {
+            answer.close()
+            return saved(chain.request(), it)
+        }
         // There is nothing in the middle of an ocean.
         isMissing.value = answer.code >= 400 && answer.code != 404
         return answer

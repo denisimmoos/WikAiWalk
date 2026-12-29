@@ -284,7 +284,7 @@ private fun ReadySign() = Row(horizontalArrangement = Arrangement.spacedBy(6.dp)
 
 /** Until the first articles are there, nobody knows the name of an area without a town. */
 @Composable
-private fun nameOf(area: SavedArea) = area.name.ifEmpty { stringResource(R.string.area_unnamed) }
+internal fun nameOf(area: SavedArea) = area.name.ifEmpty { stringResource(R.string.area_unnamed) }
 
 @Composable
 private fun Loading(area: SavedArea, isRunning: Boolean, isWaitingForWifi: Boolean, onStop: () -> Unit) {

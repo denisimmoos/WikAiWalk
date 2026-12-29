@@ -45,12 +45,12 @@ internal class AreaPages(activity: MainActivity) : Pages(activity) {
         val saved by map.saved.collectAsStateWithLifecycle()
         val bounds = areas.bounds
         val language = user.effective(options.phoneLanguage()).mapLanguage
-        val stars = saved.count { it.isStarred && it.article.facts == null && bounds?.contains(it.article.latitude, it.article.longitude) == true }
+        val stars = saved.count { it.isStarred && it.article.facts == null && !it.article.isObject && bounds?.contains(it.article.latitude, it.article.longitude) == true }
         NewAreaScreen(
             bounds = bounds,
             counted = areas.counted,
             wishes = areas.wishes,
-            hasMap = language != null && !map.isLanguageMapImpossible,
+            hasMap = isMapWanted(),
             isOnMobileData = app.network.isMobileData(),
             stories = StoryOffer(stars, costs(if (stars > 0) stars else minOf(AreaSaver.BEST_KNOWN, (areas.counted as? Counted.Found)?.places?.spotted?.size ?: AreaSaver.BEST_KNOWN)), user.chosen.name, model(), hasKey(user.global.aiService), user.global.aiService.title),
             hasGeoapifyKey = hasKey(AiService.Geoapify),
@@ -58,12 +58,17 @@ internal class AreaPages(activity: MainActivity) : Pages(activity) {
             onWishes = { areas.wishes = it },
             onAgain = areas::countAgain,
             onSave = {
-                if (areas.save(isMapWanted = language != null && !map.isLanguageMapImpossible)) options.open(Page.Areas)
+                if (areas.save(isMapWanted())) options.open(Page.Areas)
                 else options.toast = Toast(R.string.area_no_room)
             },
             onClose = options::close,
         ) { FrameMap(map, areas.view, language, apps::openLink, areas::move, it) }
     }
+
+    /** The pictures of OpenStreetMap may not be loaded in advance. */
+    private fun isMapWanted() = app.settings.effective.value.mapLanguage != null && !map.isLanguageMapImpossible
+
+    private fun askUpdate(area: SavedArea) = areas.askUpdate(area, isMapWanted())
 
     /** In front of the name of a town: saves it, or loads it again when it is saved. */
     @Composable
@@ -82,7 +87,7 @@ internal class AreaPages(activity: MainActivity) : Pages(activity) {
                     }
                     // How far it is.
                     isLoading -> options.open(Page.Areas)
-                    else -> areas.askUpdate(area)
+                    else -> askUpdate(area)
                 }
             },
             color = if (isLoading) Brand.Bubble else Brand.BlueSoft, iconColor = if (isLoading) Brand.SecondText else Brand.BlueText, size = 32.dp, iconSize = 18.dp,
@@ -123,7 +128,7 @@ internal class AreaPages(activity: MainActivity) : Pages(activity) {
             actions = SavedAreaActions(
                 onStop = areas::stop,
                 onGoOn = areas::goOn,
-                onUpdate = areas::askUpdate,
+                onUpdate = ::askUpdate,
                 onDelete = areas::delete,
                 onStories = areas::writeStories,
                 onNew = {
@@ -141,9 +146,9 @@ internal class AreaPages(activity: MainActivity) : Pages(activity) {
         val all by areas.all.collectAsStateWithLifecycle()
         val area = all.lastOrNull { it.warnedAtMillis != null && !it.isWarningRead && it.state != AreaState.Loading } ?: return
         Message(
-            stringResource(R.string.area_old_title, area.name, dateText(area.deletedAtMillis)),
+            stringResource(R.string.area_old_title, nameOf(area), dateText(area.deletedAtMillis)),
             stringResource(R.string.area_old_text),
-            MessageAction(stringResource(R.string.area_update)) { areas.askUpdate(area) },
+            MessageAction(stringResource(R.string.area_update)) { askUpdate(area) },
             MessageAction(stringResource(R.string.alert_ok)) { areas.onWarningRead(area) },
             GuideFace.Calm,
         )
@@ -157,7 +162,7 @@ internal class AreaPages(activity: MainActivity) : Pages(activity) {
         val found by produceState<Pair<SavedArea, Int>?>(null, all, user) { value = areas.withOtherStories(all) }
         val (area, count) = found ?: return
         Message(
-            stringResource(R.string.area_other_stories, area.name),
+            stringResource(R.string.area_other_stories, nameOf(area)),
             pluralStringResource(R.plurals.area_other_stories_text, count, user.chosen.name, count, costs(count)),
             MessageAction(pluralStringResource(R.plurals.area_new_stories, count, count)) { areas.writeStories(area) },
             MessageAction(stringResource(R.string.location_later)) { areas.declineStories(area) },
@@ -172,13 +177,14 @@ internal class AreaPages(activity: MainActivity) : Pages(activity) {
         val user by options.user.collectAsStateWithLifecycle()
         val area = all.firstOrNull { it.id == areas.asked } ?: return
         val stories by produceState(0, area.id, user) { value = areas.storiesOf(area) }
+        val name = nameOf(area)
         UpdateSheet(
-            area.name,
+            name,
             StoryOffer(stories, costs(stories), user.chosen.name, model(), hasKey(user.global.aiService), user.global.aiService.title),
             onYes = { withStories ->
                 areas.onAnswer()
-                areas.update(area, withStories)
-                options.toast = Toast(R.string.toast_area_update, area.name)
+                areas.update(area, withStories, isMapWanted())
+                options.toast = Toast(R.string.toast_area_update, name)
             },
             onNo = areas::onAnswer,
         )

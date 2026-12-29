@@ -129,23 +129,23 @@ class AreaViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     var asked by mutableStateOf<String?>(null)
         private set
 
-    fun askUpdate(area: SavedArea) {
-        // From a backup, there is nothing yet.
-        if (area.savedAtMillis == null) load(area) else asked = area.id
+    fun askUpdate(area: SavedArea, isMapWanted: Boolean) = when {
+        area.savedAtMillis != null -> asked = area.id
+        // It was never complete. What is there needn't be loaded again, unless it is old.
+        area.state != AreaState.Listed && area.warnedAtMillis == null -> goOn(area)
+        else -> {
+            app.areas.update(area.id, isMapWanted)
+            app.areaWork.start()
+        }
     }
 
     fun onAnswer() {
         asked = null
     }
 
-    private fun load(area: SavedArea) {
-        app.areas.update(area.id)
-        app.areaWork.start()
-    }
-
     /** Only [withStories] costs anything. */
-    fun update(area: SavedArea, withStories: Boolean) {
-        app.areas.refresh(area.id, withStories)
+    fun update(area: SavedArea, withStories: Boolean, isMapWanted: Boolean) {
+        app.areas.refresh(area.id, withStories, isMapWanted)
         app.areaWork.start()
     }
 

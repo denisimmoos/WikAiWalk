@@ -4,6 +4,7 @@ import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.location.distanceMeters
 import app.wikaiwalk.core.places.isSame
+import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.wiki.Article
@@ -77,6 +78,8 @@ data class SavedArea(
     val declinedStyle: Int? = null,
     /** The one of the user, for which the articles were chosen. */
     val language: String = "",
+    /** The one of the names on the map, for which the letters were loaded. */
+    val mapLanguage: String = "",
     /** When the user was there the last time. */
     val visitedAtMillis: Long = 0,
     /** Since when the user can know that it will be deleted soon. */
@@ -147,8 +150,13 @@ class SavedAreas(private val root: File, private val clock: WallClock) {
         }
     }
 
-    /** Loads everything once more. What is there can be used until then. */
-    fun update(id: String) = change(id) { copy(startedAtMillis = clock.epochMillis(), state = AreaState.Loading, done = 0, storiesOnly = false, isRefresh = false, isRewrite = false, rewritten = emptySet(), warnedAtMillis = null, isWarningRead = false) }
+    /** Loads everything once more. What is there can be used until then. [isMapWanted] is true when the user has chosen a map that may be saved. */
+    fun update(id: String, isMapWanted: Boolean = false) = change(id) { again(isMapWanted) }
+
+    private fun SavedArea.again(isMapWanted: Boolean) = copy(
+        startedAtMillis = clock.epochMillis(), state = AreaState.Loading, done = 0, storiesOnly = false, isRefresh = false, isRewrite = false,
+        rewritten = emptySet(), warnedAtMillis = null, isWarningRead = false, isMapWanted = isMapWanted || this.isMapWanted,
+    )
 
     /** From the saved articles, for example for another profile. The other data doesn't get younger by it. */
     fun writeStories(id: String) = change(id) { copy(state = AreaState.Loading, wishes = wishes.copy(stories = true), storiesOnly = savedAtMillis != null) }
@@ -184,12 +192,18 @@ class SavedAreas(private val root: File, private val clock: WallClock) {
     val due: List<SavedArea> get() = all.value.filter { it.state == AreaState.Saved && isOld(it) && isVisited(it) }
 
     /** Like [update], but without new stories, or with all of them anew. */
-    fun refresh(id: String, isRewrite: Boolean = false) {
-        update(id)
-        change(id) { copy(isRefresh = true, isRewrite = isRewrite, wishes = wishes.copy(stories = wishes.stories || isRewrite)) }
+    fun refresh(id: String, isRewrite: Boolean = false, isMapWanted: Boolean = false) = change(id) {
+        // In one step, because the work may begin at any time, and without isRefresh it would pay for stories.
+        again(isMapWanted).copy(isRefresh = true, isRewrite = isRewrite, wishes = wishes.copy(stories = wishes.stories || isRewrite))
     }
 
-    /** The articles for another language of the user. The map and the pictures stay, and nothing gets younger. */
+    /** The complete ones that were loaded for another language of the user, or of the names on the map. */
+    fun foreign(settings: Settings): List<SavedArea> = all.value.filter { area ->
+        area.state == AreaState.Saved && area.language.isNotEmpty() && (area.language != settings.language ||
+            area.hasMap && area.mapLanguage.isNotEmpty() && settings.mapLanguage != null && area.mapLanguage != settings.mapLanguage)
+    }
+
+    /** The articles and the letters on the map for another language of the user. The rest stays, and nothing gets younger. */
     fun changeLanguage(id: String) = change(id) { copy(state = AreaState.Loading, done = 0, storiesOnly = false, isRefresh = true, isRewrite = false) }
 
     /** Those that will be deleted within [WARNING_DAYS], for which nobody has said so yet. From now on, the start page does. */
@@ -234,12 +248,15 @@ class SavedAreas(private val root: File, private val clock: WallClock) {
     fun hasMapAt(latitude: Double, longitude: Double): Boolean = at(latitude, longitude).any { it.hasMap }
 
     /** The articles within [radius] of a point in a saved area, or null when none is saved there. */
-    fun articlesAt(latitude: Double, longitude: Double, radius: Double): List<Article>? = at(latitude, longitude).ifEmpty { null }
-        ?.flatMap { content(it.id).articles }?.distinctBy { it.wikidataId ?: it.key }?.filter { it.distanceFrom(latitude, longitude) < radius }
+    fun articlesAt(latitude: Double, longitude: Double, radius: Double): List<Article>? = at(latitude, longitude).map { content(it.id) }
+        // One that waits for its turn, or is only known from a backup, has nothing to show yet.
+        .filter { it.foundAtMillis > 0 }.ifEmpty { null }
+        ?.flatMap { it.articles }?.distinctBy { it.wikidataId ?: it.key }?.filter { it.distanceFrom(latitude, longitude) < radius }
 
-    /** Like [articlesAt]. Null also when the user didn't want them. */
-    fun sightsAt(latitude: Double, longitude: Double, radius: Double): List<Sight>? = at(latitude, longitude).filter { it.wishes.hours }.ifEmpty { null }
-        ?.flatMap { content(it.id).sights }?.distinctBy { it.id }?.filter { distanceMeters(it.latitude, it.longitude, latitude, longitude) < radius }
+    /** Like [articlesAt]. Null also when the user didn't want them, or when they didn't come. */
+    fun sightsAt(latitude: Double, longitude: Double, radius: Double): List<Sight>? = at(latitude, longitude).filter { it.wishes.hours }.map { content(it.id) }
+        .filter { it.sightsAtMillis > 0 || it.sights.isNotEmpty() }.ifEmpty { null }
+        ?.flatMap { it.sights }?.distinctBy { it.id }?.filter { distanceMeters(it.latitude, it.longitude, latitude, longitude) < radius }
 
     /** The same place on the map of Geoapify, if its hours are known. */
     fun sightOf(article: Article): Sight? = sightsAt(article.latitude, article.longitude, SAME_PLACE_METERS)

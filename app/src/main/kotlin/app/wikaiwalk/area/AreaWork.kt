@@ -13,6 +13,8 @@ import app.wikaiwalk.core.area.AreaSaver
 import app.wikaiwalk.core.area.AreaState
 import app.wikaiwalk.core.area.SavedArea
 import app.wikaiwalk.core.area.SavedAreas
+import app.wikaiwalk.core.settings.Settings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,7 +35,7 @@ class AreaWork(
     private val network: NetworkSource,
     private val scope: CoroutineScope,
     private val onOld: (SavedArea) -> Unit,
-    private val language: () -> String,
+    private val settings: () -> Settings,
 ) {
     private val mutableRunning = MutableStateFlow<String?>(null)
 
@@ -44,8 +46,7 @@ class AreaWork(
 
     private fun waiting(): List<SavedArea> = areas.all.value.filter { it.state == AreaState.Loading }.sortedBy { it.startedAtMillis }
 
-    /** Their articles were chosen for another language of the user. */
-    private fun foreign(): List<SavedArea> = language().let { now -> areas.all.value.filter { it.state == AreaState.Saved && it.language.isNotEmpty() && it.language != now } }
+    private fun foreign(): List<SavedArea> = areas.foreign(settings())
 
     private fun due() = (areas.due + foreign()).distinctBy { it.id }
 
@@ -96,7 +97,14 @@ class AreaWork(
                     tried += area.id
                     if (!mayLoad(area)) continue
                     mutableRunning.value = area.id
-                    saver().load(area.id) { isActive && mayLoad(area) }
+                    try {
+                        saver().load(area.id) { isActive && mayLoad(area) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: RuntimeException) {
+                        // Otherwise the app would end, and again at every start. Its text could hold a key.
+                        Log.w("AreaWork", "An area can't be loaded now: ${e.javaClass.name}")
+                    }
                 }
             } finally {
                 mutableRunning.value = null
@@ -127,11 +135,12 @@ class AreaWork(
 
 /** As long as it runs, Android doesn't stop the app. The work itself belongs to [AreaWork]. */
 class AreaJob : JobService() {
-    private var work: Job? = null
+    /** Android uses one service for both jobs, also at the same time. */
+    private val works = mutableMapOf<Int, Job>()
 
     override fun onStartJob(params: JobParameters): Boolean {
         val app = application as WikAiWalkApplication
-        work = app.scope.launch {
+        works[params.jobId] = app.scope.launch {
             if (params.jobId == CLEANING_ID) {
                 app.areaWork.clean()
                 jobFinished(params, false)
@@ -145,7 +154,7 @@ class AreaJob : JobService() {
 
     /** After some minutes, or without Wi-Fi. Android goes on with it later. */
     override fun onStopJob(params: JobParameters): Boolean {
-        work?.cancel()
+        works.remove(params.jobId)?.cancel()
         return true
     }
 

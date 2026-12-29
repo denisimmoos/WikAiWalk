@@ -2,6 +2,7 @@ package app.wikaiwalk.area
 
 import android.app.NotificationManager
 import android.app.job.JobInfo
+import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.os.Looper
 import androidx.compose.ui.test.assertIsEnabled
@@ -47,13 +48,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.awaitCancellation
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.util.ReflectionHelpers
 
 /** Saves a town after a search and walks there without internet, in the real app. */
 @RunWith(RobolectricTestRunner::class)
@@ -143,7 +148,8 @@ class AreaInAppTest {
         assertEquals(listOf("Florence", AreaState.Saved, 2, true), listOf(area.name, area.state, area.done, area.hasMap))
         assertNotNull(app.getSystemService(JobScheduler::class.java).getPendingJob(AreaJob.CLEANING_ID))
 
-        repeat(2) { screen.onNodeWithContentDescription("Close").performClick() }
+        // Back to the start page, where the user came from.
+        screen.onNodeWithContentDescription("Close").performClick()
         waitFor("Places in Florence")
         // The small button now loads it again.
         val before = area.startedAtMillis
@@ -252,6 +258,40 @@ class AreaInAppTest {
         screen.onNode(isToggleable() and hasText("1 story from the new article", substring = true)).assertIsOff().performClick().assertIsOn()
         screen.onAllNodesWithText("Update").onLast().performClick()
         waitUntil("the third story") { app.storyModel.prompts.size == 3 && app.areas.all.value.single().isReady }
+    }
+
+    @Test
+    fun `a failure that nobody has thought of doesn't end the app`() {
+        val usual = app.http.otherwise!!
+        // Only the search for a whole area asks for so many.
+        app.http.otherwise = { if ("ggslimit=500" in it) error("Broken") else usual(it) }
+        val area = app.areas.add("Florence", bounds, AreaWishes())
+        launch()
+        app.areaWork.start()
+        waitUntil("the work") { app.http.requests.any { "ggslimit=500" in it } && app.areaWork.running.value == null }
+        assertEquals(AreaState.Loading, app.areas.find(area.id)?.state)
+        app.http.otherwise = usual
+        app.areaWork.start()
+        waitUntil("the area") { app.areas.find(area.id)!!.isReady }
+    }
+
+    @Test
+    fun `the end of one job doesn't stop the other`() {
+        val job = Robolectric.setupService(AreaJob::class.java)
+        app.areas.add("Florence", bounds, AreaWishes())
+        app.http.waitFor = { awaitCancellation() }
+        fun with(id: Int) = Shadow.newInstanceOf(JobParameters::class.java).also { ReflectionHelpers.setField(it, "jobId", id) }
+        job.onStartJob(with(AreaJob.ID))
+        waitUntil("the work") { app.areaWork.running.value != null }
+        job.onStartJob(with(AreaJob.CLEANING_ID))
+        job.onStopJob(with(AreaJob.CLEANING_ID))
+        repeat(20) {
+            Thread.sleep(20) // The work is on another thread, and would end a moment later.
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        assertNotNull(app.areaWork.running.value)
+        job.onStopJob(with(AreaJob.ID))
+        waitUntil("the end") { app.areaWork.running.value == null }
     }
 
     @Test

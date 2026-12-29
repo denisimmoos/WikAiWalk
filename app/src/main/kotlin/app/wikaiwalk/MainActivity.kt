@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
         BackupJob.schedule(this, app.backups.plan.value.isDaily)
         if (savedInstanceState == null) app.photoWork.startIfLeft()
         if (savedInstanceState == null) app.areaWork.startIfLeft()
-        lifecycleScope.launch { app.settings.effective.map { it.language }.distinctUntilChanged().drop(1).collect { app.areaWork.onLanguage() } }
+        lifecycleScope.launch { app.settings.effective.map { it.language to it.mapLanguage }.distinctUntilChanged().drop(1).collect { app.areaWork.onLanguage() } }
         // What was recorded until Android ended the app.
         if (sounds.recording == null) app.sounds.rescue()
         if (savedInstanceState == null) openFileOf(intent)

@@ -92,6 +92,8 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     var draft by mutableStateOf(Profile())
 
     fun open(target: Page) {
+        // Back to where the user came from, also after a new area was saved.
+        if (target == Page.Areas) isAreasFromStart = if (page == Page.NewArea) isAreaFromStart || isAreasFromStart else page == Page.Start
         isTopicFromStart = page == Page.Start
         if (target == Page.Sources) prepareSources()
         row = null
@@ -99,6 +101,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     }
 
     private var isAreaFromStart = false
+    private var isAreasFromStart = false
 
     fun openNewArea() {
         isAreaFromStart = page == Page.Start
@@ -146,7 +149,8 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
         page = when (page) {
             Page.Profile -> if (isProfileFromStart) Page.Start else Page.Profiles
             Page.Instructions, Page.Prompt -> Page.StorySettings
-            Page.Backup, Page.Legal, Page.Areas -> Page.Settings
+            Page.Backup, Page.Legal -> Page.Settings
+            Page.Areas -> if (isAreasFromStart) Page.Start else Page.Settings
             Page.NewArea -> if (isAreaFromStart) Page.Start else Page.Areas
             else -> Page.Start
         }

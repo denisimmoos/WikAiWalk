@@ -83,7 +83,7 @@ class AiNotice(private val context: Context) {
     fun onAreaOld(area: SavedArea) {
         if (isAppVisible) return
         val day = dateText(Instant.ofEpochMilli(area.deletedAtMillis).atZone(ZoneId.systemDefault()).toLocalDate(), context.resources.configuration.locales[0])
-        show(AREA_NOTIFICATION, context.getString(R.string.area_old_title, area.name, day), context.getString(R.string.area_old_text))
+        show(AREA_NOTIFICATION, context.getString(R.string.area_old_title, area.name.ifEmpty { context.getString(R.string.area_unnamed) }, day), context.getString(R.string.area_old_text))
     }
 
     private fun show(id: Int, title: String, text: String) {

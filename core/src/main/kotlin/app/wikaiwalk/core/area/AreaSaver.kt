@@ -9,6 +9,7 @@ import app.wikaiwalk.core.map.isPicture
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.sights.GeoapifyClient
 import app.wikaiwalk.core.sights.Sight
+import app.wikaiwalk.core.translate.Translations
 import app.wikaiwalk.core.translate.Translator
 import app.wikaiwalk.core.voice.SpeakableText
 import app.wikaiwalk.core.wiki.Article
@@ -25,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What an area gets besides Wikipedia and the map. */
 interface AreaExtras {
@@ -79,28 +81,38 @@ class AreaSaver(
         private val client = WikipediaClient(Recorder())
         private var content = areas.content(id)
 
+        /** A file or a picture that didn't come. */
+        private var isAnyMissing = false
+
+        /** The user can also have stopped it and asked for something else since. That is another work. */
         private fun check() {
-            if (!mayGoOn() || areas.find(id)?.state != AreaState.Loading) throw Pause()
+            val mayGoOn = mayGoOn()
+            val now = areas.find(id)
+            val isSame = now != null && now.state == AreaState.Loading && now.startedAtMillis == area.startedAtMillis &&
+                now.storiesOnly == area.storiesOnly && now.isRewrite == area.isRewrite
+            if (!mayGoOn || !isSame) throw Pause()
         }
 
         suspend fun run() {
             check()
             if (area.storiesOnly) {
                 stories()
+                check()
                 return areas.change(id) { copy(state = AreaState.Saved, storiesOnly = false, bytes = folder.bytes()) }
             }
             if (content.foundAtMillis < since || area.language != settings().language) find()
             areas.change(id) { copy(total = content.articles.size) }
             if (area.isMapWanted) {
                 val isComplete = map()
-                areas.change(id) { copy(hasMap = isComplete || hasMap) }
+                areas.change(id) { copy(hasMap = isComplete || hasMap, mapLanguage = settings().mapLanguage.orEmpty()) }
             }
             val missing = articles()
             if (area.wishes.hours) sights()
             translator()
             if (area.wishes.stories && (!area.isRefresh || area.isRewrite)) stories()
             check()
-            if (missing == 0) folder.deleteBefore(since)
+            // What didn't come again is still there from before.
+            if (missing == 0 && !isAnyMissing) folder.deleteBefore(since)
             areas.change(id) { copy(state = AreaState.Saved, isRefresh = false, isRewrite = false, rewritten = emptySet(), savedAtMillis = savedAtMillis?.takeIf { it >= startedAtMillis } ?: clock.epochMillis(), missing = missing, bytes = folder.bytes()) }
         }
 
@@ -175,6 +187,7 @@ class AreaSaver(
                 }
                 if (attempt < ATTEMPTS) delay(WAIT_MILLIS * attempt)
             }
+            isAnyMissing = true
             return null
         }
 
@@ -230,7 +243,9 @@ class AreaSaver(
             val to = settings().language
             val failed = content.articles.map { it.language }.distinct().filter { from ->
                 check()
-                from != to && (translator.missing(from, to) ?: 0) > 0 && !translator.load(from, to)
+                from != to && (translator.missing(from, to) ?: 0) > 0 &&
+                    // Android would wait for the internet without an end, and with it all other areas.
+                    withTimeoutOrNull(Translations.LONGEST_LOADING_MILLIS) { translator.load(from, to) } != true
             }
             areas.change(id) { copy(untranslated = failed) }
         }

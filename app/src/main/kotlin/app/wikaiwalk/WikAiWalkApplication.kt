@@ -333,7 +333,7 @@ open class WikAiWalkApplication : Application() {
         }
     }
     val areaWork: AreaWork by lazy {
-        AreaWork(this, areas, { AreaSaver(areas, http, files, areaFinder, translator, areaExtras, wallClock) { settings.effective.value } }, network, scope, notice::onAreaOld) { settings.effective.value.language }
+        AreaWork(this, areas, { AreaSaver(areas, http, files, areaFinder, translator, areaExtras, wallClock) { settings.effective.value } }, network, scope, notice::onAreaOld) { settings.effective.value }
     }
 
     private val nearbyArticles by lazy {
