@@ -218,7 +218,7 @@ class MainActivity : ComponentActivity() {
                         Page.Prompt -> PromptScreen(options.prompt(), user.chosen.name, options::close)
                         else -> settingsPages.GlobalSettings(version, user)
                     }
-                    if (isReady && guided.step == null) PhotoSheets(photos, sounds, apps::takePhoto, apps::choosePhoto, ::openAppSettings)
+                    if (isReady && guided.step == null) PhotoSheets(photos, sounds, apps::takePhoto, apps::choosePhoto, ::openAppSettings) { photoPages.Name(it) }
                     photoPages.OutgoingPhotos()
                     News()
                 }

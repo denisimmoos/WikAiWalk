@@ -41,6 +41,7 @@ import app.wikaiwalk.core.photo.Sounds
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.HeardList
 import app.wikaiwalk.core.places.LookAround
+import app.wikaiwalk.core.places.NameHelper
 import app.wikaiwalk.core.places.NewNames
 import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.PlaceSearch
@@ -91,6 +92,7 @@ import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.CountrySource
 import app.wikaiwalk.core.wiki.HttpClient
 import app.wikaiwalk.core.wiki.NearbyArticles
+import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.core.wiki.appLanguageOf
 import app.wikaiwalk.core.wiki.thumbnailUrl
@@ -125,6 +127,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -241,6 +244,15 @@ open class WikAiWalkApplication : Application() {
     val yourPlaces: YourPlaces by lazy { YourPlaces(safeStore, wallClock) }
     val ownNames: OwnNames by lazy { OwnNames(safeStore) }
     val newNames: NewNames by lazy { NewNames(placeNames, geoapify, safeStore, wallClock, background) { keys.key(AiService.Geoapify.name, null) } }
+    val nameHelper: NameHelper by lazy {
+        NameHelper(placeNames, webFacts, stories, settings, wallClock, background) { article ->
+            try {
+                wikipedia.card(settings.effective.value, article).first().introduction
+            } catch (_: WikiException) {
+                null
+            }
+        }
+    }
     val heardList: HeardList by lazy { HeardList(yourPlaces, heard) }
     val photos: Photos by lazy { Photos(safeStore) }
     open val photoFiles: PhotoFiles by lazy { AndroidPhotoFiles(this, wallClock) }

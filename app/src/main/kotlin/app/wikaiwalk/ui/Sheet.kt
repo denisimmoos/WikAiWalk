@@ -119,8 +119,8 @@ fun InfoBox(@DrawableRes icon: Int, title: String, text: String, color: Color, i
 
 /** One of a few choices, with what it means. */
 @Composable
-fun ChoiceCard(title: String, text: String, isChosen: Boolean, onChoose: () -> Unit) =
-    PickCard(title, text, isChosen, Modifier.selectable(isChosen, role = Role.RadioButton, onClick = onChoose)) { RadioButton(selected = isChosen, onClick = null) }
+fun ChoiceCard(title: String, text: String, isChosen: Boolean, maxLines: Int = 2, /** Something else to tap. */ below: @Composable () -> Unit = {}, onChoose: () -> Unit) =
+    PickCard(title, text, isChosen, Modifier.selectable(isChosen, role = Role.RadioButton, onClick = onChoose), maxLines, below) { RadioButton(selected = isChosen, onClick = null) }
 
 /** One of several things, of which any number can be picked. */
 @Composable
@@ -128,18 +128,21 @@ fun CheckCard(title: String, text: String, isPicked: Boolean, onPick: (Boolean) 
     PickCard(title, text, isPicked, Modifier.toggleable(isPicked, role = Role.Checkbox, onValueChange = onPick)) { Checkbox(checked = isPicked, onCheckedChange = null) }
 
 @Composable
-private fun PickCard(title: String, text: String, isPicked: Boolean, modifier: Modifier, mark: @Composable () -> Unit) = Surface(
+private fun PickCard(title: String, text: String, isPicked: Boolean, modifier: Modifier, maxLines: Int = 2, below: @Composable () -> Unit = {}, mark: @Composable () -> Unit) = Surface(
     Modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.medium,
     color = if (isPicked) Brand.BlueSoft else Color.White,
     contentColor = Brand.Text,
     border = if (isPicked) BorderStroke(2.dp, Brand.Blue) else BorderStroke(1.dp, Brand.Line),
 ) {
-    Row(modifier.padding(14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        mark()
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            if (text.isNotBlank()) Text(text, color = Brand.SecondText, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+    Column {
+        Row(modifier.fillMaxWidth().padding(14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            mark()
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                if (text.isNotBlank()) Text(text, color = Brand.SecondText, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            }
         }
+        below()
     }
 }

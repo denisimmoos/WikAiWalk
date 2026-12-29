@@ -37,6 +37,8 @@ import app.wikaiwalk.core.photo.closeTogether
 import app.wikaiwalk.core.photo.postcardsOf
 import app.wikaiwalk.core.photo.yourPlaceOf
 import app.wikaiwalk.core.places.LookAround
+import app.wikaiwalk.core.places.NameAdvice
+import app.wikaiwalk.core.places.NameHelper
 import app.wikaiwalk.core.places.NewNames
 import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.Place
@@ -90,6 +92,14 @@ data class ShownPhoto(val picture: ImageBitmap? = null, val isGone: Boolean = fa
 /** The sights around the spot where a photo was taken, the nearest first. */
 data class AroundPhoto(val places: List<Place> = emptyList(), val isSearching: Boolean = true, val isFailed: Boolean = false)
 
+/** What the AI says about the name of a place. */
+sealed interface NameHelp {
+    data object NotAsked : NameHelp
+    data object Asking : NameHelp
+    data class Done(val advice: NameAdvice) : NameHelp
+    data class Failed(val why: AiException) : NameHelp
+}
+
 sealed interface PhotoSheet {
     /** Camera or gallery. The new photo is for [place], or for one that is still to be found. */
     data class Add(val place: YourPlace?) : PhotoSheet
@@ -131,6 +141,7 @@ class PhotoViewModel(
     private val workshop: SoundWorkshop,
     private val names: OwnNames,
     private val newNames: NewNames,
+    private val nameHelper: NameHelper,
     /** Finds out the weather for a photo that was just taken there. It goes on when the page is closed. */
     private val noteWeather: (Photo, Spot?) -> Unit = { _, _ -> },
 ) : ViewModel() {
@@ -260,11 +271,14 @@ class PhotoViewModel(
 
     fun openSheet(next: PhotoSheet) {
         memory[REPLACED] = null
+        forgetNames()
         sheet = next
+        if (next is PhotoSheet.Name) naming = viewModelScope.launch { otherNames = nameHelper.others(next.article) }
     }
 
     fun closeSheet() {
         if (sheet is PhotoSheet.Postcards || sheet is PhotoSheet.Sounds) stopSharing()
+        forgetNames()
         memory[REPLACED] = null
         sheet = null
     }
@@ -485,7 +499,36 @@ class PhotoViewModel(
 
     fun giveName(article: Article, name: String) {
         names.give(article, name)
-        sheet = null
+        closeSheet()
+    }
+
+    /** For the sheet with the name, what Wikidata knows. */
+    var otherNames by mutableStateOf(emptyList<String>())
+        private set
+    var nameHelp by mutableStateOf<NameHelp>(NameHelp.NotAsked)
+        private set
+    val searchesNames get() = nameHelper.isSearching
+    private var naming: Job? = null
+    private var askingForName: Job? = null
+
+    /** The AI gets the [known] names and the text about the place, and only after a tap. */
+    fun askForName(article: Article, known: List<String>) {
+        askingForName?.cancel()
+        nameHelp = NameHelp.Asking
+        askingForName = viewModelScope.launch {
+            nameHelp = try {
+                NameHelp.Done(nameHelper.ask(article, known))
+            } catch (e: AiException) {
+                NameHelp.Failed(e)
+            }
+        }
+    }
+
+    private fun forgetNames() {
+        naming?.cancel()
+        askingForName?.cancel()
+        otherNames = emptyList()
+        nameHelp = NameHelp.NotAsked
     }
 
     /** The share menu is open. */
@@ -648,7 +691,7 @@ class PhotoViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), PostcardTexts(app.wikipedia, app.settings, app.translations), app.sounds, app.soundFiles, app.soundWorkshop, app.ownNames, app.newNames, app::noteWeather)
+                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), PostcardTexts(app.wikipedia, app.settings, app.translations), app.sounds, app.soundFiles, app.soundWorkshop, app.ownNames, app.newNames, app.nameHelper, app::noteWeather)
             }
         }
     }

@@ -76,6 +76,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | No image for a place | `without an image in the article, Wikidata is asked`, `without a licence or an answer there is no image, but still the text` | |
 | A slow image | `a late picture changes only the notification, not the sound` | |
 | Wikidata or Geoapify can't say if a place has a new name | `after a failure it asks again the next time`, `without a key there is no hint, but the user can type a name and take it back` | A real key |
+| The AI can't say how a place is called today | `after a failed search the AI still answers, and the next try searches again`, `when the AI fails or knows nothing, the sheet says so and the list stays` | A real key |
 
 ## All at once
 
