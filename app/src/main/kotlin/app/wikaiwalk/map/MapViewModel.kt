@@ -584,6 +584,9 @@ class MapViewModel(
         return thumbnails[url] ?: images.get(url)?.let { decode(it) }?.also { thumbnails.put(url, it) }
     }
 
+    /** The picture of an open card with more pixels, for zooming in. Null when there is none or it doesn't come. */
+    suspend fun sharpImage(card: PlaceCard): ImageBitmap? = card.sharpImageUrl?.let { images.get(it) }?.let { decode(it) }
+
     /** With the distance and direction of now, which change while the user walks. */
     fun placeOf(card: CardState): Place = places.firstOrNull { it.article.key == card.place.article.key }
         ?: position?.let { card.place.seenFrom(it.latitude, it.longitude) }
@@ -601,7 +604,13 @@ class MapViewModel(
 
     private suspend fun decode(bytes: ByteArray): ImageBitmap? = withContext(Dispatchers.Default) {
         try {
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+            // A very long picture would need more memory than the app has.
+            var smaller = 1
+            while (size.outWidth.toLong() * size.outHeight / (smaller * smaller) > MOST_PIXELS) smaller *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = smaller }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
         } catch (e: CancellationException) {
             throw e
         } catch (_: RuntimeException) {
@@ -621,6 +630,9 @@ class MapViewModel(
         private const val FURTHEST_WITH_PHOTO_METERS = 3_000
         private const val MAX_NEIGHBOURS = 2
         private const val MAX_CARDS = 100
+
+        /** Each takes 4 bytes. */
+        private const val MOST_PIXELS = 12_000_000
 
         /** Wikipedia names at most 50 places per language. */
         private const val MAX_THUMBNAILS = 100

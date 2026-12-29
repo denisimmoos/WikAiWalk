@@ -39,6 +39,18 @@ class PlaceCardTest {
     }
 
     @Test
+    fun `knows the image with the most pixels, if Wikipedia names one`() = runTest {
+        suspend fun sharp(more: String): String? {
+            http.add(page(""""pageimage":"Mill.jpg""""))
+            http.add(HttpAnswer(200, licence("https://x/960px-K.jpg").body.replace("\"extmetadata\"", "$more\"extmetadata\"")))
+            return cards().last().also { assertEquals("https://x/960px-K.jpg", it.imageUrl) }.sharpImageUrl
+        }
+        assertEquals("https://x/1920px-K.jpg", sharp(""""responsiveUrls":{"1.5":"https://x/1440px-K.jpg","2":"https://x/1920px-K.jpg"},"""))
+        assertEquals("https://x/1440px-K.jpg", sharp(""""responsiveUrls":{"1.5":"//x/1440px-K.jpg"},"""))
+        for (none in listOf("", """"responsiveUrls":[],""", """"responsiveUrls":{"2":null},""", """"responsiveUrls":{"2":"http://x/K.jpg"},""")) assertEquals(null, sharp(none))
+    }
+
+    @Test
     fun `without an image in the article, Wikidata is asked`() = runTest {
         http.add(page(""""title":"Mill""""))
         http.add(wikidata)

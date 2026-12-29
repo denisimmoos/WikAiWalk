@@ -340,6 +340,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             },
             fold = fold,
             onUnfold = onUnfold,
+            sharpImage = map::sharpImage,
             photos = {
                 val own = YourPlace(article, card.place.sight, card.isTappedPoint)
                 val all by photos.all.collectAsStateWithLifecycle()

@@ -33,6 +33,8 @@ data class PlaceCard(
     val imageUrl: String? = null,
     val author: String? = null,
     val licence: String? = null,
+    /** The same image with more pixels, for zooming in. Null when Wikipedia names none. */
+    val sharpImageUrl: String? = null,
 )
 
 /** Asks Wikipedia, one request at a time, and waits as long as Wikipedia asks for. */
@@ -261,7 +263,7 @@ class WikipediaClient(private val http: HttpClient) {
         fun detail(name: String) =
             (image?.extmetadata?.get(name)?.value as? JsonPrimitive)?.content?.let(::withoutHtml)?.ifEmpty { null }
         val licence = detail("LicenseShortName") ?: return null
-        return text.copy(imageUrl = image?.thumburl ?: return null, author = detail("Artist"), licence = licence)
+        return text.copy(imageUrl = image?.thumburl ?: return null, author = detail("Artist"), licence = licence, sharpImageUrl = image.sharpest())
     }
 
     /** The name of the file that Wikidata shows for a place. */
@@ -411,7 +413,18 @@ class WikipediaClient(private val http: HttpClient) {
     private data class Snak(val datavalue: Detail? = null)
 
     @Serializable
-    private data class ImageInfo(val thumburl: String? = null, val extmetadata: Map<String, Detail> = emptyMap())
+    private data class ImageInfo(
+        val thumburl: String? = null,
+        val extmetadata: Map<String, Detail> = emptyMap(),
+        /** For screens with more pixels: "1.5" and "2" times as wide. Only what the original is large enough for. */
+        val responsiveUrls: JsonElement? = null,
+    ) {
+        fun sharpest(): String? = (responsiveUrls as? JsonObject)?.entries
+            ?.maxByOrNull { it.key.toFloatOrNull() ?: 0f }
+            ?.let { (it.value as? JsonPrimitive)?.contentOrNull }
+            ?.let { if (it.startsWith("//")) "https:$it" else it }
+            ?.takeIf { it.startsWith("https://") }
+    }
 
     @Serializable
     private data class Detail(val value: JsonElement? = null)

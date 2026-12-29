@@ -309,6 +309,7 @@ This one is off until the user switches it on.
 - `symbolOf` finds the symbol of a pin from the short description in Wikipedia, or else the title. Without a match, the pin has a general one.
 - The player doesn't say which word it speaks. `spokenSentence` estimates the sentence from the played part of the sound.
 - The opening screen shows only at a real start, and a tap skips it. The app already works behind it.
+- `FullPicture` shows the picture of a place on the full screen. `PictureZoom` in `core` decides how it is enlarged and moved. The card knows the address of a picture with up to twice the pixels, if Wikipedia names one (`responsiveUrls`), and only the full screen loads it.
 
 ## Usage and budgets
 
@@ -445,6 +446,7 @@ This one is off until the user switches it on.
 | No voice for the language | A message that says how to install it, with the text on screen |
 | Android ends the app | The story stops. The next start shows the list again. |
 | No image for a place | Wikidata is asked once. Then a clear placeholder, with name, distance and direction next to it |
+| The sharp picture for the full screen doesn't come | The one of the card stays, also when zoomed in |
 | A slow image | The voice doesn't wait. The image is asked for once, apart from the text, and comes later or not at all |
 
 ## Sources

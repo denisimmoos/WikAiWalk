@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,7 @@ import app.wikaiwalk.core.search.WebLink
 import app.wikaiwalk.core.translate.Translation
 import app.wikaiwalk.core.voice.of
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.core.wiki.PlaceCard
 import app.wikaiwalk.search.Bubbles
 import app.wikaiwalk.search.Summary
 import app.wikaiwalk.settings.SettingsRow
@@ -84,6 +86,7 @@ import kotlin.math.min
 /**
  * The picture of the chosen place, with the way back to the list and the ways out to other apps. It fills its
  * frame, so its edges are cut off. A tap shows all of it, and the frame never becomes higher than the panel.
+ * Holding it fills the whole screen with it.
  */
 @Composable
 private fun PlaceHeader(
@@ -97,6 +100,7 @@ private fun PlaceHeader(
     onOpenLink: (String) -> Unit,
     fold: PanelFold,
     onUnfold: () -> Unit,
+    onHoldImage: () -> Unit = {},
     /** Next to the way back, while the name with its star is folded away. */
     star: (@Composable () -> Unit)? = null,
 ) = Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
@@ -123,7 +127,11 @@ private fun PlaceHeader(
             Image(
                 image,
                 name,
-                size.clickable(onClickLabel = stringResource(if (fold.isFolded) R.string.panel_unfold else if (isWhole) R.string.map_image_less else R.string.map_image_whole)) {
+                size.combinedClickable(
+                    onClickLabel = stringResource(if (fold.isFolded) R.string.panel_unfold else if (isWhole) R.string.map_image_less else R.string.map_image_whole),
+                    onLongClickLabel = stringResource(R.string.map_image_full),
+                    onLongClick = onHoldImage,
+                ) {
                     if (fold.isFolded) onUnfold() else wantsWhole = !wantsWhole
                 },
                 contentScale = if (isWhole) ContentScale.Fit else ContentScale.Crop,
@@ -252,6 +260,8 @@ fun PlaceSection(
     isToldInOriginal: Boolean,
     fold: PanelFold,
     onUnfold: () -> Unit,
+    /** The picture with more pixels, for zooming in. */
+    sharpImage: suspend (PlaceCard) -> ImageBitmap?,
     /** The photos of the user. */
     photos: @Composable () -> Unit = {},
 ) {
@@ -259,8 +269,13 @@ fun PlaceSection(
     val translation = state.translation
     // Without a translation there is only the original, but a story is in the user's language anyway.
     val isOriginal = translation != null && (if (story == null) state.wantsOriginal || translation !is Translation.Done else state.wantsOriginal || isToldInOriginal)
+    var isFullScreen by rememberSaveable(article.key) { mutableStateOf(false) }
+    val image = state.image
+    if (isFullScreen && image != null) {
+        FullPicture(image, article.name(), state.card?.let { imageSource(it) }, { state.card?.let { sharpImage(it) } }) { isFullScreen = false }
+    }
     PlaceHeader(
-        image = state.image,
+        image = image,
         name = article.name(),
         isWithoutImage = state.isWithoutImage,
         isLow = talk != null,
@@ -270,6 +285,7 @@ fun PlaceSection(
         onOpenLink = actions.onOpenLink,
         fold = fold,
         onUnfold = onUnfold,
+        onHoldImage = { isFullScreen = true },
     ) { StarButton(isStarred, article.name(), actions.onStar, Modifier.size(44.dp)) }
     if (fold.isFolded) return
     Texts {
@@ -357,9 +373,13 @@ private fun Introduction(state: CardState, article: Article, facts: FactsState?,
         )
     }
     if (state.image != null && card != null) {
-        SmallText(stringResource(R.string.map_image_source, listOfNotNull(card.author, card.licence).joinToString()))
+        SmallText(imageSource(card))
     }
 }
+
+/** Every image of Wikipedia needs its author and licence next to it. */
+@Composable
+private fun imageSource(card: PlaceCard) = stringResource(R.string.map_image_source, listOfNotNull(card.author, card.licence).joinToString())
 
 /** Listen, Pause, Guide or Ask. */
 @Composable
