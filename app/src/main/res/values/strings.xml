@@ -893,6 +893,31 @@
     <string name="photos_select_text">Tap the photos you want to share or remove. The copies you send don\'t say where and when you took them.</string>
     <string name="photos_select_all">Select all</string>
     <string name="photos_select_none">Select none</string>
+    <!-- Postcards -->
+    <string name="postcard_share">Share postcard</string>
+    <string name="postcard_none">A postcard needs a photo with a place, or with an object that has a name.</string>
+    <plurals name="postcards">
+        <item quantity="one">%1$d postcard</item>
+        <item quantity="other">%1$d postcards</item>
+    </plurals>
+    <string name="postcards_text">One for each place, from the first photo you picked there. A postcard says which place it is, but not when you were there.</string>
+    <string name="postcard_text">It says which place it is, but not when you were there.</string>
+    <string name="postcard_of">Postcard: %1$s</string>
+    <string name="postcards_all">%1$d pictures in all</string>
+    <string name="postcards_photos">Your %1$d photos and the postcards. The links go along only with a single postcard.</string>
+    <string name="postcard_links">With two links to tap</string>
+    <string name="postcard_links_text">To the place on the map, and to WikAiWalk.</string>
+    <string name="postcard_one_link">With a link to tap</string>
+    <string name="postcard_one_link_text">To WikAiWalk. Nobody knows where this is on the map.</string>
+    <string name="postcard_failed_title">There is no postcard</string>
+    <string name="postcard_failed">The photo is no longer on your phone, or your phone has no space left for a postcard. You can still share the photos.</string>
+    <string name="toast_postcards_missing">Some postcards couldn\'t be made</string>
+    <string name="postcard_on_map">On the map: %1$s</string>
+    <string name="postcard_made_with">Made with WikAiWalk: %1$s</string>
+    <string name="postcard_from_wikipedia">Text: Wikipedia, CC BY-SA</string>
+    <string name="postcard_from_map">Place: © OpenStreetMap contributors</string>
+    <string name="postcard_translated">Translated by Google</string>
+    <string name="postcard_weather">Weather: OpenWeather</string>
     <string name="photos_preparing">Preparing…</string>
     <plurals name="photos_share">
         <item quantity="one">Share %1$d photo</item>

@@ -44,6 +44,7 @@ import app.wikaiwalk.core.photo.Photos
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.weather.Degrees
+import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
@@ -682,7 +683,7 @@ class PhotosInAppTest {
         screen.onAllNodes(hasText("Select all")).assertCountEquals(2)
         scenario.recreate()
         waitFor("Share 2 photos")
-        tiles("No place yet")[0].assertIsOff().performClick()
+        tiles("No place yet")[0].assertIsOff().performScrollTo().performClick()
         waitFor("Share 3 photos")
         // One was deleted outside of the app.
         app.photoFiles.gallery -= "content://phone/1"
@@ -751,6 +752,107 @@ class PhotosInAppTest {
         waitFor("Deleted")
         assertEquals(3, photos().size)
         assertTrue("content://own/2" !in app.photoFiles.gallery)
+    }
+
+    /** Wikipedia says this about the mill. */
+    private fun describeMill() {
+        app.http.otherwise = { url -> if ("exintro" in url) HttpAnswer(200, """{"query":{"pages":[{"pageid":9,"extract":"It ground corn for the town."}]}}""") else HttpAnswer(404, "") }
+    }
+
+    /** Several photos of the mill and one without a place. The second one of the mill is ticked first. */
+    private fun tickMillAndMore() {
+        openGallery()
+        describeMill()
+        tiles("Old mill")[1].performTouchInput { longClick() }
+        waitFor("Share 1 photo")
+        screen.onAllNodes(hasText("Select all"))[0].performClick()
+        tiles("No place yet")[0].performScrollTo().performClick()
+        waitFor("Share 4 photos")
+    }
+
+    private fun textIn(sent: Intent) = sent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+
+    @Test
+    fun `a single photo goes out as its postcard, with the links`() {
+        openGallery()
+        describeMill()
+        app.photos.giveWeather("content://phone/2", Weather(code = 800, celsius = 19.2))
+        tiles("Old mill")[1].performTouchInput { longClick() }
+        waitFor("Share postcard")
+        screen.onNodeWithText("Share postcard").performClick()
+        waitFor("1 postcard")
+        waitFor("With two links to tap")
+        screen.onAllNodes(hasText("Share")).onLast().performScrollTo().performClick()
+        val sent = shared()
+        assertEquals(Intent.ACTION_SEND, sent.action)
+        assertEquals("content://app/postcard-1".toUri(), IntentCompat.getParcelableExtra(sent, Intent.EXTRA_STREAM, Uri::class.java))
+        val text = textIn(sent)!!
+        assertTrue("On the map: https://www.google.com/maps/" in text)
+        assertTrue("https://github.com/denisimmoos/WikAiWalk/blob/development/README.md" in text)
+        assertTrue(app.photoFiles.copies.isEmpty())
+        val (photo, below) = app.photoFiles.postcards.single()
+        assertEquals("content://phone/2", photo)
+        assertEquals(PostcardText("Old mill", "It ground corn for the town.", TextSource.Wikipedia, weather = Weather(code = 800, celsius = 19.2)), below)
+        waitFor("Select")
+    }
+
+    @Test
+    fun `several photos go out with one postcard for each place, from the first one ticked, and without a text`() {
+        tickMillAndMore()
+        screen.onNodeWithText("Share postcard").performClick()
+        waitFor("5 pictures in all")
+        assertTrue(app.photoFiles.copies.isEmpty())
+        assertEquals("content://phone/2", app.photoFiles.postcards.single().first)
+        screen.onAllNodes(hasText("Share")).onLast().performScrollTo().performClick()
+        val sent = shared()
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, sent.action)
+        val pictures = IntentCompat.getParcelableArrayListExtra(sent, Intent.EXTRA_STREAM, Uri::class.java)!!
+        assertEquals(5, pictures.size)
+        assertEquals("content://app/postcard-1".toUri(), pictures.last())
+        assertEquals(4, app.photoFiles.copies.size)
+        assertNull(textIn(sent))
+    }
+
+    @Test
+    fun `without internet and with the first photo gone, there is still a postcard`() {
+        tickMillAndMore()
+        app.http.otherwise = { HttpAnswer(404, "") }
+        app.photoFiles.gallery -= "content://phone/2"
+        screen.onNodeWithText("Share postcard").performClick()
+        waitFor("5 pictures in all")
+        val (photo, below) = app.photoFiles.postcards.single()
+        assertTrue(photo != "content://phone/2")
+        assertEquals(PostcardText("Old mill"), below)
+        screen.onAllNodes(hasText("Share")).onLast().performScrollTo().performClick()
+        assertEquals(4, IntentCompat.getParcelableArrayListExtra(shared(), Intent.EXTRA_STREAM, Uri::class.java)!!.size)
+        waitFor("Some photos couldn't be shared")
+    }
+
+    @Test
+    fun `no space for a postcard says so, and closing the page keeps the ticks`() {
+        tickMillAndMore()
+        app.photoFiles.hasSpaceForPostcards = false
+        screen.onNodeWithText("Share postcard").performClick()
+        waitFor("There is no postcard")
+        screen.onNodeWithText("OK").performClick()
+        app.photoFiles.hasSpaceForPostcards = true
+        screen.onNodeWithText("Share postcard").performClick()
+        waitFor("1 postcard")
+        screen.onAllNodes(hasContentDescription("Close")).onLast().performClick()
+        waitFor("Share 4 photos")
+        assertNull(shadowOf(app).nextStartedActivity)
+        // The photos can still go out without one.
+        screen.onNodeWithText("Share 4 photos").performClick()
+        assertNull(textIn(shared()))
+    }
+
+    @Test
+    fun `a photo without a place has no postcard, and a line says why`() {
+        openGallery()
+        tiles("No place yet")[0].performScrollTo().performTouchInput { longClick() }
+        waitFor("Share postcard")
+        screen.onNodeWithText("Share postcard").assertIsNotEnabled()
+        screen.onNodeWithText("A postcard needs a photo with a place", substring = true).assertExists()
     }
 
     @Test

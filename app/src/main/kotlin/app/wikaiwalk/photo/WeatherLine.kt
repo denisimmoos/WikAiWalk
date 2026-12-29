@@ -1,5 +1,6 @@
 package app.wikaiwalk.photo
 
+import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,7 +47,7 @@ fun WeatherLine(weather: Weather, degrees: Degrees?, modifier: Modifier = Modifi
     Column(modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             symbolOf(weather)?.let { Icon(painterResource(it), contentDescription = null, Modifier.size(22.dp), tint = color) }
-            Text(weatherText(weather, degrees), color = color, style = MaterialTheme.typography.titleSmall)
+            Text(weatherText(LocalContext.current, weather, degrees), color = color, style = MaterialTheme.typography.titleSmall)
         }
         Text(
             stringResource(R.string.weather_source),
@@ -56,16 +58,15 @@ fun WeatherLine(weather: Weather, degrees: Degrees?, modifier: Modifier = Modifi
 }
 
 /** Null [degrees] means as the phone is set. */
-@Composable
-private fun weatherText(weather: Weather, degrees: Degrees?): String {
+fun weatherText(context: Context, weather: Weather, degrees: Degrees?): String {
     val isFahrenheit = if (degrees == null) LocalePreferences.getTemperatureUnit() == LocalePreferences.TemperatureUnit.FAHRENHEIT else degrees == Degrees.Fahrenheit
     val temperature = if (isFahrenheit) {
-        stringResource(R.string.weather_fahrenheit, (weather.celsius * 9 / 5 + 32).roundToInt())
+        context.getString(R.string.weather_fahrenheit, (weather.celsius * 9 / 5 + 32).roundToInt())
     } else {
-        stringResource(R.string.weather_celsius, weather.celsius.roundToInt())
+        context.getString(R.string.weather_celsius, weather.celsius.roundToInt())
     }
     val sky = weather.sky ?: return temperature
-    return stringResource(R.string.weather_line, stringResource(nameOf(sky)), temperature)
+    return context.getString(R.string.weather_line, context.getString(nameOf(sky)), temperature)
 }
 
 @StringRes
@@ -96,7 +97,7 @@ private fun nameOf(sky: Sky): Int = when (sky) {
 }
 
 @DrawableRes
-private fun symbolOf(weather: Weather): Int? = when (weather.sky) {
+fun symbolOf(weather: Weather): Int? = when (weather.sky) {
     null -> null
     Sky.Clear -> if (weather.isNight) R.drawable.ic_weather_moon else R.drawable.ic_weather_sun
     Sky.FewClouds, Sky.SomeClouds -> if (weather.isNight) R.drawable.ic_weather_cloud else R.drawable.ic_weather_sun_cloud

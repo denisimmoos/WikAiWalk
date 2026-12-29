@@ -31,6 +31,7 @@ import app.wikaiwalk.core.photo.PhotoGroup
 import app.wikaiwalk.core.photo.Thing
 import app.wikaiwalk.core.photo.asText
 import app.wikaiwalk.core.photo.closeTogether
+import app.wikaiwalk.core.photo.postcardsOf
 import app.wikaiwalk.core.photo.yourPlaceOf
 import app.wikaiwalk.core.places.LookAround
 import app.wikaiwalk.core.places.Place
@@ -89,8 +90,13 @@ sealed interface PhotoSheet {
     data class Add(val place: YourPlace?) : PhotoSheet
     /** One, or several that are ticked. */
     data class Remove(val photos: List<Photo>) : PhotoSheet
+    /** Drawn and ready, to look at before they are sent together with the [photos]. */
+    data class Postcards(val cards: List<ReadyPostcard>, /** Empty when the postcard goes alone. */ val photos: List<Photo>, val time: Long) : PhotoSheet
     data class Problem(@param:StringRes val title: Int, @param:StringRes val text: Int) : PhotoSheet
 }
+
+/** For the share menu of the phone. The links of the [postcard] go along when it is the only picture. */
+data class Outgoing(val pictures: List<Uri>, val postcard: ReadyPostcard? = null)
 
 /** Takes photos, finds out which place they show, and keeps them with that place. */
 class PhotoViewModel(
@@ -101,6 +107,7 @@ class PhotoViewModel(
     private val clock: WallClock,
     private val background: CoroutineContext,
     private val memory: SavedStateHandle,
+    private val postcardTexts: PostcardTexts,
     /** Finds out the weather for a photo that was just taken there. It goes on when the page is closed. */
     private val noteWeather: (Photo, Spot?) -> Unit = { _, _ -> },
 ) : ViewModel() {
@@ -124,7 +131,7 @@ class PhotoViewModel(
         private set
 
     /** Copies that wait for the share menu of the phone. */
-    var outgoing by mutableStateOf<List<Uri>?>(null)
+    var outgoing by mutableStateOf<Outgoing?>(null)
         private set
 
     /** The ids of the photos that a swipe shows. Null for all that belong together by themselves. */
@@ -226,6 +233,7 @@ class PhotoViewModel(
     }
 
     fun closeSheet() {
+        if (sheet is PhotoSheet.Postcards) stopSharing()
         memory[REPLACED] = null
         sheet = null
     }
@@ -322,16 +330,58 @@ class PhotoViewModel(
         isPreparing = true
         val time = clock.epochMillis()
         sharing = viewModelScope.launch {
-            val copies = wanted.mapIndexedNotNull { index, photo -> withContext(Dispatchers.IO) { files.copy(photo.address, time, index + 1) } }
+            val copies = copiesOf(wanted, time)
             isPreparing = false
             if (copies.isEmpty()) {
                 sheet = PhotoSheet.Problem(R.string.photo_not_shared_title, R.string.photo_not_shared)
                 return@launch
             }
             if (copies.size < wanted.size) news = Toast(R.string.toast_photos_missing)
-            outgoing = copies
+            outgoing = Outgoing(copies)
         }
     }
+
+    private suspend fun copiesOf(wanted: List<Photo>, time: Long): List<Uri> =
+        wanted.mapIndexedNotNull { index, photo -> withContext(Dispatchers.IO) { files.copy(photo.address, time, index + 1) } }
+
+    /** One for each place, made from the photo that was ticked first there. Then a sheet shows them. */
+    fun preparePostcards(wanted: List<Photo>) {
+        if (wanted.isEmpty() || isPreparing) return
+        isPreparing = true
+        val time = clock.epochMillis()
+        val order = chosen.orEmpty().withIndex().associate { (index, id) -> id to index }
+        val plans = postcardsOf(wanted.sortedBy { order[it.id] ?: Int.MAX_VALUE })
+        sharing = viewModelScope.launch {
+            val cards = withContext(background) { postcardTexts.of(plans) }.mapIndexedNotNull { index, (plan, text) ->
+                withContext(Dispatchers.IO) {
+                    // The first one that is still on the phone.
+                    plan.photos.firstNotNullOfOrNull { photo -> files.postcard(photo.address, text.copy(weather = photo.weather), time, index + 1) }
+                }?.let { ReadyPostcard(it, plan.title, plan.mapLink) }
+            }
+            isPreparing = false
+            sheet = if (cards.isEmpty()) PhotoSheet.Problem(R.string.postcard_failed_title, R.string.postcard_failed)
+            else PhotoSheet.Postcards(cards, wanted.takeIf { it.size > 1 }.orEmpty(), time)
+            if (cards.isNotEmpty() && cards.size < plans.size) news = Toast(R.string.toast_postcards_missing)
+        }
+    }
+
+    /** All that the sheet shows. */
+    fun sharePostcards() {
+        val ready = sheet as? PhotoSheet.Postcards ?: return
+        if (isPreparing) return
+        isPreparing = true
+        sharing = viewModelScope.launch {
+            val copies = copiesOf(ready.photos, ready.time)
+            isPreparing = false
+            sheet = null
+            if (copies.size < ready.photos.size) news = Toast(R.string.toast_photos_missing)
+            outgoing = Outgoing(copies + ready.cards.map { it.address }, ready.cards.singleOrNull())
+        }
+    }
+
+    /** For the sheet. */
+    suspend fun postcard(card: ReadyPostcard): ShownPhoto =
+        withContext(Dispatchers.IO) { files.load(card.address.toString(), SCREEN_SIDE) }?.asImageBitmap().let { ShownPhoto(it, isGone = it == null) }
 
     /** The share menu is open. */
     fun onShared() {
@@ -481,7 +531,7 @@ class PhotoViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), app::noteWeather)
+                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), PostcardTexts(app.wikipedia, app.settings, app.translations), app::noteWeather)
             }
         }
     }

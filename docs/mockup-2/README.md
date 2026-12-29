@@ -50,6 +50,15 @@ Drawn on 27 December 2026 for [issue 95](https://github.com/denisimmoos/WikAiWal
 
 The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
 
+## Share photos as postcards
+
+Drawn on 29 December 2026. Built in version 0.64.1. In the app, the button to delete is red and round, beside "Share". Photos, texts and the weather are made up.
+
+| | | |
+|---|---|---|
+| ![](screens/90-postcard.png) A horizontal and a vertical photo | ![](screens/91-postcard-select.png) The new button | ![](screens/92-postcard-preview.png) What will be sent |
+| ![](screens/93-postcard-received.png) Several photos: only pictures arrive | ![](screens/94-postcard-single.png) One photo: its postcard with the links | |
+
 ## Added in the app
 
 - A round button above them, which changes what is at the top of the map: the way the user walks, or north

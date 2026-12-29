@@ -34,5 +34,12 @@ class FakePhotoFiles : PhotoFiles {
 
     override fun copy(address: String, share: Long, number: Int): Uri? = if (address in gallery) "content://app/$number".toUri().also { copies += address } else null
 
+    /** What stands on the postcards that were made, by the photo on them. */
+    val postcards: MutableList<Pair<String, PostcardText>> = Collections.synchronizedList(mutableListOf())
+    var hasSpaceForPostcards = true
+
+    override fun postcard(address: String, text: PostcardText, share: Long, number: Int): Uri? =
+        if (address in gallery && hasSpaceForPostcards) "content://app/postcard-$number".toUri().also { postcards += address to text; gallery += it.toString() } else null
+
     override fun delete(address: String) = (!refusesToDelete && address !in undeletable).also { if (it) gallery -= address }
 }

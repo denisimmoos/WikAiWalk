@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.photo.Album
 import app.wikaiwalk.core.photo.Photo
+import app.wikaiwalk.core.photo.hasPostcard
 import app.wikaiwalk.core.photo.whereabouts
 import app.wikaiwalk.core.photo.PhotoGroup
 import app.wikaiwalk.core.places.YourPlace
@@ -177,6 +178,8 @@ class SelectActions(
     val onTick: (Photo) -> Unit,
     val onTickAll: (List<Photo>) -> Unit,
     val onShare: (List<Photo>) -> Unit,
+    /** Shows first what will be sent. */
+    val onPostcard: (List<Photo>) -> Unit,
     /** Asks first. */
     val onRemove: (List<Photo>) -> Unit,
     val onClose: () -> Unit,
@@ -193,20 +196,30 @@ fun SelectPhotosScreen(groups: List<GalleryGroup>, chosen: Set<Long>, isPreparin
         actions.onClose,
         icon = null,
         footer = {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                BigButton(
-                    when {
-                        isPreparing -> stringResource(R.string.photos_preparing)
-                        wanted.isEmpty() -> stringResource(R.string.share)
-                        else -> pluralStringResource(R.plurals.photos_share, wanted.size, wanted.size)
-                    },
-                    { actions.onShare(wanted) },
-                    Modifier.weight(1f), Brand.Yellow, Brand.Navy, enabled = wanted.isNotEmpty() && !isPreparing, icon = R.drawable.ic_share,
-                )
-                if (wanted.isNotEmpty() && !isPreparing) RoundButton(
-                    R.drawable.ic_delete, pluralStringResource(R.plurals.photos_remove, wanted.size, wanted.size), { actions.onRemove(wanted) },
-                    color = Brand.Red, size = 52.dp,
-                )
+            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    BigButton(
+                        when {
+                            isPreparing -> stringResource(R.string.photos_preparing)
+                            wanted.isEmpty() -> stringResource(R.string.share)
+                            else -> pluralStringResource(R.plurals.photos_share, wanted.size, wanted.size)
+                        },
+                        { actions.onShare(wanted) },
+                        Modifier.weight(1f), Brand.Yellow, Brand.Navy, enabled = wanted.isNotEmpty() && !isPreparing, icon = R.drawable.ic_share,
+                    )
+                    if (wanted.isNotEmpty() && !isPreparing) RoundButton(
+                        R.drawable.ic_delete, pluralStringResource(R.plurals.photos_remove, wanted.size, wanted.size), { actions.onRemove(wanted) },
+                        color = Brand.Red, size = 52.dp,
+                    )
+                }
+                if (wanted.isNotEmpty()) {
+                    val hasPostcard = wanted.any { it.hasPostcard() }
+                    BigButton(
+                        stringResource(R.string.postcard_share), { actions.onPostcard(wanted) }, Modifier.fillMaxWidth(),
+                        Brand.BlueSoft, Brand.BlueText, enabled = hasPostcard && !isPreparing, icon = R.drawable.ic_photos,
+                    )
+                    if (!hasPostcard) SmallText(stringResource(R.string.postcard_none))
+                }
             }
         },
     ) {
