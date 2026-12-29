@@ -296,7 +296,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
     private fun textWith(postcard: ReadyPostcard): String = listOfNotNull(
         postcard.title,
         postcard.mapLink?.let { activity.getString(R.string.postcard_on_map, it) },
-        activity.getString(R.string.postcard_made_with, "$REPOSITORY/tree/development"),
+        activity.getString(R.string.postcard_made_with, "$REPOSITORY/blob/development/README.md"),
     ).joinToString("\n")
 
     /** The share menu of the phone, once the copies are ready. */

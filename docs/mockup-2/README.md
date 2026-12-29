@@ -52,7 +52,7 @@ The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
 
 ## Share photos as postcards
 
-Drawn on 29 December 2026. Built in version 0.64.0. In the app, the button to delete is red and round, beside "Share". Photos, texts and the weather are made up.
+Drawn on 29 December 2026. Built in version 0.64.1. In the app, the button to delete is red and round, beside "Share". Photos, texts and the weather are made up.
 
 | | | |
 |---|---|---|
