@@ -4,19 +4,20 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 
 ## Rules
 
-- The design is light and modern, as in `docs/mockup-2`. Colours, font and shapes come from `ui/Theme.kt`, buttons and pills from `ui/Controls.kt`. A new look needs a word from Denis. Use the skill `app-screens`.
+- The design is light and modern, as in `docs/mockup-2`. Colours, font and shapes come from `ui/Theme.kt`, buttons and pills from `ui/Controls.kt`. A new look needs a word from Denis: a mockup first, built after the OK. Use the skill `app-screens`.
 - Think about what makes the user's life easier, in every change. Denis wants to hear good ideas: the skill `easier-for-users`.
 - Fix bugs right away, without asking. Ask only when it is a choice about how the app should behave.
 - Stable before more. Don't start an issue while a bug labelled `stability` is open, unless Denis says so.
 - Work on one issue at a time, in the order of `docs/PLAN.md`. Use the skill `implement-issue`.
 - All decisions that can run without Android belong in the `core` module, with unit tests.
 - Every outside service (GPS, Wikipedia, AI, voice, clock) sits behind an interface and has a fake for tests.
+- A new request is tried once with the real service. Tests with made-up answers don't show what it really sends: the skill `test-coverage`.
 - No failure may stop a story without a message or crash the app. Each one has a defined fallback in `docs/ARCHITECTURE.md`.
 - Never commit, log or show an API key. Tests use fakes, never a real key.
-- Work goes to the branch `development` through pull requests. Only a guide in `docs/guides` may be corrected there directly. `main` holds released versions: merge `development` into it only when Denis releases one.
+- Work goes to the branch `development` through pull requests, merged only when Denis, after trying the test app, has said that it is good. Only a guide in `docs/guides` may be corrected there directly. `main` holds released versions: merge `development` into it only when Denis releases one.
 - Never rename or delete a file in `docs/guides`, or delete the branch `development`: installed apps open the guides there.
 - This repository is public. No private details in files, commits or issues: the skill `privacy`. New pictures for the README are shown to Denis before they go online.
-- No APK on GitHub. Denis gets each version in the chat, as two small APKs, the normal app and WikAiWalk-test, with a test plan: the skill `test-plans`.
+- No APK on GitHub. Denis gets each version in the chat as WikAiWalk-test, with a test plan, and the normal app only on request: the skill `test-plans`.
 - App name: WikAiWalk, exactly like that. Texts in the app are in simple English.
 
 ## Skills
