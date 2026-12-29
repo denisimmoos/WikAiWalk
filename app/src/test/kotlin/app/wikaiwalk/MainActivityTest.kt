@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -323,6 +324,19 @@ class MainActivityTest {
         var now = 0
         scenario!!.onActivity { now = it.requestedOrientation }
         return now
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h568dp")
+    fun `a long name of a profile doesn't lie below the buttons of an open place`() {
+        app.settings.change { save(chosen.copy(name = "Grandma's stories about old bridges")) }
+        openMap()
+        app.http.add(FakeHttpClient.saved("card-kursaal-en"))
+        app.http.add(FakeHttpClient.licence("https://x/960px-K.jpg"))
+        map.performTouchInput { click(center) }
+        waitFor("Image: generalpoteito, CC BY-SA 2.5")
+        val name = screen.onNodeWithContentDescription("Profile: Grandma's stories about old bridges").getUnclippedBoundsInRoot()
+        assertTrue(name.right <= screen.onNodeWithContentDescription("Take a photo").getUnclippedBoundsInRoot().left, "$name")
     }
 
     @Test

@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import app.wikaiwalk.R
 
 /** White, at the lower edge of the screen and above the keyboard. A tap next to it closes it. */
@@ -57,8 +58,13 @@ fun BottomSheet(
     above: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-    // The sheet has its own shade. Android's would lie on top of it and make it almost black.
-    (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
+    val view = LocalView.current
+    (view.parent as? DialogWindowProvider)?.window?.let {
+        // The sheet has its own shade. Android's would lie on top of it and make it almost black.
+        it.setDimAmount(0f)
+        // The buttons of the phone lie on the white sheet. Android draws them white above a shade.
+        WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = true
+    }
     val close by rememberUpdatedState(onClose)
     Box(
         Modifier.fillMaxSize().background(Brand.Shade)

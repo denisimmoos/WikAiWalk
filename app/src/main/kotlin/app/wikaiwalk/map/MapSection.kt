@@ -145,6 +145,8 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
     Box(modifier.clipToBounds().background(Brand.Bubble).onSizeChanged { size = it }) {
         val corner = Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
             .padding(start = 12.dp, bottom = bottom + 6.dp)
+        // An open place has three buttons at the same height, and a long name would lie below them.
+        val nameWidth = if (model.card == null) WIDTH_OF_NAME else (with(density) { size.width.toDp() } - WIDTH_OF_ACTIONS).coerceIn(48.dp, WIDTH_OF_NAME)
         /** At the same height as the round buttons on the other side. */
         @Composable
         fun TopButtons() {
@@ -175,7 +177,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
                 Modifier.align(Alignment.Center).padding(horizontal = 80.dp),
                 color = Brand.SecondText,
             )
-            ProfileName(profile, corner)
+            ProfileName(profile, nameWidth, corner)
             TopButtons()
             return@Box
         }
@@ -189,7 +191,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
         Column(corner, Arrangement.spacedBy(4.dp)) {
             TurnButton(turnsMap, onTurn)
             ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
-            ProfileName(profile)
+            ProfileName(profile, nameWidth)
         }
         // After the other buttons, so that it lies on top where a small screen has no room for all.
         TopButtons()
@@ -207,6 +209,11 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
 /** That the map needs for all buttons at its left side, with the one back to the photo. */
 private val HEIGHT_OF_BUTTONS = 380.dp
 private val HEIGHT_OF_ONE = 280.dp
+
+private val WIDTH_OF_NAME = 160.dp
+
+/** Camera, Listen and Ask, with the space around them and around the name. */
+private val WIDTH_OF_ACTIONS = 252.dp
 
 /** Null when this phone can't draw it. */
 @Composable
@@ -243,11 +250,11 @@ private fun languageMap(model: MapViewModel, language: String): DrawnMap? {
 
 /** Who guides, near the edge. The map shines through a little. */
 @Composable
-private fun ProfileName(profile: String, modifier: Modifier = Modifier) {
+private fun ProfileName(profile: String, maxWidth: Dp, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.profile_current, profile)
     Text(
         profile,
-        modifier.widthIn(max = 160.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.55f)).padding(horizontal = 6.dp, vertical = 2.dp)
+        modifier.widthIn(max = maxWidth).clip(CircleShape).background(Color.White.copy(alpha = 0.55f)).padding(horizontal = 6.dp, vertical = 2.dp)
             .semantics { contentDescription = description },
         color = Brand.Navy.copy(alpha = 0.8f),
         overflow = TextOverflow.Ellipsis,
