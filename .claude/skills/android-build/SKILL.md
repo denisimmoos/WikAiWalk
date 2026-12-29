@@ -19,6 +19,7 @@ Correct this file in the same change whenever a command differs.
 
 - JDK 21 or newer. Gradle needs only 17, but the tests on simulated Android 17 (Robolectric) need 21.
 - Android command line tools from `dl.google.com`, then `sdkmanager` for `platforms;android-37.2` and `build-tools;36.0.0`. The numbers follow `compileSdk` and `compileSdkMinor`. Set `ANDROID_HOME`. Never commit `local.properties`.
+- An APK for Denis needs the key of the test app before. It is in the project's shared files, never in the repository. Copy it to `~/.android/debug.keystore` before the build, otherwise Gradle makes a new one and Android refuses the update. Without access to it, tell Denis before building.
 - In a Claude cloud session the `JAVA_TOOL_OPTIONS` variable already holds the proxy settings. Keep it.
 - Maven Central often answers with 404 or 429 on GitHub and in Claude cloud sessions. `mavenCentralMirror` in `gradle.properties` is therefore asked first, by Gradle and by Robolectric.
 
@@ -32,3 +33,5 @@ Correct this file in the same change whenever a command differs.
 - Before adding a library, check whether Android or Kotlin already does it. Name the reason in the commit.
 - Commit the Gradle wrapper. Never commit keystores, keys or passwords.
 - When a build fails, read the first error, not the last one. Don't switch off lint rules or tests to get a green build.
+- The full tests want the computer for themselves. Next to an emulator they get slow, and tests with the real clock can fail.
+- The app's size: shorter names and leftover library files save almost nothing. Reading names through Play services would save 6 MB, but not work on every phone.

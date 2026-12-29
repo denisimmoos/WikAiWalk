@@ -22,4 +22,6 @@ Without `-PreadmePictures` it does nothing, so the checks on GitHub don't make p
 - Never a real position, a real key or a screenshot from someone's phone.
 - English, usual font size, 390 x 844 dp, JPEG. One idea for each picture, two pictures side by side at most.
 - What a story says in a picture must be true.
+- The picture shows every button that the user has on the phone. Some need a key or a camera, so give the drawn app both. The photo button was missing once.
 - Look at each picture after making it. When a screen has changed, make its picture again in the same pull request.
+- GitHub and the browser keep old pictures for a while. A link with the commit in it shows the new ones.
