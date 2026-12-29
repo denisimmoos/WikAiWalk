@@ -29,4 +29,7 @@ A profile's own service, key, voice, speed or length replaces the global one; an
 - Tell these apart, because the user needs different help: no key, key refused, spending limit, too many requests, no internet, empty or cut-off answer. After any of them, the fallback from the settings applies.
 - Save each story with article revision, profile, prompt version and language. The same request is never paid for twice.
 - Count the tokens reported by the service and stop at the monthly limit.
+- What costs money shows its price first and starts only after a tap. Free updates never write a paid story.
+- The month of a budget is that of the service. Google counts in California's time, for its messages too.
+- Real numbers come from DeepSeek (credit) and Tavily (searches) with the normal key. Claude and ChatGPT want an admin key for that, and none was found for Gemini. Denis wants no admin keys: there the app estimates and links to the bill. Checked on 28 December 2026.
 - Keys: encrypted with the Android Keystore, shown only as the last 4 characters, never in logs, error messages or test files. Outside the phone only in a backup, which always has a password (`SharedFile`).
