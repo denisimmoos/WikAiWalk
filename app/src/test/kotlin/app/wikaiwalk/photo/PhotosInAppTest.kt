@@ -22,6 +22,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -694,6 +695,62 @@ class PhotosInAppTest {
         waitFor("Some photos couldn't be shared")
         // Back in the same tab.
         screen.onNodeWithText("Photos").assertIsSelected()
+    }
+
+    @Test
+    fun `several photos can be removed, only from the app`() {
+        openGallery()
+        screen.onNodeWithText("Select").performClick()
+        waitFor("Select photos")
+        screen.onNodeWithContentDescription("Remove", substring = true).assertDoesNotExist()
+        screen.onAllNodes(hasText("Select all"))[0].performClick()
+        waitForButton("Remove 3 photos").performClick()
+        waitFor("Remove 3 photos?")
+        // None of them was taken with the app.
+        screen.onNodeWithText("Delete them from the phone too").assertDoesNotExist()
+        // Behind the question is the list with its own cross.
+        screen.onAllNodes(hasContentDescription("Close")).onLast().performClick()
+        waitUntil("question closed") { screen.onAllNodes(hasText("Remove 3 photos?")).fetchSemanticsNodes().isEmpty() }
+        assertEquals(4, photos().size)
+        waitForButton("Remove 3 photos").performClick()
+        waitFor("Remove 3 photos")
+        screen.onNodeWithText("Remove 3 photos").performClick()
+        waitFor("Removed")
+        assertEquals("content://phone/4", photos().single().address)
+        assertEquals(4, app.photoFiles.gallery.size)
+        // Back in the same tab.
+        waitFor("Select")
+        screen.onNodeWithText("Photos").assertIsSelected()
+    }
+
+    @Test
+    fun `several photos can be deleted from the phone too, and one that the phone keeps stays ticked`() {
+        app.photoFiles.gallery += listOf("content://own/1", "content://own/2")
+        app.photoFiles.undeletable += "content://own/2"
+        app.photos.add((1..2).map { NewPhoto("content://own/$it", it * 1_000L, isOwn = true) }, null)
+        openGallery()
+        screen.onNodeWithText("Select").performClick()
+        waitFor("Select photos")
+        screen.onAllNodes(hasText("Select all"))[1].performScrollTo().performClick()
+        waitForButton("Remove 3 photos").performClick()
+        waitFor("Delete them from the phone too")
+        screen.onNodeWithText("2 of 3. They can't be brought back.").assertIsDisplayed()
+        screen.onNodeWithText("Delete them from the phone too").performClick()
+        screen.onNodeWithText("Remove 3 photos").performClick()
+        waitFor("Some photos are still there")
+        screen.onNodeWithText("OK").performClick()
+        // The one from the phone has left only the app.
+        assertEquals((1..4).map { "content://phone/$it" }.toSet() + "content://own/2", app.photoFiles.gallery)
+        assertEquals(setOf("content://phone/1", "content://phone/2", "content://phone/3", "content://own/2"), photos().map { it.address }.toSet())
+        waitFor("Share 1 photo")
+        app.photoFiles.undeletable.clear()
+        waitForButton("Remove 1 photo").performClick()
+        waitFor("Delete it from the phone too")
+        screen.onNodeWithText("Delete it from the phone too").performClick()
+        screen.onNodeWithText("Delete photo").performClick()
+        waitFor("Deleted")
+        assertEquals(3, photos().size)
+        assertTrue("content://own/2" !in app.photoFiles.gallery)
     }
 
     @Test

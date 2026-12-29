@@ -41,6 +41,7 @@ import app.wikaiwalk.settings.Toast
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -86,7 +87,8 @@ data class AroundPhoto(val places: List<Place> = emptyList(), val isSearching: B
 sealed interface PhotoSheet {
     /** Camera or gallery. The new photo is for [place], or for one that is still to be found. */
     data class Add(val place: YourPlace?) : PhotoSheet
-    data class Remove(val photo: Photo) : PhotoSheet
+    /** One, or several that are ticked. */
+    data class Remove(val photos: List<Photo>) : PhotoSheet
     data class Problem(@param:StringRes val title: Int, @param:StringRes val text: Int) : PhotoSheet
 }
 
@@ -115,7 +117,7 @@ class PhotoViewModel(
     /** For the line at the bottom of the screen. */
     var news by mutableStateOf<Toast?>(null)
 
-    /** The ids of the photos to share. Null while the user doesn't choose any. */
+    /** The ids of the photos to share or to remove. Null while the user doesn't choose any. */
     var chosen by mutableStateOf(memory.get<LongArray>(CHOSEN)?.toSet())
         private set
     var isPreparing by mutableStateOf(false)
@@ -395,22 +397,35 @@ class PhotoViewModel(
         news = Toast(R.string.toast_photo_saved)
     }
 
-    /** Only one that was taken with the app can be deleted from the phone too. */
-    fun remove(photo: Photo, isDeletedFromPhone: Boolean) {
+    /**
+     * Only those that were taken with the app can be deleted from the phone too. The others leave just the app. One that
+     * the phone doesn't let go stays here as well, and stays ticked.
+     */
+    fun remove(wanted: List<Photo>, isDeletedFromPhone: Boolean) {
         sheet = null
         viewModelScope.launch {
-            if (isDeletedFromPhone && !withContext(Dispatchers.IO) { files.delete(photo.address) }) {
-                sheet = PhotoSheet.Problem(R.string.photo_not_deleted_title, R.string.photo_not_deleted)
-                return@launch
+            // What is deleted from the phone must leave the list too, also when the user closes the app meanwhile.
+            withContext(NonCancellable) {
+                val gone = if (!isDeletedFromPhone) wanted else withContext(Dispatchers.IO) { wanted.filter { !it.isOwn || files.delete(it.address) } }
+                val ids = gone.map { it.id }.toSet()
+                gone.firstOrNull { it.id == page?.id }?.let { leave(it, ids) }
+                withContext(background) { photos.remove(ids) }
+                gone.forEach { small.remove(it.address) }
+                chosen?.let { before -> choose((before - ids).ifEmpty { null }) }
+                when {
+                    gone.size == wanted.size -> news = Toast(if (isDeletedFromPhone) R.string.toast_photo_deleted else R.string.toast_photo_removed)
+                    wanted.size == 1 -> sheet = PhotoSheet.Problem(R.string.photo_not_deleted_title, R.string.photo_not_deleted)
+                    else -> sheet = PhotoSheet.Problem(R.string.photos_not_deleted_title, R.string.photos_not_deleted)
+                }
             }
-            // The next one of the same place or group, or back to where the user came from.
-            val same = besides(photo)
-            val next = same.getOrNull(same.indexOfFirst { it.id == photo.id } + 1) ?: same.lastOrNull { it.id != photo.id }
-            if (page?.id == photo.id) if (next == null) close() else open(next)
-            withContext(background) { photos.remove(photo.id) }
-            small.remove(photo.address)
-            news = Toast(if (isDeletedFromPhone) R.string.toast_photo_deleted else R.string.toast_photo_removed)
         }
+    }
+
+    /** To the next one of the same place or group, or back to where the user came from. */
+    private fun leave(photo: Photo, gone: Set<Long>) {
+        val same = besides(photo)
+        val next = same.drop(same.indexOfFirst { it.id == photo.id } + 1).firstOrNull { it.id !in gone } ?: same.lastOrNull { it.id !in gone }
+        if (next == null) close() else open(next)
     }
 
     /** How the gallery is sorted: by place, or by where the photos were taken. */
