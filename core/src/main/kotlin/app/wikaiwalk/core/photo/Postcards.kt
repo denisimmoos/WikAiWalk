@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.photo
 
+import app.wikaiwalk.core.places.Names
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.wiki.Article
 import kotlin.math.roundToInt
@@ -18,13 +19,13 @@ data class PostcardPlan(
 )
 
 /** One for each place and each named object, in the order in which the user has [picked] the photos. */
-fun postcardsOf(picked: List<Photo>): List<PostcardPlan> {
+fun postcardsOf(picked: List<Photo>, names: Names = Names()): List<PostcardPlan> {
     val groups = mutableListOf<MutableList<Photo>>()
     for (photo in picked) {
         if (photo.isOpen || photo.thing?.article == null && photo.thing != null) continue
         (groups.firstOrNull { it.first().isSameSubjectAs(photo) } ?: mutableListOf<Photo>().also(groups::add)) += photo
     }
-    return groups.map(::planOf)
+    return groups.map { planOf(it, names) }
 }
 
 /** For the line that says why there is no postcard. */
@@ -35,7 +36,7 @@ private fun Photo.isSameSubjectAs(other: Photo): Boolean {
     return mine.key == other.thing?.article?.key
 }
 
-private fun planOf(photos: List<Photo>): PostcardPlan {
+private fun planOf(photos: List<Photo>, names: Names): PostcardPlan {
     val photo = photos.first()
     val thing = photo.thing
     if (thing != null) return PostcardPlan(
@@ -46,7 +47,7 @@ private fun planOf(photos: List<Photo>): PostcardPlan {
         mapLink = mapLinkOf(photo) ?: thing.article?.takeIf { thing.isFromWikipedia }?.let { linkTo(it) },
     )
     val article = checkNotNull(photo.place).article
-    return PostcardPlan(photos, article.title, article, note = null, mapLinkOf(photo))
+    return PostcardPlan(photos, names.of(article), article, note = null, mapLinkOf(photo))
 }
 
 private fun mapLinkOf(photo: Photo): String? = photo.place?.let {

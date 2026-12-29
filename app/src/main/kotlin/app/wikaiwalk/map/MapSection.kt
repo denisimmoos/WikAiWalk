@@ -112,6 +112,7 @@ import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FloatingPill
 import app.wikaiwalk.ui.LimitedFont
+import app.wikaiwalk.ui.LocalNames
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.softShadow
 import kotlin.math.ceil
@@ -310,6 +311,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
     val description = stringResource(R.string.map_description, model.places.size)
     val writer = rememberTextMeasurer(cacheSize = 2)
     val label = MaterialTheme.typography.labelMedium
+    val names = LocalNames.current
     val camera = painterResource(R.drawable.ic_camera)
     val ownPhoto by rememberUpdatedState(photo)
     Canvas(
@@ -380,7 +382,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
             val at = shown.onScreen(place.article.latitude, place.article.longitude, screen).offset()
             if (key == chosen) {
                 drawPin(at, CHOSEN_WIDTH, Brand.Navy, Brand.Yellow, symbol = place.article.symbol)
-                drawName(writer, place.article.title, label, at)
+                drawName(writer, names.of(place.article), label, at)
             } else {
                 drawSight(at, place.article.symbol, isHeard = key in heard)
             }

@@ -153,7 +153,7 @@ The dark blue camera button takes a photo. Hold it to choose one from your phone
 <img src="docs/screenshots/photos.jpg" width="240" alt="Your photos, sorted by place, with room for new ones" />
 
 <details>
-<summary><code>Find a place or a thing, your gallery, weather, share photos</code></summary>
+<summary><code>Find a place or a thing, your gallery, sounds, weather, share photos</code></summary>
 
 **Which place is this?**\
 Tap **Ask the AI**, or choose the place yourself. The AI only suggests, and you confirm. Then the place opens as usual, with its article, **Listen** or **Guide**. The AI needs your [key](docs/guides/README.md). Choosing yourself needs none.
@@ -170,6 +170,9 @@ Take the photo while the place is open, and tap **Save it to** with its name. **
 **Your places**, **Photos**\
 Shows all your photos by place, with a camera for another one. **Add a photo** takes one or chooses one from your phone. Things have their own row, **Objects**. Swipe through the photos, change their place or remove them. To remove several, tap **Select** or hold a photo, tick them and tap the red button: only from the app, or from the phone too.
 
+**Another name for a place**\
+Open a photo and tap the pencil next to the name. The new name then stands on all photos of this place, on the map and on postcards. If OpenStreetMap already has a newer name than Wikipedia, the app offers it. This needs a [free key from Geoapify](docs/guides/geoapify-key.md), the pencil doesn't.
+
 **Close together**\
 In the same list. Photos taken within about 150 m of each other stand together, with a small map.
 
@@ -177,7 +180,13 @@ In the same list. Photos taken within about 150 m of each other stand together, 
 Share one photo from its page. Or tap **Select** or hold a photo, tick several and share them at once. The copies you send don't say where and when you took them.
 
 **Share postcard**\
-After **Select**. For each place, one of the photos becomes a postcard, with the name, a few sentences and the weather below it. It goes out with your photos. A single photo goes out as its postcard, with a link to the place on the map.
+On an open photo, or after **Select**. For each place, one of the photos becomes a postcard, with the name, a few sentences and the weather below it. It goes out with your photos. A single photo goes out as its postcard, with a link to the place on the map.
+
+**Add sound**\
+Open a photo and tap it to record what is around you: waves, seagulls, bells. Up to 5 minutes. Then play it below the photo, or remove it with the bin. To remove several, tap **Select**, tick the photos, tap the red button and choose **Only the sounds**.
+
+**Share with sound**\
+When a photo has a sound, you choose whether it goes along. The photo or postcard is then sent as a video that plays it.
 
 **Show on the map**\
 Leads from a photo to its spot on the map. **Back to the photo** returns.
@@ -188,7 +197,7 @@ With a [free key from OpenWeather](docs/guides/openweather-key.md), a photo you 
 **From your phone**\
 Photos that you have already can be added too. The app can remove these only from its own list, not from your phone.
 
-New photos are in the gallery of your phone, in the album **WikAiWalk**. The [backup](#backup) of the app can save them too.
+New photos are in the gallery of your phone, in the album **WikAiWalk**. The [backup](#backup) of the app can save them too. Sounds are only inside WikAiWalk, so remove a photo there and its sound is gone too.
 </details>
 
 ### Languages
@@ -260,7 +269,7 @@ The app counts the amounts itself. DeepSeek also tells how much credit you have 
 Goes into the folder that you choose. The latest 7 are kept, or as many as you set.
 
 **Include photos**\
-Off at first. **Smaller** looks good on a phone, **Original** keeps every detail, and the page shows how much space each needs. The photos lie beside the backups in the folder **WikAiWalk photos**, each only once and locked. Keep this folder together with the backups. If your folder is on the internet, photos go there only over Wi-Fi.
+Off at first. **Smaller** looks good on a phone, **Original** keeps every detail, and the page shows how much space each needs. The photos lie beside the backups in the folder **WikAiWalk photos**, each only once and locked. The sounds of the photos are saved there too. Keep this folder together with the backups. If your folder is on the internet, photos go there only over Wi-Fi.
 
 **Import**\
 Replaces everything, or only adds what is missing. Also the way to a new phone. For the photos, the app then asks you for the folder with your backups. Then they come back into the album **WikAiWalk**, each with its place.
@@ -270,7 +279,7 @@ Replaces everything, or only adds what is missing. Also the way to a new phone. 
 
 ## 🔒 Privacy and permissions
 
-There is no account, no advertising and no server of ours. Profiles, places, photos and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password. Photos leave it only when you share them, ask the AI about one or include them in the backup.
+There is no account, no advertising and no server of ours. Profiles, places, photos, sounds and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password. Photos leave it only when you share them, ask the AI about one or include them in the backup. Sounds leave it only when you share them or include the photos in the backup.
 
 | Who | Gets what |
 |---|---|
@@ -278,7 +287,7 @@ There is no account, no advertising and no server of ours. Profiles, places, pho
 | OpenFreeMap | The part of the map you see, also around a photo |
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
-| Geoapify | Only with a key: the place you tap, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m |
+| Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m |
 | OpenWeather | Only with a key: your position when you take a photo with the app, to within about 1 km |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |
@@ -302,8 +311,9 @@ The app has the full text in the **Global settings** under **Legal**, with the t
 | Notifications | To pause a story from the lock screen. The app also works without it |
 | Vibration | To tell you that a sight is near |
 | Start after switching on the phone | To go on with the daily backup, also with its photos |
+| Microphone | Only to record a sound for a photo. The phone asks you the first time. The app also works without it |
 
-The app has no permission for the microphone, the camera or your photos. When you speak a question, your phone's own speech input listens. Your phone's own camera takes the photos, and in its gallery the app only gets the ones you choose. Where they were taken, it only gets when you allow it there.
+The microphone is on only while you see **Recording the place**, and the recording stops when you leave the app. The app has no permission for the camera or your photos. When you speak a question, your phone's own speech input listens. Your phone's own camera takes the photos, and in its gallery the app only gets the ones you choose. Where they were taken, it only gets when you allow it there.
 </details>
 
 ## 🐞 Common issues

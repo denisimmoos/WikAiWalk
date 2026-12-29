@@ -3,11 +3,14 @@ package app.wikaiwalk
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.POST_NOTIFICATIONS
+import android.Manifest.permission.RECORD_AUDIO
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.graphics.Color.TRANSPARENT
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -47,6 +50,7 @@ import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.location.LocationStatus
+import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.walk.Vibration
@@ -76,6 +80,8 @@ import app.wikaiwalk.share.BackupJob
 import app.wikaiwalk.share.ShareSheet
 import app.wikaiwalk.share.SharingPages
 import app.wikaiwalk.share.SharingViewModel
+import app.wikaiwalk.sound.SoundViewModel
+import app.wikaiwalk.ui.LocalNames
 import app.wikaiwalk.ui.OpeningScreen
 import app.wikaiwalk.ui.ToastLine
 import app.wikaiwalk.ui.WikAiWalkTheme
@@ -108,6 +114,7 @@ class MainActivity : ComponentActivity() {
     internal val folderQuestion = registerForActivityResult(OpenDocumentTree()) { sharing.onFolder(it) }
 
     internal val photos: PhotoViewModel by viewModels { PhotoViewModel.Factory }
+    internal val sounds: SoundViewModel by viewModels { SoundViewModel.Factory }
     internal val objects: ObjectViewModel by viewModels { ObjectViewModel.Factory }
     internal val cameraQuestion = registerForActivityResult(StartActivityForResult()) {
         apps.isCameraOpen = false
@@ -116,6 +123,8 @@ class MainActivity : ComponentActivity() {
 
     internal val photoQuestion = registerForActivityResult(PickPhoto()) { photos.onChosen(listOfNotNull(it)) }
     internal val photosQuestion = registerForActivityResult(PickMultipleVisualMedia(MOST_PHOTOS)) { photos.onChosen(it) }
+
+    private val soundQuestion = registerForActivityResult(RequestPermission()) { sounds.onPermission(it, shouldShowRequestPermissionRationale(RECORD_AUDIO)) }
 
     private val locationQuestion = registerForActivityResult(RequestMultiplePermissions()) {
         model.onPermissionAnswered()
@@ -142,6 +151,8 @@ class MainActivity : ComponentActivity() {
         startWalks()
         BackupJob.schedule(this, app.backups.plan.value.isDaily)
         if (savedInstanceState == null) app.photoWork.startIfLeft()
+        // What was recorded until Android ended the app.
+        if (sounds.recording == null) app.sounds.rescue()
         if (savedInstanceState == null) openFileOf(intent)
         // Only for a real start, not when the phone was turned.
         var isOpening by mutableStateOf(savedInstanceState == null && app.showsOpening)
@@ -149,11 +160,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             WikAiWalkTheme {
                 val user by options.user.collectAsStateWithLifecycle()
+                val names by app.ownNames.names.collectAsStateWithLifecycle()
                 val guided by app.guidedStart.state.collectAsStateWithLifecycle()
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
                 // The compass changes all the time, and only a new step builds the screen again.
                 val way by remember { derivedStateOf { map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP } } }
-                CompositionLocalProvider(LocalWay provides way, LocalUriHandler provides apps.links) {
+                CompositionLocalProvider(LocalWay provides way, LocalUriHandler provides apps.links, LocalNames provides names) {
                     val isReady by app.consent.isGiven.collectAsStateWithLifecycle()
                     // A file that the user has opened waits until then.
                     if (isReady) sharingPages.Sharing(user)
@@ -206,7 +218,7 @@ class MainActivity : ComponentActivity() {
                         Page.Prompt -> PromptScreen(options.prompt(), user.chosen.name, options::close)
                         else -> settingsPages.GlobalSettings(version, user)
                     }
-                    if (isReady && guided.step == null) PhotoSheets(photos, apps::takePhoto, apps::choosePhoto)
+                    if (isReady && guided.step == null) PhotoSheets(photos, sounds, apps::takePhoto, apps::choosePhoto, ::openAppSettings)
                     photoPages.OutgoingPhotos()
                     News()
                 }
@@ -217,12 +229,18 @@ class MainActivity : ComponentActivity() {
 
     internal fun foundPosition() = (model.state.value.location as? LocationStatus.Found)?.position
 
+    internal fun openAppSettings() = apps.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
     /** A short line at the bottom, whatever page is open. */
     @Composable
     private fun News() {
         LaunchedEffect(photos.news) {
             photos.news?.let { options.toast = it }
             photos.news = null
+        }
+        LaunchedEffect(sounds.news) {
+            sounds.news?.let { options.toast = it }
+            sounds.news = null
         }
         LaunchedEffect(options.toast) {
             if (options.toast != null) {
@@ -272,6 +290,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         app.notice.isAppVisible = false
+        if (!isChangingConfigurations) sounds.onLeave()
         // From now on, Android may end the app at any time.
         app.safeStore.flush()
         super.onStop()
@@ -283,6 +302,12 @@ class MainActivity : ComponentActivity() {
         options.onPhoneChanged()
         voices.onPhoneChanged()
         checkLocationPermission()
+    }
+
+    /** Android shows no question when the user has already said yes. */
+    internal fun askForSound(photo: Photo) {
+        sounds.expect(photo)
+        soundQuestion.launch(RECORD_AUDIO)
     }
 
     internal fun askForLocation() = locationQuestion.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))

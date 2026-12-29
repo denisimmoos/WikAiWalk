@@ -33,6 +33,7 @@ import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.photo.FakePhotoGallery
 import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.GuidedStart
 import app.wikaiwalk.core.settings.Profile
@@ -214,7 +215,7 @@ class GuidedStartScreenTest {
         private val store = MemoryTextStore()
         val settings = SettingsKeeper(store) { "en" }
         val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
-        val sharing = Sharing(settings, keys, YourPlaces(store, WallClock { 1_000 }), HeardPlaces(store))
+        val sharing = Sharing(settings, keys, YourPlaces(store, WallClock { 1_000 }), HeardPlaces(store), OwnNames(store))
     }
 
     private val other = OtherPhone().apply {
@@ -269,7 +270,7 @@ class GuidedStartScreenTest {
 
     @Test
     fun `the photos of a backup come back after Android has asked for the folder`() {
-        val saved = PhotoBackup(MemoryTextStore(), Photos(MemoryTextStore()).also { it.add(listOf(NewPhoto("a", 1, isOwn = true)), null) }, FakePhotoGallery().also { it.add("a") })
+        val saved = PhotoBackup(MemoryTextStore(), Photos(MemoryTextStore()).also { it.add(listOf(NewPhoto("a", 1, isOwn = true)), null) }, FakePhotoGallery().also { it.add("a") }, app.soundFiles)
         val list = saved.list("x", isSmaller = true)
         app.backupFolder.files["WikAiWalk daily"] = ""
         saved.onWritten("x", "WikAiWalk daily", list)

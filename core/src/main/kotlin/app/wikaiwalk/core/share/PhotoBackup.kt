@@ -3,6 +3,7 @@ package app.wikaiwalk.core.share
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.PhotoGallery
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.SoundFiles
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
 import java.io.FilterInputStream
@@ -17,9 +18,27 @@ import kotlinx.serialization.json.Json
 
 /** A photo as a backup lists it. The picture is in a [file] of its own beside the backup, and only the [key] opens it. */
 @Serializable
-data class SavedPhoto(val photo: Photo, val file: String, val key: String, val type: String) {
+data class SavedPhoto(
+    val photo: Photo,
+    val file: String,
+    val key: String,
+    val type: String,
+    /** Null when the photo has none. */
+    val sound: SavedSound? = null,
+    /** While it comes back: the photo itself is at this address of the phone already, and only its sound is missing. */
+    val here: String? = null,
+) {
+    /** What lies in the folder for it. */
+    val files: List<String> get() = listOfNotNull(file, sound?.file)
+
     /** No key may end up in a log. */
     override fun toString() = "SavedPhoto($file)"
+}
+
+/** The sound of a photo, in a [file] like that of the photo. */
+@Serializable
+data class SavedSound(val file: String, val key: String) {
+    override fun toString() = "SavedSound($file)"
 }
 
 data class PhotoProgress(val done: Int, val total: Int)
@@ -31,8 +50,8 @@ data class PhotoSizes(val smaller: Long, val original: Long)
  * Saves each photo once into a folder beside the backups. Every backup only lists them, so seven daily ones don't need
  * the space seven times. What is saved already is known here, so the work can stop at any time and go on later.
  */
-class PhotoBackup(private val store: TextStore, private val photos: Photos, private val gallery: PhotoGallery) {
-    /** Of one photo, in one size, in one folder. The key is no secret on this phone, where the photo itself lies open. */
+class PhotoBackup(private val store: TextStore, private val photos: Photos, private val gallery: PhotoGallery, private val sounds: SoundFiles) {
+    /** Of one photo or sound, in one size, in one folder. The key is no secret on this phone, where the photo itself lies open. */
     @Serializable
     private data class Copy(
         val address: String,
@@ -44,7 +63,10 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
         val isSaved: Boolean = false,
         /** By another phone or an earlier installation. Its own backups may still list it, so it is never deleted. */
         val isFromBefore: Boolean = false,
-    )
+    ) {
+        /** Null for a photo. */
+        val sound: String? get() = address.takeIf { it.startsWith(SOUND) }?.removePrefix(SOUND)
+    }
 
     /** What the backups of a folder list. The [latest] one is the one to finish. */
     @Serializable
@@ -72,21 +94,23 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
     /** For the next backup in this [folder]. A photo that is gone from the phone is only in it when it was saved before. */
     @Synchronized
     fun list(folder: String, isSmaller: Boolean): List<SavedPhoto> {
-        val known = state.copies.filter { it.folder == folder && it.isSmaller == isSmaller }.associateBy { it.address }
+        val all = state.copies.filter { it.folder == folder }
+        val known = all.filter { it.isSmaller == isSmaller }.associateBy { it.address }
+        // There is only one size of them.
+        val knownSounds = all.filter { it.sound != null }.associateBy { it.address }
         val new = mutableListOf<Copy>()
-        val list = photos.all.value.mapNotNull { photo ->
-            val old = known[photo.address]
-            val copy = when {
-                old?.isSaved == true -> old
-                !gallery.isThere(photo.address) -> null
-                else -> old ?: Copy(
-                    photo.address, isSmaller, folder, "${UUID.randomUUID()}$ENDING", PhotoCipher.newKey(),
-                    if (isSmaller) "image/jpeg" else gallery.type(photo.address),
-                ).also(new::add)
-            }
-            copy?.let { SavedPhoto(photo, it.file, it.key, it.type) }
+        fun copyOf(address: String, old: Copy?, isThere: Boolean, isSmaller: Boolean, type: () -> String): Copy? = when {
+            old?.isSaved == true -> old
+            !isThere -> null
+            else -> old ?: Copy(address, isSmaller, folder, "${UUID.randomUUID()}$ENDING", PhotoCipher.newKey(), type()).also(new::add)
         }
-        beingListed = list.map { it.file }.toSet()
+        val list = photos.all.value.mapNotNull { photo ->
+            val copy = copyOf(photo.address, known[photo.address], gallery.isThere(photo.address), isSmaller) { if (isSmaller) "image/jpeg" else gallery.type(photo.address) }
+                ?: return@mapNotNull null
+            val sound = photo.sound?.file?.let { file -> copyOf(SOUND + file, knownSounds[SOUND + file], sounds.isThere(file), isSmaller = false) { "audio" } }
+            SavedPhoto(photo, copy.file, copy.key, copy.type, sound?.let { SavedSound(it.file, it.key) })
+        }
+        beingListed = list.flatMap { it.files }.toSet()
         if (new.isNotEmpty()) change { copy(copies = copies + new) }
         return list
     }
@@ -97,7 +121,7 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
         beingListed = emptySet()
         // Nothing to remember for somebody without photos in the backups.
         if (list.isEmpty() && folder !in state.folders) return
-        change { copy(folders = folders + (folder to Lists(backup, folders[folder]?.files.orEmpty() + (backup to list.map { it.file }.toSet())))) }
+        change { copy(folders = folders + (folder to Lists(backup, folders[folder]?.files.orEmpty() + (backup to list.flatMap { it.files }.toSet())))) }
     }
 
     @Synchronized
@@ -144,14 +168,14 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
         while (goesOn()) {
             // Asked anew each time, because the next backup can be written meanwhile.
             val all = wanted(address)
-            mutableProgress.value = PhotoProgress(all.count { it.isSaved }, all.size)
+            mutableProgress.value = all.filter { it.sound == null }.let { photos -> PhotoProgress(photos.count { it.isSaved }, photos.size) }
             val next = all.firstOrNull { !it.isSaved && it.file !in tried } ?: break
             tried += next.file
             // Half of one, from the time when the app was ended.
             if (next.file in there) place.delete(next.file)
-            val photo = gallery.open(next.address, next.isSmaller)?.let(::Watched)
+            val photo = open(next)?.let(::Watched)
             if (photo == null) {
-                if (gallery.isThere(next.address)) isOneUnreadable = true
+                if (isThere(next)) isOneUnreadable = true
                 continue
             }
             val isThere = photo.use { from -> place.write(next.file) { PhotoCipher.lock(from, it, next.key, next.file) } }
@@ -160,7 +184,7 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
                 change { copy(copies = copies.map { if (it.file == next.file) it.copy(isSaved = true) else it }) }
             } else if (photo.hasFailed) {
                 // The photo itself is broken, which says nothing about the folder. Or it was deleted right now.
-                if (gallery.isThere(next.address)) isOneUnreadable = true
+                if (isThere(next)) isOneUnreadable = true
             } else {
                 isOneNotTaken = true
                 if (++failed == 2) return BackupProblem.PhotosNotSaved
@@ -173,6 +197,10 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
             else -> null
         }
     }
+
+    private fun open(copy: Copy): InputStream? = copy.sound.let { if (it == null) gallery.open(copy.address, copy.isSmaller) else sounds.open(it) }
+
+    private fun isThere(copy: Copy): Boolean = copy.sound.let { if (it == null) gallery.isThere(copy.address) else sounds.isThere(it) }
 
     /** Tells a photo that can't be read from a folder that can't be written. */
     private class Watched(photo: InputStream) : FilterInputStream(photo) {
@@ -219,6 +247,11 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
         copy(copies = copies + listOf(true, false).map { Copy(address, it, folder, saved.file, saved.key, saved.type, isSaved = true, isFromBefore = true) })
     }
 
+    /** The same for a sound, which is now in the file with this [name]. */
+    fun onReturned(folder: String, saved: SavedSound, name: String) = change {
+        copy(copies = copies + Copy(SOUND + name, isSmaller = false, folder, saved.file, saved.key, "audio", isSaved = true, isFromBefore = true))
+    }
+
     /** What the user reads before deciding. Making photos smaller takes time, so only a few are tried. Null without photos. */
     fun sizes(): PhotoSizes? {
         val all = photos.all.value
@@ -227,12 +260,16 @@ class PhotoBackup(private val store: TextStore, private val photos: Photos, priv
         val some = all.filterIndexed { index, _ -> index % (all.size / SOME + 1) == 0 }
             .mapNotNull { photo -> gallery.open(photo.address, isSmaller = true)?.use { it.readBytes().size } }
         val original = bytes.sum()
-        return PhotoSizes(if (some.isEmpty()) original else (some.average() * bytes.size).toLong().coerceAtMost(original), original)
+        val heard = all.sumOf { photo -> photo.sound?.let { sounds.bytes(it.file) } ?: 0 }
+        return PhotoSizes((if (some.isEmpty()) original else (some.average() * bytes.size).toLong().coerceAtMost(original)) + heard, original + heard)
     }
 
     companion object {
         const val FILE = "backup-photos.json"
         const val ENDING = ".photo"
+
+        /** Before the name of its file. No photo has such an address. */
+        private const val SOUND = "sound:"
         private const val SOME = 4
     }
 }

@@ -797,6 +797,32 @@ class PhotosInAppTest {
     }
 
     @Test
+    fun `an open photo can go out as its postcard, and stays open`() {
+        openGallery()
+        describeMill()
+        tiles("Old mill")[1].performClick()
+        waitFor("Share postcard")
+        screen.onNodeWithText("Share postcard").performClick()
+        waitFor("1 postcard")
+        waitFor("With two links to tap")
+        screen.onAllNodes(hasText("Share")).onLast().performScrollTo().performClick()
+        val sent = shared()
+        assertEquals(Intent.ACTION_SEND, sent.action)
+        assertTrue("On the map: " in textIn(sent)!!)
+        assertEquals("content://phone/2", app.photoFiles.postcards.single().first)
+        screen.onNodeWithText("Open place").assertExists()
+    }
+
+    @Test
+    fun `an open photo without a place offers no postcard`() {
+        openGallery()
+        tiles("No place yet")[0].performScrollTo().performClick()
+        waitForButton("Close")
+        waitFor("Remove")
+        screen.onNodeWithText("Share postcard").assertDoesNotExist()
+    }
+
+    @Test
     fun `several photos go out with one postcard for each place, from the first one ticked, and without a text`() {
         tickMillAndMore()
         screen.onNodeWithText("Share postcard").performClick()

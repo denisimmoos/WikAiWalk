@@ -7,9 +7,12 @@ import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.photo.FakePhotoGallery
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.SoundFiles
+import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
+import java.nio.file.Files
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.test.Test
@@ -25,10 +28,10 @@ class BackupsTest {
     private val cipher = KeyCipher(MemoryKeySource())
     private var time = Instant.parse("2026-12-26T03:00:00Z")
     private val clock = WallClock { time.toEpochMilli() }
-    private val sharing = Sharing(SettingsKeeper(store) { "en" }, KeyKeeper(store, cipher), YourPlaces(store, clock), HeardPlaces(store))
+    private val sharing = Sharing(SettingsKeeper(store) { "en" }, KeyKeeper(store, cipher), YourPlaces(store, clock), HeardPlaces(store), OwnNames(store))
     private val gallery = FakePhotoGallery()
     private val photos = Photos(store)
-    private val saved = PhotoBackup(store, photos, gallery)
+    private val saved = PhotoBackup(store, photos, gallery, SoundFiles(Files.createTempDirectory("sounds").toFile()))
     private fun backups() = Backups(store, cipher, sharing, saved, clock, { ZoneOffset.UTC }) { folder }
     private val backups = backups().apply {
         assertTrue(setPassword("walk2026"))

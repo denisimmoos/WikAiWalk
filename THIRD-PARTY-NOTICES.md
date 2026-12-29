@@ -26,7 +26,7 @@ The versions are in `gradle/libs.versions.toml`.
 | `androidx.media3` | [AndroidX Media3](https://github.com/androidx/media) |
 | `org.jetbrains.kotlin`, `org.jetbrains.kotlinx` | [Kotlin](https://github.com/JetBrains/kotlin), [coroutines](https://github.com/Kotlin/kotlinx.coroutines), [serialization](https://github.com/Kotlin/kotlinx.serialization) |
 
-They bring others along under the same license: more of AndroidX, [Guava](https://github.com/google/guava), [OkHttp](https://github.com/square/okhttp), [Okio](https://github.com/square/okio), [JSpecify](https://github.com/jspecify/jspecify), [javax.inject](https://github.com/javax-inject/javax-inject) and the [JetBrains annotations](https://github.com/JetBrains/java-annotations).
+They bring others along under the same license: more of AndroidX, [Guava](https://github.com/google/guava), [OkHttp](https://github.com/square/okhttp), [Okio](https://github.com/square/okio), [JSpecify](https://github.com/jspecify/jspecify), [javax.inject](https://github.com/javax-inject/javax-inject), the [Error Prone annotations](https://github.com/google/error-prone), the [J2ObjC annotations](https://github.com/google/j2objc) and the [JetBrains annotations](https://github.com/JetBrains/java-annotations).
 
 ## Other libraries
 

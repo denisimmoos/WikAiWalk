@@ -1,6 +1,7 @@
 package app.wikaiwalk.photo
 
 import android.net.Uri
+import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.PostcardPlan
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.translate.Translation
@@ -28,7 +29,7 @@ data class PostcardText(
 enum class TextSource { Wikipedia, OpenStreetMap }
 
 /** A picture that waits to be sent. */
-data class ReadyPostcard(val address: Uri, val title: String, val mapLink: String?)
+data class ReadyPostcard(val address: Uri, val title: String, val mapLink: String?, /** The one on it. */ val photo: Photo)
 
 /** Finds the first sentences about each place, in the language of the user where that is possible without asking. */
 class PostcardTexts(private val wikipedia: WikipediaClient, private val settings: SettingsKeeper, private val translations: Translations) {
@@ -41,7 +42,7 @@ class PostcardTexts(private val wikipedia: WikipediaClient, private val settings
 
     private suspend fun textOf(plan: PostcardPlan): PostcardText {
         val article = plan.article ?: return PostcardText(plan.title, plan.note)
-        val original = introductionOf(article)?.takeUnless { it.trimEnd('.') == plan.title } ?: return PostcardText(plan.title, plan.note)
+        val original = introductionOf(article)?.takeUnless { it.trimEnd('.').let { text -> text == plan.title || text == article.title } } ?: return PostcardText(plan.title, plan.note)
         val source = if (article.facts == null) TextSource.Wikipedia else TextSource.OpenStreetMap
         var translated: String? = null
         // It is on the phone already, or on Wi-Fi. Mobile data for it would need a question.

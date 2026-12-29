@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -28,26 +31,64 @@ import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.sound.RecordingSheet
+import app.wikaiwalk.sound.SoundChoice
+import app.wikaiwalk.sound.SoundMark
+import app.wikaiwalk.sound.SoundProblemSheet
+import app.wikaiwalk.sound.SoundViewModel
 import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.ChoiceCard
+import app.wikaiwalk.ui.Confirmation
 import app.wikaiwalk.ui.InfoBox
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.SheetAction
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.TitledSheet
+import app.wikaiwalk.ui.name
 
 /** They lie over every page. */
 @Composable
-fun PhotoSheets(model: PhotoViewModel, onCamera: (YourPlace?) -> Unit, onGallery: (YourPlace?) -> Unit) = when (val sheet = model.sheet) {
+fun PhotoSheets(model: PhotoViewModel, sounds: SoundViewModel, onCamera: (YourPlace?) -> Unit, onGallery: (YourPlace?) -> Unit, onSettings: () -> Unit) {
+    sounds.recording?.let { RecordingSheet(it, sounds::stopAndKeep, sounds::throwAway) }
+    sounds.problem?.let { SoundProblemSheet(it, onSettings, sounds::closeProblem) }
+    PhotoSheet(model, sounds, onCamera, onGallery)
+}
+
+@Composable
+private fun PhotoSheet(model: PhotoViewModel, sounds: SoundViewModel, onCamera: (YourPlace?) -> Unit, onGallery: (YourPlace?) -> Unit) = when (val sheet = model.sheet) {
     null -> Unit
-    is PhotoSheet.Add -> TitledSheet(sheet.place?.let { stringResource(R.string.photo_of, it.article.title) } ?: stringResource(R.string.photo_of_place), model::closeSheet) {
+    is PhotoSheet.Add -> TitledSheet(sheet.place?.let { stringResource(R.string.photo_of, it.article.name()) } ?: stringResource(R.string.photo_of_place), model::closeSheet) {
         SheetAction(R.drawable.ic_camera, stringResource(R.string.photo_take), stringResource(if (sheet.place == null) R.string.photo_take_text else R.string.photo_take_here)) { onCamera(sheet.place) }
         SheetAction(R.drawable.ic_photos, stringResource(R.string.photo_choose), stringResource(if (sheet.place == null) R.string.photo_choose_text else R.string.photo_choose_here)) { onGallery(sheet.place) }
         SmallText(stringResource(R.string.photo_private))
     }
-    is PhotoSheet.Remove -> RemoveSheet(sheet.photos, { model.remove(sheet.photos, it) }, model::closeSheet)
-    is PhotoSheet.Postcards -> PostcardSheet(sheet, model.isPreparing, model::postcard, model::sharePostcards, model::closeSheet)
+    is PhotoSheet.Remove -> RemoveSheet(
+        sheet.photos, { model.remove(sheet.photos, it) },
+        onRemoveSounds = {
+            sounds.stopPlaying()
+            model.removeSounds(sheet.photos)
+        },
+        onClose = model::closeSheet,
+    )
+    is PhotoSheet.RemoveSound -> Confirmation(
+        stringResource(R.string.sound_remove_title), stringResource(R.string.sound_remove_text), stringResource(R.string.sound_remove),
+        onYes = {
+            sounds.stopPlaying()
+            model.removeSounds(listOf(sheet.photo))
+        },
+        onNo = model::closeSheet,
+    )
+    is PhotoSheet.Sounds -> TitledSheet(pluralStringResource(R.plurals.photos_share, sheet.photos.size, sheet.photos.size), model::closeSheet) {
+        val count = sheet.withSound.size
+        SmallText(if (sheet.photos.size == 1) stringResource(R.string.sounds_one) else pluralStringResource(R.plurals.sounds_choose, count, count))
+        SoundChoices(model, sounds, sheet.withSound)
+        val videos = sheet.withSound.count { it.id in model.tickedSounds }
+        InfoBox(R.drawable.ic_photos, mixText(sheet.photos.size - videos, videos), stringResource(if (videos == 0) R.string.sounds_none_text else R.string.sounds_video_text), Brand.Card, Brand.Navy)
+        ShareButton(model, model::shareWithSounds)
+    }
+    is PhotoSheet.Postcards -> PostcardSheet(sheet, model, sounds)
+    is PhotoSheet.Name -> NameSheet(sheet, { model.giveName(sheet.article, it) }, model::closeSheet)
     is PhotoSheet.Problem -> TitledSheet(stringResource(sheet.title), model::closeSheet) {
         Message(stringResource(sheet.title), stringResource(sheet.text))
         BigButton(stringResource(R.string.understood), model::closeSheet, Modifier.fillMaxWidth().padding(top = 6.dp), Brand.Yellow, Brand.Navy)
@@ -56,22 +97,28 @@ fun PhotoSheets(model: PhotoViewModel, onCamera: (YourPlace?) -> Unit, onGallery
 
 /** Shows what will be sent, before the share menu of the phone opens. */
 @Composable
-private fun PostcardSheet(sheet: PhotoSheet.Postcards, isPreparing: Boolean, picture: suspend (ReadyPostcard) -> ShownPhoto, onShare: () -> Unit, onClose: () -> Unit) {
+private fun PostcardSheet(sheet: PhotoSheet.Postcards, model: PhotoViewModel, sounds: SoundViewModel) {
     val count = sheet.cards.size
-    TitledSheet(pluralStringResource(R.plurals.postcards, count, count), onClose) {
+    TitledSheet(pluralStringResource(R.plurals.postcards, count, count), model::closeSheet) {
         SmallText(stringResource(if (sheet.photos.isEmpty()) R.string.postcard_text else R.string.postcards_text))
         Box(Modifier.fillMaxWidth().background(Brand.Bubble, MaterialTheme.shapes.medium), Alignment.Center) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(12.dp), Arrangement.spacedBy(12.dp)) {
                 for (card in sheet.cards) {
-                    val shown by produceState(ShownPhoto(), card) { value = picture(card) }
+                    val shown by produceState(ShownPhoto(), card) { value = model.postcard(card) }
                     val label = stringResource(R.string.postcard_of, card.title)
                     Box(Modifier.width(if (count == 1) 180.dp else 150.dp).heightIn(min = 200.dp), Alignment.TopCenter) {
                         shown.picture?.let { Image(it, label, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth) }
+                        card.photo.sound?.takeIf { card.photo.id in model.tickedSounds }?.let { SoundMark(it, Modifier.align(Alignment.TopEnd).padding(10.dp)) }
                     }
                 }
             }
         }
+        if (sheet.withSound.isNotEmpty()) SoundChoices(model, sounds, sheet.withSound, if (sheet.photos.isEmpty()) stringResource(R.string.sound_send_too) else null)
+        val videos = sheet.withSound.count { it.id in model.tickedSounds }
         when {
+            sheet.photos.isNotEmpty() && videos > 0 -> InfoBox(
+                R.drawable.ic_photos, mixText(sheet.photos.size + count - videos, videos), stringResource(R.string.postcards_videos), Brand.Card, Brand.Navy,
+            )
             sheet.photos.isNotEmpty() -> InfoBox(
                 R.drawable.ic_photos, stringResource(R.string.postcards_all, sheet.photos.size + count),
                 stringResource(R.string.postcards_photos, sheet.photos.size), Brand.Card, Brand.Navy,
@@ -79,47 +126,82 @@ private fun PostcardSheet(sheet: PhotoSheet.Postcards, isPreparing: Boolean, pic
             sheet.cards.single().mapLink != null -> InfoBox(R.drawable.ic_place, stringResource(R.string.postcard_links), stringResource(R.string.postcard_links_text), Brand.GreenSoft, Brand.Green)
             else -> InfoBox(R.drawable.ic_info, stringResource(R.string.postcard_one_link), stringResource(R.string.postcard_one_link_text), Brand.Card, Brand.Navy)
         }
-        BigButton(
-            stringResource(if (isPreparing) R.string.photos_preparing else R.string.share), onShare, Modifier.fillMaxWidth().padding(top = 6.dp),
-            Brand.Yellow, Brand.Navy, enabled = !isPreparing, icon = R.drawable.ic_share,
-        )
+        ShareButton(model, model::sharePostcards)
     }
 }
 
-/** Only from the app, or from the phone too. */
+/** For example "5 photos and 1 video". */
 @Composable
-private fun RemoveSheet(photos: List<Photo>, onRemove: (isDeletedFromPhone: Boolean) -> Unit, onClose: () -> Unit) {
+private fun mixText(pictures: Int, videos: Int): String {
+    val some = pluralStringResource(R.plurals.pictures, pictures, pictures)
+    val others = pluralStringResource(R.plurals.videos, videos, videos)
+    return if (videos == 0) some else if (pictures == 0) others else stringResource(R.string.pictures_and_videos, some, others)
+}
+
+/** With how far it is, because a long sound takes a while. */
+@Composable
+private fun ShareButton(model: PhotoViewModel, onShare: () -> Unit) = BigButton(
+    model.videoProgress?.let { stringResource(R.string.sounds_preparing, it) } ?: stringResource(if (model.isPreparing) R.string.photos_preparing else R.string.share),
+    onShare, Modifier.fillMaxWidth().padding(top = 6.dp),
+    Brand.Yellow, Brand.Navy, enabled = !model.isPreparing, icon = R.drawable.ic_share,
+)
+
+/** Each with a tick. A single one can have a [title] of its own. */
+@Composable
+private fun SoundChoices(model: PhotoViewModel, sounds: SoundViewModel, withSound: List<Photo>, title: String? = null) {
+    DisposableEffect(Unit) { onDispose(sounds::stopPlaying) }
+    if (withSound.size > 1) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.sounds), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        val areAll = withSound.all { it.id in model.tickedSounds }
+        TextButton({ model.tickAllSounds(withSound) }) { Text(stringResource(if (areAll) R.string.photos_select_none else R.string.photos_select_all)) }
+    }
+    for (photo in withSound) SoundChoice(
+        photo, title ?: photo.title(), model::thumbnail, photo.id in model.tickedSounds, sounds.playing?.address == photo.address, { model.tickSound(photo) }, { sounds.toggle(photo) },
+    )
+}
+
+private enum class Removal { FromApp, FromPhone, OnlySound }
+
+/** Only from the app, or from the phone too. Or only what was to be heard, and then the photos stay. */
+@Composable
+private fun RemoveSheet(photos: List<Photo>, onRemove: (isDeletedFromPhone: Boolean) -> Unit, onRemoveSounds: () -> Unit, onClose: () -> Unit) {
     val count = photos.size
     val own = photos.count { it.isOwn }
+    val sounds = photos.count { it.sound != null }
     TitledSheet(if (count == 1) stringResource(R.string.photo_remove_title) else pluralStringResource(R.plurals.photos_remove_title, count, count), onClose) {
-        var isDeleted by rememberSaveable { mutableStateOf(false) }
+        var removal by rememberSaveable { mutableStateOf(Removal.FromApp) }
+        val isDeleted = removal == Removal.FromPhone
         val stays = if (count == 1) stringResource(R.string.photo_remove_here_text) else stringResource(R.string.photos_remove_here_text)
-        if (own > 0) {
-            ChoiceCard(stringResource(R.string.photo_remove_here), stays, !isDeleted) { isDeleted = false }
-            ChoiceCard(
-                stringResource(if (count == 1) R.string.photo_remove_phone else R.string.photos_remove_phone),
-                when {
-                    count == 1 -> stringResource(R.string.photo_remove_phone_text)
-                    own == count -> stringResource(R.string.photos_remove_phone_text)
-                    else -> stringResource(R.string.photos_remove_phone_some, own, count)
-                },
-                isDeleted,
-            ) { isDeleted = true }
-            if (own < count) SmallText(stringResource(R.string.photos_remove_others))
-        } else {
-            SmallText(if (count == 1) stays else stays + " " + stringResource(R.string.photos_remove_not_own))
+        if (own > 0 || sounds > 0) ChoiceCard(stringResource(R.string.photo_remove_here), stays, removal == Removal.FromApp) { removal = Removal.FromApp }
+        if (own > 0) ChoiceCard(
+            stringResource(if (count == 1) R.string.photo_remove_phone else R.string.photos_remove_phone),
+            when {
+                count == 1 -> stringResource(R.string.photo_remove_phone_text)
+                own == count -> stringResource(R.string.photos_remove_phone_text)
+                else -> stringResource(R.string.photos_remove_phone_some, own, count)
+            },
+            isDeleted,
+        ) { removal = Removal.FromPhone }
+        if (sounds > 0) ChoiceCard(
+            pluralStringResource(R.plurals.sounds_remove_only, sounds, sounds), stringResource(if (count == 1) R.string.sound_remove_only_text else R.string.sounds_remove_only_text), removal == Removal.OnlySound,
+        ) { removal = Removal.OnlySound }
+        when {
+            own == 0 && sounds == 0 -> SmallText(if (count == 1) stays else stays + " " + stringResource(R.string.photos_remove_not_own))
+            own in 1..<count -> SmallText(stringResource(R.string.photos_remove_others))
         }
+        if (sounds > 0 && removal != Removal.OnlySound) SmallText(stringResource(R.string.sounds_go_too))
         BigButton(
             when {
+                removal == Removal.OnlySound -> pluralStringResource(R.plurals.sounds_remove, sounds, sounds)
                 count == 1 -> stringResource(if (isDeleted) R.string.photo_delete else R.string.photo_remove_yes)
                 // The others only leave the app.
                 isDeleted && own == count -> pluralStringResource(R.plurals.photos_delete, count, count)
                 else -> pluralStringResource(R.plurals.photos_remove, count, count)
             },
-            { onRemove(isDeleted) },
+            { if (removal == Removal.OnlySound) onRemoveSounds() else onRemove(isDeleted) },
             Modifier.fillMaxWidth().padding(top = 6.dp),
-            if (isDeleted) Brand.Red else Brand.Yellow,
-            if (isDeleted) Color.White else Brand.Navy,
+            if (removal == Removal.FromApp) Brand.Yellow else Brand.Red,
+            if (removal == Removal.FromApp) Brand.Navy else Color.White,
         )
     }
 }

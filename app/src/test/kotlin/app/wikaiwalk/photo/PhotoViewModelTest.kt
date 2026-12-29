@@ -40,7 +40,7 @@ class PhotoViewModelTest {
 
     /** What Android keeps when it ends the app. */
     private val memory = SavedStateHandle()
-    private fun started() = PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, WallClock { now }, Dispatchers.Unconfined, memory, PostcardTexts(app.wikipedia, app.settings, app.translations))
+    private fun started() = PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, WallClock { now }, Dispatchers.Unconfined, memory, PostcardTexts(app.wikipedia, app.settings, app.translations), app.sounds, app.soundFiles, app.soundWorkshop, app.ownNames, app.newNames)
 
     private fun waitUntil(isTrue: () -> Boolean) {
         val end = System.nanoTime() + 10_000_000_000

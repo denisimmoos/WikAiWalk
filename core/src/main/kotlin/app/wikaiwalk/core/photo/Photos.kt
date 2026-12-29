@@ -42,6 +42,8 @@ data class Photo(
     val takenAt: Spot? = null,
     /** When and where it was taken. Null for a photo from the phone, and when nobody could say it. */
     val weather: Weather? = null,
+    /** What was to be heard there. */
+    val sound: Sound? = null,
 ) {
     fun isOf(other: YourPlace) = thing == null && place?.isAbout(other.article) == true
 
@@ -93,6 +95,10 @@ class Photos(private val store: TextStore) {
     @Synchronized
     fun giveWeather(address: String, weather: Weather) = save(all.value.map { if (it.address == address) it.copy(weather = weather) else it })
 
+    /** Null takes it away. The files belong to [Sounds]. */
+    @Synchronized
+    fun giveSound(address: String, sound: Sound?) = save(all.value.map { if (it.address == address) it.copy(sound = sound) else it })
+
     @Synchronized
     fun remove(ids: Set<Long>) = save(all.value.filter { it.id !in ids })
 
@@ -102,10 +108,10 @@ class Photos(private val store: TextStore) {
     @Synchronized
     fun put(photo: Photo) = save(all.value.map { if (it.id == photo.id) photo else it })
 
-    /** From a backup, with a new number. It takes the place of the [lost] one, whose picture is gone. */
+    /** From a backup, with a new number. It takes the place of the [lost] one, whose picture is gone, but not its sound. */
     @Synchronized
     fun takeBack(photo: Photo, lost: Photo?) =
-        save(all.value.filter { it.id != lost?.id } + photo.copy(id = (all.value.maxOfOrNull { it.id } ?: 0) + 1))
+        save(all.value.filter { it.id != lost?.id } + photo.copy(id = (all.value.maxOfOrNull { it.id } ?: 0) + 1, sound = lost?.sound))
 
     private fun save(photos: List<Photo>) {
         val sorted = photos.sortedWith(compareByDescending<Photo> { it.takenAtMillis }.thenByDescending { it.id })

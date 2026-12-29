@@ -26,6 +26,9 @@ import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.PhotoFinder
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.SoundFiles
+import app.wikaiwalk.core.photo.SoundWorkshop
+import app.wikaiwalk.core.photo.Sounds
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.photo.PhotoGroup
 import app.wikaiwalk.core.photo.Thing
@@ -34,6 +37,8 @@ import app.wikaiwalk.core.photo.closeTogether
 import app.wikaiwalk.core.photo.postcardsOf
 import app.wikaiwalk.core.photo.yourPlaceOf
 import app.wikaiwalk.core.places.LookAround
+import app.wikaiwalk.core.places.NewNames
+import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.places.nearestFirst
@@ -90,13 +95,26 @@ sealed interface PhotoSheet {
     data class Add(val place: YourPlace?) : PhotoSheet
     /** One, or several that are ticked. */
     data class Remove(val photos: List<Photo>) : PhotoSheet
+    /** Asks before the sound of this photo is deleted. */
+    data class RemoveSound(val photo: Photo) : PhotoSheet
+    /** Which of the sounds go along with the [photos]. */
+    data class Sounds(val photos: List<Photo>, val withSound: List<Photo>) : PhotoSheet
     /** Drawn and ready, to look at before they are sent together with the [photos]. */
-    data class Postcards(val cards: List<ReadyPostcard>, /** Empty when the postcard goes alone. */ val photos: List<Photo>, val time: Long) : PhotoSheet
+    data class Postcards(
+        val cards: List<ReadyPostcard>,
+        /** Empty when the postcard goes alone. */
+        val photos: List<Photo>,
+        val time: Long,
+        /** Those whose sound can go along. For a single postcard, the photo on it. */
+        val withSound: List<Photo> = emptyList(),
+    ) : PhotoSheet
+    /** The [found] name is that of OpenStreetMap, if it has another one. */
+    data class Name(val article: Article, val found: String?) : PhotoSheet
     data class Problem(@param:StringRes val title: Int, @param:StringRes val text: Int) : PhotoSheet
 }
 
 /** For the share menu of the phone. The links of the [postcard] go along when it is the only picture. */
-data class Outgoing(val pictures: List<Uri>, val postcard: ReadyPostcard? = null)
+data class Outgoing(val pictures: List<Uri>, val postcard: ReadyPostcard? = null, /** How many of them are videos. */ val videos: Int = 0)
 
 /** Takes photos, finds out which place they show, and keeps them with that place. */
 class PhotoViewModel(
@@ -108,6 +126,11 @@ class PhotoViewModel(
     private val background: CoroutineContext,
     private val memory: SavedStateHandle,
     private val postcardTexts: PostcardTexts,
+    private val sounds: Sounds,
+    private val soundFiles: SoundFiles,
+    private val workshop: SoundWorkshop,
+    private val names: OwnNames,
+    private val newNames: NewNames,
     /** Finds out the weather for a photo that was just taken there. It goes on when the page is closed. */
     private val noteWeather: (Photo, Spot?) -> Unit = { _, _ -> },
 ) : ViewModel() {
@@ -128,6 +151,14 @@ class PhotoViewModel(
     var chosen by mutableStateOf(memory.get<LongArray>(CHOSEN)?.toSet())
         private set
     var isPreparing by mutableStateOf(false)
+        private set
+
+    /** The ids of the photos whose sound goes along. */
+    var tickedSounds by mutableStateOf(emptySet<Long>())
+        private set
+
+    /** Of all videos that are being made, from 0 to 100. Null while there are none. */
+    var videoProgress by mutableStateOf<Int?>(null)
         private set
 
     /** Copies that wait for the share menu of the phone. */
@@ -233,7 +264,7 @@ class PhotoViewModel(
     }
 
     fun closeSheet() {
-        if (sheet is PhotoSheet.Postcards) stopSharing()
+        if (sheet is PhotoSheet.Postcards || sheet is PhotoSheet.Sounds) stopSharing()
         memory[REPLACED] = null
         sheet = null
     }
@@ -322,27 +353,79 @@ class PhotoViewModel(
     private fun stopSharing() {
         sharing?.cancel()
         isPreparing = false
+        videoProgress = null
+    }
+
+    fun tickSound(photo: Photo) {
+        if (!isPreparing) tickedSounds = if (photo.id in tickedSounds) tickedSounds - photo.id else tickedSounds + photo.id
+    }
+
+    /** All of them, or none when all are ticked already. */
+    fun tickAllSounds(withSound: List<Photo>) {
+        val ids = withSound.map { it.id }.toSet()
+        if (!isPreparing) tickedSounds = if (tickedSounds.containsAll(ids)) emptySet() else ids
+    }
+
+    /** If there are sounds, the user first says which of them go along. */
+    fun share(wanted: List<Photo>) {
+        if (wanted.isEmpty() || isPreparing) return
+        val withSound = sounds.of(wanted)
+        tickedSounds = withSound.map { it.id }.toSet()
+        if (withSound.isEmpty()) send(wanted) else sheet = PhotoSheet.Sounds(wanted, withSound)
+    }
+
+    fun shareWithSounds() {
+        send((sheet as? PhotoSheet.Sounds)?.photos ?: return)
     }
 
     /** Makes the copies one by one, because each needs much memory. */
-    fun share(wanted: List<Photo>) {
-        if (wanted.isEmpty() || isPreparing) return
+    private fun send(wanted: List<Photo>) {
+        if (isPreparing) return
         isPreparing = true
         val time = clock.epochMillis()
         sharing = viewModelScope.launch {
             val copies = copiesOf(wanted, time)
             isPreparing = false
-            if (copies.isEmpty()) {
+            sheet = null
+            if (copies.addresses.isEmpty()) {
                 sheet = PhotoSheet.Problem(R.string.photo_not_shared_title, R.string.photo_not_shared)
                 return@launch
             }
-            if (copies.size < wanted.size) news = Toast(R.string.toast_photos_missing)
-            outgoing = Outgoing(copies)
+            tellMissing(copies, wanted.size)
+            outgoing = Outgoing(copies.addresses, videos = copies.videos)
         }
     }
 
-    private suspend fun copiesOf(wanted: List<Photo>, time: Long): List<Uri> =
-        wanted.mapIndexedNotNull { index, photo -> withContext(Dispatchers.IO) { files.copy(photo.address, time, index + 1) } }
+    private class Copies(val addresses: List<Uri>, val videos: Int, val hasLostSound: Boolean)
+
+    private fun tellMissing(copies: Copies, wanted: Int) {
+        if (copies.addresses.size < wanted) news = Toast(R.string.toast_photos_missing)
+        else if (copies.hasLostSound) news = Toast(R.string.toast_sound_not_shared)
+    }
+
+    /** A photo whose sound goes along becomes a video. If the phone can't make it, the photo goes alone. */
+    private suspend fun copiesOf(wanted: List<Photo>, time: Long, exceptFor: Set<Long> = emptySet()): Copies {
+        val withSound = wanted.filter { it.id in tickedSounds && it.id !in exceptFor }
+        var videos = 0
+        val addresses = wanted.mapIndexedNotNull { index, photo ->
+            val video = if (photo !in withSound) null else videoOf(photo, photo.address, time, index + 1) {
+                videoProgress = (withSound.indexOf(photo) * 100 + it) / withSound.size
+            }
+            if (video != null) videos++
+            video ?: withContext(Dispatchers.IO) { files.copy(photo.address, time, index + 1) }
+        }
+        videoProgress = null
+        return Copies(addresses, videos, hasLostSound = videos < withSound.size)
+    }
+
+    /** Shows the [picture] while the sound of the [photo] plays. */
+    private suspend fun videoOf(photo: Photo, picture: String, time: Long, number: Int, onProgress: (Int) -> Unit): Uri? {
+        // It can have got a better file since the sheet was opened.
+        val sound = all.value.firstOrNull { it.id == photo.id }?.sound?.takeIf { soundFiles.isThere(it.file) } ?: return null
+        val video = withContext(Dispatchers.IO) { files.forVideo(time, number) } ?: return null
+        onProgress(0)
+        return video.address.takeIf { workshop.video(picture, soundFiles.of(sound.file), sound.seconds, video.file, onProgress) }
+    }
 
     /** One for each place, made from the photo that was ticked first there. Then a sheet shows them. */
     fun preparePostcards(wanted: List<Photo>) {
@@ -350,17 +433,22 @@ class PhotoViewModel(
         isPreparing = true
         val time = clock.epochMillis()
         val order = chosen.orEmpty().withIndex().associate { (index, id) -> id to index }
-        val plans = postcardsOf(wanted.sortedBy { order[it.id] ?: Int.MAX_VALUE })
+        val plans = postcardsOf(wanted.sortedBy { order[it.id] ?: Int.MAX_VALUE }, names.names.value)
         sharing = viewModelScope.launch {
             val cards = withContext(background) { postcardTexts.of(plans) }.mapIndexedNotNull { index, (plan, text) ->
                 withContext(Dispatchers.IO) {
                     // The first one that is still on the phone.
-                    plan.photos.firstNotNullOfOrNull { photo -> files.postcard(photo.address, text.copy(weather = photo.weather), time, index + 1) }
-                }?.let { ReadyPostcard(it, plan.title, plan.mapLink) }
+                    plan.photos.firstNotNullOfOrNull { photo ->
+                        files.postcard(photo.address, text.copy(weather = photo.weather), time, index + 1)?.let { ReadyPostcard(it, plan.title, plan.mapLink, photo) }
+                    }
+                }
             }
             isPreparing = false
+            val photos = wanted.takeIf { it.size > 1 }.orEmpty()
+            val withSound = sounds.of(photos.ifEmpty { cards.map { it.photo } })
+            tickedSounds = withSound.map { it.id }.toSet()
             sheet = if (cards.isEmpty()) PhotoSheet.Problem(R.string.postcard_failed_title, R.string.postcard_failed)
-            else PhotoSheet.Postcards(cards, wanted.takeIf { it.size > 1 }.orEmpty(), time)
+            else PhotoSheet.Postcards(cards, photos, time, withSound)
             if (cards.isNotEmpty() && cards.size < plans.size) news = Toast(R.string.toast_postcards_missing)
         }
     }
@@ -371,17 +459,34 @@ class PhotoViewModel(
         if (isPreparing) return
         isPreparing = true
         sharing = viewModelScope.launch {
-            val copies = copiesOf(ready.photos, ready.time)
+            // The sound plays on the postcard of its photo. Nobody needs it twice, so the photo then stays a picture.
+            val onCards = ready.cards.map { it.photo }.filter { it.id in tickedSounds }
+            val copies = copiesOf(ready.photos, ready.time, exceptFor = onCards.map { it.id }.toSet())
+            val videos = ready.cards.mapIndexed { index, card ->
+                if (card.photo !in onCards) null else videoOf(card.photo, card.address.toString(), ready.time, ready.photos.size + index + 1) {
+                    videoProgress = (onCards.indexOf(card.photo) * 100 + it) / onCards.size
+                }
+            }
+            videoProgress = null
             isPreparing = false
             sheet = null
-            if (copies.size < ready.photos.size) news = Toast(R.string.toast_photos_missing)
-            outgoing = Outgoing(copies + ready.cards.map { it.address }, ready.cards.singleOrNull())
+            val made = videos.count { it != null }
+            tellMissing(Copies(copies.addresses, copies.videos, copies.hasLostSound || made < onCards.size), ready.photos.size)
+            outgoing = Outgoing(copies.addresses + ready.cards.mapIndexed { index, card -> videos[index] ?: card.address }, ready.cards.singleOrNull(), copies.videos + made)
         }
     }
 
     /** For the sheet. */
     suspend fun postcard(card: ReadyPostcard): ShownPhoto =
         withContext(Dispatchers.IO) { files.load(card.address.toString(), SCREEN_SIDE) }?.asImageBitmap().let { ShownPhoto(it, isGone = it == null) }
+
+    /** Another name for its place that OpenStreetMap has. Null for an object, and when nobody knows one. */
+    suspend fun newNameOf(photo: Photo): String? = photo.place?.article?.takeIf { photo.thing == null }?.let { newNames.of(it) }
+
+    fun giveName(article: Article, name: String) {
+        names.give(article, name)
+        sheet = null
+    }
 
     /** The share menu is open. */
     fun onShared() {
@@ -459,7 +564,10 @@ class PhotoViewModel(
                 val gone = if (!isDeletedFromPhone) wanted else withContext(Dispatchers.IO) { wanted.filter { !it.isOwn || files.delete(it.address) } }
                 val ids = gone.map { it.id }.toSet()
                 gone.firstOrNull { it.id == page?.id }?.let { leave(it, ids) }
-                withContext(background) { photos.remove(ids) }
+                withContext(background) {
+                    photos.remove(ids)
+                    sounds.forget(gone)
+                }
                 gone.forEach { small.remove(it.address) }
                 chosen?.let { before -> choose((before - ids).ifEmpty { null }) }
                 when {
@@ -469,6 +577,15 @@ class PhotoViewModel(
                 }
             }
         }
+    }
+
+    /** The photos stay, and only what was to be heard goes. */
+    fun removeSounds(wanted: List<Photo>) {
+        sheet = null
+        val withSound = wanted.filter { it.sound != null }
+        withSound.forEach(sounds::remove)
+        if (chosen != null) stopSelecting()
+        news = Toast(if (withSound.size == 1) R.string.toast_sound_removed else R.string.toast_sounds_removed)
     }
 
     /** To the next one of the same place or group, or back to where the user came from. */
@@ -489,7 +606,7 @@ class PhotoViewModel(
 
     /** On the phone alone. [known] sights give a name to a group that has none. */
     suspend fun groups(all: List<Photo>, user: Position?, known: List<Article>): List<PhotoGroup> =
-        withContext(background) { all.closeTogether(user?.let { Spot(it.latitude, it.longitude) }, known) }
+        withContext(background) { all.closeTogether(user?.let { Spot(it.latitude, it.longitude) }, known, names.names.value) }
 
     private val small = LruCache<String, ImageBitmap>(MOST_SMALL)
 
@@ -531,7 +648,7 @@ class PhotoViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), PostcardTexts(app.wikipedia, app.settings, app.translations), app::noteWeather)
+                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), PostcardTexts(app.wikipedia, app.settings, app.translations), app.sounds, app.soundFiles, app.soundWorkshop, app.ownNames, app.newNames, app::noteWeather)
             }
         }
     }

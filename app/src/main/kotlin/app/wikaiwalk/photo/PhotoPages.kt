@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.LocalNames
 import app.wikaiwalk.voice.QuestionField
 import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StoryBar
@@ -74,7 +76,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
      */
     @Composable
     private fun closeTogether(all: List<Photo>): List<PhotoGroup>? = if (!photos.isCloseTogether) null else {
-        produceState<List<PhotoGroup>?>(null, all) {
+        produceState<List<PhotoGroup>?>(null, all, LocalNames.current) {
             val known = (map.places + model.state.value.places).map { it.article } + map.saved.value.map { it.article }
             value = photos.groups(all, map.position, known)
         }.value
@@ -109,20 +111,33 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         if (page.part == PhotoPart.Photo) {
             BackHandler(onBack = photos::close)
             LightIcons()
+            // Not again when the user has said how the place is called.
+            val isNamed = photo.place?.let { LocalNames.current.given(it.article) } != null
+            val newName by key(photo.place?.article?.key) { produceState<String?>(null) { value = photos.newNameOf(photo) } }
+            // A swipe to the next photo, or another page.
+            DisposableEffect(photo.address) { onDispose(sounds::stopPlaying) }
             PhotoScreen(
                 remember(all, photo) { photos.besides(photo) },
                 photo,
                 photos::picture,
                 photos.isPreparing,
+                newName.takeUnless { isNamed },
                 options.user.collectAsStateWithLifecycle().value.global.degrees,
+                sounds.playing?.takeIf { it.address == photo.address },
                 PhotoActions(
                     onShare = { photos.share(listOf(it)) },
+                    onPostcard = { photos.preparePostcards(listOf(it)) },
                     onShown = photos::onShown,
                     onOpenPlace = ::openPlaceOfPhoto,
                     onOpenObject = photos::openObject,
                     onFindPlace = photos::askForPlace,
                     onRemove = { photos.openSheet(PhotoSheet.Remove(listOf(it))) },
+                    onRecord = activity::askForSound,
+                    onPlay = sounds::toggle,
+                    onRemoveSound = { photos.openSheet(PhotoSheet.RemoveSound(it)) },
                     onShowOnMap = ::showOnMap,
+                    onChangeName = { photos.openSheet(PhotoSheet.Name(it, newName)) },
+                    onName = photos::giveName,
                     onClose = photos::close,
                 ),
             )
@@ -304,7 +319,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
     fun OutgoingPhotos() = LaunchedEffect(photos.outgoing) {
         photos.outgoing?.let {
             photos.onShared()
-            apps.open(AndroidPhotoFiles.shareIntent(it.pictures, it.postcard?.let(::textWith)))
+            apps.open(AndroidPhotoFiles.shareIntent(it.pictures, it.postcard?.let(::textWith), it.videos))
         }
     }
 }

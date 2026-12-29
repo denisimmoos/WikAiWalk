@@ -55,6 +55,7 @@ import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.name
 import kotlin.math.roundToInt
 
 @Composable
@@ -142,7 +143,7 @@ fun PlaceItem(
             }
         }
         Column(Modifier.weight(1f)) {
-            Text(article.title, style = MaterialTheme.typography.titleMedium)
+            Text(article.name(), style = MaterialTheme.typography.titleMedium)
             SmallText(
                 note ?: if (article.facts != null) {
                     listOfNotNull(distance.ifEmpty { null }, place.sight?.kind).joinToString(" · ")

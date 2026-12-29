@@ -72,7 +72,7 @@ internal fun isSimilar(article: Article, sight: Sight): Boolean {
 }
 
 /** `St. Martin (Rheintal)` and `St Martin` are the same name. */
-private fun plain(name: String) = name.substringBefore(" (").lowercase().filter(Char::isLetterOrDigit)
+internal fun plain(name: String) = name.substringBefore(" (").lowercase().filter(Char::isLetterOrDigit)
 
 /**
  * Articles about an event or a club often carry the exact point of their town. Next to a town, only

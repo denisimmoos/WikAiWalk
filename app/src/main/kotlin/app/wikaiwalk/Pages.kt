@@ -16,6 +16,7 @@ internal abstract class Pages(protected val activity: MainActivity) {
     protected val reports get() = activity.reports
     protected val sharing get() = activity.sharing
     protected val photos get() = activity.photos
+    protected val sounds get() = activity.sounds
     protected val objects get() = activity.objects
     protected val apps get() = activity.apps
     protected val stories get() = activity.stories
