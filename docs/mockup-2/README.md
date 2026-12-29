@@ -56,7 +56,7 @@ Drawn on 29 December 2026. An idea that Denis has not decided yet. Photos, texts
 
 | | | |
 |---|---|---|
-| ![](screens/90-postcard.png) A postcard | ![](screens/91-postcard-select.png) The new button | ![](screens/92-postcard-preview.png) What will be sent |
+| ![](screens/90-postcard.png) A horizontal and a vertical photo | ![](screens/91-postcard-select.png) The new button | ![](screens/92-postcard-preview.png) What will be sent |
 | ![](screens/93-postcard-received.png) Several photos: only pictures arrive | ![](screens/94-postcard-single.png) One photo: its postcard with the links | |
 
 ## Added in the app
