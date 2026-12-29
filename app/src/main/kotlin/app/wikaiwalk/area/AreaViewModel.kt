@@ -23,6 +23,7 @@ import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.WikiException
+import app.wikaiwalk.core.wiki.WikiProblem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -37,8 +38,8 @@ sealed interface Counted {
     /** [toLoad] are the languages that the translator still needs. */
     data class Found(val places: AreaPlaces, val toLoad: List<String>) : Counted
 
-    /** Wikipedia can't be reached. */
-    data object Failed : Counted
+    /** Wikipedia can't be reached, or [isBusy]. */
+    data class Failed(val isBusy: Boolean) : Counted
 }
 
 /** The area that the user is choosing, and the saved ones. */
@@ -67,17 +68,24 @@ class AreaViewModel(private val app: WikAiWalkApplication) : ViewModel() {
                 // A long way over the map costs no requests.
                 delay(STILL_MILLIS)
                 counted = count(bounds)
+                for (wait in WAITS_MILLIS) {
+                    if (counted !is Counted.Failed && (counted as? Counted.Found)?.places?.isPart != true) break
+                    delay(wait)
+                    val again = count(bounds)
+                    // What is known already is better than nothing.
+                    if (again is Counted.Found || counted is Counted.Failed) counted = again
+                }
             }
         }
     }
 
     private suspend fun count(bounds: Bounds): Counted = withContext(Dispatchers.Default) {
         try {
-            val places = app.areaFinder.find(app.wikipedia, bounds)
+            val places = app.areaFinder.find(app.wikipedia, bounds, areAllNeeded = false)
             val to = app.settings.effective.value.language
             Counted.Found(places, places.languages.filter { it != to && (app.translator.missing(it, to) ?: 0) > 0 })
-        } catch (_: WikiException) {
-            Counted.Failed
+        } catch (e: WikiException) {
+            Counted.Failed(isBusy = e.problem != WikiProblem.NoConnection)
         }
     }
 
@@ -204,6 +212,7 @@ class AreaViewModel(private val app: WikAiWalkApplication) : ViewModel() {
 
     companion object {
         const val STILL_MILLIS = 1_000L
+        private val WAITS_MILLIS = listOf(5_000L, 15_000L, 30_000L)
 
         /** A town centre that one can walk through in a day. */
         private const val USUAL_METERS = 3_500.0

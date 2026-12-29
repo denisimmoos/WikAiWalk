@@ -43,6 +43,7 @@ class AreaWork(
     val running: StateFlow<String?> = mutableRunning
     private val one = Mutex()
     private var languageChange: Job? = null
+    private var another: Job? = null
 
     private fun waiting(): List<SavedArea> = areas.all.value.filter { it.state == AreaState.Loading }.sortedBy { it.startedAtMillis }
 
@@ -60,7 +61,16 @@ class AreaWork(
     /** At once, and with a job, so that Android lets it go on when the user leaves the app. */
     fun start(): Job = scope.launch {
         schedule()
-        run()
+        another?.cancel()
+        if (!run()) another = scope.launch { tryAgain() }
+    }
+
+    /** A busy server is soon there again, and Android's job can wait for a long time. */
+    private suspend fun tryAgain() {
+        for (wait in WAITS_MILLIS) {
+            delay(wait)
+            if (waiting().none(::mayLoad) || run()) return
+        }
     }
 
     /** At the start of the app: deletes what is too old, and goes on with what the end of the app has interrupted. */
@@ -130,6 +140,7 @@ class AreaWork(
 
     private companion object {
         const val STILL_MILLIS = 10_000L
+        val WAITS_MILLIS = listOf(10_000L, 20_000L, 40_000L, 60_000L, 120_000L, 300_000L)
     }
 }
 

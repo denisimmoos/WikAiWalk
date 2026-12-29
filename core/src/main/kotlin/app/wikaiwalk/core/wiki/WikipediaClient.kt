@@ -12,7 +12,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
@@ -315,7 +317,11 @@ class WikipediaClient(private val http: HttpClient) {
         } catch (e: IllegalArgumentException) {
             throw WikiException(WikiProblem.BadAnswer, cause = e)
         }
-        if (read.error != null) throw WikiException(WikiProblem.BadAnswer)
+        if (read.error != null) {
+            // These come with status 200 and are over in a moment, above all when the search has too much to do.
+            val code = ((read.error as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull.orEmpty()
+            throw if (PASSING_ERROR.containsMatchIn(code)) WikiException(WikiProblem.TooManyRequests, SHORTEST_429_WAIT_MILLIS) else WikiException(WikiProblem.BadAnswer)
+        }
         return read
     }
 
@@ -426,6 +432,7 @@ class WikipediaClient(private val http: HttpClient) {
         /** Many of them have no point on the map. */
         private const val MOST_BEGINNINGS = 20
         private const val ATTEMPTS = 3
+        private val PASSING_ERROR = Regex("too-busy|ratelimited|maxlag|readonly|internal_api_error|timeout")
         private const val FIRST_WAIT_MILLIS = 2_000L
         private const val SHORTEST_429_WAIT_MILLIS = 5_000L
         private const val LONGEST_WAIT_MILLIS = 60_000L

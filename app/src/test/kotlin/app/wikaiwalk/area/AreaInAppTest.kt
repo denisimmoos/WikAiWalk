@@ -276,6 +276,28 @@ class AreaInAppTest {
     }
 
     @Test
+    fun `a busy Wikipedia is asked again by itself, while counting and while saving`() {
+        val usual = app.http.otherwise!!
+        var isBusy = true
+        app.http.otherwise = { if (isBusy && "ggslimit=500" in it) HttpAnswer(200, """{"error":{"code":"x"}}""") else usual(it) }
+        openTown()
+        screen.onNodeWithContentDescription("Save Florence for a walk without internet").performClick()
+        waitFor("Wikipedia has too much to do right now.")
+        screen.onNodeWithText("Wikipedia can't be reached", substring = true).assertDoesNotExist()
+        isBusy = false
+        waitFor("2 places with the whole article")
+        screen.onNodeWithContentDescription("Close").performClick()
+
+        isBusy = true
+        val area = app.areas.add("Pisa", Bounds.around(43.7715, 11.256, 1_400.0), AreaWishes())
+        app.areaWork.start()
+        screen.openSettings("Saved areas")
+        waitFor("Wikipedia is busy or doesn't answer.")
+        isBusy = false
+        waitUntil("the area") { app.areas.find(area.id)!!.isReady }
+    }
+
+    @Test
     fun `the end of one job doesn't stop the other`() {
         val job = Robolectric.setupService(AreaJob::class.java)
         app.areas.add("Florence", bounds, AreaWishes())

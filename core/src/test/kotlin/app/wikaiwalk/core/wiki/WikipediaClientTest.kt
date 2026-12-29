@@ -84,6 +84,15 @@ class WikipediaClientTest {
         assertEquals(26_000, currentTime)
     }
 
+    /** As the real Wikipedia answered on 29 December 2026, with status 200. */
+    @Test
+    fun `a search that is too busy is asked again after 5 seconds`() = runTest {
+        val busy = HttpAnswer(200, """{"error":{"code":"cirrussearch-too-busy-error","info":"Search is currently too busy. Please try again later."},"servedby":"x"}""")
+        assertEquals(FakeHttpClient(FakeHttpClient.saved("giverny-en")).nearby(), FakeHttpClient(busy, FakeHttpClient.saved("giverny-en")).nearby())
+        assertEquals(5_000, currentTime)
+        assertEquals(WikiProblem.TooManyRequests, assertFailsWith<WikiException> { FakeHttpClient(busy, busy, busy).nearby() }.problem)
+    }
+
     @Test
     fun `error 429 without a time waits 5 seconds`() = runTest {
         FakeHttpClient(HttpAnswer(429, ""), FakeHttpClient.saved("ocean-en")).nearby()

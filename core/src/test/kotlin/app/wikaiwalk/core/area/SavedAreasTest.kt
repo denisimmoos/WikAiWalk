@@ -30,6 +30,7 @@ import app.wikaiwalk.core.wiki.FakeCountrySource
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.NearbyArticles
+import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.WikipediaClient
 import java.io.File
 import java.net.URLDecoder
@@ -38,6 +39,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -130,7 +132,7 @@ class SavedAreasTest {
     }
 
     private fun saver(web: FakeHttpClient = http) =
-        AreaSaver(areas, web, files, AreaFinder(FakeCountrySource("IT")) { settings }, translator, extras, clock) { settings }
+        AreaSaver(areas, web, files, AreaFinder(FakeCountrySource("IT"), clock) { settings }, translator, extras, clock) { settings }
 
     private suspend fun save(wishes: AreaWishes = AreaWishes(), mayGoOn: () -> Boolean = { isOnline }): SavedArea {
         val area = areas.add("Florence", bounds, wishes)
@@ -543,5 +545,28 @@ class SavedAreasTest {
         areas.refresh(area.id, isMapWanted = true)
         saver().load(area.id) { true }
         assertTrue(areas.find(area.id)!!.run { hasMap && isReady })
+    }
+
+    @Test
+    fun `one language that fails doesn't hide the others, and the next try asks only that one`() = runTest {
+        settings = settings.copy(language = "de")
+        var isBusy = true
+        http.otherwise = { url -> if ("//it." in url && isBusy) HttpAnswer(200, """{"error":{"code":"x"}}""") else if ("//de." in url) wikipedia(url.replace("//de.", "//en.")) else wikipedia(url) }
+        val finder = AreaFinder(FakeCountrySource("IT"), clock) { settings }
+        val client = WikipediaClient(http)
+        val guess = finder.find(client, bounds, areAllNeeded = false)
+        assertEquals(3 to true, guess.spotted.size to guess.isPart)
+        val asked = http.requests.size
+        assertFailsWith<WikiException> { finder.find(client, bounds) }
+        assertEquals(listOf("https://it"), http.requests.drop(asked).map { it.substringBefore('.') })
+        isBusy = false
+        assertFalse(finder.find(client, bounds).isPart)
+        // What was just counted is not asked again for saving, but later it is.
+        val before = http.requests.size
+        finder.find(client, bounds)
+        assertEquals(before, http.requests.size)
+        now += 11 * 60_000L
+        finder.find(client, bounds)
+        assertEquals(before + 2, http.requests.size)
     }
 }

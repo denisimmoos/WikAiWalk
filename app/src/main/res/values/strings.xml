@@ -1157,6 +1157,7 @@
     <string name="area_always">Always saved, free</string>
     <string name="area_counting">Counting the places…</string>
     <string name="area_not_counted">Wikipedia can\'t be reached. You need the internet once to save an area.</string>
+    <string name="area_busy">Wikipedia has too much to do right now. The app tries again by itself.</string>
     <string name="area_try_again">Try again</string>
     <string name="area_row_map">Map, down to single streets</string>
     <plurals name="area_row_places">
@@ -1201,7 +1202,8 @@
     <string name="area_loading_map">Loading the map…</string>
     <string name="area_loading_rest">All places are there. Loading the rest…</string>
     <string name="area_loading_stories">The AI writes the stories…</string>
-    <string name="area_waiting">Waits for its turn. The app tries again by itself.</string>
+    <string name="area_waiting">Waits until the other area is loaded.</string>
+    <string name="area_waiting_server">Wikipedia is busy or doesn\'t answer. The app tries again by itself in a moment.</string>
     <string name="area_waiting_wifi">Waits for Wi-Fi</string>
     <string name="area_waiting_internet">Waits for the internet</string>
     <string name="area_leave">You can leave this page. It goes on in the background and waits when the Wi-Fi is gone.</string>

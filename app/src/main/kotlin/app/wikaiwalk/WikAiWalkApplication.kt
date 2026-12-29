@@ -318,7 +318,7 @@ open class WikAiWalkApplication : Application() {
 
     /** What the user has saved for a walk without internet. */
     val areas: SavedAreas by lazy { SavedAreas(File(filesDir, "areas"), wallClock) }
-    val areaFinder: AreaFinder by lazy { AreaFinder(country) { settings.effective.value } }
+    val areaFinder: AreaFinder by lazy { AreaFinder(country, wallClock) { settings.effective.value } }
     val areaExtras: AreaExtras by lazy {
         object : AreaExtras {
             override fun starred() = yourPlaces.places.value.filter { it.isStarred }.map { it.article }

@@ -112,7 +112,7 @@ fun NewAreaScreen(
         when {
             isTooLarge -> Text(stringResource(R.string.area_too_large))
             counted is Counted.Failed -> {
-                Text(stringResource(R.string.area_not_counted))
+                Text(stringResource(if (counted.isBusy) R.string.area_busy else R.string.area_not_counted))
                 Pill(stringResource(R.string.area_try_again), onAgain)
             }
             found == null || size == null -> SmallText(stringResource(R.string.area_counting))
@@ -219,7 +219,7 @@ fun SavedAreasScreen(
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
                     if (area.state == AreaState.Loading) {
                         Text(nameOf(area), style = MaterialTheme.typography.titleMedium)
-                        Loading(area, isRunning = running == area.id, isWaitingForWifi(area)) { actions.onStop(area) }
+                        Loading(area, isRunning = running == area.id, isOtherRunning = running != null, isWaitingForWifi(area)) { actions.onStop(area) }
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -287,11 +287,11 @@ private fun ReadySign() = Row(horizontalArrangement = Arrangement.spacedBy(6.dp)
 internal fun nameOf(area: SavedArea) = area.name.ifEmpty { stringResource(R.string.area_unnamed) }
 
 @Composable
-private fun Loading(area: SavedArea, isRunning: Boolean, isWaitingForWifi: Boolean, onStop: () -> Unit) {
+private fun Loading(area: SavedArea, isRunning: Boolean, isOtherRunning: Boolean, isWaitingForWifi: Boolean, onStop: () -> Unit) {
     SmallText(
         when {
             isWaitingForWifi -> stringResource(if (area.wishes.mobileData || area.storiesOnly) R.string.area_waiting_internet else R.string.area_waiting_wifi)
-            !isRunning -> stringResource(R.string.area_waiting)
+            !isRunning -> stringResource(if (isOtherRunning) R.string.area_waiting else R.string.area_waiting_server)
             area.storiesOnly -> stringResource(R.string.area_loading_stories)
             area.total == 0 -> stringResource(R.string.area_loading_list)
             area.done == 0 -> stringResource(R.string.area_loading_map)
