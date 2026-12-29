@@ -109,12 +109,15 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         if (page.part == PhotoPart.Photo) {
             BackHandler(onBack = photos::close)
             LightIcons()
+            // A swipe to the next photo, or another page.
+            DisposableEffect(photo.address) { onDispose(sounds::stopPlaying) }
             PhotoScreen(
                 remember(all, photo) { photos.besides(photo) },
                 photo,
                 photos::picture,
                 photos.isPreparing,
                 options.user.collectAsStateWithLifecycle().value.global.degrees,
+                sounds.playing?.takeIf { it.address == photo.address },
                 PhotoActions(
                     onShare = { photos.share(listOf(it)) },
                     onShown = photos::onShown,
@@ -122,6 +125,9 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                     onOpenObject = photos::openObject,
                     onFindPlace = photos::askForPlace,
                     onRemove = { photos.openSheet(PhotoSheet.Remove(listOf(it))) },
+                    onRecord = activity::askForSound,
+                    onPlay = sounds::toggle,
+                    onRemoveSound = { photos.openSheet(PhotoSheet.RemoveSound(it)) },
                     onShowOnMap = ::showOnMap,
                     onClose = photos::close,
                 ),
@@ -304,7 +310,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
     fun OutgoingPhotos() = LaunchedEffect(photos.outgoing) {
         photos.outgoing?.let {
             photos.onShared()
-            apps.open(AndroidPhotoFiles.shareIntent(it.pictures, it.postcard?.let(::textWith)))
+            apps.open(AndroidPhotoFiles.shareIntent(it.pictures, it.postcard?.let(::textWith), it.videos))
         }
     }
 }

@@ -79,6 +79,9 @@ import app.wikaiwalk.core.photo.PhotoGroup
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.weather.Degrees
 import app.wikaiwalk.settings.SubScreen
+import app.wikaiwalk.sound.Playing
+import app.wikaiwalk.sound.SoundBar
+import app.wikaiwalk.sound.SoundMark
 import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FloatingPill
@@ -272,7 +275,7 @@ private fun PhotoGrid(
 
 /** Of its object or its place. */
 @Composable
-private fun Photo.title() = thing?.let { it.name.ifEmpty { stringResource(R.string.object_no_name) } } ?: place?.article?.title ?: stringResource(R.string.photo_no_place)
+internal fun Photo.title() = thing?.let { it.name.ifEmpty { stringResource(R.string.object_no_name) } } ?: place?.article?.title ?: stringResource(R.string.photo_no_place)
 
 @Composable
 private fun Photo.label() = stringResource(R.string.photo_label, title(), momentText(takenAtMillis))
@@ -302,6 +305,8 @@ private fun Tile(photo: Photo, thumbnail: suspend (Photo) -> ShownPhoto, modifie
         if (photo.isOpen) LimitedFont {
             Box(Modifier.size(40.dp).background(Color.White, CircleShape), Alignment.Center) { Text("?", color = Brand.Navy, style = MaterialTheme.typography.headlineSmall) }
         }
+        // The name of a thing already stands at the lower edge.
+        photo.sound?.let { SoundMark(it, Modifier.align(if (photo.thing == null) Alignment.BottomStart else Alignment.TopStart).padding(7.dp)) }
         above()
     }
 }
@@ -327,6 +332,10 @@ class PhotoActions(
     /** For the first time, or because it was wrong. */
     val onFindPlace: (Photo) -> Unit,
     val onRemove: (Photo) -> Unit,
+    val onRecord: (Photo) -> Unit,
+    val onPlay: (Photo) -> Unit,
+    /** Asks first. */
+    val onRemoveSound: (Photo) -> Unit,
     /** Only for one with a spot. */
     val onShowOnMap: (Photo) -> Unit,
     val onClose: () -> Unit,
@@ -343,6 +352,8 @@ fun PhotoScreen(
     isPreparing: Boolean,
     /** For the weather. Null means as on the phone. */
     degrees: Degrees?,
+    /** Null while its sound is not heard. */
+    playing: Playing?,
     actions: PhotoActions,
 ) = BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Dark).safeDrawingPadding()) {
     val index = photos.indexOfFirst { it.id == current.id }.coerceAtLeast(0)
@@ -378,10 +389,15 @@ fun PhotoScreen(
     @Composable
     fun below() = Column(Modifier.fillMaxWidth()) {
         PhotoFacts(current, degrees, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
-        if (current.whereabouts != null) FloatingPill(
-            R.drawable.ic_place, stringResource(R.string.photo_on_map), { actions.onShowOnMap(current) },
-            Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp),
-        )
+        current.sound?.let { SoundBar(it, playing, { actions.onPlay(current) }, { actions.onRemoveSound(current) }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) }
+        FlowRow(
+            Modifier.align(Alignment.CenterHorizontally).padding(start = 20.dp, end = 20.dp, top = 14.dp),
+            Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            Arrangement.spacedBy(8.dp),
+        ) {
+            if (current.sound == null) FloatingPill(R.drawable.ic_microphone, stringResource(R.string.sound_add), { actions.onRecord(current) })
+            if (current.whereabouts != null) FloatingPill(R.drawable.ic_place, stringResource(R.string.photo_on_map), { actions.onShowOnMap(current) })
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
             val place = current.place
             DarkButton(R.drawable.ic_share, stringResource(if (isPreparing) R.string.photos_preparing else R.string.share), Modifier.weight(1f)) { actions.onShare(current) }

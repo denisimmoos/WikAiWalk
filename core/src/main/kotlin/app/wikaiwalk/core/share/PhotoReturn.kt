@@ -3,8 +3,10 @@ package app.wikaiwalk.core.share
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.PhotoGallery
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.SoundFiles
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
+import java.io.OutputStream
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -36,7 +38,13 @@ data class ComingPhotos(
 }
 
 /** Brings the photos of a backup back into the phone, each with its place. It can stop at any time and go on later. */
-class PhotoReturn(private val store: TextStore, private val photos: Photos, private val gallery: PhotoGallery, private val backup: PhotoBackup) {
+class PhotoReturn(
+    private val store: TextStore,
+    private val photos: Photos,
+    private val gallery: PhotoGallery,
+    private val backup: PhotoBackup,
+    private val sounds: SoundFiles,
+) {
     private val mutableState = MutableStateFlow(store.saved<ComingPhotos>(FILE) ?: ComingPhotos())
     val state: StateFlow<ComingPhotos> = mutableState
 
@@ -66,7 +74,11 @@ class PhotoReturn(private val store: TextStore, private val photos: Photos, priv
         }
         change {
             val waiting = this.photos.map { it.file }.toSet()
-            val new = list.filter { it !in twins && it.file !in waiting }
+            val new = list.filter { it.file !in waiting }.mapNotNull { saved ->
+                val twin = twins[saved] ?: return@mapNotNull saved.copy(here = null)
+                // The photo is here, but its sound isn't.
+                saved.copy(here = twin.address).takeIf { it.sound != null && twin.sound?.let { sound -> sounds.isThere(sound.file) } != true }
+            }
             // What is back already only counts as long as the rest is on its way.
             ComingPhotos(this.photos + new, (if (this.photos.isEmpty()) 0 else total) + new.size, folder, ReturnProblem.WrongFolder.takeIf { folder == null })
         }
@@ -75,7 +87,7 @@ class PhotoReturn(private val store: TextStore, private val photos: Photos, priv
     /** At least one of them. */
     fun areIn(folder: BackupFolder): Boolean {
         val there = (folder.photos(isNeeded = false) ?: folder).names().orEmpty().toSet()
-        return state.value.photos.any { it.file in there }
+        return state.value.photos.any { it.nextFile in there }
     }
 
     fun lookIn(folder: String) = change { copy(folder = folder, problem = null) }
@@ -86,7 +98,7 @@ class PhotoReturn(private val store: TextStore, private val photos: Photos, priv
         // Whoever chooses the folder of the photos itself is right too.
         val place = folder.photos(isNeeded = false) ?: folder
         val there = place.names().orEmpty().toSet()
-        val wanted = state.value.photos.filter { it.file in there }
+        val wanted = state.value.photos.filter { it.nextFile in there }
         if (wanted.isEmpty()) {
             if (state.value.photos.isNotEmpty()) change { copy(problem = if (back > 0) ReturnProblem.Missing else ReturnProblem.WrongFolder) }
             return
@@ -96,25 +108,39 @@ class PhotoReturn(private val store: TextStore, private val photos: Photos, priv
         for (saved in wanted) {
             if (!goesOn()) return
             var isDamaged = false
-            val new = gallery.putBack(saved.photo.takenAtMillis, saved.type) { to ->
-                val isWhole = place.read(saved.file) { PhotoCipher.open(it, to, saved.key, saved.file) }
+            fun unlock(file: String, key: String, to: OutputStream): Boolean {
+                val isWhole = place.read(file) { PhotoCipher.open(it, to, key, file) }
                 isDamaged = isWhole == false
-                isWhole == true
+                return isWhole == true
             }
-            if (new == null) {
-                // That says nothing about the phone, so the others still have their chance.
-                if (isDamaged) continue
+            val here = saved.here ?: gallery.putBack(saved.photo.takenAtMillis, saved.type) { unlock(saved.file, saved.key, it) }
+            if (here != null && saved.here == null) {
+                val lost = photos.all.value.firstOrNull { it.isTakenWith(saved.photo) && !gallery.isThere(it.address) }
+                photos.takeBack(saved.photo.copy(address = here, isOwn = true), lost)
+                backup.onReturned(address, saved, here)
+            }
+            val isWhole = here != null && bringSound(address, saved, here) { file, to -> unlock(file.file, file.key, to) }
+            change { copy(photos = if (isWhole) photos - saved else photos.map { if (it == saved) saved.copy(here = here) else it }) }
+            // A damaged one says nothing about the phone, so the others still have their chance.
+            if (isWhole) failed = 0 else if (!isDamaged && (here == null || saved.sound?.file in there)) {
                 // After two in a row, the phone is full or the folder is gone.
                 if (++failed == 2) return change { copy(problem = ReturnProblem.NotSaved) }
-                continue
             }
-            failed = 0
-            val lost = photos.all.value.firstOrNull { it.isTakenWith(saved.photo) && !gallery.isThere(it.address) }
-            photos.takeBack(saved.photo.copy(address = new, isOwn = true), lost)
-            backup.onReturned(address, saved, new)
-            change { copy(photos = photos - saved) }
         }
         if (state.value.photos.isNotEmpty()) change { copy(problem = ReturnProblem.Missing) }
+    }
+
+    /** To the photo that is [here] now. True when nothing of it is missing any more. */
+    private fun bringSound(folder: String, saved: SavedPhoto, here: String, unlock: (SavedSound, OutputStream) -> Boolean): Boolean {
+        val wanted = saved.sound ?: return true
+        val about = saved.photo.sound ?: return true
+        val photo = photos.all.value.firstOrNull { it.address == here } ?: return true
+        // The user has recorded a new one meanwhile.
+        if (photo.sound?.let { sounds.isThere(it.file) } == true) return true
+        val name = sounds.putBack(about.file) { unlock(wanted, it) } ?: return false
+        photos.giveSound(here, about.copy(file = name))
+        backup.onReturned(folder, wanted, name)
+        return true
     }
 
     /** The user goes on without the rest. */
@@ -124,6 +150,9 @@ class PhotoReturn(private val store: TextStore, private val photos: Photos, priv
         const val FILE = "coming-photos.json"
     }
 }
+
+/** What of it is still missing. */
+private val SavedPhoto.nextFile: String get() = if (here == null) file else sound?.file ?: file
 
 private fun Photo.isSameFile(other: Photo) = address == other.address && takenAtMillis == other.takenAtMillis
 

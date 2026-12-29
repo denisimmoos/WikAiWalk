@@ -53,9 +53,15 @@ interface PhotoFiles {
     /** The photo as a postcard with [text] below it, in the same folder as the copies. Null when it is gone or there is no space. */
     fun postcard(address: String, text: PostcardText, share: Long, number: Int): Uri?
 
+    /** A place for a video beside the copies. Null when the phone can't make one. */
+    fun forVideo(share: Long, number: Int): NewVideo?
+
     /** Only for photos taken with the app. False when it is still there. */
     fun delete(address: String): Boolean
 }
+
+/** The [address] is for the app that gets it. */
+class NewVideo(val file: File, val address: Uri)
 
 class AndroidPhotoFiles(private val context: Context, private val clock: WallClock) : PhotoFiles, PhotoGallery {
     private val resolver = context.contentResolver
@@ -173,17 +179,25 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
 
     /** For other apps. The [picture] can't be used after that. */
     private fun write(picture: Bitmap, share: Long, name: String): Uri? {
-        val shares = File(context.cacheDir, "photos")
-        attempt("remove old copies") {
-            shares.listFiles()?.filter { share - (it.name.toLongOrNull() ?: 0) !in 0..KEPT_MILLIS }?.forEach { it.deleteRecursively() }
-        }
         return attempt("write a picture to share") {
-            val copy = File(shares, "$share/$name")
-            copy.parentFile?.mkdirs()
+            val copy = newCopy(share, name)
             val isWritten = copy.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }
             if (!isWritten) throw IOException("The photo can't be written")
             FileProvider.getUriForFile(context, "${context.packageName}.files", copy)
         }.also { picture.recycle() }
+    }
+
+    override fun forVideo(share: Long, number: Int): NewVideo? = attempt("make a file for a video") {
+        val file = newCopy(share, "WikAiWalk-$number.mp4")
+        NewVideo(file, FileProvider.getUriForFile(context, "${context.packageName}.files", file))
+    }
+
+    private fun newCopy(share: Long, name: String): File {
+        val shares = File(context.cacheDir, "photos")
+        attempt("remove old copies") {
+            shares.listFiles()?.filter { share - (it.name.toLongOrNull() ?: 0) !in 0..KEPT_MILLIS }?.forEach { it.deleteRecursively() }
+        }
+        return File(shares, "$share/$name").also { it.parentFile?.mkdirs() }
     }
 
     override fun delete(address: String): Boolean = attempt("delete a photo") {
@@ -211,15 +225,21 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
         private const val BACKUP_SIDE = 2048
         private const val KEPT_MILLIS = 60 * 60_000L
 
-        /** Opens the share menu of the phone. */
-        fun shareIntent(copies: List<Uri>, text: String? = null): Intent {
+        /** Opens the share menu of the phone. So many of the [copies] are [videos]. */
+        fun shareIntent(copies: List<Uri>, text: String? = null, videos: Int = 0): Intent {
             val share = if (copies.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, copies.single())
             else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(copies))
             // Only for one picture. Of several, some apps drop the text, and others repeat it below each.
             if (text != null && copies.size == 1) share.putExtra(Intent.EXTRA_TEXT, text)
             // Shows small pictures in the menu, and lets the chosen app read the copies.
             share.clipData = ClipData.newRawUri(null, copies.first()).apply { copies.drop(1).forEach { addItem(ClipData.Item(it)) } }
-            return Intent.createChooser(share.setType("image/jpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)
+            val type = when (videos) {
+                0 -> "image/jpeg"
+                copies.size -> "video/mp4"
+                // Android has no other word for pictures and videos together.
+                else -> "*/*"
+            }
+            return Intent.createChooser(share.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)
         }
 
         /** As cameras write it. */

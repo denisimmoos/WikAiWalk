@@ -1,6 +1,7 @@
 package app.wikaiwalk.photo
 
 import android.net.Uri
+import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.PostcardPlan
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.translate.Translation
@@ -28,7 +29,7 @@ data class PostcardText(
 enum class TextSource { Wikipedia, OpenStreetMap }
 
 /** A picture that waits to be sent. */
-data class ReadyPostcard(val address: Uri, val title: String, val mapLink: String?)
+data class ReadyPostcard(val address: Uri, val title: String, val mapLink: String?, /** The one on it. */ val photo: Photo)
 
 /** Finds the first sentences about each place, in the language of the user where that is possible without asking. */
 class PostcardTexts(private val wikipedia: WikipediaClient, private val settings: SettingsKeeper, private val translations: Translations) {

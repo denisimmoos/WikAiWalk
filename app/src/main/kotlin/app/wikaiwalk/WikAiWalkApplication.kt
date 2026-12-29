@@ -33,6 +33,11 @@ import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.PhotoFinder
 import app.wikaiwalk.core.photo.PhotoGallery
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.SoundFiles
+import app.wikaiwalk.core.photo.SoundPlayer
+import app.wikaiwalk.core.photo.SoundRecorder
+import app.wikaiwalk.core.photo.SoundWorkshop
+import app.wikaiwalk.core.photo.Sounds
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.HeardList
 import app.wikaiwalk.core.places.LookAround
@@ -100,6 +105,9 @@ import app.wikaiwalk.share.AndroidBackupFolder
 import app.wikaiwalk.share.PhotoJob
 import app.wikaiwalk.share.PhotoWork
 import app.wikaiwalk.share.SharedFiles
+import app.wikaiwalk.sound.AndroidSoundPlayer
+import app.wikaiwalk.sound.AndroidSoundRecorder
+import app.wikaiwalk.sound.Media3Workshop
 import app.wikaiwalk.storage.FileTextStore
 import app.wikaiwalk.translate.MlKitTranslator
 import app.wikaiwalk.usage.alertText
@@ -233,8 +241,20 @@ open class WikAiWalkApplication : Application() {
     val photos: Photos by lazy { Photos(safeStore) }
     open val photoFiles: PhotoFiles by lazy { AndroidPhotoFiles(this, wallClock) }
     open val photoGallery: PhotoGallery by lazy { AndroidPhotoFiles(this, wallClock) }
-    val photoBackup: PhotoBackup by lazy { PhotoBackup(safeStore, photos, photoGallery) }
-    val photoReturn: PhotoReturn by lazy { PhotoReturn(safeStore, photos, photoGallery, photoBackup) }
+    val soundFiles: SoundFiles by lazy { SoundFiles(File(filesDir, "sounds")) }
+    val sounds: Sounds by lazy { Sounds(safeStore, photos, soundFiles, wallClock) }
+    open val soundRecorder: SoundRecorder by lazy { AndroidSoundRecorder(this) }
+    open val soundPlayer: SoundPlayer by lazy { AndroidSoundPlayer(this) }
+    open val soundWorkshop: SoundWorkshop by lazy { Media3Workshop(this, photoFiles, File(cacheDir, "workshop")) }
+
+    /** Before something is recorded. A story can be continued afterwards. */
+    fun silence() {
+        questions.stop()
+        storyTeller.pause()
+    }
+
+    val photoBackup: PhotoBackup by lazy { PhotoBackup(safeStore, photos, photoGallery, soundFiles) }
+    val photoReturn: PhotoReturn by lazy { PhotoReturn(safeStore, photos, photoGallery, photoBackup, soundFiles) }
     val photoWork: PhotoWork by lazy { PhotoWork(this, backups, photoReturn, network, scope, ::backupFolder) }
     val photoFinder: PhotoFinder by lazy { PhotoFinder(stories, wikipedia, settings, geoapify) { keys.key(AiService.Geoapify.name, null) } }
 

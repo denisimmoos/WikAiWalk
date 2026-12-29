@@ -8,6 +8,8 @@ import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.photo.FakePhotoGallery
 import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.Sound
+import app.wikaiwalk.core.photo.SoundFiles
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.photo.Thing
 import app.wikaiwalk.core.places.YourPlace
@@ -17,6 +19,7 @@ import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.Article
 import java.io.ByteArrayOutputStream
+import java.nio.file.Files
 import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -34,10 +37,11 @@ class PhotoBackupTest {
         val store = MemoryTextStore()
         val gallery = FakePhotoGallery()
         val photos = Photos(store)
+        val sounds = SoundFiles(Files.createTempDirectory("sounds").toFile().apply { deleteOnExit() })
         val cipher = KeyCipher(MemoryKeySource())
-        fun saved() = PhotoBackup(store, photos, gallery)
+        fun saved() = PhotoBackup(store, photos, gallery, sounds)
         val saved = saved()
-        fun coming() = PhotoReturn(store, photos, gallery, saved)
+        fun coming() = PhotoReturn(store, photos, gallery, saved, sounds)
         val coming = coming()
         val backups = Backups(
             store, cipher, Sharing(SettingsKeeper(store) { "en" }, KeyKeeper(store, cipher), YourPlaces(store, clock), HeardPlaces(store)),
@@ -52,6 +56,10 @@ class PhotoBackupTest {
         fun take(name: String, millis: Long, place: YourPlace? = null, size: Int = 1_000) = photos.add(
             listOf(NewPhoto(name, millis, isOwn = true, Spot(43.3, -1.9))), place,
         ).single().also { gallery.add(name, size) }
+
+        fun record(address: String, text: String) = photos.giveSound(address, Sound(sounds.putBack("a.m4a") { it.write(text.toByteArray()); true }!!, 24, 7))
+
+        fun heard(): List<String?> = photos.all.value.map { photo -> photo.sound?.let { sounds.of(it.file).readText() } }
 
         fun backUp(isDaily: Boolean = false, goesOn: () -> Boolean = { true }): BackupProblem? {
             backups.backUp(isDaily)
@@ -469,5 +477,78 @@ class PhotoBackupTest {
         assertEquals(null, opened(file, name = "b"))
         assertEquals(null, opened(file, with = PhotoCipher.newKey()))
         assertEquals(null, opened(file, with = "no key"))
+    }
+
+    @Test
+    fun `sounds are saved once, locked, and come back with their photos`() {
+        phone.take("a", 1, mill)
+        phone.take("b", 2)
+        phone.record("a", "seagulls")
+        assertEquals(null, phone.backUp())
+        assertEquals(3, inside.files.size)
+        assertFalse(inside.files.values.any { "seagulls" in it.decodeToString() })
+        oneDay()
+        // The other size of the photos needs no second copy of the sound.
+        phone.backups.change { copy(hasSmallerPhotos = !hasSmallerPhotos) }
+        assertEquals(null, phone.backUp())
+        assertEquals(5, inside.written)
+        val next = Phone(folder, clock)
+        next.import()
+        assertEquals(emptyList(), next.coming.state.value.photos)
+        assertEquals(listOf(null, "seagulls"), next.heard())
+        assertEquals(24, next.photos.all.value.last().sound?.seconds)
+        val before = inside.written
+        oneDay()
+        assertEquals(null, next.backUp())
+        assertEquals(before, inside.written, "what came back is there already")
+    }
+
+    @Test
+    fun `a photo that is here already gets only its missing sound`() {
+        phone.take("a", 1)
+        phone.record("a", "seagulls")
+        phone.backUp()
+        phone.photos.giveSound("a", null)
+        phone.import()
+        assertEquals(listOf<String?>("seagulls"), phone.heard())
+        assertEquals("a", phone.photos.all.value.single().address)
+        // And never loses a newer one.
+        phone.record("a", "bells")
+        phone.import()
+        assertEquals(listOf<String?>("bells"), phone.heard())
+    }
+
+    @Test
+    fun `a photo comes back without its sound, and the sound follows when the folder has it`() {
+        phone.take("a", 1)
+        phone.record("a", "seagulls")
+        phone.backUp()
+        val sound = assertNotNull(phone.newest().photos.single().sound).file
+        val kept = assertNotNull(inside.files.remove(sound))
+        val next = Phone(folder, clock)
+        next.import()
+        assertEquals(listOf<String?>(null), next.heard())
+        assertEquals(ReturnProblem.Missing, next.coming.state.value.problem)
+        inside.files[sound] = kept
+        val restarted = next.coming()
+        restarted.lookIn("x")
+        restarted.bring(folder) { true }
+        assertEquals(listOf<String?>("seagulls"), next.heard())
+        assertEquals(1, next.photos.all.value.size)
+        assertEquals(emptyList(), restarted.state.value.photos)
+    }
+
+    @Test
+    fun `the sound of a removed photo goes with the last backup that lists it`() {
+        phone.backups.change { copy(keep = 1) }
+        val gone = phone.take("a", 1)
+        phone.record("a", "seagulls")
+        phone.take("b", 2)
+        phone.backUp(isDaily = true)
+        assertEquals(3, inside.files.size)
+        phone.photos.remove(gone.id)
+        oneDay()
+        phone.backUp(isDaily = true)
+        assertEquals(1, inside.files.size)
     }
 }

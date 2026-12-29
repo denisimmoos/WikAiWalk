@@ -211,7 +211,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                         activity.askForLocation()
                     },
                     onOpenAppSettings = {
-                        apps.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
+                        activity.openAppSettings()
                     },
                     onOpenLocationSettings = { apps.open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                 )

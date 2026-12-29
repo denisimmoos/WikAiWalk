@@ -6,6 +6,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Spot
+import java.io.File
 import java.util.Collections
 
 /** A phone whose camera takes empty photos, or those of [picture]. */
@@ -40,6 +41,8 @@ class FakePhotoFiles : PhotoFiles {
 
     override fun postcard(address: String, text: PostcardText, share: Long, number: Int): Uri? =
         if (address in gallery && hasSpaceForPostcards) "content://app/postcard-$number".toUri().also { postcards += address to text; gallery += it.toString() } else null
+
+    override fun forVideo(share: Long, number: Int): NewVideo? = if (isFull) null else NewVideo(File("video-$number"), "content://app/video-$number".toUri())
 
     override fun delete(address: String) = (!refusesToDelete && address !in undeletable).also { if (it) gallery -= address }
 }

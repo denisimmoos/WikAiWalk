@@ -25,8 +25,8 @@ android {
         applicationId = "app.wikaiwalk"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 81
-        versionName = "0.65.0"
+        versionCode = 82
+        versionName = "0.66.0"
 
         // The reader for names on the map and the translator take 11 MB for each kind of processor. Other phones do without it.
         //noinspection ChromeOsAbiSupport
@@ -145,6 +145,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
+    // Makes a video of a photo and its sound. Android alone can only do that with much code for each kind of phone.
+    implementation(libs.androidx.media3.transformer)
     // Draws the map whose names can be in many languages. The one with OpenGL, because it runs on every phone.
     implementation(libs.maplibre)
     implementation(libs.mlkit.text.recognition)

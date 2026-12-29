@@ -27,6 +27,8 @@ enum class Software(val title: String, val licence: Licence, val site: String, v
     Timber("Timber", Licence.Apache, "https://github.com/JakeWharton/timber", "com.jakewharton.timber"),
     JSpecify("JSpecify", Licence.Apache, "https://github.com/jspecify/jspecify", "org.jspecify"),
     Inject("javax.inject", Licence.Apache, "https://github.com/javax-inject/javax-inject", "javax.inject"),
+    ErrorProne("Error Prone annotations", Licence.Apache, "https://github.com/google/error-prone", "com.google.errorprone"),
+    J2ObjC("J2ObjC annotations", Licence.Apache, "https://github.com/google/j2objc", "com.google.j2objc"),
     Figtree("Figtree, the font", Licence.Font, "https://github.com/erikdkennedy/figtree"),
     Outfit("Outfit, the letters of the logo", Licence.Font, "https://github.com/Outfitio/Outfit-Fonts"),
     NaturalEarth("Natural Earth, the borders of the countries", Licence.PublicDomain, "https://www.naturalearthdata.com"),

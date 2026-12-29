@@ -269,7 +269,7 @@ class GuidedStartScreenTest {
 
     @Test
     fun `the photos of a backup come back after Android has asked for the folder`() {
-        val saved = PhotoBackup(MemoryTextStore(), Photos(MemoryTextStore()).also { it.add(listOf(NewPhoto("a", 1, isOwn = true)), null) }, FakePhotoGallery().also { it.add("a") })
+        val saved = PhotoBackup(MemoryTextStore(), Photos(MemoryTextStore()).also { it.add(listOf(NewPhoto("a", 1, isOwn = true)), null) }, FakePhotoGallery().also { it.add("a") }, app.soundFiles)
         val list = saved.list("x", isSmaller = true)
         app.backupFolder.files["WikAiWalk daily"] = ""
         saved.onWritten("x", "WikAiWalk daily", list)

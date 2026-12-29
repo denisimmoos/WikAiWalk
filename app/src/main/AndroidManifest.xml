@@ -29,6 +29,12 @@
     <!-- The daily backup goes on after the phone was off. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Only for the sound of a photo, and asked for at the first tap on "Add sound". -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
     <!-- Lets the app see the voice engine and its installer. -->
     <queries>
         <intent>

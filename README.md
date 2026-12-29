@@ -153,7 +153,7 @@ The dark blue camera button takes a photo. Hold it to choose one from your phone
 <img src="docs/screenshots/photos.jpg" width="240" alt="Your photos, sorted by place, with room for new ones" />
 
 <details>
-<summary><code>Find a place or a thing, your gallery, weather, share photos</code></summary>
+<summary><code>Find a place or a thing, your gallery, sounds, weather, share photos</code></summary>
 
 **Which place is this?**\
 Tap **Ask the AI**, or choose the place yourself. The AI only suggests, and you confirm. Then the place opens as usual, with its article, **Listen** or **Guide**. The AI needs your [key](docs/guides/README.md). Choosing yourself needs none.
@@ -179,6 +179,12 @@ Share one photo from its page. Or tap **Select** or hold a photo, tick several a
 **Share postcard**\
 After **Select**. For each place, one of the photos becomes a postcard, with the name, a few sentences and the weather below it. It goes out with your photos. A single photo goes out as its postcard, with a link to the place on the map.
 
+**Add sound**\
+Open a photo and tap it to record what is around you: waves, seagulls, bells. Up to 5 minutes. Then play it below the photo, or remove it with the bin. To remove several, tap **Select**, tick the photos, tap the red button and choose **Only the sounds**.
+
+**Share with sound**\
+When a photo has a sound, you choose whether it goes along. The photo or postcard is then sent as a video that plays it.
+
 **Show on the map**\
 Leads from a photo to its spot on the map. **Back to the photo** returns.
 
@@ -188,7 +194,7 @@ With a [free key from OpenWeather](docs/guides/openweather-key.md), a photo you 
 **From your phone**\
 Photos that you have already can be added too. The app can remove these only from its own list, not from your phone.
 
-New photos are in the gallery of your phone, in the album **WikAiWalk**. The [backup](#backup) of the app can save them too.
+New photos are in the gallery of your phone, in the album **WikAiWalk**. The [backup](#backup) of the app can save them too. Sounds are only inside WikAiWalk, so remove a photo there and its sound is gone too.
 </details>
 
 ### Languages
@@ -260,7 +266,7 @@ The app counts the amounts itself. DeepSeek also tells how much credit you have 
 Goes into the folder that you choose. The latest 7 are kept, or as many as you set.
 
 **Include photos**\
-Off at first. **Smaller** looks good on a phone, **Original** keeps every detail, and the page shows how much space each needs. The photos lie beside the backups in the folder **WikAiWalk photos**, each only once and locked. Keep this folder together with the backups. If your folder is on the internet, photos go there only over Wi-Fi.
+Off at first. **Smaller** looks good on a phone, **Original** keeps every detail, and the page shows how much space each needs. The photos lie beside the backups in the folder **WikAiWalk photos**, each only once and locked. The sounds of the photos are saved there too. Keep this folder together with the backups. If your folder is on the internet, photos go there only over Wi-Fi.
 
 **Import**\
 Replaces everything, or only adds what is missing. Also the way to a new phone. For the photos, the app then asks you for the folder with your backups. Then they come back into the album **WikAiWalk**, each with its place.
@@ -270,7 +276,7 @@ Replaces everything, or only adds what is missing. Also the way to a new phone. 
 
 ## 🔒 Privacy and permissions
 
-There is no account, no advertising and no server of ours. Profiles, places, photos and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password. Photos leave it only when you share them, ask the AI about one or include them in the backup.
+There is no account, no advertising and no server of ours. Profiles, places, photos, sounds and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password. Photos leave it only when you share them, ask the AI about one or include them in the backup. Sounds leave it only when you share them or include the photos in the backup.
 
 | Who | Gets what |
 |---|---|
@@ -302,8 +308,9 @@ The app has the full text in the **Global settings** under **Legal**, with the t
 | Notifications | To pause a story from the lock screen. The app also works without it |
 | Vibration | To tell you that a sight is near |
 | Start after switching on the phone | To go on with the daily backup, also with its photos |
+| Microphone | Only to record a sound for a photo. The phone asks you the first time. The app also works without it |
 
-The app has no permission for the microphone, the camera or your photos. When you speak a question, your phone's own speech input listens. Your phone's own camera takes the photos, and in its gallery the app only gets the ones you choose. Where they were taken, it only gets when you allow it there.
+The microphone is on only while you see **Recording the place**, and the recording stops when you leave the app. The app has no permission for the camera or your photos. When you speak a question, your phone's own speech input listens. Your phone's own camera takes the photos, and in its gallery the app only gets the ones you choose. Where they were taken, it only gets when you allow it there.
 </details>
 
 ## 🐞 Common issues

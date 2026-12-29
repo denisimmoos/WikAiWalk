@@ -18,6 +18,7 @@ import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.photo.FakePhotoGallery
 import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.SoundFiles
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.search.DeepSeekSearch
@@ -41,6 +42,7 @@ import app.wikaiwalk.core.weather.OpenWeatherClient
 import app.wikaiwalk.core.weather.WeatherMeter
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
+import java.nio.file.Files
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -157,7 +159,7 @@ class SafeStoreTest {
         walk()
         fun backups(start: Start) = Backups(
             start.store, KeyCipher(source), Sharing(start.settings, start.keys, start.places, start.heard),
-            PhotoBackup(start.store, start.photos, FakePhotoGallery()), clock, isComplete = { !start.store.isIncomplete },
+            PhotoBackup(start.store, start.photos, FakePhotoGallery(), SoundFiles(Files.createTempDirectory("sounds").toFile())), clock, isComplete = { !start.store.isIncomplete },
         ) { folder }
         backups(Start()).run {
             setPassword("walk2026")

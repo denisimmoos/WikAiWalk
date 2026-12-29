@@ -11,6 +11,9 @@ import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.ReadWord
 import app.wikaiwalk.core.photo.FakePhotoGallery
+import app.wikaiwalk.core.photo.FakeSoundPlayer
+import app.wikaiwalk.core.photo.FakeSoundRecorder
+import app.wikaiwalk.core.photo.FakeSoundWorkshop
 import app.wikaiwalk.core.settings.storeOfEarlierVersion
 import app.wikaiwalk.core.share.FakeBackupFolder
 import app.wikaiwalk.core.translate.FakeTranslator
@@ -51,6 +54,9 @@ open class TestApplication : WikAiWalkApplication() {
     override val compass = FakeCompass()
     override val network = FakeNetworkSource()
     override val photoFiles = FakePhotoFiles()
+    override val soundRecorder = FakeSoundRecorder()
+    override val soundPlayer = FakeSoundPlayer()
+    override val soundWorkshop = FakeSoundWorkshop()
     override val photoGallery = FakePhotoGallery()
     override val country = FakeCountrySource("US")
 
