@@ -75,6 +75,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Android ends the app | `when Android ends the service, the story stops too`, `everything survives a restart`, `heard places survive a restart` | Android ending the app |
 | No image for a place | `without an image in the article, Wikidata is asked`, `without a licence or an answer there is no image, but still the text` | |
 | A slow image | `a late picture changes only the notification, not the sound` | |
+| Wikidata or Geoapify can't say if a place has a new name | `after a failure it asks again the next time`, `without a key there is no hint, but the user can type a name and take it back` | A real key |
 
 ## All at once
 

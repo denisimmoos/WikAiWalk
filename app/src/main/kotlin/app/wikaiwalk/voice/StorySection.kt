@@ -60,6 +60,7 @@ import app.wikaiwalk.ui.MessageAction
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.name
 import java.util.Locale
 import kotlin.math.min
 import kotlinx.coroutines.delay
@@ -113,7 +114,7 @@ fun StoryBar(state: StoryState.About, actions: StoryActions, onOpen: (Article) -
                 else -> CircularProgressIndicator(Modifier.padding(10.dp).size(24.dp), color = Brand.Navy, strokeWidth = 3.dp)
             }
             Text(
-                stringResource(title, state.article.title),
+                stringResource(title, state.article.name()),
                 Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpen(state.article) }.wrapContentHeight(),
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 2,
@@ -141,7 +142,7 @@ fun StorySection(
     if (state is StoryState.Failed) return // The notices have its text.
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (words.parts.isEmpty()) {
-            Text(stringResource(R.string.story_preparing, state.article.title), color = Brand.SecondText)
+            Text(stringResource(R.string.story_preparing, state.article.name()), color = Brand.SecondText)
         } else {
             SpokenText(words, isTelling = state is StoryState.Speaking || state is StoryState.Paused)
         }
@@ -253,7 +254,7 @@ private fun AiMessage(problem: AiProblem, ai: AiState, readsPlainArticle: Boolea
 private fun Failure(state: StoryState.Failed, ai: AiState, onInstallVoice: () -> Unit, onReport: ((List<String>) -> Unit)?) {
     when (state.problem) {
         StoryProblem.NoText -> Message(
-            stringResource(R.string.story_no_text_title, state.article.title),
+            stringResource(R.string.story_no_text_title, state.article.name()),
             stringResource(R.string.story_no_text),
         )
         StoryProblem.NoVoice -> Message(
@@ -269,7 +270,7 @@ private fun Failure(state: StoryState.Failed, ai: AiState, onInstallVoice: () ->
     }
     if (state.text.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(state.article.title, style = MaterialTheme.typography.titleMedium)
+            Text(state.article.name(), style = MaterialTheme.typography.titleMedium)
             for (paragraph in state.text) Text(paragraph)
             if (ai.isRetold) ReportLine(retoldText(ai, state.article), R.string.report_story, onReport?.let { { it(state.text) } })
         }

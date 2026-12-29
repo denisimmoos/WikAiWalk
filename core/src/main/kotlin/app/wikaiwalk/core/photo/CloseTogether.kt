@@ -4,6 +4,7 @@ import app.wikaiwalk.core.location.distanceMeters
 import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.Point
+import app.wikaiwalk.core.places.Names
 import app.wikaiwalk.core.wiki.Article
 import kotlin.math.hypot
 
@@ -28,7 +29,7 @@ val Photo.whereabouts: Spot? get() = spot ?: takenAt ?: (place?.article ?: thing
  * user, the newest photo is the beginning. Photos without a position come at the end. [known] are sights that
  * the app has found already, so nobody is asked for a name.
  */
-fun List<Photo>.closeTogether(user: Spot?, known: List<Article> = emptyList()): List<PhotoGroup> {
+fun List<Photo>.closeTogether(user: Spot?, known: List<Article> = emptyList(), names: Names = Names()): List<PhotoGroup> {
     val bySpot = filter { it.whereabouts != null }.groupBy { checkNotNull(it.whereabouts) }
     val nowhere = filter { it.whereabouts == null }
     val left = bySpot.keys.toMutableSet()
@@ -40,14 +41,14 @@ fun List<Photo>.closeTogether(user: Spot?, known: List<Article> = emptyList()): 
         val here = close.filter { it in left }.toSet()
         left -= here
         val center = Spot(here.map { it.latitude }.average(), here.map { middle.longitude + east(middle, it) }.average())
-        groups += filter { it.whereabouts in here }.let { PhotoGroup(center, it, it.commonName(), user?.metersTo(center)) }
+        groups += filter { it.whereabouts in here }.let { PhotoGroup(center, it, it.commonName(names), user?.metersTo(center)) }
     }
     val ordered = mutableListOf<PhotoGroup>()
     var from = user ?: firstNotNullOfOrNull { it.whereabouts }
     while (groups.isNotEmpty()) {
         val next = groups.minBy { group -> from?.let { group.spot?.metersTo(it) } ?: 0.0 }
         groups -= next
-        ordered += if (next.name != null) next else next.copy(near = next.spot?.let { spot -> known.closestTo(spot)?.title })
+        ordered += if (next.name != null) next else next.copy(near = next.spot?.let { spot -> known.closestTo(spot)?.let(names::of) })
         from = next.spot
     }
     return if (nowhere.isEmpty()) ordered else ordered + PhotoGroup(null, nowhere, null)
@@ -78,9 +79,9 @@ fun List<PhotoGroup>.view(screen: MapScreen): MapView? {
 }
 
 /** A place before an object, because it says where this is. */
-private fun List<Photo>.commonName(): String? {
+private fun List<Photo>.commonName(names: Names): String? {
     fun most(names: List<String>) = names.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-    return most(mapNotNull { photo -> photo.place?.article?.title?.takeIf { photo.thing == null } })
+    return most(mapNotNull { photo -> photo.place?.article?.takeIf { photo.thing == null }?.let(names::of) })
         ?: most(mapNotNull { it.thing?.name?.ifEmpty { null } })
 }
 

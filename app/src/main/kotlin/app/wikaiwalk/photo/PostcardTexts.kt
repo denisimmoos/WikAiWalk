@@ -42,7 +42,7 @@ class PostcardTexts(private val wikipedia: WikipediaClient, private val settings
 
     private suspend fun textOf(plan: PostcardPlan): PostcardText {
         val article = plan.article ?: return PostcardText(plan.title, plan.note)
-        val original = introductionOf(article)?.takeUnless { it.trimEnd('.') == plan.title } ?: return PostcardText(plan.title, plan.note)
+        val original = introductionOf(article)?.takeUnless { it.trimEnd('.').let { text -> text == plan.title || text == article.title } } ?: return PostcardText(plan.title, plan.note)
         val source = if (article.facts == null) TextSource.Wikipedia else TextSource.OpenStreetMap
         var translated: String? = null
         // It is on the phone already, or on Wi-Fi. Mobile data for it would need a question.

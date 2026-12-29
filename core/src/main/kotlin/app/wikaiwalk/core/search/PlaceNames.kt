@@ -3,6 +3,7 @@ package app.wikaiwalk.core.search
 import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -11,6 +12,9 @@ import java.io.IOException
 
 /** What a search needs to find the right place: many towns have a castle. */
 data class PlaceName(val town: String?, val website: String?)
+
+/** In all languages: the [usual] name in each, and all [others], which can be older, newer or shorter ones. */
+data class KnownNames(val usual: Set<String>, val others: Set<String>)
 
 /** Asks Wikidata, which is free. */
 class PlaceNames(private val http: HttpClient) {
@@ -21,6 +25,18 @@ class PlaceNames(private val http: HttpClient) {
         val names = townId?.let { ask<Labels>("action=wbgetentities&props=labels&ids=$it&languages=$language%7Cen") }
             ?.entities?.get(townId)?.labels
         return PlaceName((names?.get(language) ?: names?.get("en"))?.value, website?.content)
+    }
+
+    /** Null when Wikidata can't be asked. */
+    suspend fun namesOf(wikidataId: String): KnownNames? {
+        val entity = (ask<Names>("action=wbgetentities&props=labels%7Caliases&ids=$wikidataId") ?: return null).entities[wikidataId]
+        // Some versions of MediaWiki write an empty object as an empty list.
+        fun JsonElement?.values() = (this as? JsonObject)?.values.orEmpty()
+        fun JsonElement.name() = ((this as? JsonObject)?.get("value") as? JsonPrimitive)?.content
+        return KnownNames(
+            entity?.labels.values().mapNotNull { it.name() }.toSet(),
+            entity?.aliases.values().flatMap { (it as? JsonArray).orEmpty() }.mapNotNull { it.name() }.toSet(),
+        )
     }
 
     /** Null when there is no answer. */
@@ -62,6 +78,12 @@ class PlaceNames(private val http: HttpClient) {
 
     @Serializable
     private data class Labels(val entities: Map<String, WithLabels> = emptyMap())
+
+    @Serializable
+    private data class Names(val entities: Map<String, WithNames> = emptyMap())
+
+    @Serializable
+    private data class WithNames(val labels: JsonElement? = null, val aliases: JsonElement? = null)
 
     @Serializable
     private data class WithLabels(val labels: Map<String, Label> = emptyMap())

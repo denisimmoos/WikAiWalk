@@ -3,6 +3,7 @@ package app.wikaiwalk.core.share
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.map.HeardPlaces
+import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.places.heard
@@ -12,9 +13,9 @@ import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.core.settings.withServiceThatHasKey
 
 /** Writes and takes over [Shared] content. It is slow because of the keys, so never use it on the main thread. */
-class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper, private val places: YourPlaces, private val heard: HeardPlaces) {
+class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper, private val places: YourPlaces, private val heard: HeardPlaces, private val names: OwnNames) {
     fun writeEverything(password: String, nowMillis: Long, photos: List<SavedPhoto> = emptyList()): String =
-        SharedFile.write(Shared.Everything(settings.user.value, keys.all(), places.places.value, nowMillis, photos), password)
+        SharedFile.write(Shared.Everything(settings.user.value, keys.all(), places.places.value, nowMillis, photos, names.names.value.all), password)
 
     /** A copy with its own keys. The guide of now stays. */
     fun clone(profile: Profile): Boolean = add(listOf(profile), keys.all().filter { it.profile == profile.id })
@@ -35,6 +36,7 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
         if (!saveKeys(content.keys, replacesAll = true)) return false
         settings.change { content.settings }
         takeOver(content.places, replacesAll = true)
+        names.takeOver(content.names, replacesAll = true)
         return true
     }
 
@@ -45,6 +47,7 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
         val new = content.keys.filterNot { (it.profile == null || it.profile in same) && isUsable(it.service, same[it.profile]) }
         if (!add(content.settings.profiles.filter { it.id !in same }, new, same)) return false
         takeOver(content.places, replacesAll = false)
+        names.takeOver(content.names, replacesAll = false)
         useNewKeys(content.keys)
         return true
     }

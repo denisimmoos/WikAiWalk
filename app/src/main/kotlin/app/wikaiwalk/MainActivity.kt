@@ -81,6 +81,7 @@ import app.wikaiwalk.share.ShareSheet
 import app.wikaiwalk.share.SharingPages
 import app.wikaiwalk.share.SharingViewModel
 import app.wikaiwalk.sound.SoundViewModel
+import app.wikaiwalk.ui.LocalNames
 import app.wikaiwalk.ui.OpeningScreen
 import app.wikaiwalk.ui.ToastLine
 import app.wikaiwalk.ui.WikAiWalkTheme
@@ -159,11 +160,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             WikAiWalkTheme {
                 val user by options.user.collectAsStateWithLifecycle()
+                val names by app.ownNames.names.collectAsStateWithLifecycle()
                 val guided by app.guidedStart.state.collectAsStateWithLifecycle()
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
                 // The compass changes all the time, and only a new step builds the screen again.
                 val way by remember { derivedStateOf { map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP } } }
-                CompositionLocalProvider(LocalWay provides way, LocalUriHandler provides apps.links) {
+                CompositionLocalProvider(LocalWay provides way, LocalUriHandler provides apps.links, LocalNames provides names) {
                     val isReady by app.consent.isGiven.collectAsStateWithLifecycle()
                     // A file that the user has opened waits until then.
                     if (isReady) sharingPages.Sharing(user)

@@ -8,6 +8,7 @@ import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
@@ -36,7 +37,8 @@ class SharingTest {
         val keys = KeyKeeper(store, KeyCipher(source))
         val places = YourPlaces(store, WallClock { 1_000 })
         val heard = HeardPlaces(store)
-        val sharing = Sharing(settings, keys, places, heard)
+        val ownNames = OwnNames(store)
+        val sharing = Sharing(settings, keys, places, heard, ownNames)
 
         fun add(profile: Profile) = settings.change { save(profile) }
         fun key(service: AiService, text: String, profile: Long? = null) = assertTrue(keys.save(service.name, profile, ApiKey.of(text)!!))

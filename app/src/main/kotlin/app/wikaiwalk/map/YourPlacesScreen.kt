@@ -43,6 +43,7 @@ import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.StarButton
 import app.wikaiwalk.ui.UndoLine
+import app.wikaiwalk.ui.name
 import app.wikaiwalk.wiki.PlaceItem
 
 private enum class Tab(@StringRes val title: Int, @StringRes val empty: Int) {
@@ -75,7 +76,7 @@ fun YourPlacesScreen(
     if (removed != null) key(removed) {
         val gone = removed.places
         UndoLine(
-            gone.singleOrNull()?.let { stringResource(R.string.heard_removed, it.article.title) } ?: pluralStringResource(R.plurals.heard_removed, gone.size, gone.size),
+            gone.singleOrNull()?.let { stringResource(R.string.heard_removed, it.article.name()) } ?: pluralStringResource(R.plurals.heard_removed, gone.size, gone.size),
             heardActions.onUndo,
             heardActions.onUndoGone,
         )
@@ -114,7 +115,7 @@ private fun Places(
         return@SubScreen
     }
     val star = @Composable { row: YourPlace ->
-        StarButton(places.any { it.isStarred && it.isAbout(row.article) }, row.article.title, { onStar(row, it) })
+        StarButton(places.any { it.isStarred && it.isAbout(row.article) }, row.article.name(), { onStar(row, it) })
     }
     if (tab == Tab.Heard) {
         val heard = remember(places) { places.heard() }

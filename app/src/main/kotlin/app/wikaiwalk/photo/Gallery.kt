@@ -78,6 +78,7 @@ import app.wikaiwalk.core.photo.whereabouts
 import app.wikaiwalk.core.photo.PhotoGroup
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.weather.Degrees
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.settings.SubScreen
 import app.wikaiwalk.sound.Playing
 import app.wikaiwalk.sound.SoundBar
@@ -91,6 +92,7 @@ import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.Tick
 import app.wikaiwalk.ui.momentText
+import app.wikaiwalk.ui.name
 import app.wikaiwalk.wiki.distanceText
 import kotlinx.coroutines.launch
 
@@ -107,7 +109,7 @@ class GalleryGroup(
 
 @Composable
 fun List<Album>.asGroups() = map { album ->
-    val title = if (album.isOfObjects) stringResource(R.string.objects) else album.place?.article?.title ?: stringResource(R.string.photo_no_place)
+    val title = if (album.isOfObjects) stringResource(R.string.objects) else album.place?.article?.name() ?: stringResource(R.string.photo_no_place)
     GalleryGroup(album.place?.article?.key ?: album.isOfObjects, title, album.photos, album.place)
 }
 
@@ -275,7 +277,7 @@ private fun PhotoGrid(
 
 /** Of its object or its place. */
 @Composable
-internal fun Photo.title() = thing?.let { it.name.ifEmpty { stringResource(R.string.object_no_name) } } ?: place?.article?.title ?: stringResource(R.string.photo_no_place)
+internal fun Photo.title() = thing?.let { it.name.ifEmpty { stringResource(R.string.object_no_name) } } ?: place?.article?.name() ?: stringResource(R.string.photo_no_place)
 
 @Composable
 private fun Photo.label() = stringResource(R.string.photo_label, title(), momentText(takenAtMillis))
@@ -313,7 +315,7 @@ private fun Tile(photo: Photo, thumbnail: suspend (Photo) -> ShownPhoto, modifie
 
 @Composable
 private fun AddTile(place: YourPlace, modifier: Modifier, onAdd: () -> Unit) {
-    val label = stringResource(R.string.photo_add, place.article.title)
+    val label = stringResource(R.string.photo_add, place.article.name())
     Box(
         modifier.clickable(role = Role.Button, onClick = onAdd).semantics { contentDescription = label }.drawBehind {
             val line = Stroke(3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
@@ -340,6 +342,9 @@ class PhotoActions(
     val onRemoveSound: (Photo) -> Unit,
     /** Only for one with a spot. */
     val onShowOnMap: (Photo) -> Unit,
+    /** Opens the sheet for the name of its place. */
+    val onChangeName: (Article) -> Unit,
+    val onName: (Article, String) -> Unit,
     val onClose: () -> Unit,
 )
 
@@ -352,6 +357,8 @@ fun PhotoScreen(
     picture: suspend (Photo) -> ShownPhoto,
     /** The copy to share is being made. */
     isPreparing: Boolean,
+    /** OpenStreetMap has it, and the user hasn't said yet which one is right. */
+    newName: String?,
     /** For the weather. Null means as on the phone. */
     degrees: Degrees?,
     /** Null while its sound is not heard. */
@@ -390,7 +397,9 @@ fun PhotoScreen(
 
     @Composable
     fun below() = Column(Modifier.fillMaxWidth()) {
-        PhotoFacts(current, degrees, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
+        val article = current.place?.article?.takeIf { current.thing == null }
+        PhotoFacts(current, degrees, article?.let { { actions.onChangeName(it) } }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
+        if (article != null && newName != null) NewNameHint(article.title, newName, { actions.onName(article, it) }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
         current.sound?.let { SoundBar(it, playing, { actions.onPlay(current) }, { actions.onRemoveSound(current) }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) }
         FlowRow(
             Modifier.align(Alignment.CenterHorizontally).padding(start = 20.dp, end = 20.dp, top = 14.dp),
@@ -428,19 +437,26 @@ fun PhotoScreen(
     } else Column(Modifier.fillMaxSize()) {
         top()
         picture(Modifier.fillMaxWidth().weight(1f))
-        below()
+        // With a large font, a hint and a sound, this could push the photo away.
+        Column(Modifier.heightIn(max = this@BoxWithConstraints.maxHeight * MOST_BELOW).verticalScroll(rememberScrollState())) { below() }
     }
 }
 
 /** What is known about the photo. The rest is left out. */
 @Composable
-private fun PhotoFacts(photo: Photo, degrees: Degrees?, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(3.dp)) {
-    Text(
-        photo.title(), Modifier.semantics { heading() },
-        color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall,
-    )
+private fun PhotoFacts(photo: Photo, degrees: Degrees?, /** Null for what isn't a place. */ onChangeName: (() -> Unit)?, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(3.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            photo.title(), Modifier.weight(1f, fill = false).semantics { heading() },
+            color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall,
+        )
+        if (onChangeName != null) RoundButton(R.drawable.ic_pencil, stringResource(R.string.name_change), onChangeName, color = Brand.DarkButton, size = 40.dp)
+    }
+    // So that nobody wonders why the article has another title.
+    val title = photo.place?.article?.takeIf { photo.thing == null && it.facts == null }?.title
+    if (title != null && title != photo.title()) Text(stringResource(R.string.name_wikipedia, title), color = Brand.DarkText, style = MaterialTheme.typography.bodyMedium)
     // The title is the thing, or else the place itself.
-    val where = if (photo.thing != null) photo.place?.article?.title else photo.place?.sight?.let { listOfNotNull(it.address, it.town).joinToString(", ").ifEmpty { null } }
+    val where = if (photo.thing != null) photo.place?.article?.name() else photo.place?.sight?.let { listOfNotNull(it.address, it.town).joinToString(", ").ifEmpty { null } }
     if (where != null) Text(where, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
     Text(momentText(photo.takenAtMillis), color = Brand.DarkText, style = MaterialTheme.typography.bodyMedium)
     photo.weather?.let { WeatherLine(it, degrees, Modifier.padding(top = 3.dp), color = Color.White, sourceColor = Brand.DarkText) }
@@ -456,6 +472,9 @@ private fun DarkButton(@DrawableRes icon: Int, text: String, modifier: Modifier,
     }
 
 private const val IN_A_ROW = 3
+
+/** Of the screen, for all that stands below an open photo. */
+private const val MOST_BELOW = 0.65f
 
 /** So that the beginning of a group moves to the top. */
 private const val MORE_THAN_A_SCREEN = 10_000f

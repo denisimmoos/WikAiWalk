@@ -5,6 +5,7 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyTester
+import app.wikaiwalk.core.location.distanceMeters
 import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.tolerantJson
@@ -68,6 +69,16 @@ class GeoapifyClient(
     @Throws(AiException::class)
     suspend fun addressAt(latitude: Double, longitude: Double, key: ApiKey): Address? =
         properties(REVERSE_ADDRESS, mapOf("lat" to "$latitude", "lon" to "$longitude"), credits = 1, key).firstOrNull()?.let { Address(it.street?.trim()?.ifEmpty { null }, it.city) }
+
+    /**
+     * The names of everything within [radiusMeters], of every kind, the nearest first. The other questions leave out
+     * what has no category at Geoapify, for example a dance hall. It costs one credit.
+     */
+    @Throws(AiException::class)
+    suspend fun namesAt(latitude: Double, longitude: Double, radiusMeters: Int, key: ApiKey): List<String> =
+        properties(REVERSE_ADDRESS, mapOf("lat" to "$latitude", "lon" to "$longitude", "type" to "amenity", "limit" to "$MOST_NAMES"), credits = 1, key)
+            .map { it to distanceMeters(latitude, longitude, it.lat, it.lon) }.filter { it.second <= radiusMeters }.sortedBy { it.second }
+            .mapNotNull { (thing, _) -> thing.name?.trim()?.ifEmpty { null } }.distinct()
 
     /** At the Eiffel Tower, never at the position of the user. */
     override suspend fun test(key: ApiKey): AiException? = try {
@@ -234,6 +245,7 @@ class GeoapifyClient(
         const val MOST = 100
         private const val MOST_CLOSE = 40
         private const val CLOSE_METERS = 250
+        private const val MOST_NAMES = 20
         private const val PLACES_PER_CREDIT = 20
         private const val CATEGORIES = "tourism.attraction,tourism.sights,heritage,entertainment.museum," +
             "entertainment.culture,entertainment.zoo,entertainment.aquarium,entertainment.planetarium"

@@ -170,6 +170,9 @@ Take the photo while the place is open, and tap **Save it to** with its name. **
 **Your places**, **Photos**\
 Shows all your photos by place, with a camera for another one. **Add a photo** takes one or chooses one from your phone. Things have their own row, **Objects**. Swipe through the photos, change their place or remove them. To remove several, tap **Select** or hold a photo, tick them and tap the red button: only from the app, or from the phone too.
 
+**Another name for a place**\
+Open a photo and tap the pencil next to the name. The new name then stands on all photos of this place, on the map and on postcards. If OpenStreetMap already has a newer name than Wikipedia, the app offers it. This needs a [free key from Geoapify](docs/guides/geoapify-key.md), the pencil doesn't.
+
 **Close together**\
 In the same list. Photos taken within about 150 m of each other stand together, with a small map.
 
@@ -284,7 +287,7 @@ There is no account, no advertising and no server of ours. Profiles, places, pho
 | OpenFreeMap | The part of the map you see, also around a photo |
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
-| Geoapify | Only with a key: the place you tap, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m |
+| Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m |
 | OpenWeather | Only with a key: your position when you take a photo with the app, to within about 1 km |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |

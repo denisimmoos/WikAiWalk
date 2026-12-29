@@ -13,6 +13,7 @@ import app.wikaiwalk.core.photo.SoundFiles
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.photo.Thing
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
@@ -44,7 +45,7 @@ class PhotoBackupTest {
         fun coming() = PhotoReturn(store, photos, gallery, saved, sounds)
         val coming = coming()
         val backups = Backups(
-            store, cipher, Sharing(SettingsKeeper(store) { "en" }, KeyKeeper(store, cipher), YourPlaces(store, clock), HeardPlaces(store)),
+            store, cipher, Sharing(SettingsKeeper(store) { "en" }, KeyKeeper(store, cipher), YourPlaces(store, clock), HeardPlaces(store), OwnNames(store)),
             saved, clock, { ZoneOffset.UTC },
         ) { folder }
 

@@ -65,6 +65,7 @@ import app.wikaiwalk.ui.MessageAction
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.name
 import app.wikaiwalk.ui.softShadow
 import app.wikaiwalk.wiki.PlaceItem
 import app.wikaiwalk.wiki.distanceText
@@ -132,7 +133,7 @@ fun WhichPlaceScreen(
                     Look.Looking -> Unit
                     Look.NotAsked -> {
                         Heading(stringResource(R.string.photo_which))
-                        open?.let { Quiet(stringResource(R.string.photo_save_to, it.article.title)) { actions.onChoose(it) } }
+                        open?.let { Quiet(stringResource(R.string.photo_save_to, it.article.name())) { actions.onChoose(it) } }
                         if (known != null) {
                             SmallText(stringResource(R.string.photo_spot))
                             known.map(Modifier.fillMaxWidth().height(170.dp))
@@ -268,7 +269,7 @@ private fun fromSpot(place: Place) = stringResource(R.string.photo_spot_distance
 /** Where the photo was taken, by its position. */
 @Composable
 private fun Street(street: Place, actions: WhichPlaceActions) {
-    Text(stringResource(R.string.photo_street, listOfNotNull(street.article.title, street.sight?.town).joinToString(", ")))
+    Text(stringResource(R.string.photo_street, listOfNotNull(street.article.name(), street.sight?.town).joinToString(", ")))
     Yellow(stringResource(R.string.photo_street_open)) { actions.onChoose(street) }
 }
 
@@ -276,7 +277,7 @@ private fun Street(street: Place, actions: WhichPlaceActions) {
 @Composable
 private fun FarAway(guess: Guess.Found, actions: WhichPlaceActions) {
     SmallText(stringResource(R.string.photo_could_be))
-    Heading(guess.place.article.title)
+    Heading(guess.place.article.name())
     if (guess.why.isNotEmpty()) Text(guess.why)
     Hint(stringResource(R.string.photo_far, distanceText(guess.place)), stringResource(R.string.photo_far_text))
     guess.street?.let { Street(it, actions) }
@@ -288,7 +289,7 @@ private fun ColumnScope.Answer(guess: Guess, hasSpot: Boolean, actions: WhichPla
     when (guess) {
         is Guess.Found -> {
             SmallText(stringResource(R.string.photo_looks_like))
-            Heading(guess.place.article.title)
+            Heading(guess.place.article.name())
             // Without a position, nobody knows how far it is.
             if (guess.place.distanceMeters > 0) SmallText(if (hasSpot) fromSpot(guess.place) else whereabouts(guess.place))
             Reason(guess.why)

@@ -76,6 +76,7 @@ import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.StarButton
+import app.wikaiwalk.ui.name
 import app.wikaiwalk.ui.softShadow
 import app.wikaiwalk.wiki.whereabouts
 import kotlin.math.min
@@ -260,7 +261,7 @@ fun PlaceSection(
     val isOriginal = translation != null && (if (story == null) state.wantsOriginal || translation !is Translation.Done else state.wantsOriginal || isToldInOriginal)
     PlaceHeader(
         image = state.image,
-        name = article.title,
+        name = article.name(),
         isWithoutImage = state.isWithoutImage,
         isLow = talk != null,
         onBack = actions.onBack,
@@ -269,7 +270,7 @@ fun PlaceSection(
         onOpenLink = actions.onOpenLink,
         fold = fold,
         onUnfold = onUnfold,
-    ) { StarButton(isStarred, article.title, actions.onStar, Modifier.size(44.dp)) }
+    ) { StarButton(isStarred, article.name(), actions.onStar, Modifier.size(44.dp)) }
     if (fold.isFolded) return
     Texts {
         if (talk != null) {
@@ -278,9 +279,9 @@ fun PlaceSection(
         }
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(article.title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Text(article.name(), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 // Its picture ends where the text ends.
-                StarButton(isStarred, article.title, actions.onStar, Modifier.offset(x = 10.dp))
+                StarButton(isStarred, article.name(), actions.onStar, Modifier.offset(x = 10.dp))
             }
             // The switch moves to its own line when there is no room.
             FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {

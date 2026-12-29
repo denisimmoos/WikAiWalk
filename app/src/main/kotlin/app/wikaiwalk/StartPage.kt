@@ -58,6 +58,7 @@ import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.name
 import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.QuestionField
 import app.wikaiwalk.voice.QuestionSection
@@ -315,7 +316,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             original = model.teller.originals.collectAsStateWithLifecycle().value,
             isToldInOriginal = story != null && story !is StoryState.Preparing && story !is StoryState.Failed && !ai.isRetold && ai.translatedFrom == null,
             talk = if (!isAsking) null else {
-                { QuestionSection(article.title, talk, stories::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, stories.questionReport(article)) }
+                { QuestionSection(article.name(), talk, stories::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, stories.questionReport(article)) }
             },
             notices = { if (story != null) stories.StoryProblems(story, user.chosen) },
             story = if (story == null || story is StoryState.Failed) null else {

@@ -41,6 +41,8 @@ import app.wikaiwalk.core.photo.Sounds
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.HeardList
 import app.wikaiwalk.core.places.LookAround
+import app.wikaiwalk.core.places.NewNames
+import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.PlaceSearch
 import app.wikaiwalk.core.places.SearchHistory
 import app.wikaiwalk.core.places.Surroundings
@@ -237,6 +239,8 @@ open class WikAiWalkApplication : Application() {
     val notice: AiNotice by lazy { AiNotice(this) }
     val heard: HeardPlaces by lazy { HeardPlaces(safeStore) }
     val yourPlaces: YourPlaces by lazy { YourPlaces(safeStore, wallClock) }
+    val ownNames: OwnNames by lazy { OwnNames(safeStore) }
+    val newNames: NewNames by lazy { NewNames(placeNames, geoapify, safeStore, wallClock, background) { keys.key(AiService.Geoapify.name, null) } }
     val heardList: HeardList by lazy { HeardList(yourPlaces, heard) }
     val photos: Photos by lazy { Photos(safeStore) }
     open val photoFiles: PhotoFiles by lazy { AndroidPhotoFiles(this, wallClock) }
@@ -264,7 +268,7 @@ open class WikAiWalkApplication : Application() {
         scope.launch(background) { photoWeather.note(photo, spot) }
     }
 
-    val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard) }
+    val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard, ownNames) }
     val sharedFiles: SharedFiles by lazy { SharedFiles(this) }
     val backups: Backups by lazy { Backups(safeStore, KeyCipher(keySource), sharing, photoBackup, wallClock, isComplete = { !safeStore.isIncomplete }, folderOf = ::backupFolder) }
     open fun backupFolder(address: String): BackupFolder = AndroidBackupFolder(this, address)

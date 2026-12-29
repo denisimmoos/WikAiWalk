@@ -37,6 +37,8 @@ import app.wikaiwalk.core.photo.closeTogether
 import app.wikaiwalk.core.photo.postcardsOf
 import app.wikaiwalk.core.photo.yourPlaceOf
 import app.wikaiwalk.core.places.LookAround
+import app.wikaiwalk.core.places.NewNames
+import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.places.nearestFirst
@@ -106,6 +108,8 @@ sealed interface PhotoSheet {
         /** Those whose sound can go along. For a single postcard, the photo on it. */
         val withSound: List<Photo> = emptyList(),
     ) : PhotoSheet
+    /** The [found] name is that of OpenStreetMap, if it has another one. */
+    data class Name(val article: Article, val found: String?) : PhotoSheet
     data class Problem(@param:StringRes val title: Int, @param:StringRes val text: Int) : PhotoSheet
 }
 
@@ -125,6 +129,8 @@ class PhotoViewModel(
     private val sounds: Sounds,
     private val soundFiles: SoundFiles,
     private val workshop: SoundWorkshop,
+    private val names: OwnNames,
+    private val newNames: NewNames,
     /** Finds out the weather for a photo that was just taken there. It goes on when the page is closed. */
     private val noteWeather: (Photo, Spot?) -> Unit = { _, _ -> },
 ) : ViewModel() {
@@ -427,7 +433,7 @@ class PhotoViewModel(
         isPreparing = true
         val time = clock.epochMillis()
         val order = chosen.orEmpty().withIndex().associate { (index, id) -> id to index }
-        val plans = postcardsOf(wanted.sortedBy { order[it.id] ?: Int.MAX_VALUE })
+        val plans = postcardsOf(wanted.sortedBy { order[it.id] ?: Int.MAX_VALUE }, names.names.value)
         sharing = viewModelScope.launch {
             val cards = withContext(background) { postcardTexts.of(plans) }.mapIndexedNotNull { index, (plan, text) ->
                 withContext(Dispatchers.IO) {
@@ -473,6 +479,14 @@ class PhotoViewModel(
     /** For the sheet. */
     suspend fun postcard(card: ReadyPostcard): ShownPhoto =
         withContext(Dispatchers.IO) { files.load(card.address.toString(), SCREEN_SIDE) }?.asImageBitmap().let { ShownPhoto(it, isGone = it == null) }
+
+    /** Another name for its place that OpenStreetMap has. Null for an object, and when nobody knows one. */
+    suspend fun newNameOf(photo: Photo): String? = photo.place?.article?.takeIf { photo.thing == null }?.let { newNames.of(it) }
+
+    fun giveName(article: Article, name: String) {
+        names.give(article, name)
+        sheet = null
+    }
 
     /** The share menu is open. */
     fun onShared() {
@@ -592,7 +606,7 @@ class PhotoViewModel(
 
     /** On the phone alone. [known] sights give a name to a group that has none. */
     suspend fun groups(all: List<Photo>, user: Position?, known: List<Article>): List<PhotoGroup> =
-        withContext(background) { all.closeTogether(user?.let { Spot(it.latitude, it.longitude) }, known) }
+        withContext(background) { all.closeTogether(user?.let { Spot(it.latitude, it.longitude) }, known, names.names.value) }
 
     private val small = LruCache<String, ImageBitmap>(MOST_SMALL)
 
@@ -634,7 +648,7 @@ class PhotoViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), PostcardTexts(app.wikipedia, app.settings, app.translations), app.sounds, app.soundFiles, app.soundWorkshop, app::noteWeather)
+                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), PostcardTexts(app.wikipedia, app.settings, app.translations), app.sounds, app.soundFiles, app.soundWorkshop, app.ownNames, app.newNames, app::noteWeather)
             }
         }
     }
