@@ -56,6 +56,8 @@ import app.wikaiwalk.legal.LegalScreens
 import app.wikaiwalk.legal.ReportViewModel
 import app.wikaiwalk.map.HeardViewModel
 import app.wikaiwalk.map.MapViewModel
+import app.wikaiwalk.map.PlaceSearchViewModel
+import app.wikaiwalk.map.SearchPage
 import app.wikaiwalk.map.YourPlacesPages
 import app.wikaiwalk.photo.ObjectViewModel
 import app.wikaiwalk.photo.PhotoPages
@@ -97,6 +99,7 @@ class MainActivity : ComponentActivity() {
     internal val map: MapViewModel by viewModels { MapViewModel.Factory }
     internal val heard: HeardViewModel by viewModels { HeardViewModel.Factory }
     internal val voices: VoicesViewModel by viewModels { VoicesViewModel.Factory }
+    internal val search: PlaceSearchViewModel by viewModels { PlaceSearchViewModel.Factory }
     internal val options: SettingsViewModel by viewModels { SettingsViewModel.Factory }
 
     internal val reports: ReportViewModel by viewModels { ReportViewModel.Factory }
@@ -170,6 +173,7 @@ class MainActivity : ComponentActivity() {
                         Page.Start -> startPage.Page(isOpening)
                         Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, apps::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)
                         Page.Places -> if (photos.chosen != null) photoPages.SelectPhotos() else if (heard.chosen != null) yourPlacesPages.SelectHeard() else pages.SaveableStateProvider(Page.Places) { yourPlacesPages.YourPlaces() }
+                        Page.Search -> SearchPage(this@MainActivity).Page()
                         Page.Profile -> ProfileScreen(
                             draft = options.draft,
                             global = user.global,

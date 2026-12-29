@@ -514,6 +514,21 @@
     <string name="nearby_none">There are no places here.</string>
     <string name="nearby_nearest">Nearest place, %1$s</string>
     <string name="nearby_order">nearest first</string>
+    <string name="nearby_order_look">nearest to the middle</string>
+    <string name="nearby_title_town">Places in %1$s</string>
+    <!-- Search for a place on the map -->
+    <string name="place_search">Search a place or a town</string>
+    <string name="search_areas">Towns and areas</string>
+    <string name="search_sights">Places</string>
+    <string name="search_before">Searched before</string>
+    <string name="search_forget">Clear</string>
+    <string name="search_hint">Type a name, for example Florence or Eiffel Tower. The map then goes there.</string>
+    <string name="place_search_source">From Wikipedia</string>
+    <string name="place_search_nothing">Wikipedia knows no such place. Please check the name. Streets and addresses can\'t be found here.</string>
+    <string name="search_no_connection">The search needs the internet. Places you know already are below.</string>
+    <string name="search_too_many">Wikipedia asks the app to wait a moment.</string>
+    <string name="search_bad_answer">The app doesn\'t understand the answer.</string>
+    <string name="search_again">Try again</string>
     <string name="read_map">See it in OpenStreetMap</string>
     <string name="guide">Guide</string>
     <string name="guide_text">There is no Wikipedia article about this place. Tap \"Guide\", and your guide finds out more and tells you.</string>

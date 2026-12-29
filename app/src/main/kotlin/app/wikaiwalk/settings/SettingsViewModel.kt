@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 enum class Page {
-    Start, Profiles, Profile, Places, Settings,
+    Start, Profiles, Profile, Places, Search, Settings,
 
     /** The topics of the global settings. They open in place, so each is the page [Settings] with one open card. */
     Usage, StorySettings, VoiceSettings, LanguageSettings, VibrationSettings, PlacesSettings, Sources,
@@ -180,7 +180,7 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
 
     /** Like [close], but it closes an open topic first. */
     fun back() {
-        val isTopic = page !in setOf(Page.Start, Page.Profiles, Page.Profile, Page.Places, Page.Settings, Page.Instructions, Page.Prompt, Page.Backup, Page.Legal)
+        val isTopic = page !in setOf(Page.Start, Page.Profiles, Page.Profile, Page.Places, Page.Search, Page.Settings, Page.Instructions, Page.Prompt, Page.Backup, Page.Legal)
         if (isTopic && !isTopicFromStart) open(Page.Settings) else close()
     }
 

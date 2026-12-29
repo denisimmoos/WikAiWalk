@@ -86,6 +86,21 @@ class WikipediaClient(private val http: HttpClient) {
     suspend fun search(settings: Settings, language: String, words: String): List<Article> =
         articles(settings, language, mapOf("generator" to "search", "gsrsearch" to words, "gsrlimit" to MOST_FOUND.toString()))
 
+    /** For what the user is typing: articles whose name begins with the [words], the best known ones first. Without a point on the map they don't count. */
+    @Throws(WikiException::class)
+    suspend fun beginningWith(settings: Settings, language: String, words: String): List<FoundPlace> =
+        found(settings, language, mapOf("generator" to "prefixsearch", "gpssearch" to words, "gpslimit" to MOST_BEGINNINGS.toString(), "redirects" to "1"))
+
+    /** Like [beginningWith], but the [words] can stand anywhere in the article. */
+    @Throws(WikiException::class)
+    suspend fun mentioning(settings: Settings, language: String, words: String): List<FoundPlace> =
+        found(settings, language, mapOf("generator" to "search", "gsrsearch" to words, "gsrlimit" to MOST_BEGINNINGS.toString()))
+
+    private suspend fun found(settings: Settings, language: String, which: Map<String, String>): List<FoundPlace> =
+        // Otherwise Wikipedia names the points of only ten articles.
+        pages(settings, language, which + ("colimit" to MOST_BEGINNINGS.toString()))
+            .mapNotNull { page -> page.toArticle(language)?.let { FoundPlace(it, page.description.orEmpty()) } }
+
     /** An article about a thing, which needs no point on the map. [intro] is how it begins. */
     data class ObjectArticle(val article: Article, val intro: String)
 
@@ -111,7 +126,10 @@ class WikipediaClient(private val http: HttpClient) {
         return request(settings, language, COMMON + which + details).query?.pages.orEmpty().sortedBy { it.index }.mapNotNull { it.toObject(language) }
     }
 
-    private suspend fun articles(settings: Settings, language: String, which: Map<String, String>): List<Article> {
+    private suspend fun articles(settings: Settings, language: String, which: Map<String, String>): List<Article> =
+        pages(settings, language, which).mapNotNull { it.toArticle(language) }
+
+    private suspend fun pages(settings: Settings, language: String, which: Map<String, String>): List<Page> {
         val details = mapOf(
             "prop" to "coordinates|description|pageimages|pageprops|info",
             "coprop" to "type",
@@ -120,8 +138,7 @@ class WikipediaClient(private val http: HttpClient) {
             "ppprop" to "wikibase_item",
             "inprop" to "url",
         )
-        return request(settings, language, COMMON + which + details).query?.pages.orEmpty()
-            .sortedBy { it.index }.mapNotNull { it.toArticle(language) }
+        return request(settings, language, COMMON + which + details).query?.pages.orEmpty().sortedBy { it.index }
     }
 
     /** The whole article as plain text, with headings like `== History ==`. */
@@ -357,6 +374,9 @@ class WikipediaClient(private val http: HttpClient) {
         private val COMMON = mapOf("action" to "query", "format" to "json", "formatversion" to "2")
         private const val MAX_PORTIONS = 10
         private const val MOST_FOUND = 5
+
+        /** Many of them have no point on the map. */
+        private const val MOST_BEGINNINGS = 20
         private const val ATTEMPTS = 3
         private const val FIRST_WAIT_MILLIS = 2_000L
         private const val SHORTEST_429_WAIT_MILLIS = 5_000L

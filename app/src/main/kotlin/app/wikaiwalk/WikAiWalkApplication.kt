@@ -36,6 +36,8 @@ import app.wikaiwalk.core.photo.Photos
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.HeardList
 import app.wikaiwalk.core.places.LookAround
+import app.wikaiwalk.core.places.PlaceSearch
+import app.wikaiwalk.core.places.SearchHistory
 import app.wikaiwalk.core.places.Surroundings
 import app.wikaiwalk.core.places.TappedPlaces
 import app.wikaiwalk.core.places.YourPlaces
@@ -353,6 +355,8 @@ open class WikAiWalkApplication : Application() {
         }
     }
 
+    val placeSearch: PlaceSearch by lazy { PlaceSearch(wikipedia, clock, network::isConnected) { settings.effective.value } }
+    val searchHistory: SearchHistory by lazy { SearchHistory(safeStore) }
     val lookAround: LookAround by lazy { LookAround(nearbyArticles, nearbySights, background, notice.visible) }
     val surroundings: Surroundings by lazy { Surroundings(locationSource, clock, nearbyArticles, nearbySights, scope, background) }
     open val vibrator: Vibrator by lazy { AndroidVibrator(this) }

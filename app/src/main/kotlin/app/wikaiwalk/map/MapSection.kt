@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -111,6 +112,7 @@ import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FloatingPill
 import app.wikaiwalk.ui.LimitedFont
+import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.softShadow
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -127,21 +129,45 @@ import kotlinx.coroutines.flow.map
  * sees it yet. After a tap on a [photo], its spot has a sign.
  */
 @Composable
-fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier, isCovered: Boolean = false, photo: PhotoOnMap? = null) {
+fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onSearch: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier, isCovered: Boolean = false, photo: PhotoOnMap? = null) {
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val screen = with(density) { MapScreen(size.width.toDouble(), size.height.toDouble(), TILE.toPx().toDouble()) }
     Box(modifier.clipToBounds().background(Brand.Bubble).onSizeChanged { size = it }) {
         val corner = Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
             .padding(start = 12.dp, bottom = bottom + 6.dp)
+        /** At the same height as the round buttons on the other side. */
+        @Composable
+        fun TopButtons() {
+            val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Top)
+            val height = with(density) { size.height.toDp() } - bottom
+            // In a very low window, not even one has room above the others. Then it stands next to them.
+            val start = if (height > HEIGHT_OF_ONE) 10.dp else 62.dp
+            Column(Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(start = start, top = 34.dp, bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
+                if (photo != null) FloatingPill(R.drawable.ic_back, stringResource(R.string.map_back_to_photo), photo.onBack)
+                val search = @Composable { RoundButton(R.drawable.ic_search, stringResource(R.string.place_search), onSearch, iconColor = Brand.Navy, isRaised = true) }
+                val backToMe = @Composable { if (!model.isFollowing) RoundButton(R.drawable.ic_back_to_me, stringResource(R.string.map_back_to_me), model::follow, iconColor = Brand.BlueText, isRaised = true) }
+                if (height > HEIGHT_OF_BUTTONS) {
+                    search()
+                    backToMe()
+                } else {
+                    // They would lie on the buttons below them.
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        search()
+                        backToMe()
+                    }
+                }
+            }
+        }
         val view = model.view
         if (view == null) {
             Text(
                 stringResource(R.string.map_waiting),
-                Modifier.align(Alignment.Center).padding(start = 24.dp, end = 80.dp),
+                Modifier.align(Alignment.Center).padding(horizontal = 80.dp),
                 color = Brand.SecondText,
             )
             ProfileName(profile, corner)
+            TopButtons()
             return@Box
         }
         // In its first moment the map has no size yet, and everything would lie in the corner.
@@ -157,11 +183,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
             ProfileName(profile)
         }
         // After the other buttons, so that it lies on top where a small screen has no room for all.
-        val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Top)
-        Column(Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(start = 12.dp, top = if (photo == null) 12.dp else 36.dp, bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
-            if (photo != null) FloatingPill(R.drawable.ic_back, stringResource(R.string.map_back_to_photo), photo.onBack)
-            if (!model.isFollowing) FloatingPill(R.drawable.ic_back_to_me, stringResource(R.string.map_back_to_me), model::follow, textColor = Brand.BlueText)
-        }
+        TopButtons()
         val credits = if (languageMap == null) MapCredits.Pictures else MapCredits.Drawn
         CreditsButton(
             credits, credits in model.seenCredits, { model.seenCredits += credits }, onOpenLicence,
@@ -172,6 +194,10 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
         )
     }
 }
+
+/** That the map needs for all buttons at its left side, with the one back to the photo. */
+private val HEIGHT_OF_BUTTONS = 380.dp
+private val HEIGHT_OF_ONE = 280.dp
 
 /** Null when this phone can't draw it. */
 @Composable

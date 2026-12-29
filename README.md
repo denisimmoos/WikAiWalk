@@ -58,7 +58,10 @@ The upper half is the map. Pull the white panel down to see more of it. You are 
 Shows the place with a picture and a short text. It also says if the place is ahead or on your left. Nothing speaks before you tap **Listen**.
 
 **Drag the map**\
-Shows the places where you look. **Back to me** returns to you.
+Shows the places where you look. The small round button at the left, **Back to me**, returns to you.
+
+**Search a place or a town**\
+The magnifying glass at the upper left. Type "Florence", and the map goes there and lists its places. A sight opens at once. It finds what has a Wikipedia article, so no street addresses.
 
 **Arrow or N**\
 The map turns the way you walk. A tap on the arrow puts north at the top, a tap on the **N** lets it turn again.
@@ -271,7 +274,7 @@ There is no account, no advertising and no server of ours. Profiles, places, pho
 
 | Who | Gets what |
 |---|---|
-| Wikipedia | Your position, or the middle of the map when you look around. While the vibration is on, also with the screen off. The position in a photo, if you choose one that has it, and the name of what the AI sees in a photo |
+| Wikipedia | Your position, or the middle of the map when you look around. While the vibration is on, also with the screen off. The position in a photo, if you choose one that has it, and the name of what the AI sees in a photo. The words you type to search a place |
 | OpenFreeMap | The part of the map you see, also around a photo |
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |

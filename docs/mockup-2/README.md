@@ -46,6 +46,64 @@ Drawn on 27 December 2026 for [issue 95](https://github.com/denisimmoos/WikAiWal
 | ![](screens/82-heard.png) Heard, with Clear all | ![](screens/83-heard-swipe.png) Swipe to the left | ![](screens/84-heard-removed.png) Removed, with Undo |
 | ![](screens/85-heard-clear-all.png) Clear all asks first | ![](screens/86-heard-empty.png) The empty list |  |
 
+## Nine ideas
+
+Drawn on 29 December 2026. Nothing of it is built or decided. Places, sizes, costs and texts are made up. The maps are from OpenFreeMap © OpenMapTiles, data from OpenStreetMap.
+
+**Search on the map**, [issue 131](https://github.com/denisimmoos/WikAiWalk/issues/131)
+
+|  |  |  |  |
+|---|---|---|---|
+| ![](screens/100-search-button.png) The new button | ![](screens/103-search-empty.png) Before typing | ![](screens/101-search-results.png) Results while typing | ![](screens/102-search-there.png) The map is there |
+
+**Save an area**, [issue 132](https://github.com/denisimmoos/WikAiWalk/issues/132)
+
+|  |  |  |
+|---|---|---|
+| ![](screens/104-offline-choose.png) Choose the area | ![](screens/105-offline-loading.png) Saved areas | ![](screens/106-offline-walk.png) Without internet |
+
+**Plan a walk**, [issue 133](https://github.com/denisimmoos/WikAiWalk/issues/133)
+
+|  |  |  |
+|---|---|---|
+| ![](screens/107-walk-choose.png) Choose the places | ![](screens/108-walk-route.png) The order | ![](screens/109-walk-next.png) On the walk |
+
+**Old stories**, [issue 134](https://github.com/denisimmoos/WikAiWalk/issues/134)
+
+|  |  |
+|---|---|
+| ![](screens/110-heard-stories.png) The book in "Heard" | ![](screens/111-old-story.png) The story again |
+
+**Share a place**, [issue 135](https://github.com/denisimmoos/WikAiWalk/issues/135)
+
+|  |  |
+|---|---|
+| ![](screens/112-share-sheet.png) What to share | ![](screens/113-share-message.png) How it arrives |
+
+**Record sound**, [issue 109](https://github.com/denisimmoos/WikAiWalk/issues/109)
+
+|  |  |  |
+|---|---|---|
+| ![](screens/114-sound-photo.png) Add sound to a photo | ![](screens/115-sound-recording.png) While it records | ![](screens/116-sound-place.png) The sounds of a place |
+
+**Other languages**, [issue 136](https://github.com/denisimmoos/WikAiWalk/issues/136)
+
+|  |  |
+|---|---|
+| ![](screens/117-language-setting.png) The setting | ![](screens/118-german.png) In German |
+
+**A version for others**, [issue 137](https://github.com/denisimmoos/WikAiWalk/issues/137)
+
+|  |
+|---|
+| ![](screens/119-store-page.png) Sketch of a store page |
+
+**The logo of OpenWeather**, [issue 138](https://github.com/denisimmoos/WikAiWalk/issues/138)
+
+|  |
+|---|
+| ![](screens/120-weather-logo.png) Below the weather |
+
 ## In the code
 
 The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
