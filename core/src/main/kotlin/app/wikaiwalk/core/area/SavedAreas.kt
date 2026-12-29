@@ -72,7 +72,7 @@ data class SavedArea(
     val isRefresh: Boolean = false,
     /** The user wants all stories anew. */
     val isRewrite: Boolean = false,
-    /** Those that are done. Nobody pays for them again when it goes on after a break. */
+    /** Those that are done. Nobody pays for them again when it goes on after a break, or after a [storyProblem]. */
     val rewritten: Set<String> = emptySet(),
     /** The settings for which the user doesn't want other stories, see [app.wikaiwalk.core.ai.AiStories.style]. */
     val declinedStyle: Int? = null,
@@ -153,6 +153,9 @@ class SavedAreas(private val root: File, private val clock: WallClock) {
     /** Loads everything once more. What is there can be used until then. [isMapWanted] is true when the user has chosen a map that may be saved. */
     fun update(id: String, isMapWanted: Boolean = false) = change(id) { again(isMapWanted) }
 
+    /** One that is only known from a backup. The wish for stories in it is old, and they cost money, so the user is asked again. */
+    fun loadListed(id: String, withStories: Boolean, isMapWanted: Boolean = false) = change(id) { again(isMapWanted).copy(wishes = wishes.copy(stories = withStories)) }
+
     private fun SavedArea.again(isMapWanted: Boolean) = copy(
         startedAtMillis = clock.epochMillis(), state = AreaState.Loading, done = 0, storiesOnly = false, isRefresh = false, isRewrite = false,
         rewritten = emptySet(), warnedAtMillis = null, isWarningRead = false, isMapWanted = isMapWanted || this.isMapWanted,
@@ -194,7 +197,7 @@ class SavedAreas(private val root: File, private val clock: WallClock) {
     /** Like [update], but without new stories, or with all of them anew. */
     fun refresh(id: String, isRewrite: Boolean = false, isMapWanted: Boolean = false) = change(id) {
         // In one step, because the work may begin at any time, and without isRefresh it would pay for stories.
-        again(isMapWanted).copy(isRefresh = true, isRewrite = isRewrite, wishes = wishes.copy(stories = wishes.stories || isRewrite))
+        again(isMapWanted).copy(isRefresh = true, isRewrite = isRewrite, rewritten = if (isRewrite && storyProblem != null) rewritten else emptySet(), wishes = wishes.copy(stories = wishes.stories || isRewrite))
     }
 
     /** The complete ones that were loaded for another language of the user, or of the names on the map. */
@@ -314,7 +317,8 @@ class SavedAreas(private val root: File, private val clock: WallClock) {
         try {
             AreaFolder(folder).readText(AREA)?.let { tolerantJson.decodeFromString<SavedArea>(it) }?.takeIf { it.id == folder.name }
         } catch (_: IllegalArgumentException) {
-            null
+            // Nobody could see or delete it any more. Without its description, [clean] deletes the rest.
+            null.also { File(folder, AREA).delete() }
         }
     }.sortedByDescending { it.startedAtMillis }
 

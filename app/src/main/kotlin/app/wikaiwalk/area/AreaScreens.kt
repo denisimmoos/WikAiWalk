@@ -60,7 +60,7 @@ import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.dateText
 
 /** What the AI could write for the places with a star, and for how much. */
-class StoryOffer(val count: Int, val costs: String, val profile: String, val model: String, val hasKey: Boolean, val service: String)
+class StoryOffer(val count: Int, val costs: String, val profile: String, val model: String, val hasKey: Boolean, val service: String, /** Without a star. */ val bestKnown: Int = AreaSaver.BEST_KNOWN)
 
 /** The frame on the [map] is what is saved. */
 @Composable
@@ -146,7 +146,7 @@ fun NewAreaScreen(
             stringResource(R.string.area_stories),
             when {
                 !stories.hasKey -> stringResource(R.string.area_stories_no_key, stories.service)
-                stories.count == 0 -> stringResource(R.string.area_stories_no_stars, AreaSaver.BEST_KNOWN, stories.costs, stories.model, stories.profile)
+                stories.count == 0 -> pluralStringResource(R.plurals.area_stories_no_stars, stories.bestKnown, stories.bestKnown, stories.costs, stories.model, stories.profile)
                 else -> pluralStringResource(R.plurals.area_stories_text, stories.count, stories.count, stories.costs, stories.model, stories.profile)
             },
             wishes.stories, stories.hasKey,
@@ -262,17 +262,17 @@ fun SavedAreasScreen(
 
 /** Loads an area again. New stories are off until the user wants to pay for them. */
 @Composable
-fun UpdateSheet(name: String, stories: StoryOffer, onYes: (withStories: Boolean) -> Unit, onNo: () -> Unit) = BottomSheet(onNo) {
+fun UpdateSheet(name: String, /** Only known from a backup. */ isListed: Boolean, stories: StoryOffer, onYes: (withStories: Boolean) -> Unit, onNo: () -> Unit) = BottomSheet(onNo) {
     var withStories by rememberSaveable { mutableStateOf(false) }
-    Text(stringResource(R.string.area_update_title, name), style = MaterialTheme.typography.headlineSmall)
-    Text(stringResource(R.string.area_update_text, SavedAreas.KEPT_DAYS), color = Brand.SecondText)
+    Text(stringResource(if (isListed) R.string.area_load_title else R.string.area_update_title, name), style = MaterialTheme.typography.headlineSmall)
+    Text(stringResource(if (isListed) R.string.area_load_text else R.string.area_update_text, SavedAreas.KEPT_DAYS), color = Brand.SecondText)
     Wish(
-        stringResource(R.string.area_update_stories),
+        stringResource(if (isListed) R.string.area_load_stories else R.string.area_update_stories),
         if (!stories.hasKey) stringResource(R.string.area_stories_no_key, stories.service)
-        else pluralStringResource(R.plurals.area_update_stories_text, stories.count, stories.count, stories.costs, stories.model, stories.profile),
+        else pluralStringResource(if (isListed) R.plurals.area_load_stories_text else R.plurals.area_update_stories_text, stories.count, stories.count, stories.costs, stories.model, stories.profile),
         withStories, stories.hasKey && stories.count > 0,
     ) { withStories = it }
-    BigButton(stringResource(R.string.area_update), { onYes(withStories && stories.hasKey) }, Modifier.fillMaxWidth().padding(top = 6.dp), Brand.Yellow, Brand.Navy)
+    BigButton(stringResource(if (isListed) R.string.area_load else R.string.area_update), { onYes(withStories && stories.hasKey) }, Modifier.fillMaxWidth().padding(top = 6.dp), Brand.Yellow, Brand.Navy)
     BigButton(stringResource(R.string.cancel), onNo, Modifier.fillMaxWidth(), color = Brand.Bubble, textColor = Brand.Navy)
 }
 

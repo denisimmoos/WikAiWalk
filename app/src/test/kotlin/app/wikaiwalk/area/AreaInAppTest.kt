@@ -5,6 +5,7 @@ import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -32,6 +33,7 @@ import app.wikaiwalk.MainActivity
 import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.area.AreaPlan
 import app.wikaiwalk.core.area.AreaState
 import app.wikaiwalk.core.area.AreaWishes
 import app.wikaiwalk.core.area.Bounds
@@ -185,6 +187,17 @@ class AreaInAppTest {
         val before = width()
         screen.onNodeWithContentDescription(FRAME).performTouchInput { pinch(center - Offset(40f, 0f), center - Offset(160f, 0f), center + Offset(40f, 0f), center + Offset(160f, 0f)) }
         assertTrue(width() < before * 0.7, "$before ${width()}")
+        // TalkBack keeps the gestures for itself, so there are actions.
+        fun north(): Double {
+            var north = 0.0
+            scenario.onActivity { north = it.areas.view.latitude }
+            return north
+        }
+        val middle = north()
+        val ways = screen.onNodeWithContentDescription(FRAME).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Move north", "Move south", "Move west", "Move east"), ways.map { it.label })
+        scenario.onActivity { ways.first().action() }
+        assertTrue(north() > middle)
         repeat(6) { screen.onNodeWithContentDescription("Zoom out").performClick() }
         waitFor("The area is too large.")
         screen.onNodeWithText("Save").assertIsNotEnabled()
@@ -225,6 +238,21 @@ class AreaInAppTest {
         network.isMobile = false
         app.areaWork.start()
         waitFor("Ready for offline")
+    }
+
+    @Test
+    fun `an area from a backup asks before the AI writes stories for it`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.areas.takeOver(listOf(AreaPlan("Florence", bounds, AreaWishes(stories = true))))
+        launch()
+        screen.openSettings("Saved areas")
+        waitFor("From your backup.")
+        screen.onNodeWithText("Load").performClick()
+        waitFor("Load Florence?")
+        screen.onNode(isToggleable() and hasText("Up to 10 stories", substring = true)).assertIsOff()
+        screen.onAllNodesWithText("Load").onLast().performClick()
+        waitUntil("the area") { app.areas.all.value.single().isReady }
+        assertEquals(0, app.storyModel.prompts.size)
     }
 
     @Test

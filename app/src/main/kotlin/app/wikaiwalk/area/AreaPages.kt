@@ -46,13 +46,14 @@ internal class AreaPages(activity: MainActivity) : Pages(activity) {
         val bounds = areas.bounds
         val language = user.effective(options.phoneLanguage()).mapLanguage
         val stars = saved.count { it.isStarred && it.article.facts == null && !it.article.isObject && bounds?.contains(it.article.latitude, it.article.longitude) == true }
+        val bestKnown = (areas.counted as? Counted.Found)?.places?.spotted?.size?.coerceIn(1, AreaSaver.BEST_KNOWN) ?: AreaSaver.BEST_KNOWN
         NewAreaScreen(
             bounds = bounds,
             counted = areas.counted,
             wishes = areas.wishes,
             hasMap = isMapWanted(),
             isOnMobileData = app.network.isMobileData(),
-            stories = StoryOffer(stars, costs(if (stars > 0) stars else minOf(AreaSaver.BEST_KNOWN, (areas.counted as? Counted.Found)?.places?.spotted?.size ?: AreaSaver.BEST_KNOWN)), user.chosen.name, model(), hasKey(user.global.aiService), user.global.aiService.title),
+            stories = StoryOffer(stars, costs(if (stars > 0) stars else bestKnown), user.chosen.name, model(), hasKey(user.global.aiService), user.global.aiService.title, bestKnown),
             hasGeoapifyKey = hasKey(AiService.Geoapify),
             freeIfTooLittle = areas::freeIfTooLittle,
             onWishes = { areas.wishes = it },
@@ -178,13 +179,14 @@ internal class AreaPages(activity: MainActivity) : Pages(activity) {
         val area = all.firstOrNull { it.id == areas.asked } ?: return
         val stories by produceState(0, area.id, user) { value = areas.storiesOf(area) }
         val name = nameOf(area)
+        val isListed = area.state == AreaState.Listed
         UpdateSheet(
-            name,
+            name, isListed,
             StoryOffer(stories, costs(stories), user.chosen.name, model(), hasKey(user.global.aiService), user.global.aiService.title),
             onYes = { withStories ->
                 areas.onAnswer()
                 areas.update(area, withStories, isMapWanted())
-                options.toast = Toast(R.string.toast_area_update, name)
+                if (!isListed) options.toast = Toast(R.string.toast_area_update, name)
             },
             onNo = areas::onAnswer,
         )

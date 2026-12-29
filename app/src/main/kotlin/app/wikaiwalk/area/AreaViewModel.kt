@@ -138,7 +138,8 @@ class AreaViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         private set
 
     fun askUpdate(area: SavedArea, isMapWanted: Boolean) = when {
-        area.savedAtMillis != null -> asked = area.id
+        // Stories cost money, and the backup may be old.
+        area.savedAtMillis != null || area.state == AreaState.Listed && area.wishes.stories -> asked = area.id
         // It was never complete. What is there needn't be loaded again, unless it is old.
         area.state != AreaState.Listed && area.warnedAtMillis == null -> goOn(area)
         else -> {
@@ -153,7 +154,8 @@ class AreaViewModel(private val app: WikAiWalkApplication) : ViewModel() {
 
     /** Only [withStories] costs anything. */
     fun update(area: SavedArea, withStories: Boolean, isMapWanted: Boolean) {
-        app.areas.refresh(area.id, withStories, isMapWanted)
+        if (area.state == AreaState.Listed) app.areas.loadListed(area.id, withStories, isMapWanted)
+        else app.areas.refresh(area.id, withStories, isMapWanted)
         app.areaWork.start()
     }
 
@@ -185,7 +187,9 @@ class AreaViewModel(private val app: WikAiWalkApplication) : ViewModel() {
 
     /** How many stories the AI would write for all of them. */
     suspend fun storiesOf(area: SavedArea): Int = withContext(app.background) {
-        forStories(area).size.takeIf { it > 0 } ?: minOf(AreaSaver.BEST_KNOWN, app.areas.content(area.id).articles.size)
+        if (area.state != AreaState.Listed) forStories(area).size.takeIf { it > 0 } ?: minOf(AreaSaver.BEST_KNOWN, app.areas.content(area.id).articles.size)
+        // Its places are not known yet.
+        else app.areaExtras.starred().count { it.facts == null && !it.isObject && area.bounds.contains(it.latitude, it.longitude) }.takeIf { it > 0 } ?: AreaSaver.BEST_KNOWN
     }
 
     /** Those of [forStories] whose story is missing for the profile of now. */

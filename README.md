@@ -43,6 +43,7 @@ Tap a feature to open it.
 | [Questions](#questions) | Interrupt the guide and ask. | |
 | [Your places](#your-places) | Star a place and find it again. | |
 | [Photos](#photos) | Find out what you see, and keep your photos by place. | [Keys for the AI](docs/guides/README.md), [OpenWeather](docs/guides/openweather-key.md) |
+| [Without internet](#without-internet) | Save an area on Wi-Fi and walk there offline. | |
 | [Languages](#languages) | Articles from other countries in your language. | |
 | [Current facts](#current-facts) | Opening hours, website, Google Maps. | [Geoapify](docs/guides/geoapify-key.md), [Tavily](docs/guides/tavily-key.md) |
 | [Costs](#costs) | A budget for each service, and real numbers where there are some. | |

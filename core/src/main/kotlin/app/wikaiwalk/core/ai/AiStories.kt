@@ -5,6 +5,7 @@ import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.core.wiki.WikiException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.TimeoutCancellationException
@@ -110,7 +111,9 @@ class AiStories(
 
     /** Without internet, the story from an older version of the article is better than none. */
     private fun List<Saved>.find(question: Question): Saved? = firstOrNull { it.question == question }
-        ?: if (isConnected()) null else firstOrNull { it.question.copy(revision = question.revision) == question }
+        ?: if (isConnected()) null else older(question)
+
+    private fun List<Saved>.older(question: Question): Saved? = firstOrNull { it.question.copy(revision = question.revision) == question }
 
     /** Ends with an [AiException] before anything is searched or paid. */
     fun requireAi() {
@@ -159,29 +162,40 @@ class AiStories(
         isNew: Boolean = false,
         prompt: suspend () -> Prompt,
     ) {
-        load().takeUnless { isNew }?.find(question)?.let {
+        suspend fun again(story: Saved) {
             emit(StoryPiece.Start(question.language, isSaved = true, profile, sources, model.writer))
-            emit(StoryPiece.Text(it.text))
-            emit(StoryPiece.End(Usage(it.tokensIn, it.tokensOut)))
-            return
+            emit(StoryPiece.Text(story.text))
+            emit(StoryPiece.End(Usage(story.tokensIn, story.tokensOut)))
         }
+        load().takeUnless { isNew }?.find(question)?.let { return again(it) }
 
+        // With a weak signal the phone says that it is connected, but nothing comes.
+        fun older() = if (isNew) null else load().older(question)
         val key = key(model, profile.id)
-        val asked = prompt()
+        val asked = try {
+            prompt()
+        } catch (e: WikiException) {
+            return again(older() ?: throw e)
+        }
         val text = StringBuilder()
         emit(StoryPiece.Start(question.language, isSaved = false, profile, sources, model.writer))
-        write(model, asked, key).collect { piece ->
-            when (piece) {
-                is AiPiece.Text -> {
-                    text.append(piece.text)
-                    emit(StoryPiece.Text(piece.text))
-                }
-                is AiPiece.Done -> {
-                    if (text.isBlank()) throw AiException(AiProblem.NoAnswer)
-                    save(Saved(question, text.toString(), piece.usage.tokensIn, piece.usage.tokensOut))
-                    emit(StoryPiece.End(piece.usage))
+        try {
+            write(model, asked, key).collect { piece ->
+                when (piece) {
+                    is AiPiece.Text -> {
+                        text.append(piece.text)
+                        emit(StoryPiece.Text(piece.text))
+                    }
+                    is AiPiece.Done -> {
+                        if (text.isBlank()) throw AiException(AiProblem.NoAnswer)
+                        save(Saved(question, text.toString(), piece.usage.tokensIn, piece.usage.tokensOut))
+                        emit(StoryPiece.End(piece.usage))
+                    }
                 }
             }
+        } catch (e: AiException) {
+            if (text.isNotEmpty() || e.problem != AiProblem.NoConnection) throw e
+            again(older() ?: throw e)
         }
     }
 

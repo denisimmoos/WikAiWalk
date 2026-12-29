@@ -79,7 +79,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -495,8 +497,21 @@ fun FrameMap(model: MapViewModel, view: MapView, language: String?, onOpenLicenc
         val height = screen.height * FRAME_HEIGHT
         fun move(how: MapView.() -> MapView) = onMove(how, screen, width, height)
         LaunchedEffect(screen) { move { this } }
+        // For TalkBack, which keeps the gestures for itself. Half a frame each time.
+        val ways = listOf(
+            stringResource(R.string.area_north) to Point(0.0, height / 2), stringResource(R.string.area_south) to Point(0.0, -height / 2),
+            stringResource(R.string.area_west) to Point(width / 2, 0.0), stringResource(R.string.area_east) to Point(-width / 2, 0.0),
+        ).map { (label, way) ->
+            CustomAccessibilityAction(label) {
+                move { moved(way.x, way.y, screen) }
+                true
+            }
+        }
         Canvas(
-            Modifier.fillMaxSize().semantics { contentDescription = description }
+            Modifier.fillMaxSize().semantics {
+                contentDescription = description
+                customActions = ways
+            }
                 .pointerInput(screen) {
                     detectTransformGestures { centre, pan, zoom, _ ->
                         val focus = Point(centre.x.toDouble(), centre.y.toDouble())

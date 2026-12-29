@@ -4,7 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,10 +30,12 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -57,14 +59,15 @@ fun BottomSheet(
 ) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
     // The sheet has its own shade. Android's would lie on top of it and make it almost black.
     (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
+    val close by rememberUpdatedState(onClose)
     Box(
         Modifier.fillMaxSize().background(Brand.Shade)
-            // TalkBack has a button for it.
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)
+            // No clickable, or TalkBack would read the whole sheet as one button. It has a button for it.
+            .pointerInput(Unit) { detectTapGestures { close() } }
             .statusBarsPadding().imePadding(),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Column(Modifier.widthIn(max = 560.dp).clickable(remember { MutableInteractionSource() }, indication = null) {}) {
+        Column(Modifier.widthIn(max = 560.dp).pointerInput(Unit) { detectTapGestures {} }) {
             above()
             Surface(shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = Color.White) {
                 Column(

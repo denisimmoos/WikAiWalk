@@ -6,6 +6,8 @@ import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.storeOfEarlierVersion
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.core.wiki.WikiException
+import app.wikaiwalk.core.wiki.WikiProblem
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -90,6 +92,22 @@ class AiStoriesTest {
         assertEquals(emptySet(), stories.saved(listOf(article)), "for another profile")
         settings.change { choose(before) }
         assertEquals(setOf(article.key), stories.saved(listOf(article)))
+    }
+
+    @Test
+    fun `with a weak signal, the story of an older article is told instead of a failure`() = runTest {
+        keys.save(AiService.Claude.name, null, global)
+        model.answer("Of the old article.")
+        tell()
+        val newer = article.copy(revision = 8)
+        repeat(2) { model.answer { throw AiException(AiProblem.NoConnection) } }
+        assertEquals(StoryPiece.Text("Of the old article."), tell(newer).single { it is StoryPiece.Text })
+        assertEquals(StoryPiece.Text("Of the old article."), stories.tell(newer) { throw WikiException(WikiProblem.NoConnection) }.toList()[1])
+        // Any other problem is said, and so is one without an older story.
+        model.answer { throw AiException(AiProblem.Refused) }
+        assertEquals(AiProblem.Refused, assertFailsWith<AiException> { tell(newer) }.problem)
+        repeat(2) { model.answer { throw AiException(AiProblem.NoConnection) } }
+        assertEquals(AiProblem.NoConnection, assertFailsWith<AiException> { tell(article.copy(id = 2)) }.problem)
     }
 
     @Test

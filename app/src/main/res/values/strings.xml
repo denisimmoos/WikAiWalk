@@ -1147,6 +1147,13 @@
         <item quantity="one">%1$d story from the new article, about %2$s with %3$s. In the style of %4$s. The old story stays until the new one is ready.</item>
         <item quantity="other">%1$d stories from the new articles, about %2$s with %3$s. In the style of %4$s. The old stories stay until the new ones are ready.</item>
     </plurals>
+    <string name="area_load_title">Load %1$s?</string>
+    <string name="area_load_text">The map, places, articles and pictures are loaded for free. The area stays for %1$d days.</string>
+    <string name="area_load_stories">Also write AI stories</string>
+    <plurals name="area_load_stories_text">
+        <item quantity="one">Up to %1$d story, about %2$s with %3$s. In the style of %4$s.</item>
+        <item quantity="other">Up to %1$d stories, about %2$s with %3$s. In the style of %4$s.</item>
+    </plurals>
     <string name="area_other_stories">New stories for %1$s?</string>
     <plurals name="area_other_stories_text">
         <item quantity="one">The saved story doesn\'t fit the settings of %1$s. The AI can write %2$d new one from the saved article, for about %3$s.</item>
@@ -1154,6 +1161,10 @@
     </plurals>
     <string name="toast_area_update">%1$s is being updated</string>
     <string name="area_new_text">Move the map until the frame shows where you want to walk. Pinch it to make the area larger or smaller.</string>
+    <string name="area_north">Move north</string>
+    <string name="area_south">Move south</string>
+    <string name="area_west">Move west</string>
+    <string name="area_east">Move east</string>
     <string name="area_map">Map with a frame. Move and zoom it to choose the area.</string>
     <string name="area_always">Always saved, free</string>
     <string name="area_counting">Counting the places…</string>
@@ -1178,7 +1189,10 @@
         <item quantity="one">For your starred place here, about %2$s with %3$s. In the style of %4$s.</item>
         <item quantity="other">For your %1$d starred places here, about %2$s with %3$s. In the style of %4$s.</item>
     </plurals>
-    <string name="area_stories_no_stars">You have no starred places here. The AI takes the %1$d places with the longest articles, about %2$s with %3$s. In the style of %4$s.</string>
+    <plurals name="area_stories_no_stars">
+        <item quantity="one">You have no starred places here. The AI takes the %1$d place that is there, about %2$s with %3$s. In the style of %4$s.</item>
+        <item quantity="other">You have no starred places here. The AI takes the %1$d places with the longest articles, about %2$s with %3$s. In the style of %4$s.</item>
+    </plurals>
     <string name="area_stories_no_key">Needs your key for %1$s.</string>
     <string name="area_hours">Opening hours and small sights</string>
     <string name="area_hours_text">Uses your free credits from Geoapify. They can change, so the app shows how old they are.</string>

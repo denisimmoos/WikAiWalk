@@ -113,7 +113,7 @@ class AreaSaver(
             check()
             // What didn't come again is still there from before.
             if (missing == 0 && !isAnyMissing) folder.deleteBefore(since)
-            areas.change(id) { copy(state = AreaState.Saved, isRefresh = false, isRewrite = false, rewritten = emptySet(), savedAtMillis = savedAtMillis?.takeIf { it >= startedAtMillis } ?: clock.epochMillis(), missing = missing, bytes = folder.bytes()) }
+            areas.change(id) { copy(state = AreaState.Saved, isRefresh = false, isRewrite = false, rewritten = if (storyProblem == null) emptySet() else rewritten, savedAtMillis = savedAtMillis?.takeIf { it >= startedAtMillis } ?: clock.epochMillis(), missing = missing, bytes = folder.bytes()) }
         }
 
         private suspend fun find() {
@@ -258,7 +258,7 @@ class AreaSaver(
             val chosen = content.articles.filter { article -> article.key in before || stars.any { article.isSameAs(it) } }
             val wanted = chosen.ifEmpty { bestKnown() }
             // Nothing is paid for twice.
-            val told = if (area.isRewrite) areas.find(id)?.rewritten.orEmpty() else extras.withStory(wanted)
+            val told = if (area.isRewrite) areas.find(id)?.rewritten.orEmpty().let { done -> if (done.isEmpty()) done else done intersect extras.withStory(wanted) } else extras.withStory(wanted)
             areas.change(id) { copy(stories = stories + wanted.map { it.key }, storyProblem = null) }
             val articles = wanted.filter { it.key !in told }
             for (article in articles) {

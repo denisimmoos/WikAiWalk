@@ -78,7 +78,8 @@ class SavedAreasTest {
         var aiProblem: AiProblem? = null
         var sightsProblem: AiProblem? = null
         override fun starred() = stars
-        override fun withStory(articles: List<Article>) = emptySet<String>()
+        var withStory = setOf<String>()
+        override fun withStory(articles: List<Article>) = withStory
         override fun tell(article: Article, isNew: Boolean, paragraphs: suspend () -> List<String>): Flow<StoryPiece> = flow {
             aiProblem?.let { throw AiException(it) }
             told += paragraphs().first()
@@ -335,11 +336,59 @@ class SavedAreasTest {
     fun `new stories that were interrupted go on with the next one`() = runTest {
         val area = save(AreaWishes(stories = true))
         val count = extras.told.size
+        extras.withStory = area.stories
         areas.refresh(area.id, isRewrite = true)
         saver().load(area.id) { extras.told.size <= count }
         assertEquals(count + 1, extras.told.size)
         assertTrue(saver().load(area.id) { true })
         assertEquals(2 * count, extras.told.size)
+    }
+
+    @Test
+    fun `new stories that the AI has stopped are not paid for twice at the next try`() = runTest {
+        val area = save(AreaWishes(stories = true))
+        val count = extras.told.size
+        extras.withStory = area.stories
+        areas.refresh(area.id, isRewrite = true)
+        saver().load(area.id) {
+            if (extras.told.size > count) extras.aiProblem = AiProblem.LimitReached
+            true
+        }
+        assertEquals(AiProblem.LimitReached, areas.find(area.id)?.storyProblem)
+        assertEquals(count + 1, extras.told.size)
+        extras.aiProblem = null
+        areas.refresh(area.id, isRewrite = true)
+        saver().load(area.id) { true }
+        assertEquals(2 * count, extras.told.size, "only the rest")
+        assertNull(areas.find(area.id)?.storyProblem)
+        // The next time, the user wants all of them again.
+        areas.refresh(area.id, isRewrite = true)
+        saver().load(area.id) { true }
+        assertEquals(3 * count, extras.told.size)
+    }
+
+    @Test
+    fun `an area whose description is broken takes no space for ever`() = runTest {
+        val area = save()
+        File(folder, area.id).walk().first { it.name == "area.json" }.writeText("{broken")
+        val next = SavedAreas(folder, clock)
+        assertEquals(emptyList(), next.all.value)
+        next.clean(isConnected = false)
+        assertFalse(File(folder, area.id).exists())
+    }
+
+    @Test
+    fun `an area from a backup gets stories only when the user says so again`() = runTest {
+        save(AreaWishes(stories = true, hours = true))
+        val told = extras.told.size
+        val other = SavedAreas(File(root, "other phone"), clock)
+        other.takeOver(areas.plans)
+        val id = other.all.value.single().id
+        other.loadListed(id, withStories = false)
+        assertEquals(AreaWishes(stories = false, hours = true) to AreaState.Loading, other.find(id)!!.run { wishes to state })
+        AreaSaver(other, http, files, AreaFinder(FakeCountrySource("IT"), clock) { settings }, translator, extras, clock) { settings }.load(id) { true }
+        assertEquals(AreaState.Saved, other.find(id)?.state)
+        assertEquals(told, extras.told.size)
     }
 
     @Test
