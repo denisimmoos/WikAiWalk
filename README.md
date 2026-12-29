@@ -165,7 +165,7 @@ The same **Ask the AI**. You get a short text at once, from Wikipedia if there i
 Take the photo while the place is open, and tap **Save it to** with its name. **Your photos of this place** on its card opens the ones you have.
 
 **Your places**, **Photos**\
-Shows all your photos by place, with a camera for another one. **Add a photo** takes one or chooses one from your phone. Things have their own row, **Objects**. Swipe through the photos, change their place or remove them.
+Shows all your photos by place, with a camera for another one. **Add a photo** takes one or chooses one from your phone. Things have their own row, **Objects**. Swipe through the photos, change their place or remove them. To remove several, tap **Select** or hold a photo, tick them and tap the red button: only from the app, or from the phone too.
 
 **Close together**\
 In the same list. Photos taken within about 150 m of each other stand together, with a small map.

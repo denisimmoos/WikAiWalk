@@ -34,7 +34,7 @@ class PhotosTest {
         val first = photos.add(listOf(photo(1)), null).single()
         photos.move(first.id, hill)
         val second = photos.add(listOf(photo(2)), beach).single()
-        photos.remove(first.id)
+        photos.remove(setOf(first.id))
         val later = Photos(store)
         assertEquals(listOf(second), later.all.value)
         assertEquals(second.id + 1, later.add(listOf(photo(3)), null).single().id)
