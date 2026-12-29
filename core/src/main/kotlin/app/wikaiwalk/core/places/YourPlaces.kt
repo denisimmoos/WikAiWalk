@@ -80,10 +80,20 @@ class YourPlaces(private val store: TextStore, private val clock: WallClock) {
         save(here + gone.filter { old -> here.none { it.isAbout(old.article) } }.map { it.copy(starredAtMillis = null) })
     }
 
-    /** From a backup. What is here stays, unless it [replacesAll]. */
+    /** From a backup. What is here stays, unless it [replacesAll]. A place that is here gets the star or the story it doesn't have. */
     @Synchronized
-    fun takeOver(new: List<YourPlace>, replacesAll: Boolean) =
-        save(if (replacesAll) new else places.value + new.filter { place -> places.value.none { it.isAbout(place.article) } })
+    fun takeOver(new: List<YourPlace>, replacesAll: Boolean) {
+        if (replacesAll) return save(new)
+        val here = places.value.map { place ->
+            val old = new.firstOrNull { it.isAbout(place.article) } ?: return@map place
+            place.copy(
+                starredAtMillis = place.starredAtMillis ?: old.starredAtMillis,
+                heardAtMillis = place.heardAtMillis ?: old.heardAtMillis,
+                otherKeys = place.otherKeys + old.keys() - place.article.key,
+            )
+        }
+        save(here + new.filter { place -> here.none { it.isAbout(place.article) } })
+    }
 
     private fun save(all: List<YourPlace>) {
         // A star is never dropped, only what was heard long ago.

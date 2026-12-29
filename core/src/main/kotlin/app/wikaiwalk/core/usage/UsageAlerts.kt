@@ -4,6 +4,7 @@ import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
+import app.wikaiwalk.core.voice.CharacterMeter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -35,7 +36,7 @@ class UsageAlerts(private val store: TextStore, private val clock: WallClock, pr
     val open: StateFlow<List<UsageAlert>> = mutableOpen
 
     fun raise(service: AiService, kind: AlertKind) {
-        val today = Instant.ofEpochMilli(clock.epochMillis()).atZone(ZoneOffset.UTC).toLocalDate()
+        val today = Instant.ofEpochMilli(clock.epochMillis()).atZone(zoneOf(service)).toLocalDate()
         // Geoapify's budget is for a day, so its message is true again on another day.
         val month = if (service == AiService.Geoapify) "$today" else "${YearMonth.from(today)}"
         val alert = UsageAlert(service, kind, month)
@@ -53,6 +54,9 @@ class UsageAlerts(private val store: TextStore, private val clock: WallClock, pr
     /** The budget has changed, so the user wants to know about the next one too. */
     @Synchronized
     fun onBudgetChanged(service: AiService) = save(all.filterNot { it.service == service && it.kind == AlertKind.BudgetReached })
+
+    /** As its meter counts, so that the message for a new month isn't taken for the one before. */
+    private fun zoneOf(service: AiService) = if (service == AiService.GoogleVoice) CharacterMeter.GOOGLE_TIME else ZoneOffset.UTC
 
     private fun save(changed: List<UsageAlert>) {
         all = changed

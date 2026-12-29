@@ -104,9 +104,10 @@ class WebFiles(
 
     /** A full disk only costs new requests. */
     private fun save(file: File, saved: Saved) {
+        var new: File? = null
         try {
             folder.mkdirs()
-            val new = File.createTempFile("new", null, folder)
+            new = File.createTempFile("new", null, folder)
             DataOutputStream(new.outputStream().buffered()).use {
                 it.writeLong(saved.until)
                 it.writeUTF(saved.etag.orEmpty().take(LONGEST_ETAG))
@@ -115,7 +116,8 @@ class WebFiles(
             if (!new.renameTo(file)) new.delete()
             if (written++ % CLEAN_EVERY == 0) clean()
         } catch (_: IOException) {
-            return
+            // Half a file would only take the room that is missing.
+            new?.delete()
         }
     }
 

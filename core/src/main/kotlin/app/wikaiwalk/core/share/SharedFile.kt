@@ -83,6 +83,8 @@ object SharedFile {
     private const val ALL = "WikAiWalk profiles"
     private const val BACKUP = "backup"
 
+    private val LANGUAGE = Regex("[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*")
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -162,6 +164,8 @@ object SharedFile {
         storySeconds = storySeconds?.coerceIn(Settings.SHORTEST_STORY_SECONDS, Settings.LONGEST_STORY_SECONDS),
         voicePitch = voicePitch?.coerceIn(-VoiceSound.MOST_PITCH, VoiceSound.MOST_PITCH),
         searchAddress = searchAddress?.let(::searchAddressOf),
+        // It becomes a part of the address of Wikipedia. Something else there would send the position to another server.
+        language = language?.takeIf(LANGUAGE::matches),
     )
 
     private fun List<SharedKey>.known() = filter { AiService.isKnown(it.service) }

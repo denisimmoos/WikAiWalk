@@ -5,7 +5,7 @@ description: Work with few tokens in WikAiWalk. Search before reading, read only
 # Few tokens
 
 - Search for the name or the text first, then read the lines around it. Read a file once.
-- Never read `build/`, `.gradle/`, `*.apk`, `countries.bin` or the saved answers in `testFixtures` as a whole. `strings.xml` has 500 lines: search in it.
+- Never read `build/`, `.gradle/`, `*.apk`, `countries.bin` or the saved answers in `testFixtures` as a whole. `strings.xml` has more than 1,000 lines: search in it.
 - Read `docs/ARCHITECTURE.md` by its headings, only the section of the task.
 - Gradle with `-q`, and only the first error of a failed run. Run the tests that you touched, then everything once before the pull request. A test that has failed is repeated alone.
 - Don't run again what has passed and hasn't changed.

@@ -55,10 +55,10 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
     /** A key that the phone can't decrypt any more is as good as missing. */
     private fun isUsable(service: String, profile: Long?) = keys.key(service, profile) != null
 
-    /** The pins on the map show which places were heard, like the list does. */
+    /** The pins on the map show which places were heard, like the list does, also in the languages a place had before. */
     private fun takeOver(new: List<YourPlace>, replacesAll: Boolean) {
         places.takeOver(new, replacesAll)
-        heard.takeOver(new.heard().reversed().map { it.article }, replacesAll)
+        heard.takeOver(new.heard().reversed().flatMap { it.otherKeys + it.article.key }, replacesAll)
     }
 
     /** The file may have a key for another AI than the one that is chosen here. */

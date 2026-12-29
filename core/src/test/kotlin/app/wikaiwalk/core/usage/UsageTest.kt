@@ -160,4 +160,16 @@ class UsageTest {
         assertEquals(listOf("2026-12-25", "2026-12-26"), told.map { it.month })
         assertEquals(1, alerts.open.value.size, "the old one is over")
     }
+
+    @Test
+    fun `the month of Google's voice ends by the time in California, as it is counted`() {
+        val told = mutableListOf<UsageAlert>()
+        val alerts = UsageAlerts(store, clock) { told += it }
+        // Still December there, although it is January elsewhere.
+        time = Instant.parse("2027-01-01T03:00:00Z")
+        alerts.raise(AiService.GoogleVoice, AlertKind.BudgetReached)
+        time = Instant.parse("2027-01-20T12:00:00Z")
+        alerts.raise(AiService.GoogleVoice, AlertKind.BudgetReached)
+        assertEquals(listOf("2026-12", "2027-01"), told.map { it.month })
+    }
 }

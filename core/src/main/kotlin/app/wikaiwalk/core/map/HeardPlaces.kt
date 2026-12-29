@@ -15,10 +15,9 @@ class HeardPlaces(private val store: TextStore) {
         if (!article.isObject && article.key !in keys.value) save(keys.value + article.key)
     }
 
-    /** From a backup. What is here stays, unless it [replacesAll]. */
+    /** From a backup, the oldest first. What is here stays, unless it [replacesAll]. */
     @Synchronized
-    fun takeOver(articles: List<Article>, replacesAll: Boolean) =
-        save((if (replacesAll) emptySet() else keys.value) + articles.map { it.key })
+    fun takeOver(new: List<String>, replacesAll: Boolean) = save((if (replacesAll) emptySet() else keys.value) + new)
 
     /** Gives back those that were there. */
     @Synchronized

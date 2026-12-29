@@ -119,7 +119,7 @@ class SafeStore(
         /** What nobody can load again from anywhere. */
         val USER_FILES = setOf(
             "settings.json", "keys.json", "your-places.json", "heard.txt", "photos.json",
-            "backups.json", "backup-photos.json", "coming-photos.json",
+            "backups.json", "backup-photos.json", "coming-photos.json", "own-names.json",
         )
 
         fun brokenNameOf(name: String) = "${name.substringBeforeLast('.')}-broken.${name.substringAfterLast('.')}"

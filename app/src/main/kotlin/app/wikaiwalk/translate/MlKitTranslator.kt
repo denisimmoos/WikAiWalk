@@ -53,6 +53,9 @@ class MlKitTranslator : Translator {
         } catch (e: RuntimeException) {
             Log.w(TAG, "The translator doesn't start", e)
             null
+        } catch (e: LinkageError) {
+            Log.w(TAG, "The translator isn't made for this phone", e)
+            null
         }
     }
 
