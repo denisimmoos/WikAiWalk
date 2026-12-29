@@ -54,11 +54,12 @@ import app.wikaiwalk.core.sights.OpeningHours
 import app.wikaiwalk.core.translate.Translation
 import app.wikaiwalk.core.translate.Translations
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.core.wiki.FoundPlace
 import app.wikaiwalk.core.wiki.PlaceCard
 import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.WikipediaClient
-import app.wikaiwalk.core.wiki.FoundPlace
 import app.wikaiwalk.core.wiki.thumbnailUrl
+import app.wikaiwalk.ui.isWide
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -95,8 +96,7 @@ data class CardState(
     /** On the full screen. It is kept here, because a turned phone has another layout. */
     val isPictureOpen: Boolean = false,
 ) {
-    /** Then the screen turns with the phone, also when the phone usually keeps it upright. */
-    val isWidePictureOpen get() = isPictureOpen && image != null && image.width > image.height
+    val isWidePictureOpen get() = isPictureOpen && image?.isWide == true
 }
 
 class MapViewModel(

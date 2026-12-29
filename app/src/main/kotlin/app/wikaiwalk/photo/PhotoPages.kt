@@ -42,7 +42,9 @@ import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.FullPicture
 import app.wikaiwalk.ui.LocalNames
+import app.wikaiwalk.ui.momentText
 import app.wikaiwalk.voice.QuestionField
 import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StoryBar
@@ -129,6 +131,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                     onShare = { photos.share(listOf(it)) },
                     onPostcard = { photos.preparePostcards(listOf(it)) },
                     onShown = photos::onShown,
+                    onHold = photos::openFull,
                     onOpenPlace = ::openPlaceOfPhoto,
                     onOpenObject = photos::openObject,
                     onFindPlace = photos::askForPlace,
@@ -142,6 +145,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                     onClose = photos::close,
                 ),
             )
+            photos.full?.takeIf { it.id == photo.id }?.let { FullPicture(it.picture, photo.title(), momentText(photo.takenAtMillis), { photos.sharpPicture(photo) }, photos::closeFull) }
             return
         }
         fun back() = photos.leaveQuestion(photo)

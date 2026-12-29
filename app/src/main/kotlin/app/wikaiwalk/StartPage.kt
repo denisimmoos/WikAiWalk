@@ -43,7 +43,6 @@ import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.map.ActionButton
 import app.wikaiwalk.map.CameraButton
 import app.wikaiwalk.map.CardState
-import app.wikaiwalk.map.FullPicture
 import app.wikaiwalk.map.MapSection
 import app.wikaiwalk.map.PhotoOnMap
 import app.wikaiwalk.map.PlaceActions
@@ -57,6 +56,7 @@ import app.wikaiwalk.settings.UsualAddressButton
 import app.wikaiwalk.share.BackupMessage
 import app.wikaiwalk.storage.StoreMessage
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.FullPicture
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
 import app.wikaiwalk.ui.Pill

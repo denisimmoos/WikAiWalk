@@ -1,4 +1,4 @@
-package app.wikaiwalk.map
+package app.wikaiwalk.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -47,16 +47,17 @@ import app.wikaiwalk.R
 import app.wikaiwalk.core.map.PictureZoom
 import app.wikaiwalk.core.map.Pixels
 import app.wikaiwalk.core.map.fitted
-import app.wikaiwalk.ui.Brand
-import app.wikaiwalk.ui.RoundButton
 
-/** The whole picture of a place on a dark screen. Two fingers or two quick taps zoom in. The button or the way back closes it. */
+/** While it is open, the screen turns with the phone, also when the phone usually keeps it upright. */
+val ImageBitmap.isWide get() = width > height
+
+/** A whole picture, of a place or by the user, on a dark screen. Two fingers or two quick taps zoom in. The button or the way back closes it. */
 @Composable
 fun FullPicture(
     image: ImageBitmap,
     name: String,
-    /** Author and licence. */
-    source: String?,
+    /** Below the name, such as author and licence. */
+    note: String?,
     /** The same picture with more pixels. Until it is there, and without it, [image] stays. */
     sharp: suspend () -> ImageBitmap?,
     onClose: () -> Unit,
@@ -97,7 +98,7 @@ fun FullPicture(
         ) {
             // On a turned phone, a wide picture needs the room.
             if (screen.y > screen.x) Text(name, Modifier.semantics { heading() }, color = Color.White, style = MaterialTheme.typography.titleLarge)
-            source?.let { Text(it, color = Brand.DarkText, style = MaterialTheme.typography.bodySmall) }
+            note?.let { Text(it, color = Brand.DarkText, style = MaterialTheme.typography.bodySmall) }
         }
         RoundButton(
             R.drawable.ic_close, stringResource(R.string.close), onClose,

@@ -89,6 +89,9 @@ sealed interface Look {
 /** Null [picture] with [isGone] means that the photo was deleted outside of the app. */
 data class ShownPhoto(val picture: ImageBitmap? = null, val isGone: Boolean = false)
 
+/** A photo on the full screen, with the [picture] that was already there. */
+class FullPhoto(val id: Long, val picture: ImageBitmap)
+
 /** The sights around the spot where a photo was taken, the nearest first. */
 data class AroundPhoto(val places: List<Place> = emptyList(), val isSearching: Boolean = true, val isFailed: Boolean = false)
 
@@ -199,8 +202,21 @@ class PhotoViewModel(
         return isFromGallery
     }
 
+    /** Kept here, because a turned phone has another layout. */
+    var full by mutableStateOf<FullPhoto?>(null)
+        private set
+
+    fun openFull(photo: Photo, picture: ImageBitmap) {
+        full = FullPhoto(photo.id, picture)
+    }
+
+    fun closeFull() {
+        full = null
+    }
+
     private fun show(next: PhotoPage?) {
         isOnMap = false
+        full = null
         looking?.cancel()
         if (next == null) group = null
         stopSharing()
@@ -660,6 +676,9 @@ class PhotoViewModel(
     /** For the whole screen. */
     suspend fun picture(photo: Photo): ShownPhoto = load(photo, SCREEN_SIDE)
 
+    /** For zooming in. Null when the photo is gone, or when the phone has too little memory for it. */
+    suspend fun sharpPicture(photo: Photo): ImageBitmap? = load(photo, SHARP_SIDE).picture
+
     private suspend fun load(photo: Photo, side: Int): ShownPhoto =
         withContext(Dispatchers.IO) { files.load(photo.address, side) }?.asImageBitmap().let { ShownPhoto(it, isGone = it == null) }
 
@@ -683,6 +702,9 @@ class PhotoViewModel(
         private const val SAME_WEATHER_METERS = 5000.0
         private const val SMALL_SIDE = 360
         private const val SCREEN_SIDE = 1600
+
+        /** Every point of a photo with twelve million of them, as most phones take them. */
+        private const val SHARP_SIDE = 4096
         private const val MOST_SMALL = 60
 
         /** Within this time, the user is still where the photo was taken. */

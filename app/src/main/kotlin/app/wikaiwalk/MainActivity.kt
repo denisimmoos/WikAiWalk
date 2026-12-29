@@ -88,6 +88,7 @@ import app.wikaiwalk.ui.LocalNames
 import app.wikaiwalk.ui.OpeningScreen
 import app.wikaiwalk.ui.ToastLine
 import app.wikaiwalk.ui.WikAiWalkTheme
+import app.wikaiwalk.ui.isWide
 import app.wikaiwalk.voice.StoryParts
 import app.wikaiwalk.voice.VoicePages
 import app.wikaiwalk.voice.VoicesViewModel
@@ -172,7 +173,7 @@ class MainActivity : ComponentActivity() {
                 val names by app.ownNames.names.collectAsStateWithLifecycle()
                 val guided by app.guidedStart.state.collectAsStateWithLifecycle()
                 // Android builds the screen anew after a turn, and this stays as it is until the picture is closed.
-                val turns = options.page == Page.Start && map.card?.isWidePictureOpen == true
+                val turns = photos.full?.picture?.isWide ?: (options.page == Page.Start && map.card?.isWidePictureOpen == true)
                 LaunchedEffect(turns) { requestedOrientation = if (turns) ActivityInfo.SCREEN_ORIENTATION_SENSOR else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
                 // The compass changes all the time, and only a new step builds the screen again.
