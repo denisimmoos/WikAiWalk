@@ -788,7 +788,7 @@ class PhotosInAppTest {
         assertEquals("content://app/postcard-1".toUri(), IntentCompat.getParcelableExtra(sent, Intent.EXTRA_STREAM, Uri::class.java))
         val text = textIn(sent)!!
         assertTrue("On the map: https://www.google.com/maps/" in text)
-        assertTrue("https://github.com/denisimmoos/WikAiWalk/tree/development" in text)
+        assertTrue("https://github.com/denisimmoos/WikAiWalk/blob/development/README.md" in text)
         assertTrue(app.photoFiles.copies.isEmpty())
         val (photo, below) = app.photoFiles.postcards.single()
         assertEquals("content://phone/2", photo)
