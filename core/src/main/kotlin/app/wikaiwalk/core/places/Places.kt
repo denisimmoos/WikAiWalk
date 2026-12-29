@@ -15,6 +15,9 @@ data class Place(
     /** What OpenStreetMap knows about it. */
     val sight: Sight? = null,
 ) {
+    /** Zero stands for a place of which nobody knows how far away it is, because the own position is unknown. */
+    val isDistanceKnown: Boolean get() = distanceMeters > 0
+
     val direction: Direction? get() = bearing?.let(::directionOf)
 
     /**

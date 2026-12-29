@@ -83,4 +83,8 @@ fun nearestToMiddle(
     middleLatitude: Double,
     middleLongitude: Double,
 ): List<Place> = nearestFirst(articles.distinctBy { it.wikidataId ?: it.key }, userLatitude, userLongitude, sights.distinctBy { it.id })
+    // What is around the user doesn't belong in the list of a far away town.
+    .filter { it.article.distanceFrom(middleLatitude, middleLongitude) < FURTHEST_FROM_MIDDLE_METERS }
     .sortedWith(compareBy({ it.article.isBroad }, { it.article.distanceFrom(middleLatitude, middleLongitude) }, { it.article.id }))
+
+private const val FURTHEST_FROM_MIDDLE_METERS = 50_000

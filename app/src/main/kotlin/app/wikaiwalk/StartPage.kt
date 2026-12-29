@@ -120,6 +120,10 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                             val knowsWay = map.turnWithUser(turns)
                             options.toast = Toast(if (!turns) R.string.toast_map_north else if (knowsWay) R.string.toast_map_turns else R.string.toast_map_turns_later)
                         },
+                        onSearch = {
+                            activity.search.open()
+                            options.open(Page.Search)
+                        },
                         onOpenLicence = apps::openLink,
                         modifier,
                         isCovered = isOpening,
@@ -177,8 +181,8 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 }
                 fold.isFolded -> FoldedList(state, playing, user.chosen)
                 else -> PanelTitle(
-                    stringResource(if (map.looked == null) R.string.nearby_title else R.string.nearby_title_look),
-                    stringResource(R.string.nearby_order).takeIf { hasList },
+                    map.searched?.let { stringResource(R.string.nearby_title_town, it) } ?: stringResource(if (map.looked == null) R.string.nearby_title else R.string.nearby_title_look),
+                    stringResource(if (map.looked == null) R.string.nearby_order else R.string.nearby_order_look).takeIf { hasList },
                 )
             }
             if (fold.isFolded) return@StartScreen
@@ -237,7 +241,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             nearest != null -> key(nearest.article.key) {
                 PlaceItem(
                     nearest, map::selectFromList, map::thumbnail,
-                    note = stringResource(R.string.nearby_nearest, whereabouts(nearest)), imageSize = DpSize(76.dp, 56.dp),
+                    note = whereabouts(nearest).let { if (it.isEmpty()) it else stringResource(R.string.nearby_nearest, it) }, imageSize = DpSize(76.dp, 56.dp),
                 )
             }
             else -> SmallText(

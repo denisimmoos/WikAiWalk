@@ -676,7 +676,7 @@ class MainActivityTest {
         screen.waitForIdle()
     }
 
-    private val backToMe get() = screen.onNodeWithText("Back to me")
+    private val backToMe get() = screen.onNodeWithContentDescription("Back to me")
 
     @Test
     fun `the map follows the position until it is moved, and again after a tap`() {

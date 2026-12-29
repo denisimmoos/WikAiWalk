@@ -177,7 +177,7 @@ class PhotosInAppTest {
         waitFor("This looks like")
         screen.onNodeWithContentDescription("Your photo", useUnmergedTree = true).performClick()
         waitFor("Back to the photo")
-        waitFor("Back to me")
+        waitUntil("Back to me") { screen.onAllNodes(hasContentDescription("Back to me")).fetchSemanticsNodes().isNotEmpty() }
         screen.onNodeWithText("This looks like").assertDoesNotExist()
         back()
         waitFor("This looks like")

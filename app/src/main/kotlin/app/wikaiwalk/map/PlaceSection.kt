@@ -284,7 +284,7 @@ fun PlaceSection(
             }
             // The switch moves to its own line when there is no room.
             FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-                SmallText(listOfNotNull(whereabouts(place), place.sight?.kind).joinToString(" · "), Modifier.padding(end = 8.dp))
+                SmallText(listOfNotNull(whereabouts(place).ifEmpty { null }, place.sight?.kind).joinToString(" · "), Modifier.padding(end = 8.dp))
                 if (translation != null && translation !is Translation.Impossible) {
                     LanguageSwitch(translation, language, isOriginal) { wantsOriginal ->
                         actions.onOriginal(wantsOriginal)

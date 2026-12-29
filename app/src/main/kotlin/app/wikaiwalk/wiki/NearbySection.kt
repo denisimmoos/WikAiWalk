@@ -91,7 +91,7 @@ fun NearbySection(
         sights.problem?.let {
             Text(stringResource(R.string.sights_problem) + " " + problemText(it, sights.detail, AiService.Geoapify))
         }
-        if (state.searching) SmallText(stringResource(R.string.nearby_searching))
+        if (state.searching || isLooking && state.articles == null && state.problem == null) SmallText(stringResource(R.string.nearby_searching))
         when {
             places.isEmpty() -> if (state.articles != null) {
                 Text(stringResource(if (isLooking) R.string.nearby_empty_look else R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
@@ -145,9 +145,11 @@ fun PlaceItem(
             Text(article.title, style = MaterialTheme.typography.titleMedium)
             SmallText(
                 note ?: if (article.facts != null) {
-                    listOfNotNull(distance, place.sight?.kind).joinToString(" · ")
+                    listOfNotNull(distance.ifEmpty { null }, place.sight?.kind).joinToString(" · ")
                 } else if (article.language == appLanguageOf(locale.language)) {
                     distance
+                } else if (distance.isEmpty()) {
+                    languageName(article.language)
                 } else {
                     stringResource(R.string.nearby_in_language, distance, languageName(article.language))
                 },
@@ -170,9 +172,10 @@ fun distanceText(meters: Double): String = if (meters < 10_000) {
     stringResource(R.string.nearby_distance_far, (meters / 1000).roundToInt())
 }
 
-/** For example "250 m, on your left", or "250 m, north-east" when nobody knows where the user looks. */
+/** For example "250 m, on your left", or "250 m, north-east" when nobody knows where the user looks. Empty while the own position is unknown. */
 @Composable
 fun whereabouts(place: Place): String {
+    if (!place.isDistanceKnown) return ""
     val distance = distanceText(place)
     val direction = when (place.side(LocalWay.current)) {
         null -> null

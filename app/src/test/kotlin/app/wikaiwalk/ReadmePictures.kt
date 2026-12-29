@@ -177,6 +177,13 @@ class ReadmePictures {
         save("map-large")
         icon("Show more")
 
+        icon("Search a place or a town")
+        screen.onNode(hasSetTextAction()).performTextInput("Flor")
+        save("search")
+        tap("Florence")
+        save("search-town")
+        icon("Back to me")
+
         tap("Kursaal Congress Centre and Auditorium")
         icon("Star for Kursaal Congress Centre and Auditorium")
         save("place")
@@ -294,12 +301,16 @@ class ReadmePictures {
         settle()
     }
 
+    private val florence = listOf(
+        Sight("Florence", "City in Tuscany, Italy", 43.7714, 11.2542, ""),
+        Sight("Florence Cathedral", "Cathedral in Florence, Italy", 43.7731, 11.256, ""),
+        Sight("Florence Baptistery", "Baptistery in Florence, Italy", 43.7731, 11.2551, ""),
+    )
+
     private fun wikipedia(url: String): HttpAnswer = when {
-        "gscoord" in url -> HttpAnswer(200, sights.withIndex().joinToString(",", """{"query":{"pages":[""", "]}}") { (i, it) ->
-            """{"pageid":${i + 1},"title":"${it.name}","description":"${it.description}","fullurl":"https://en.wikipedia.org/wiki/$i",""" +
-                """"thumbnail":{"source":"https://upload.wikimedia.org/${it.picture}.jpg","width":250,"height":166},""" +
-                """"coordinates":[{"lat":${it.lat},"lon":${it.lon}}]}"""
-        })
+        "gpssearch" in url -> pages(florence, 100)
+        "gscoord=43.77" in url -> pages(florence.drop(1), 101)
+        "gscoord" in url -> pages(sights, 1)
         // The pictures are drawn for this, so no photographer may stand below them.
         "imageinfo" in url -> FakeHttpClient.licence("https://upload.wikimedia.org/kursaal.jpg")
             .let { it.copy(body = it.body.replace("generalpoteito", "WikAiWalk").replace("CC BY-SA 2.5", "drawing")) }
@@ -307,6 +318,12 @@ class ReadmePictures {
         "exintro" in url -> FakeHttpClient.saved("card-kursaal-en")
         else -> FakeHttpClient.saved("text-kursaal-en")
     }
+
+    private fun pages(sights: List<Sight>, first: Int) = HttpAnswer(200, sights.withIndex().joinToString(",", """{"query":{"pages":[""", "]}}") { (i, it) ->
+        """{"pageid":${first + i},"title":"${it.name}","description":"${it.description}","fullurl":"https://en.wikipedia.org/wiki/${first + i}",""" +
+            (if (it.picture.isEmpty()) "" else """"thumbnail":{"source":"https://upload.wikimedia.org/${it.picture}.jpg","width":250,"height":166},""") +
+            """"coordinates":[{"lat":${it.lat},"lon":${it.lon}}]}"""
+    })
 
     private fun picture(url: String): ByteArray {
         val name = sights.firstOrNull { it.picture in url }?.picture ?: "kursaal"

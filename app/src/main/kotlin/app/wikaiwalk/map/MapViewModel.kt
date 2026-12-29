@@ -57,6 +57,7 @@ import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.PlaceCard
 import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.WikipediaClient
+import app.wikaiwalk.core.wiki.FoundPlace
 import app.wikaiwalk.core.wiki.thumbnailUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -208,13 +209,19 @@ class MapViewModel(
     /** By the user's fingers, so the map no longer follows the position. */
     fun move(how: MapView.() -> MapView) {
         look()
+        searched = null
         view = view?.how()
     }
 
     /** From now on, only the user moves the map, and it shows the places where the user looks. */
     fun look() {
-        if (!isFollowing) return
+        if (isFollowing) startLooking()
+    }
+
+    private fun startLooking() {
         isFollowing = false
+        searched = null
+        looking?.cancel()
         looked = LookedAt()
         looking = viewModelScope.launch {
             val middles = snapshotFlow { view }.filterNotNull().map { Position(it.latitude, it.longitude, 0.0, 0) }.distinctUntilChanged()
@@ -232,14 +239,15 @@ class MapViewModel(
     /** There can be hundreds of places, too many for the thread that draws. */
     private fun sort() {
         val found = looked ?: return
-        val user = position ?: return
         val middle = view ?: return
+        val user = position
         val articles = found.articles + around.nearby.articles.orEmpty()
         val sights = found.sights + around.sights.sights
         sorting?.cancel()
         sorting = viewModelScope.launch {
             places = withContext(Dispatchers.Default) {
-                nearestToMiddle(articles, sights, user.latitude, user.longitude, middle.latitude, middle.longitude)
+                nearestToMiddle(articles, sights, user?.latitude ?: middle.latitude, user?.longitude ?: middle.longitude, middle.latitude, middle.longitude)
+                    .map { if (user == null) it.copy(distanceMeters = 0.0, bearing = null) else it }
             }
         }
     }
@@ -254,7 +262,10 @@ class MapViewModel(
         looking?.cancel()
         sorting?.cancel()
         looked = null
-        if (around.hasNews) places = around.places
+        searched = null
+        // Without a position there is nothing to go back to, only the map that waits for it.
+        if (position == null) view = null
+        if (around.hasNews || position == null) places = around.places
         position?.let { view = view?.centredOn(it.latitude, it.longitude)?.copy(turn = wantedTurn()) }
     }
 
@@ -491,6 +502,22 @@ class MapViewModel(
         look()
         view = (view ?: MapView.of(saved.article.latitude, saved.article.longitude)).centredOn(saved.article.latitude, saved.article.longitude)
         select(place, saved.isTappedPoint)
+    }
+
+    /** The town whose places are in the list, until the user moves the map. */
+    var searched by mutableStateOf<String?>(null)
+        private set
+
+    /** To what the user has searched for. In a town, the list shows its places, and a sight opens. */
+    fun goTo(found: FoundPlace) {
+        val at = found.article
+        if (!found.isArea && isFollowing && places.any { it.article.key == at.key }) return selectFromList(placeOf(YourPlace(at)))
+        closeCard()
+        clearTapped()
+        view = (view ?: MapView.of(at.latitude, at.longitude)).centredOn(at.latitude, at.longitude).copy(zoom = found.zoom)
+        places = emptyList()
+        startLooking()
+        if (found.isArea) searched = at.title else select(placeOf(YourPlace(at)))
     }
 
     /** How the map was before it showed the spot of a photo. */
