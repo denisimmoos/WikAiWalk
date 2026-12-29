@@ -21,7 +21,7 @@ import java.util.Locale
 
 enum class WikiProblem { NoConnection, TooManyRequests, BadAnswer }
 
-class WikiException(val problem: WikiProblem, val waitMillis: Long = 0, cause: Throwable? = null) :
+class WikiException(val problem: WikiProblem, val waitMillis: Long = 0, cause: Throwable? = null, /** Only this question must wait, and others may be asked. */ val isForThisOnly: Boolean = false) :
     Exception(problem.name, cause)
 
 /** [complete] is false when Wikipedia stopped answering halfway. Some details are missing then. */
@@ -89,7 +89,7 @@ class WikipediaClient(private val http: HttpClient) {
     /** What is around a point, as far as Wikipedia looks at once: [WIDEST_METERS] and [MOST_SPOTTED] articles, the nearest ones. */
     @Throws(WikiException::class)
     suspend fun spotted(settings: Settings, language: String, latitude: Double, longitude: Double, radiusMeters: Int): List<Spotted> {
-        val (pages, _) = allPages(
+        val (pages, isComplete) = allPages(
             settings,
             language,
             COMMON + mapOf(
@@ -102,6 +102,8 @@ class WikipediaClient(private val http: HttpClient) {
                 "ppprop" to "wikibase_item",
             ),
         )
+        // Without the rest, places would be missing, and nobody would know.
+        if (!isComplete) throw WikiException(WikiProblem.TooManyRequests)
         return pages.mapNotNull { page ->
             page.coordinates.firstOrNull()?.let { Spotted(page.pageid, language, it.lat, it.lon, page.pageprops?.wikidataId) }
         }
@@ -286,23 +288,24 @@ class WikipediaClient(private val http: HttpClient) {
     private suspend fun request(settings: Settings, language: String, parameters: Map<String, String>): Answer {
         val url = wikiUrl(settings.wikiAddress, language, parameters)
 
-        // The lock is also held while waiting, so that nothing else asks in between.
-        return oneAtATime.withLock {
-            var failure: WikiException? = null
-            for (attempt in 1..ATTEMPTS) {
-                failure = try {
-                    return@withLock read(http.get(url))
+        for (attempt in 1..ATTEMPTS) {
+            val failure = oneAtATime.withLock {
+                val failure = try {
+                    return read(http.get(url))
                 } catch (e: IOException) {
                     WikiException(WikiProblem.NoConnection, FIRST_WAIT_MILLIS shl (attempt - 1), e)
                 } catch (e: WikiException) {
-                    if (e.waitMillis == 0L) throw e
                     e
                 }
-                if (attempt == ATTEMPTS || failure.waitMillis > LONGEST_WAIT_MILLIS) break
-                delay(failure.waitMillis)
+                if (failure.waitMillis == 0L || attempt == ATTEMPTS || failure.waitMillis > LONGEST_WAIT_MILLIS) throw failure
+                // The lock is held while waiting, so that nothing else asks in between.
+                if (!failure.isForThisOnly) delay(failure.waitMillis)
+                failure
             }
-            throw checkNotNull(failure)
+            // A search that is too busy must not hold up the text of a place.
+            if (failure.isForThisOnly) delay(failure.waitMillis)
         }
+        error("The last attempt always ends it")
     }
 
     private fun read(answer: HttpAnswer): Answer {
@@ -322,7 +325,7 @@ class WikipediaClient(private val http: HttpClient) {
         if (read.error != null) {
             // These come with status 200 and are over in a moment, above all when the search has too much to do.
             val code = ((read.error as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull.orEmpty()
-            throw if (PASSING_ERROR.containsMatchIn(code)) WikiException(WikiProblem.TooManyRequests, SHORTEST_429_WAIT_MILLIS) else WikiException(WikiProblem.BadAnswer)
+            throw if (PASSING_ERROR.containsMatchIn(code)) WikiException(WikiProblem.TooManyRequests, SHORTEST_429_WAIT_MILLIS, isForThisOnly = "search" in code) else WikiException(WikiProblem.BadAnswer)
         }
         return read
     }

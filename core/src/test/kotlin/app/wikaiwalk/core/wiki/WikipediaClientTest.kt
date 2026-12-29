@@ -4,7 +4,9 @@ package app.wikaiwalk.core.wiki
 
 import app.wikaiwalk.core.settings.Settings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.net.URLDecoder
 import kotlin.test.Test
@@ -91,6 +93,19 @@ class WikipediaClientTest {
         assertEquals(FakeHttpClient(FakeHttpClient.saved("giverny-en")).nearby(), FakeHttpClient(busy, FakeHttpClient.saved("giverny-en")).nearby())
         assertEquals(5_000, currentTime)
         assertEquals(WikiProblem.TooManyRequests, assertFailsWith<WikiException> { FakeHttpClient(busy, busy, busy).nearby() }.problem)
+    }
+
+    @Test
+    fun `a busy search doesn't hold up the text of a place`() = runTest {
+        val http = FakeHttpClient()
+        http.otherwise = { if ("geosearch" in it) HttpAnswer(200, """{"error":{"code":"cirrussearch-too-busy-error"}}""") else HttpAnswer(200, """{"query":{"pages":[{"extract":"All about it."}]}}""") }
+        val client = WikipediaClient(http)
+        val search = launch { assertFailsWith<WikiException> { client.nearby(Settings(), "en", 1.0, 2.0) } }
+        runCurrent()
+        assertEquals("All about it.", client.text(Settings(), "en", 1))
+        assertEquals(0, currentTime)
+        search.join()
+        assertEquals(10_000, currentTime)
     }
 
     @Test

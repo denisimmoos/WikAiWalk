@@ -551,14 +551,14 @@ class SavedAreasTest {
     fun `one language that fails doesn't hide the others, and the next try asks only that one`() = runTest {
         settings = settings.copy(language = "de")
         var isBusy = true
-        http.otherwise = { url -> if ("//it." in url && isBusy) HttpAnswer(200, """{"error":{"code":"x"}}""") else if ("//de." in url) wikipedia(url.replace("//de.", "//en.")) else wikipedia(url) }
+        http.otherwise = { url -> if ("//it." in url && isBusy) HttpAnswer(200, """{"error":{"code":"cirrussearch-too-busy-error"}}""") else if ("//de." in url) wikipedia(url.replace("//de.", "//en.")) else wikipedia(url) }
         val finder = AreaFinder(FakeCountrySource("IT"), clock) { settings }
         val client = WikipediaClient(http)
         val guess = finder.find(client, bounds, areAllNeeded = false)
         assertEquals(3 to true, guess.spotted.size to guess.isPart)
         val asked = http.requests.size
         assertFailsWith<WikiException> { finder.find(client, bounds) }
-        assertEquals(listOf("https://it"), http.requests.drop(asked).map { it.substringBefore('.') })
+        assertEquals(listOf("https://it"), http.requests.drop(asked).map { it.substringBefore('.') }.distinct())
         isBusy = false
         assertFalse(finder.find(client, bounds).isPart)
         // What was just counted is not asked again for saving, but later it is.
@@ -568,5 +568,28 @@ class SavedAreasTest {
         now += 11 * 60_000L
         finder.find(client, bounds)
         assertEquals(before + 2, http.requests.size)
+    }
+
+    @Test
+    fun `a broken server of one language doesn't hide the others, and one that never works doesn't stop saving`() = runTest {
+        settings = settings.copy(language = "en")
+        var answer = HttpAnswer(503, "")
+        http.otherwise = { url -> if ("//it." in url) answer else wikipedia(url) }
+        val finder = AreaFinder(FakeCountrySource("IT"), clock) { settings }
+        val guess = finder.find(WikipediaClient(http), bounds, areAllNeeded = false)
+        assertEquals(3 to true, guess.spotted.size to guess.isPart)
+        assertFailsWith<WikiException> { finder.find(WikipediaClient(http), bounds) }
+        answer = HttpAnswer(404, "")
+        assertEquals(3, finder.find(WikipediaClient(http), bounds).spotted.size)
+    }
+
+    @Test
+    fun `an answer that breaks off halfway is no answer`() = runTest {
+        val first = """{"continue":{"cocontinue":"X"},"query":{"pages":[${page(1)}]}}"""
+        http.otherwise = { url -> if ("cocontinue" in url) HttpAnswer(404, "") else HttpAnswer(200, first) }
+        val finder = AreaFinder(FakeCountrySource("IT"), clock) { settings }
+        assertFailsWith<WikiException> { finder.find(WikipediaClient(http), bounds, areAllNeeded = false) }
+        http.otherwise = ::wikipedia
+        assertEquals(3, finder.find(WikipediaClient(http), bounds).spotted.size)
     }
 }

@@ -55,7 +55,7 @@ The upper half is the map. Pull the white panel down to see more of it. You are 
 <summary><code>Look around, turn the map, tap a name, vibrate near a sight</code></summary>
 
 **A pin or a row in the list**\
-Shows the place with a picture and a short text. It also says if the place is ahead or on your left. Nothing speaks before you tap **Listen**.
+Shows the place with a picture and a short text. It also says if the place is ahead or on your left. Hold the picture to see it on the full screen. Nothing speaks before you tap **Listen**.
 
 **Drag the map**\
 Shows the places where you look. The small round button at the left, **Back to me**, returns to you.

@@ -359,7 +359,7 @@ This one is off until the user switches it on.
 | The AI breaks off after the first words | The whole sentences are spoken, and a message says that the story ends early. It is not saved. |
 | AI too slow (over 20 s) or no internet | The plain article if it is saved, otherwise a message |
 | No internet in a saved area | Its places, articles, pictures and map, with the voice of the phone. A blue line says so, and how old the area is when it is older than 30 days |
-| Wikipedia is too busy. It says so with status 429, or with status 200 and an error such as `cirrussearch-too-busy-error` | It is asked again after the time it wants, or after 5 seconds. While an area is chosen or saved, the page says so and the app tries again by itself, and only asks for the languages that failed |
+| Wikipedia is too busy. It says so with status 429, or with status 200 and an error such as `cirrussearch-too-busy-error` | It is asked again after the time it wants, or after 5 seconds. A busy search doesn't hold up the text of a place. While an area is chosen or saved, the page says so and the app tries again by itself, and only asks for the languages that failed |
 | Saving an area is interrupted: no Wi-Fi, no internet, the app ends | It goes on by itself where it was. What is there can be used already |
 | The phone is full while an area is saved | It stops, and the page says so, with "Go on". Before the start, the page says when there is not enough room |
 | Some places, the map, the translator, the hours or the stories of an area can't be loaded | The rest is saved. The page says what is missing, and there is no "Ready for offline". What an update can't load again stays from before |

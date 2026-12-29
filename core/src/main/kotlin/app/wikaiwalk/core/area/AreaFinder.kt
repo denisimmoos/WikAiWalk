@@ -41,7 +41,7 @@ class AreaFinder(private val country: CountrySource, private val clock: WallCloc
             .filter { bounds.contains(it.latitude, it.longitude) }.also { known[question] = Known(now, it) }
     }
 
-    /** Throws only when it has found nothing, or when one language fails while [areAllNeeded]. */
+    /** Throws only when it has found nothing, or when one language fails for now while [areAllNeeded]. */
     @Throws(WikiException::class)
     suspend fun find(client: WikipediaClient, bounds: Bounds, areAllNeeded: Boolean = true): AreaPlaces {
         val settings = settings()
@@ -49,12 +49,12 @@ class AreaFinder(private val country: CountrySource, private val clock: WallCloc
         var failure: WikiException? = null
         suspend fun ask(language: String) {
             if (language in answers) return
-            answers[language] = try {
+            // Without a connection, asking on only takes time.
+            answers[language] = if (failure?.problem == WikiProblem.NoConnection) emptyList() else try {
                 spotted(client, settings, language, bounds)
             } catch (e: WikiException) {
-                // The others are still asked, because each answer helps the next try. Without a connection, that only takes time.
-                failure = e
-                if (e.problem == WikiProblem.NoConnection) throw e
+                // The others are still asked, because each answer helps the next try.
+                if (failure == null || e.problem != WikiProblem.BadAnswer) failure = e
                 emptyList()
             }
         }
@@ -69,7 +69,8 @@ class AreaFinder(private val country: CountrySource, private val clock: WallCloc
         val all = (listOf(own) + wanted + listOfNotNull(FALLBACK_LANGUAGE.takeIf { chosen == null && it !in others })).distinct()
             .flatMap { answers[it].orEmpty() }.distinctBy { it.wikidataId ?: "${it.language}:${it.id}" }
             .sortedBy { distanceMeters(it.latitude, it.longitude, bounds.latitude, bounds.longitude) }
-        failure?.let { if (areAllNeeded || all.isEmpty()) throw it }
+        // A language that gives no useful answer would keep the area from ever being saved.
+        failure?.let { if (all.isEmpty() || areAllNeeded && (it.problem != WikiProblem.BadAnswer)) throw it }
         return AreaPlaces(all.take(MOST), isCut = all.size > MOST, isPart = failure != null)
     }
 
