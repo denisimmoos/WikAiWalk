@@ -177,7 +177,7 @@ In the same list. Photos taken within about 150 m of each other stand together, 
 Share one photo from its page. Or tap **Select** or hold a photo, tick several and share them at once. The copies you send don't say where and when you took them.
 
 **Share postcard**\
-After **Select**. For each place, one of the photos becomes a postcard, with the name, a few sentences and the weather below it. It goes out with your photos. A single photo goes out as its postcard, with a link to the place on the map.
+On an open photo, or after **Select**. For each place, one of the photos becomes a postcard, with the name, a few sentences and the weather below it. It goes out with your photos. A single photo goes out as its postcard, with a link to the place on the map.
 
 **Add sound**\
 Open a photo and tap it to record what is around you: waves, seagulls, bells. Up to 5 minutes. Then play it below the photo, or remove it with the bin. To remove several, tap **Select**, tick the photos, tap the red button and choose **Only the sounds**.

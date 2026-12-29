@@ -120,6 +120,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 sounds.playing?.takeIf { it.address == photo.address },
                 PhotoActions(
                     onShare = { photos.share(listOf(it)) },
+                    onPostcard = { photos.preparePostcards(listOf(it)) },
                     onShown = photos::onShown,
                     onOpenPlace = ::openPlaceOfPhoto,
                     onOpenObject = photos::openObject,

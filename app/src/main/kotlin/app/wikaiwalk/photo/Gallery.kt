@@ -325,6 +325,8 @@ private fun AddTile(place: YourPlace, modifier: Modifier, onAdd: () -> Unit) {
 
 class PhotoActions(
     val onShare: (Photo) -> Unit,
+    /** Only for one with a place or a named object. Shows first what will be sent. */
+    val onPostcard: (Photo) -> Unit,
     val onShown: (Photo) -> Unit,
     val onOpenPlace: (YourPlace) -> Unit,
     /** The card of the object on it. */
@@ -396,6 +398,7 @@ fun PhotoScreen(
             Arrangement.spacedBy(8.dp),
         ) {
             if (current.sound == null) FloatingPill(R.drawable.ic_microphone, stringResource(R.string.sound_add), { actions.onRecord(current) })
+            if (current.hasPostcard()) FloatingPill(R.drawable.ic_photos, stringResource(R.string.postcard_share), { actions.onPostcard(current) })
             if (current.whereabouts != null) FloatingPill(R.drawable.ic_place, stringResource(R.string.photo_on_map), { actions.onShowOnMap(current) })
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
