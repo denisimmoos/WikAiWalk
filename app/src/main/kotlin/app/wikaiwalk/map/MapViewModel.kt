@@ -92,7 +92,12 @@ data class CardState(
     val translation: Translation? = null,
     /** The user wants the text as it was written. */
     val wantsOriginal: Boolean = false,
-)
+    /** On the full screen. It is kept here, because a turned phone has another layout. */
+    val isPictureOpen: Boolean = false,
+) {
+    /** Then the screen turns with the phone, also when the phone usually keeps it upright. */
+    val isWidePictureOpen get() = isPictureOpen && image != null && image.width > image.height
+}
 
 class MapViewModel(
     private val tiles: WebFiles,
@@ -584,8 +589,12 @@ class MapViewModel(
         return thumbnails[url] ?: images.get(url)?.let { decode(it) }?.also { thumbnails.put(url, it) }
     }
 
+    fun showPicture(isOpen: Boolean) {
+        card = card?.copy(isPictureOpen = isOpen)
+    }
+
     /** The picture of an open card with more pixels, for zooming in. Null when there is none or it doesn't come. */
-    suspend fun sharpImage(card: PlaceCard): ImageBitmap? = card.sharpImageUrl?.let { images.get(it) }?.let { decode(it) }
+    suspend fun sharpImage(card: CardState): ImageBitmap? = card.card?.sharpImageUrl?.let { images.get(it) }?.let { decode(it) }
 
     /** With the distance and direction of now, which change while the user walks. */
     fun placeOf(card: CardState): Place = places.firstOrNull { it.article.key == card.place.article.key }

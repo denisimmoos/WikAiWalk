@@ -227,6 +227,8 @@ class PlaceActions(
     val onSwitchOnSearch: (() -> Unit)?,
     val onOpenSettings: (SettingsRow) -> Unit,
     val onBack: () -> Unit,
+    /** Shows it on the full screen. */
+    val onHoldImage: () -> Unit,
     val onStar: (Boolean) -> Unit,
     val onOriginal: (Boolean) -> Unit,
     /** The user has asked for it, so it may use mobile data. */
@@ -260,8 +262,6 @@ fun PlaceSection(
     isToldInOriginal: Boolean,
     fold: PanelFold,
     onUnfold: () -> Unit,
-    /** The picture with more pixels, for zooming in. */
-    sharpImage: suspend (PlaceCard) -> ImageBitmap?,
     /** The photos of the user. */
     photos: @Composable () -> Unit = {},
 ) {
@@ -269,13 +269,8 @@ fun PlaceSection(
     val translation = state.translation
     // Without a translation there is only the original, but a story is in the user's language anyway.
     val isOriginal = translation != null && (if (story == null) state.wantsOriginal || translation !is Translation.Done else state.wantsOriginal || isToldInOriginal)
-    var isFullScreen by rememberSaveable(article.key) { mutableStateOf(false) }
-    val image = state.image
-    if (isFullScreen && image != null) {
-        FullPicture(image, article.name(), state.card?.let { imageSource(it) }, { state.card?.let { sharpImage(it) } }) { isFullScreen = false }
-    }
     PlaceHeader(
-        image = image,
+        image = state.image,
         name = article.name(),
         isWithoutImage = state.isWithoutImage,
         isLow = talk != null,
@@ -285,7 +280,7 @@ fun PlaceSection(
         onOpenLink = actions.onOpenLink,
         fold = fold,
         onUnfold = onUnfold,
-        onHoldImage = { isFullScreen = true },
+        onHoldImage = actions.onHoldImage,
     ) { StarButton(isStarred, article.name(), actions.onStar, Modifier.size(44.dp)) }
     if (fold.isFolded) return
     Texts {
@@ -379,7 +374,7 @@ private fun Introduction(state: CardState, article: Article, facts: FactsState?,
 
 /** Every image of Wikipedia needs its author and licence next to it. */
 @Composable
-private fun imageSource(card: PlaceCard) = stringResource(R.string.map_image_source, listOfNotNull(card.author, card.licence).joinToString())
+internal fun imageSource(card: PlaceCard) = stringResource(R.string.map_image_source, listOfNotNull(card.author, card.licence).joinToString())
 
 /** Listen, Pause, Guide or Ask. */
 @Composable

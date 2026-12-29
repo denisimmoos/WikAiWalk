@@ -8,6 +8,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.ResolveInfo
 import android.location.Location
 import android.location.LocationManager
+import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.activity.ComponentDialog
 import androidx.compose.ui.geometry.Offset
@@ -78,11 +79,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import java.io.ByteArrayOutputStream
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
@@ -299,6 +302,49 @@ class MainActivityTest {
         picture().assertDoesNotExist()
         screen.onNodeWithText("Google Maps").assertExists()
         assertEquals(emptyList(), app.phoneVoice.spoken)
+    }
+
+    private fun wideOrTall(width: Int, height: Int) = Download(200, ByteArrayOutputStream().also { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray())
+
+    /** Opens the picture of the place, and says how the screen may turn. */
+    private fun openPicture(answer: Download): Int {
+        openMap()
+        app.http.add(FakeHttpClient.saved("card-kursaal-en"))
+        app.http.add(FakeHttpClient.licence("https://x/960px-K.jpg"))
+        app.files.answerFor = { if ("960px" in it) answer else app.files.answer }
+        map.performTouchInput { click(center) }
+        waitFor("Image: generalpoteito, CC BY-SA 2.5")
+        screen.onNodeWithContentDescription("Old mill").performScrollTo().performTouchInput { longClick() }
+        screen.waitForIdle()
+        return orientation()
+    }
+
+    private fun orientation(): Int {
+        var now = 0
+        scenario!!.onActivity { now = it.requestedOrientation }
+        return now
+    }
+
+    @Test
+    fun `a wide picture turns with the phone until it is closed`() {
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR, openPicture(wideOrTall(40, 20)))
+        val close = hasContentDescription("Close") and hasAnyAncestor(isDialog())
+        // Android does this when the phone is turned. The panel stands elsewhere then.
+        RuntimeEnvironment.setQualifiers("w640dp-h360dp-land")
+        scenario!!.recreate()
+        screen.waitForIdle()
+        screen.onNode(close).assertIsDisplayed()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR, orientation())
+        screen.onNode(close).performClick()
+        screen.waitForIdle()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, orientation())
+        screen.onNodeWithText("Google Maps").assertExists()
+    }
+
+    @Test
+    fun `a tall picture leaves the screen as the phone wants it`() {
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, openPicture(wideOrTall(20, 40)))
+        screen.onNode(hasContentDescription("Close") and hasAnyAncestor(isDialog())).assertIsDisplayed()
     }
 
     @Test

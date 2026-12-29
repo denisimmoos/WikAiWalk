@@ -92,10 +92,11 @@ fun FullPicture(
         // It would hide what the user wants to see closely.
         if (!zoom.isIn) Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brand.Dark.copy(alpha = 0.7f))
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(horizontal = 20.dp, vertical = 14.dp),
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(horizontal = 20.dp, vertical = if (screen.y > screen.x) 14.dp else 6.dp),
             Arrangement.spacedBy(3.dp),
         ) {
-            Text(name, Modifier.semantics { heading() }, color = Color.White, style = MaterialTheme.typography.titleLarge)
+            // On a turned phone, a wide picture needs the room.
+            if (screen.y > screen.x) Text(name, Modifier.semantics { heading() }, color = Color.White, style = MaterialTheme.typography.titleLarge)
             source?.let { Text(it, color = Brand.DarkText, style = MaterialTheme.typography.bodySmall) }
         }
         RoundButton(

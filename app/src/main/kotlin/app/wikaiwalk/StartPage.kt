@@ -43,11 +43,13 @@ import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.map.ActionButton
 import app.wikaiwalk.map.CameraButton
 import app.wikaiwalk.map.CardState
+import app.wikaiwalk.map.FullPicture
 import app.wikaiwalk.map.MapSection
 import app.wikaiwalk.map.PhotoOnMap
 import app.wikaiwalk.map.PlaceActions
 import app.wikaiwalk.map.PlaceSection
 import app.wikaiwalk.map.TappedSection
+import app.wikaiwalk.map.imageSource
 import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.Toast
@@ -115,6 +117,10 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         BackHandler(enabled = photoOnMap != null, onBack = activity.photoPages::backToPhoto)
         BackHandler(enabled = (card != null && (photoOnMap == null || ownPhoto.place?.article?.key != article?.key)) || map.tapped != null, onBack = ::close)
         Warnings(state, playing)
+        val picture = card?.image
+        if (picture != null && card.isPictureOpen) {
+            FullPicture(picture, card.place.article.name(), card.card?.let { imageSource(it) }, { map.sharpImage(card) }) { map.showPicture(false) }
+        }
         ReportSheet(reports) { options.toast = Toast(R.string.toast_reported) }
         StartScreen(
             map = { modifier, covered ->
@@ -321,6 +327,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 onSwitchOnSearch = { options.open(SettingsRow.AiSearch) }.takeIf { !(user.chosen.searchesInternet ?: user.global.searchesInternet) },
                 onOpenSettings = options::open,
                 onBack = onBack,
+                onHoldImage = { map.showPicture(true) },
                 onStar = {
                     map.star(card, it)
                     options.toast = Toast(if (it) R.string.toast_star else R.string.toast_star_gone)
@@ -340,7 +347,6 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             },
             fold = fold,
             onUnfold = onUnfold,
-            sharpImage = map::sharpImage,
             photos = {
                 val own = YourPlace(article, card.place.sight, card.isTappedPoint)
                 val all by photos.all.collectAsStateWithLifecycle()

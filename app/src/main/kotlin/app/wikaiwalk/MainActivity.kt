@@ -5,6 +5,7 @@ import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.Manifest.permission.RECORD_AUDIO
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.graphics.Color.TRANSPARENT
 import android.net.Uri
@@ -170,6 +171,9 @@ class MainActivity : ComponentActivity() {
                 val user by options.user.collectAsStateWithLifecycle()
                 val names by app.ownNames.names.collectAsStateWithLifecycle()
                 val guided by app.guidedStart.state.collectAsStateWithLifecycle()
+                // Android builds the screen anew after a turn, and this stays as it is until the picture is closed.
+                val turns = options.page == Page.Start && map.card?.isWidePictureOpen == true
+                LaunchedEffect(turns) { requestedOrientation = if (turns) ActivityInfo.SCREEN_ORIENTATION_SENSOR else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
                 // The compass changes all the time, and only a new step builds the screen again.
                 val way by remember { derivedStateOf { map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP } } }
