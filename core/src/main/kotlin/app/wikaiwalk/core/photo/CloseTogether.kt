@@ -3,6 +3,7 @@ package app.wikaiwalk.core.photo
 import app.wikaiwalk.core.location.distanceMeters
 import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
+import app.wikaiwalk.core.map.viewAround
 import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.places.Names
 import app.wikaiwalk.core.wiki.Article
@@ -72,11 +73,7 @@ fun List<PhotoGroup>.markers(view: MapView, screen: MapScreen, size: Double): Li
 }
 
 /** All groups are on it. Null when nobody knows where any of them is. */
-fun List<PhotoGroup>.view(screen: MapScreen): MapView? {
-    val spots = mapNotNull { it.spot }.ifEmpty { return null }
-    fun middle(of: (Spot) -> Double) = (spots.minOf(of) + spots.maxOf(of)) / 2
-    return spots.fold(MapView.of(middle { it.latitude }, middle { it.longitude })) { view, it -> view.showing(it.latitude, it.longitude, screen) }
-}
+fun List<PhotoGroup>.view(screen: MapScreen): MapView? = viewAround(mapNotNull { it.spot }, screen)
 
 /** A place before an object, because it says where this is. */
 private fun List<Photo>.commonName(names: Names): String? {

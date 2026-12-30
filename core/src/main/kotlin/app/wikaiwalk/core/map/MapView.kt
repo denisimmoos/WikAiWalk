@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.map
 
+import app.wikaiwalk.core.photo.Spot
 import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.cos
@@ -135,6 +136,15 @@ data class MapView(val x: Double, val y: Double, val zoom: Double = START_ZOOM, 
             return (1 - ln(tan(angle) + 1 / cos(angle)) / PI) / 2
         }
     }
+}
+
+/** Shows all of them. Null when there are none. */
+fun viewAround(spots: List<Spot>, screen: MapScreen): MapView? {
+    if (spots.isEmpty()) return null
+    fun middle(of: (Spot) -> Double) = (spots.minOf(of) + spots.maxOf(of)) / 2
+    // The corners are enough, and a long way has thousands of points.
+    val corners = listOf(spots.minBy { it.latitude }, spots.maxBy { it.latitude }, spots.minBy { it.longitude }, spots.maxBy { it.longitude })
+    return corners.fold(MapView.of(middle { it.latitude }, middle { it.longitude })) { view, it -> view.showing(it.latitude, it.longitude, screen) }
 }
 
 /** Clockwise around the top left corner. */

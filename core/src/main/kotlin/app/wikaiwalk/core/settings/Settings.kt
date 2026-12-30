@@ -6,6 +6,7 @@ import app.wikaiwalk.core.ai.AiModels
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.Audience
 import app.wikaiwalk.core.ai.GroupSize
+import app.wikaiwalk.core.location.Distances
 import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.sights.CreditMeter
@@ -138,6 +139,12 @@ data class GlobalSettings(
     val turnsMap: Boolean = true,
     /** The longest automatic tour, see [AutoTour]. */
     val tourMinutes: Int = AutoTour.USUAL_MINUTES,
+    /** What one tap on + adds to a tour that is nearly over. */
+    val tourAddsMinutes: Int = AutoTour.LEAST_ADDED_MINUTES,
+    /** With the step counter of the phone. Null as long as the user wasn't asked. */
+    val countsSteps: Boolean? = null,
+    /** Null means as on the phone. */
+    val distances: Distances? = null,
     val ages: Ages = Ages.Adults,
     val groupSize: GroupSize = GroupSize.One,
     /** For the weather of a photo. Null means as on the phone. */

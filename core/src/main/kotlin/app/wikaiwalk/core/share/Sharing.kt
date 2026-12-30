@@ -12,11 +12,12 @@ import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.core.settings.withServiceThatHasKey
+import app.wikaiwalk.core.walk.Tours
 
 /** Writes and takes over [Shared] content. It is slow because of the keys, so never use it on the main thread. */
-class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper, private val places: YourPlaces, private val heard: HeardPlaces, private val names: OwnNames, private val areas: SavedAreas? = null) {
-    fun writeEverything(password: String, nowMillis: Long, photos: List<SavedPhoto> = emptyList()): String =
-        SharedFile.write(Shared.Everything(settings.user.value, keys.all(), places.places.value, nowMillis, photos, names.names.value.all, areas?.plans.orEmpty()), password)
+class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper, private val places: YourPlaces, private val heard: HeardPlaces, private val names: OwnNames, private val areas: SavedAreas? = null, private val tours: Tours? = null) {
+    fun writeEverything(password: String, nowMillis: Long, photos: List<SavedPhoto> = emptyList(), hasTours: Boolean = false): String =
+        SharedFile.write(Shared.Everything(settings.user.value, keys.all(), places.places.value, nowMillis, photos, names.names.value.all, areas?.plans.orEmpty(), tours?.all?.value.orEmpty().takeIf { hasTours }.orEmpty()), password)
 
     /** A copy with its own keys. The guide of now stays. */
     fun clone(profile: Profile): Boolean = add(listOf(profile), keys.all().filter { it.profile == profile.id })
@@ -39,6 +40,8 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
         takeOver(content.places, replacesAll = true)
         names.takeOver(content.names, replacesAll = true)
         areas?.takeOver(content.areas) // The saved ones stay, because they can only be loaded with much time.
+        // A backup without tours says nothing about them, so they stay.
+        if (content.tours.isNotEmpty()) tours?.takeOver(content.tours, replacesAll = true)
         return true
     }
 
@@ -51,6 +54,7 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
         takeOver(content.places, replacesAll = false)
         names.takeOver(content.names, replacesAll = false)
         areas?.takeOver(content.areas)
+        tours?.takeOver(content.tours, replacesAll = false)
         useNewKeys(content.keys)
         return true
     }
