@@ -389,6 +389,8 @@ For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md),
 
 Hold **Listen** at a place, put the phone away and walk. The next story starts by itself when you are within 50 m of a new place, but never while another one is running.
 
+<img src="docs/screenshots/tour.jpg" width="240" alt="A story on an automatic tour: Listen has become a clock with 48 minutes left, with the small skip button below it" /> <img src="docs/screenshots/tour-walk.jpg" width="240" alt="Between two stories: the nearest new place, and the places already on this tour" />
+
 - **Tap the clock** for a pause. The time waits too.
 - **Hold the clock** to stop. **Undo** brings the tour back.
 - **The small button below it** skips a story.
