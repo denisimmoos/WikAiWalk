@@ -224,6 +224,8 @@ class AiStories(
         /** For [WikiHelp.Done], what other articles say. */
         articles: List<String> = emptyList(),
         moment: Moment = Moment.Think,
+        /** What the voice has already said about this question. */
+        said: String = "",
         paragraphs: suspend () -> List<String>,
     ): Flow<StoryPiece> = flow {
         val model = model()
@@ -241,6 +243,7 @@ class AiStories(
             articles,
             today(),
             moment.text,
+            said,
         )
         emit(StoryPiece.Start(language, isSaved = false, profile, writer = model.writer))
         var isEmpty = true

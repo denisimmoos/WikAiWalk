@@ -220,6 +220,25 @@ class QuestionsTest {
         assertIs<StoryState.Speaking>(teller.state.value)
     }
 
+    /** Seen on a phone: half an answer first, and after the reading the same once more. */
+    @Test
+    fun `after a search the AI knows what it has already said`() = runTest {
+        start(moneo)
+        model.answer("WIKIPEDIA: Rafael Moneo\nThe architect was Moneo.")
+        model.answer("SEARCH: Moneo birthplace\nI look on the internet.")
+        model.answer("In Tudela.")
+        questions.ask("Who was the architect, and where was he born?")
+        testScheduler.advanceTimeBy(5001)
+        runCurrent()
+        val prompts = model.prompts.takeLast(3)
+        assertTrue("already_said" !in prompts[0].rules + prompts[0].material)
+        assertTrue("<already_said>\nThe architect was Moneo.\n</already_said>" in prompts[1].material)
+        assertTrue("<already_said>\nThe architect was Moneo.\n\nI look on the internet.\n</already_said>" in prompts[2].material)
+        assertTrue(prompts.drop(1).all { "Do not say any of it again" in it.rules })
+        assertEquals(listOf("The architect was Moneo.", "I look on the internet.", "In Tudela."), narrator.played.single().parts.toList())
+        assertEquals("The architect was Moneo.\n\nI look on the internet.\n\nIn Tudela.", questions.state.value.talk.single().answer)
+    }
+
     @Test
     fun `what the article doesn't say is read in another article, before the internet`() = runTest {
         start(moneo)

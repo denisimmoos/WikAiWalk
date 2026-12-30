@@ -188,6 +188,7 @@ class Questions(
             val wish = SearchWish()
             stories.answer(
                 article, if (isTold) teller.text else "", before, question, wayOn, current(article), help, pages, wiki, articles, nextMoment,
+                said = state.value.talk.last().answer.trim(),
             ) { teller.plain(article) }.flowOn(background).collect { piece ->
                 when (piece) {
                     is StoryPiece.Start -> {

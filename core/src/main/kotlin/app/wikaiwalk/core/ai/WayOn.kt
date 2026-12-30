@@ -30,7 +30,7 @@ enum class WayBack(val text: String) {
     Promise("say that you look forward to telling the rest"),
     Check("say that you hope it is clear now, and pick up the thread"),
     Praise("say something kind about the question, and pick up the thread"),
-    Invite("invite me to listen on"),
+    Invite("invite me to go on listening to you"),
     ;
 
     companion object {
