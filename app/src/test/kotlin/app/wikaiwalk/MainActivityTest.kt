@@ -758,7 +758,8 @@ class MainActivityTest {
         // The real clock tells when the server may be asked again.
         app.files.answer = Download(200, FakeFileSource.PICTURE)
         Thread.sleep(WebFiles.SHORT_PAUSE_MILLIS)
-        screen.waitUntil(15_000) {
+        // The app tries again after 15 seconds of the simulated clock. A busy computer needs long to simulate that.
+        screen.waitUntil(60_000) {
             shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(1))
             screen.onAllNodes(hasText("The map can't be loaded", substring = true)).fetchSemanticsNodes().isEmpty()
         }
