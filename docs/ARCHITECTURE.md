@@ -239,7 +239,7 @@ This one is off until the user switches it on.
 - The voice tells only the story. `Details` shows below it what the search and the map have found.
 - `Opening` gives each new story another kind of beginning. Only this is sent, and never a text from another story, so that no two stories get mixed.
 - The voice never says that information can be old. The screen shows it once, in small letters below the text.
-- Pages are kept for three days. Another language, or another profile for a tapped place, then costs only a new summary.
+- Pages are kept for three days. Another language, another AI, or another profile for a tapped place, then costs only a new summary.
 - Denis chose Tavily on 25 December 2026. Google Search with Gemini [needs billing](https://aistudio.google.com/docs/pricing), and [its terms](https://ai.google.dev/gemini-api/terms) forbid saving the results or mixing them with other text. Claude's own search costs 1 US cent each.
 - The formats come from the documentation. A real key was never used.
 - [Guide for the key](guides/tavily-key.md)
