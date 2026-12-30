@@ -419,7 +419,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             hint = when {
                 tour.phase == TourPhase.Paused -> stringResource(R.string.tour_paused)
                 tour.isOn && story != null -> tour.next?.let { stringResource(R.string.tour_next, it.name()) }
-                tour.phase == TourPhase.Stopped || story != null || article.facts != null -> null
+                tour.isOn || tour.phase == TourPhase.Stopped || story != null || article.facts != null -> null
                 else -> stringResource(R.string.tour_hint)
             },
             photos = {

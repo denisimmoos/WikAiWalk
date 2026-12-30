@@ -137,6 +137,17 @@ class TourInAppTest {
     }
 
     @Test
+    fun `between two stories, the card of a place doesn't offer another tour`() {
+        begin()
+        finishStory()
+        waitFor("Walk on")
+        screen.onAllNodes(hasText("Sight 43300 -1899")).onFirst().performScrollTo().performClick()
+        waitUntil("the card") { !isThere("Walk on") && isThere("Sight 43300 -1899") }
+        icon("Automatic tour").assertIsDisplayed()
+        assertFalse(isThere("Hold Listen for an automatic tour."))
+    }
+
+    @Test
     fun `the small button skips a story, and the place is not in Heard`() {
         begin()
         icon("Skip this story").performClick()
