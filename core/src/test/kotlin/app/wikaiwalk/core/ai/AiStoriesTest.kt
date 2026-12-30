@@ -6,6 +6,8 @@ import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.storeOfEarlierVersion
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.core.wiki.WikiException
+import app.wikaiwalk.core.wiki.WikiProblem
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,6 +22,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class AiStoriesTest {
@@ -66,6 +69,65 @@ class AiStoriesTest {
         settings.change { save(chosen.copy(name = "New name", speakingSpeed = 1.5f)) }
         tell()
         assertEquals(6, model.prompts.size)
+    }
+
+    @Test
+    fun `the stories of a saved area stay, and the app knows which profile they are for`() = runTest {
+        keys.save(AiService.Claude.name, null, global)
+        var isConnected = true
+        val stories = AiStories({ model }, keys, store, settings, kept = { setOf(article.key) }, isConnected = { isConnected })
+        model.answer("Of the area.")
+        stories.tell(article) { listOf("Glass.") }.toList()
+        for (id in 2L..AiStories.MAX_SAVED + 5L) {
+            model.answer("Another.")
+            stories.tell(article.copy(id = id)) { listOf("Stone.") }.toList()
+        }
+        assertEquals(setOf(article.key), stories.saved(listOf(article, article.copy(id = 2))))
+        // Without internet, the story of an older version of the article is good enough.
+        isConnected = false
+        assertEquals(setOf(article.key), stories.saved(listOf(article.copy(revision = 8))))
+        assertEquals(StoryPiece.Text("Of the area."), stories.tell(article.copy(revision = 8)) { error("Not needed") }.toList()[1])
+        val before = settings.user.value.chosen.id
+        settings.change { choose(2) }
+        assertEquals(emptySet(), stories.saved(listOf(article)), "for another profile")
+        settings.change { choose(before) }
+        assertEquals(setOf(article.key), stories.saved(listOf(article)))
+    }
+
+    @Test
+    fun `with a weak signal, the story of an older article is told instead of a failure`() = runTest {
+        keys.save(AiService.Claude.name, null, global)
+        model.answer("Of the old article.")
+        tell()
+        val newer = article.copy(revision = 8)
+        repeat(2) { model.answer { throw AiException(AiProblem.NoConnection) } }
+        assertEquals(StoryPiece.Text("Of the old article."), tell(newer).single { it is StoryPiece.Text })
+        assertEquals(StoryPiece.Text("Of the old article."), stories.tell(newer) { throw WikiException(WikiProblem.NoConnection) }.toList()[1])
+        // Any other problem is said, and so is one without an older story.
+        model.answer { throw AiException(AiProblem.Refused) }
+        assertEquals(AiProblem.Refused, assertFailsWith<AiException> { tell(newer) }.problem)
+        repeat(2) { model.answer { throw AiException(AiProblem.NoConnection) } }
+        assertEquals(AiProblem.NoConnection, assertFailsWith<AiException> { tell(article.copy(id = 2)) }.problem)
+    }
+
+    @Test
+    fun `a story is written anew when the user wants it, and the old one stays until then`() = runTest {
+        keys.save(AiService.Claude.name, null, global)
+        model.answer("The old one.")
+        tell()
+        model.answer { throw AiException(AiProblem.NoConnection) }
+        model.answer { throw AiException(AiProblem.NoConnection) }
+        assertFailsWith<AiException> { stories.tell(article, isNew = true) { listOf("Glass.") }.toList() }
+        assertEquals(StoryPiece.Text("The old one."), tell()[1])
+        model.answer("The new one.")
+        stories.tell(article, isNew = true) { listOf("Glass.") }.toList()
+        assertEquals(StoryPiece.Text("The new one."), tell()[1])
+        // Only what changes a story changes the style.
+        val style = stories.style
+        settings.change { copy(global = global.copy(currency = "USD")) }
+        assertEquals(style, stories.style)
+        settings.change { copy(global = global.copy(instructions = "Talk like a pirate.")) }
+        assertNotEquals(style, stories.style)
     }
 
     @Test

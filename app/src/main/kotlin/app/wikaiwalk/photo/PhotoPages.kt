@@ -29,6 +29,7 @@ import app.wikaiwalk.core.photo.albums
 import app.wikaiwalk.core.photo.whereabouts
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.places.namesToChoose
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.search.webSearch
 import app.wikaiwalk.core.voice.StoryState
@@ -41,7 +42,9 @@ import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.FullPicture
 import app.wikaiwalk.ui.LocalNames
+import app.wikaiwalk.ui.momentText
 import app.wikaiwalk.voice.QuestionField
 import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StoryBar
@@ -128,6 +131,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                     onShare = { photos.share(listOf(it)) },
                     onPostcard = { photos.preparePostcards(listOf(it)) },
                     onShown = photos::onShown,
+                    onHold = photos::openFull,
                     onOpenPlace = ::openPlaceOfPhoto,
                     onOpenObject = photos::openObject,
                     onFindPlace = photos::askForPlace,
@@ -141,6 +145,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                     onClose = photos::close,
                 ),
             )
+            photos.full?.takeIf { it.id == photo.id }?.let { FullPicture(it.picture, photo.title(), momentText(photo.takenAtMillis), { photos.sharpPicture(photo) }, photos::closeFull) }
             return
         }
         fun back() = photos.leaveQuestion(photo)
@@ -189,6 +194,30 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 onOpenUsage = storyActions.onOpenUsage,
                 onOpenSettings = { options.open(if ((photos.look as? Look.Failed)?.why?.problem == AiProblem.OnlyWifi) SettingsRow.Network else SettingsRow.Service) },
                 onShowOnMap = wayToMap(photo),
+            ),
+        )
+    }
+
+    /** The sheet behind the pencil. */
+    @Composable
+    fun Name(sheet: PhotoSheet.Name) {
+        val user by options.user.collectAsStateWithLifecycle()
+        val storyActions = stories.storyActions(user.chosen)
+        fun leaveTo(open: () -> Unit) = {
+            photos.closeSheet()
+            open()
+        }
+        NameSheet(
+            sheet.article, remember(sheet, photos.otherNames) { namesToChoose(sheet.article, sheet.found, photos.otherNames) },
+            photos.nameHelp, photos.service, hasKey(photos.service), photos.searchesNames,
+            NameActions(
+                onAsk = { photos.askForName(sheet.article, it) },
+                onSave = { photos.giveName(sheet.article, it) },
+                onOpenPage = apps::openLink,
+                onOpenKey = leaveTo(storyActions.onOpenKey),
+                onOpenUsage = leaveTo(storyActions.onOpenUsage),
+                onOpenSettings = leaveTo { options.open(if ((photos.nameHelp as? NameHelp.Failed)?.why?.problem == AiProblem.OnlyWifi) SettingsRow.Network else SettingsRow.Service) },
+                onClose = photos::closeSheet,
             ),
         )
     }

@@ -35,6 +35,8 @@ class WebFiles(
     private val clock: WallClock,
     private val maxBytes: Long,
     private val disk: CoroutineDispatcher = Dispatchers.IO,
+    /** What is in an area that the user has saved. */
+    private val inArea: (url: String) -> ByteArray? = { null },
     private val isRight: (ByteArray) -> Boolean = ::isPicture,
 ) {
     private val few = Semaphore(PARALLEL)
@@ -46,7 +48,9 @@ class WebFiles(
     private var written = 0
 
     /** Null when it is neither saved nor reachable. */
-    suspend fun get(url: String): ByteArray? = withContext(disk) {
+    suspend fun get(url: String): ByteArray? = fresh(url) ?: withContext(disk) { inArea(url)?.takeIf(isRight) }
+
+    private suspend fun fresh(url: String): ByteArray? = withContext(disk) {
         val file = File(folder, nameOf(url))
         read(file)?.takeIf { it.isFresh() }?.let { return@withContext it.bytes }
         few.withPermit {
@@ -104,9 +108,10 @@ class WebFiles(
 
     /** A full disk only costs new requests. */
     private fun save(file: File, saved: Saved) {
+        var new: File? = null
         try {
             folder.mkdirs()
-            val new = File.createTempFile("new", null, folder)
+            new = File.createTempFile("new", null, folder)
             DataOutputStream(new.outputStream().buffered()).use {
                 it.writeLong(saved.until)
                 it.writeUTF(saved.etag.orEmpty().take(LONGEST_ETAG))
@@ -115,7 +120,8 @@ class WebFiles(
             if (!new.renameTo(file)) new.delete()
             if (written++ % CLEAN_EVERY == 0) clean()
         } catch (_: IOException) {
-            return
+            // Half a file would only take the room that is missing.
+            new?.delete()
         }
     }
 

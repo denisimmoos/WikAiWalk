@@ -16,7 +16,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -50,7 +53,11 @@ interface DrawnMap {
     fun close()
 }
 
-class MapLibreMaps(private val userAgent: String) : LanguageMaps {
+class MapLibreMaps(
+    private val userAgent: String,
+    /** What is in an area that the user has saved. Empty when there is nothing to draw. */
+    private val inArea: (url: String) -> ByteArray?,
+) : LanguageMaps {
     override val isMissing = MutableStateFlow(false)
     private var isPrepared = false
 
@@ -94,14 +101,25 @@ class MapLibreMaps(private val userAgent: String) : LanguageMaps {
         val answer = try {
             chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
         } catch (e: IOException) {
+            if (!chain.call().isCanceled()) inArea(chain.request().url.toString())?.let { return saved(chain.request(), it) }
             // Parts that are no longer on the screen are given up. That is no failure.
             if (!chain.call().isCanceled() && before == network) isMissing.value = true
             throw e
+        }
+        // A server in trouble doesn't hide what is saved.
+        if (answer.code == 429 || answer.code >= 500) inArea(chain.request().url.toString())?.let {
+            answer.close()
+            return saved(chain.request(), it)
         }
         // There is nothing in the middle of an ocean.
         isMissing.value = answer.code >= 400 && answer.code != 404
         return answer
     }
+
+    /** The library asks for it again after some minutes, and by then the internet may be back. */
+    private fun saved(request: Request, bytes: ByteArray) = Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+        .code(if (bytes.isEmpty()) 204 else 200).message("Saved").header("Cache-Control", "max-age=600")
+        .body(bytes.toResponseBody()).build()
 }
 
 private class MapLibreDrawing(context: Context) : DrawnMap {

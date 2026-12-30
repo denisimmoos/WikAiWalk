@@ -6,14 +6,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -21,17 +24,15 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -55,16 +57,21 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onVisibilityChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -73,9 +80,9 @@ import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.photo.Album
 import app.wikaiwalk.core.photo.Photo
+import app.wikaiwalk.core.photo.PhotoGroup
 import app.wikaiwalk.core.photo.hasPostcard
 import app.wikaiwalk.core.photo.whereabouts
-import app.wikaiwalk.core.photo.PhotoGroup
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.weather.Degrees
 import app.wikaiwalk.core.wiki.Article
@@ -330,6 +337,8 @@ class PhotoActions(
     /** Only for one with a place or a named object. Shows first what will be sent. */
     val onPostcard: (Photo) -> Unit,
     val onShown: (Photo) -> Unit,
+    /** Shows it on the full screen. */
+    val onHold: (Photo, ImageBitmap) -> Unit,
     val onOpenPlace: (YourPlace) -> Unit,
     /** The card of the object on it. */
     val onOpenObject: (Photo) -> Unit,
@@ -348,7 +357,25 @@ class PhotoActions(
     val onClose: () -> Unit,
 )
 
-/** One photo on a dark screen. A swipe shows the others of the same place or group. */
+/** A tap does nothing here, so it isn't a button. */
+@Composable
+private fun Modifier.onHold(label: String, action: () -> Unit): Modifier {
+    val touch = LocalHapticFeedback.current
+    val now by rememberUpdatedState(action)
+    return pointerInput(Unit) {
+        detectTapGestures(onLongPress = {
+            touch.performHapticFeedback(HapticFeedbackType.LongPress)
+            now()
+        })
+    }.semantics {
+        onLongClick(label) {
+            now()
+            true
+        }
+    }
+}
+
+/** One photo on a dark screen. Holding it fills the whole screen with it. A swipe shows the others of the same place or group. */
 @Composable
 fun PhotoScreen(
     /** All of one place or group, with [current] in it. */
@@ -385,7 +412,7 @@ fun PhotoScreen(
             photos.getOrNull(page)?.let { photo ->
                 val shown by produceState(ShownPhoto(), photo.address) { value = picture(photo) }
                 Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    shown.picture?.let { Image(it, photo.label(), Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+                    shown.picture?.let { Image(it, photo.label(), Modifier.fillMaxSize().onHold(stringResource(R.string.map_image_full)) { actions.onHold(photo, it) }, contentScale = ContentScale.Fit) }
                     if (shown.isGone) Text(stringResource(R.string.photo_gone), Modifier.padding(horizontal = 70.dp), color = Color.White, textAlign = TextAlign.Center)
                 }
             }

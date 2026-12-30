@@ -13,6 +13,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.TestApplication
+import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.photo.NewPhoto
@@ -22,6 +23,7 @@ import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.HttpAnswer
 import java.time.Duration
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -109,7 +111,7 @@ class PlaceNameInAppTest {
         waitUntil("no hint") { screen.onAllNodes(hasText("New name?")).fetchSemanticsNodes().isEmpty() }
         assertEquals("Sala Vieja", saved())
         press("Change the name")
-        waitFor("Names we found")
+        waitFor("Choose a name")
         screen.onAllNodes(hasText("Muelle 12")).onLast().performScrollTo().performClick()
         save()
         waitUntil("saved") { saved() == "Muelle 12" }
@@ -120,15 +122,49 @@ class PlaceNameInAppTest {
         openPhoto(hasKey = false)
         screen.onNodeWithText("New name?").assertDoesNotExist()
         press("Change the name")
-        waitFor("The new name is used everywhere")
+        waitFor("With a key, Claude can tell you what this place is called today.")
         screen.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("Our theatre")
         save()
         waitFor("Our theatre")
         waitFor("Sala Vieja on Wikipedia")
         press("Change the name")
-        waitFor("Names we found")
+        waitFor("Choose a name")
         screen.onAllNodes(hasText("Sala Vieja")).onLast().performScrollTo().performClick()
         save()
         waitUntil("old name") { saved() == "Sala Vieja" }
+    }
+
+    private fun ask() = screen.onAllNodes(hasText("Ask the AI")).onLast().performScrollTo().performClick()
+
+    @Test
+    fun `the AI suggests a name, and only Save uses it`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.quickModel.answer("""{"name":"Dock Hall","why":"It has a new owner.","notes":[{"number":2,"text":"An older name"}]}""")
+        openPhoto(hasKey = false)
+        press("Change the name")
+        waitFor("Also called, from Wikidata")
+        ask()
+        waitFor("It has a new owner. Claude knows this, but no page shows it.")
+        waitFor("Also called, from Wikidata · An older name")
+        assertEquals("Sala Vieja", saved())
+        save()
+        waitUntil("saved") { saved() == "Dock Hall" }
+        assertFalse("43.3" in app.quickModel.prompts.single().material, "the position stays on the phone")
+    }
+
+    @Test
+    fun `when the AI fails or knows nothing, the sheet says so and the list stays`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.quickModel.fail(AiProblem.Refused)
+        app.quickModel.answer("""{"name":""}""")
+        openPhoto(hasKey = false)
+        press("Change the name")
+        waitFor("Ask the AI")
+        ask()
+        waitFor("The AI can't help now")
+        screen.onAllNodes(hasText("Try again")).onLast().performScrollTo().performClick()
+        waitFor("The AI found no newer name")
+        waitFor("Muelle 12")
+        assertEquals("Sala Vieja", saved())
     }
 }

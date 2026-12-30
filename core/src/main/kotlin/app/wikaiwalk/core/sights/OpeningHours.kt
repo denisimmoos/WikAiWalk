@@ -9,6 +9,7 @@ import app.wikaiwalk.core.places.isSame
 import app.wikaiwalk.core.places.isSimilar
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
+import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -36,6 +37,8 @@ class OpeningHours(
     private val store: TextStore,
     private val clock: WallClock,
     private val background: CoroutineContext = EmptyCoroutineContext,
+    /** The same place in an area that the user has saved. */
+    private val inArea: (Article) -> Sight? = { null },
     private val key: () -> ApiKey?,
 ) {
     suspend fun of(place: Place): HoursState = withContext(background) {
@@ -50,7 +53,7 @@ class OpeningHours(
             store.write(FILE, Json.encodeToString((listOf(new) + load().filterNot { it.place == new.place }).take(MAX_SAVED)))
             new.state()
         } catch (e: AiException) {
-            HoursState.Failed(e.problem, e.detail)
+            inArea(place.article)?.let { sight -> sight.openingHours?.let { HoursState.Known(it, sight.seenAtMillis) } } ?: HoursState.Failed(e.problem, e.detail)
         }
     }
 

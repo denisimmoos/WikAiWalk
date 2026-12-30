@@ -14,10 +14,18 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Wrong model | `tells the failures apart, and never shows the key`, `every cause has its own text` | |
 | The AI breaks off | `a story that breaks off ends with a whole sentence and a message`, `a story that ends early says why, also when it is over`, `an empty or broken story is not saved` | |
 | AI too slow, or no internet | `20 seconds of silence are too long, a long story is not`, `no internet and no text`, `a changed article is asked for again, but the old text helps without internet` | |
+| No internet in a saved area | `without internet, places, texts, cards, pictures and the map come from the saved area`, `a town is saved after a search, and works without internet` | Flight mode |
+| Wikipedia is too busy | `a search that is too busy is asked again after 5 seconds`, `a busy search doesn't hold up the text of a place`, `error 429 waits as long as asked`, `a broken server of one language doesn't hide the others, and one that never works doesn't stop saving`, `one language that fails doesn't hide the others, and the next try asks only that one`, `a busy Wikipedia is asked again by itself, while counting and while saving` | |
+| Saving an area is interrupted | `it waits for Wi-Fi, also after a new start, and Android wakes it then`, `new stories that were interrupted go on with the next one`, `an update after a stop is not taken for the work before it`, `the end of one job doesn't stop the other` | A real network |
+| The phone is full while an area is saved | `a full phone stops it, and what is there stays` | |
+| Parts of an area can't be loaded | `one place that fails is counted, and an update brings it without losing the others`, `an update that brings no map or no picture keeps the old one`, `a translator that never answers doesn't hold up the area`, `opening hours are there without internet, and their failure stops nothing`, `a failure that nobody has thought of doesn't end the app` | |
+| The AI fails while it writes an area's stories anew | `a story is written anew when the user wants it, and the old one stays until then`, `new stories that the AI has stopped are not paid for twice at the next try` | A real key |
+| A weak signal | `with a weak signal, the story of an older article is told instead of a failure` | On a walk |
+| The description of a saved area can't be understood | `an area whose description is broken takes no space for ever` | |
 | Wikipedia not reachable | `without internet the saved places stay, and the app tries again after a pause`, `without internet the position still works` | Flight mode on a walk |
 | The search for a place fails or finds nothing | `without a connection nothing is asked, and it says why`, `after too many requests the next word waits as long as Wikipedia says`, `nothing found is said only after both searches`, `without a result or without internet, the page says what to do` | Flight mode, and a real search |
 | Geoapify fails | `failures have a reason and growing pauses, and a new key is tried at once`, `with a key for Geoapify, small sights and opening hours are shown, and a failure hides no place` | |
-| The internet search fails or is slow | `every failure has its reason and its service, and the next try is not blocked`, `current facts come at the end, and the story never waits for them`, `stops at the free searches, and the test of a key costs none` | A real search |
+| The internet search fails or is slow | `every failure has its reason and its service, and the next try is not blocked`, `the search runs next to the story, which neither waits for it nor says what it finds`, `stops at the free searches, and the test of a key costs none` | A real search |
 | The internet search finds nothing | `nothing found is not made up, and without its town a place is not searched` | |
 | The map with names in a language is not reachable, or the phone can't draw it | `the map can have names in a language, and a tap takes the name from it`, `a phone that can't draw the other map shows the usual one and says why`, `the login page of a hotel is no style` | |
 | A tap on the map finds nothing | `the name under the finger goes to Google Maps, at once and also when nobody knows the place`, `without the app of Google Maps, the browser opens it`, `when nothing is found or nobody can be asked, there is a reason`, `without the internet search, a tapped place has no Listen, but still Google Maps, and several can be chosen` | A real tap |
@@ -35,7 +43,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Headphones removed | `removed headphones pause the story` | Real headphones |
 | The phone is full, and a change can't be saved | `on a full phone the changes wait with a message, and are saved when there is room`, `a full phone has a message on the start screen until the changes are saved` | A really full phone |
 | The phone is full, and costs can't be counted | `a full phone is never called a reached budget, by none of the six services` | |
-| A file of the user can't be read | `no failed read leads to an overwritten file of the user`, `what can't be read at two starts is kept under another name, and the app can save again`, `no backup is made of only a part of the data`, `a file that can't be read has a message on the start screen` | |
+| A file of the user can't be read | `no failed read leads to an overwritten file of the user`, `the user's own names are never overwritten when they can't be read`, `what can't be read at two starts is kept under another name, and the app can save again`, `no backup is made of only a part of the data`, `a file that can't be read has a message on the start screen` | |
 | The phone's own voice fails in the middle | `a voice that fails in the middle says so after the good parts`, `with the screen off, a voice that fails in the middle is a notification` | |
 | The chosen voice fails | `when the chosen voice stops working, the phone's own one goes on` | |
 | Google's voice fails | `when Google's voice fails, the phone's voice reads and the app says why`, `after a failure it is not asked for a minute, unless a key works` | |
@@ -61,7 +69,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Wikipedia knows nothing around the photo or doesn't answer | `without sights around the photo or without Wikipedia, the AI can still help` | |
 | No weather for a photo | `without internet it tries again, but not when the weather may have changed`, `a refused key is asked once and never shown`, `without the weather, a photo is as before, and one from the phone never asks for it` | A real key |
 | The AI doesn't know a thing | `an unknown object asks for its sign, or is kept without a name` | Real photos |
-| A photo can't be copied for sharing | `several photos can be ticked and shared, also of several places` | Android's list of apps | |
+| A photo can't be copied for sharing | `several photos can be ticked and shared, also of several places` | Android's list of apps |
 | Photos can't all be saved with a backup | `a full folder is a problem of the photos only, and is solved by itself when there is room`, `photos go into the backup in the chosen size, and a full folder can be tried again` | A real full folder |
 | A photo can't be opened or read for the backup | `a photo that can't be opened is told, and one that was deleted is not`, `photos that break off never keep the others out of the backup` | |
 | A folder in a cloud is still loading | `a cloud that is still loading loses no photo, and is tidied up later`, `the folder of the photos is not made twice while a cloud is still loading`, `a folder that is still loading after the last look is not complete` | A real cloud |
@@ -71,11 +79,22 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | No folder is chosen for the photos of a backup, or the app was ended meanwhile | `without the folder of the photos the app goes on, says so and asks again`, `the photos also come when Android has ended the app while the user was choosing the folder` | The real list of folders |
 | Photos of an imported backup are elsewhere, missing or damaged | `without the right folder they wait, and what is missing is told`, `the photos of a backup come back from the folder, and go on without those that are missing`, `damaged photos of a backup never keep the others from coming back` | |
 | The phone is full while photos come back | `a full phone stops, and it goes on from there` | |
+| Nothing can be recorded, or the recording is interrupted | `each way in which nothing is recorded has its message, and the photo is as before`, `a call or leaving the app keeps what was heard until then`, `what was recorded until Android ended the app is still there` | A real microphone |
+| A video with a sound can't be made | `a phone that can't make the video sends the photo and says so` | A real video |
+| A sound is missing in a backup | `a photo comes back without its sound, and the sound follows when the folder has it` | |
+| The translator fails, or doesn't know a language | `what can't be translated says so`, `without internet or when it takes too long, loading ends`, `card and story load a language together, and the story doesn't wait for ever` | The real translator |
+| A shared file or a backup can't be read | `damaged, foreign and newer files are told apart`, `values that somebody has typed into a file can't break the app`, `a shared profile can't lead the app to another server` | |
+| The keys of an import can't be saved | `when the phone can't save the keys, nothing has changed` | |
+| A backup fails | `when a backup fails, the old ones stay and the reason is known, also after a restart` | A real folder |
+| The AI names a place far away from the photo | `a place far away comes with a warning and the places nearby` | Real photos |
 | No app can open a link | `a link that no app can open says so` | |
 | Android ends the app | `when Android ends the service, the story stops too`, `everything survives a restart`, `heard places survive a restart` | Android ending the app |
 | No image for a place | `without an image in the article, Wikidata is asked`, `without a licence or an answer there is no image, but still the text` | |
+| The sharp picture for the full screen doesn't come | `holding the picture of a place shows it on the full screen, with zoom, until the X or the way back` | Flight mode |
+| The phone is turned while a picture is open | `a wide picture turns with the phone until it is closed`, `holding an open photo shows it on the full screen, which turns with the phone, and the X leads back to the photo`, `a tall picture leaves the screen as the phone wants it` | The rotation lock of a real phone |
 | A slow image | `a late picture changes only the notification, not the sound` | |
 | Wikidata or Geoapify can't say if a place has a new name | `after a failure it asks again the next time`, `without a key there is no hint, but the user can type a name and take it back` | A real key |
+| The AI can't say how a place is called today | `after a failed search the AI still answers, and the next try searches again`, `when the AI fails or knows nothing, the sheet says so and the list stays` | A real key |
 
 ## All at once
 

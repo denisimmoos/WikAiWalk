@@ -50,16 +50,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
@@ -73,7 +79,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -137,6 +145,8 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
     Box(modifier.clipToBounds().background(Brand.Bubble).onSizeChanged { size = it }) {
         val corner = Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
             .padding(start = 12.dp, bottom = bottom + 6.dp)
+        // An open place has three buttons at the same height, and a long name would lie below them.
+        val nameWidth = if (model.card == null) WIDTH_OF_NAME else (with(density) { size.width.toDp() } - WIDTH_OF_ACTIONS).coerceIn(48.dp, WIDTH_OF_NAME)
         /** At the same height as the round buttons on the other side. */
         @Composable
         fun TopButtons() {
@@ -167,7 +177,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
                 Modifier.align(Alignment.Center).padding(horizontal = 80.dp),
                 color = Brand.SecondText,
             )
-            ProfileName(profile, corner)
+            ProfileName(profile, nameWidth, corner)
             TopButtons()
             return@Box
         }
@@ -181,7 +191,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
         Column(corner, Arrangement.spacedBy(4.dp)) {
             TurnButton(turnsMap, onTurn)
             ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
-            ProfileName(profile)
+            ProfileName(profile, nameWidth)
         }
         // After the other buttons, so that it lies on top where a small screen has no room for all.
         TopButtons()
@@ -199,6 +209,11 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
 /** That the map needs for all buttons at its left side, with the one back to the photo. */
 private val HEIGHT_OF_BUTTONS = 380.dp
 private val HEIGHT_OF_ONE = 280.dp
+
+private val WIDTH_OF_NAME = 160.dp
+
+/** Camera, Listen and Ask, with the space around them and around the name. */
+private val WIDTH_OF_ACTIONS = 252.dp
 
 /** Null when this phone can't draw it. */
 @Composable
@@ -235,11 +250,11 @@ private fun languageMap(model: MapViewModel, language: String): DrawnMap? {
 
 /** Who guides, near the edge. The map shines through a little. */
 @Composable
-private fun ProfileName(profile: String, modifier: Modifier = Modifier) {
+private fun ProfileName(profile: String, maxWidth: Dp, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.profile_current, profile)
     Text(
         profile,
-        modifier.widthIn(max = 160.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.55f)).padding(horizontal = 6.dp, vertical = 2.dp)
+        modifier.widthIn(max = maxWidth).clip(CircleShape).background(Color.White.copy(alpha = 0.55f)).padding(horizontal = 6.dp, vertical = 2.dp)
             .semantics { contentDescription = description },
         color = Brand.Navy.copy(alpha = 0.8f),
         overflow = TextOverflow.Ellipsis,
@@ -479,6 +494,57 @@ fun GroupMap(model: MapViewModel, groups: List<PhotoGroup>, titles: List<String>
 }
 
 private val MARKER = 44.dp
+
+/** A map that the user moves until the frame in its middle shows the right area. [onMove] gets every movement, and the size of the frame. Several of them can come before the map is drawn again. */
+@Composable
+fun FrameMap(model: MapViewModel, view: MapView, language: String?, onOpenLicence: (String) -> Unit, onMove: (how: MapView.() -> MapView, MapScreen, Double, Double) -> Unit, modifier: Modifier) {
+    val description = stringResource(R.string.area_map)
+    StillMap(model, language, onOpenLicence, modifier, viewOf = { view }) { _, screen ->
+        val width = screen.width * FRAME_WIDTH
+        val height = screen.height * FRAME_HEIGHT
+        fun move(how: MapView.() -> MapView) = onMove(how, screen, width, height)
+        LaunchedEffect(screen) { move { this } }
+        // For TalkBack, which keeps the gestures for itself. Half a frame each time.
+        val ways = listOf(
+            stringResource(R.string.area_north) to Point(0.0, height / 2), stringResource(R.string.area_south) to Point(0.0, -height / 2),
+            stringResource(R.string.area_west) to Point(width / 2, 0.0), stringResource(R.string.area_east) to Point(-width / 2, 0.0),
+        ).map { (label, way) ->
+            CustomAccessibilityAction(label) {
+                move { moved(way.x, way.y, screen) }
+                true
+            }
+        }
+        Canvas(
+            Modifier.fillMaxSize().semantics {
+                contentDescription = description
+                customActions = ways
+            }
+                .pointerInput(screen) {
+                    detectTransformGestures { centre, pan, zoom, _ ->
+                        val focus = Point(centre.x.toDouble(), centre.y.toDouble())
+                        move { moved(pan.x.toDouble(), pan.y.toDouble(), screen).zoomed(zoom.toDouble(), focus, screen) }
+                    }
+                }
+                .pointerInput(screen) {
+                    detectTapGestures(onDoubleTap = { move { zoomed(2.0, Point(it.x.toDouble(), it.y.toDouble()), screen) } })
+                },
+        ) {
+            val corner = CornerRadius(16.dp.toPx())
+            val frame = Size(width.toFloat(), height.toFloat())
+            val at = Offset((size.width - frame.width) / 2, (size.height - frame.height) / 2)
+            val inside = Path().apply { addRoundRect(RoundRect(Rect(at, frame), corner)) }
+            clipPath(inside, ClipOp.Difference) { drawRect(Brand.Shade) }
+            drawRoundRect(Brand.Blue, at, frame, corner, Stroke(3.dp.toPx()))
+        }
+        // For everyone who can't move two fingers on the map.
+        Column(Modifier.align(Alignment.BottomStart).padding(6.dp)) {
+            ZoomButtons({ move { zoomed(1.5, screen) } }, { move { zoomed(1 / 1.5, screen) } })
+        }
+    }
+}
+
+private const val FRAME_WIDTH = 0.66
+private const val FRAME_HEIGHT = 0.86
 
 /** Nobody can move it. [content] lies on it. */
 @Composable

@@ -5,6 +5,7 @@ import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.Manifest.permission.RECORD_AUDIO
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.graphics.Color.TRANSPARENT
 import android.net.Uri
@@ -46,6 +47,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.wikaiwalk.ai.KeySetting
 import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.ai.keyStatus
+import app.wikaiwalk.area.AreaPages
+import app.wikaiwalk.area.AreaViewModel
 import app.wikaiwalk.core.AppVersion
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.location.LocationPermission
@@ -85,6 +88,7 @@ import app.wikaiwalk.ui.LocalNames
 import app.wikaiwalk.ui.OpeningScreen
 import app.wikaiwalk.ui.ToastLine
 import app.wikaiwalk.ui.WikAiWalkTheme
+import app.wikaiwalk.ui.isWide
 import app.wikaiwalk.voice.StoryParts
 import app.wikaiwalk.voice.VoicePages
 import app.wikaiwalk.voice.VoicesViewModel
@@ -94,7 +98,9 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -108,6 +114,7 @@ class MainActivity : ComponentActivity() {
     internal val search: PlaceSearchViewModel by viewModels { PlaceSearchViewModel.Factory }
     internal val options: SettingsViewModel by viewModels { SettingsViewModel.Factory }
 
+    internal val areas: AreaViewModel by viewModels { AreaViewModel.Factory }
     internal val reports: ReportViewModel by viewModels { ReportViewModel.Factory }
     internal val sharing: SharingViewModel by viewModels { SharingViewModel.Factory }
     internal val fileQuestion = registerForActivityResult(OpenDocument()) { if (it != null) sharing.openFile(it) }
@@ -143,6 +150,7 @@ class MainActivity : ComponentActivity() {
     private val yourPlacesPages = YourPlacesPages(this)
     private val settingsPages = SettingsPages(this)
     private val sharingPages = SharingPages(this)
+    private val areaPages = AreaPages(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -151,6 +159,8 @@ class MainActivity : ComponentActivity() {
         startWalks()
         BackupJob.schedule(this, app.backups.plan.value.isDaily)
         if (savedInstanceState == null) app.photoWork.startIfLeft()
+        if (savedInstanceState == null) app.areaWork.startIfLeft()
+        lifecycleScope.launch { app.settings.effective.map { it.language to it.mapLanguage }.distinctUntilChanged().drop(1).collect { app.areaWork.onLanguage() } }
         // What was recorded until Android ended the app.
         if (sounds.recording == null) app.sounds.rescue()
         if (savedInstanceState == null) openFileOf(intent)
@@ -162,6 +172,9 @@ class MainActivity : ComponentActivity() {
                 val user by options.user.collectAsStateWithLifecycle()
                 val names by app.ownNames.names.collectAsStateWithLifecycle()
                 val guided by app.guidedStart.state.collectAsStateWithLifecycle()
+                // Android builds the screen anew after a turn, and this stays as it is until the picture is closed.
+                val turns = photos.full?.picture?.isWide ?: (options.page == Page.Start && map.card?.isWidePictureOpen == true)
+                LaunchedEffect(turns) { requestedOrientation = if (turns) ActivityInfo.SCREEN_ORIENTATION_SENSOR else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
                 // The compass changes all the time, and only a new step builds the screen again.
                 val way by remember { derivedStateOf { map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP } } }
@@ -214,12 +227,15 @@ class MainActivity : ComponentActivity() {
                             onClose = options::close,
                         )
                         Page.Backup -> sharingPages.Backup()
+                        Page.Areas -> areaPages.Saved()
+                        Page.NewArea -> areaPages.New()
                         Page.Legal -> LegalScreens(legalFacts(version), options::close)
                         Page.Prompt -> PromptScreen(options.prompt(), user.chosen.name, options::close)
                         else -> settingsPages.GlobalSettings(version, user)
                     }
-                    if (isReady && guided.step == null) PhotoSheets(photos, sounds, apps::takePhoto, apps::choosePhoto, ::openAppSettings)
+                    if (isReady && guided.step == null) PhotoSheets(photos, sounds, apps::takePhoto, apps::choosePhoto, ::openAppSettings) { photoPages.Name(it) }
                     photoPages.OutgoingPhotos()
+                    areaPages.UpdateQuestion()
                     News()
                 }
                 if (isOpening) OpeningScreen { isOpening = false }

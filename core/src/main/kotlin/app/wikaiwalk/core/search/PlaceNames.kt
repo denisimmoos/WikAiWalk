@@ -13,8 +13,11 @@ import java.io.IOException
 /** What a search needs to find the right place: many towns have a castle. */
 data class PlaceName(val town: String?, val website: String?)
 
-/** In all languages: the [usual] name in each, and all [others], which can be older, newer or shorter ones. */
-data class KnownNames(val usual: Set<String>, val others: Set<String>)
+/**
+ * In all languages: the [usual] name in each, and all [others], which can be older, newer or shorter ones. [languages] says
+ * for each of them in which languages it is used.
+ */
+data class KnownNames(val usual: Set<String>, val others: Set<String>, val languages: Map<String, Set<String>> = emptyMap())
 
 /** Asks Wikidata, which is free. */
 class PlaceNames(private val http: HttpClient) {
@@ -31,11 +34,13 @@ class PlaceNames(private val http: HttpClient) {
     suspend fun namesOf(wikidataId: String): KnownNames? {
         val entity = (ask<Names>("action=wbgetentities&props=labels%7Caliases&ids=$wikidataId") ?: return null).entities[wikidataId]
         // Some versions of MediaWiki write an empty object as an empty list.
-        fun JsonElement?.values() = (this as? JsonObject)?.values.orEmpty()
+        fun JsonElement?.byLanguage() = (this as? JsonObject).orEmpty()
         fun JsonElement.name() = ((this as? JsonObject)?.get("value") as? JsonPrimitive)?.content
+        val usual = entity?.labels.byLanguage().mapNotNull { (language, label) -> label.name()?.let { it to language } }
+        val others = entity?.aliases.byLanguage().flatMap { (language, all) -> (all as? JsonArray).orEmpty().mapNotNull { alias -> alias.name()?.let { it to language } } }
         return KnownNames(
-            entity?.labels.values().mapNotNull { it.name() }.toSet(),
-            entity?.aliases.values().flatMap { (it as? JsonArray).orEmpty() }.mapNotNull { it.name() }.toSet(),
+            usual.map { it.first }.toSet(), others.map { it.first }.toSet(),
+            (usual + others).groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() },
         )
     }
 

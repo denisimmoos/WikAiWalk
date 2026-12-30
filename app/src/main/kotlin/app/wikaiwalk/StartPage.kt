@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wikaiwalk.area.AreaPages
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.photo.whereabouts
@@ -47,6 +48,7 @@ import app.wikaiwalk.map.PhotoOnMap
 import app.wikaiwalk.map.PlaceActions
 import app.wikaiwalk.map.PlaceSection
 import app.wikaiwalk.map.TappedSection
+import app.wikaiwalk.map.imageSource
 import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.Toast
@@ -54,6 +56,7 @@ import app.wikaiwalk.settings.UsualAddressButton
 import app.wikaiwalk.share.BackupMessage
 import app.wikaiwalk.storage.StoreMessage
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.FullPicture
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
 import app.wikaiwalk.ui.Pill
@@ -67,15 +70,20 @@ import app.wikaiwalk.wiki.NearbySection
 import app.wikaiwalk.wiki.PlaceItem
 import app.wikaiwalk.wiki.whereabouts
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /** The map with the panel below it: the places around the user, or the card of one of them. */
 internal class StartPage(activity: MainActivity) : Pages(activity) {
+    private val areaPages = AreaPages(activity)
+
     @Composable
     fun Page(isOpening: Boolean) {
         val state by model.state.collectAsStateWithLifecycle()
         val user by options.user.collectAsStateWithLifecycle()
         val playing by model.story.collectAsStateWithLifecycle()
         LaunchedEffect(state) { map.onSurroundings(state) }
+        val here = (state.location as? LocationStatus.Found)?.position
+        LaunchedEffect(here) { here?.let { withContext(app.background) { app.areaWork.onVisit(it.latitude, it.longitude) } } }
         LaunchedEffect(Unit) { map.onReturn() }
         val scroll = rememberScrollState()
         // The list may be scrolled far down, and the place begins at the top.
@@ -109,6 +117,10 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         BackHandler(enabled = photoOnMap != null, onBack = activity.photoPages::backToPhoto)
         BackHandler(enabled = (card != null && (photoOnMap == null || ownPhoto.place?.article?.key != article?.key)) || map.tapped != null, onBack = ::close)
         Warnings(state, playing)
+        val picture = card?.image
+        if (picture != null && card.isPictureOpen) {
+            FullPicture(picture, card.place.article.name(), card.card?.let { imageSource(it) }, { map.sharpImage(card) }) { map.showPicture(false) }
+        }
         ReportSheet(reports) { options.toast = Toast(R.string.toast_reported) }
         StartScreen(
             map = { modifier, covered ->
@@ -184,6 +196,9 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 else -> PanelTitle(
                     map.searched?.let { stringResource(R.string.nearby_title_town, it) } ?: stringResource(if (map.looked == null) R.string.nearby_title else R.string.nearby_title_look),
                     stringResource(if (map.looked == null) R.string.nearby_order else R.string.nearby_order_look).takeIf { hasList },
+                    start = map.searched?.let { town ->
+                        { map.view?.let { areaPages.TownButton(town, it) } }
+                    },
                 )
             }
             if (fold.isFolded) return@StartScreen
@@ -195,9 +210,13 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 val store by app.safeStore.problem.collectAsStateWithLifecycle()
                 store?.let { StoreMessage(it) }
                 UsageAlertMessage(user.global)
+                areaPages.OldMessage()
+                areaPages.StoriesMessage()
                 val plan by sharing.plan.collectAsStateWithLifecycle()
                 plan.problem?.takeIf { plan.isDaily }?.let { BackupMessage(it, sharing::repair) }
-                if (map.isMapMissing) {
+                val nearby = map.looked?.nearby ?: state.nearby
+                if (nearby.isFromArea) areaPages.Offline(map.view, if (map.looked == null) state.places else map.places)
+                if (map.isMapMissing && !(nearby.isFromArea && map.view?.let { app.areas.hasMapAt(it.latitude, it.longitude) } == true)) {
                     SmallText(stringResource(R.string.map_missing))
                     // Whichever map doesn't come, there is the other one.
                     val hasPictures = user.global.showsMapPictures
@@ -218,14 +237,17 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 )
             }
             if (card == null && map.tapped == null && hasList) {
+                val nearby = map.looked?.nearby ?: state.nearby
+                val places = if (map.looked == null) state.places else map.places
                 NearbySection(
-                    map.looked?.nearby ?: state.nearby,
+                    nearby,
                     map.looked?.sightsState ?: state.sights,
-                    if (map.looked == null) state.places else map.places,
+                    places,
                     isLooking = map.looked != null,
                     onSelect = map::selectFromList,
                     thumbnail = map::thumbnail,
                     onOpenSettings = { options.open(SettingsRow.Wikis) },
+                    note = if (nearby.isFromArea) areaPages.notes(places) else null,
                 )
             }
         }
@@ -305,6 +327,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 onSwitchOnSearch = { options.open(SettingsRow.AiSearch) }.takeIf { !(user.chosen.searchesInternet ?: user.global.searchesInternet) },
                 onOpenSettings = options::open,
                 onBack = onBack,
+                onHoldImage = { map.showPicture(true) },
                 onStar = {
                     map.star(card, it)
                     options.toast = Toast(if (it) R.string.toast_star else R.string.toast_star_gone)

@@ -4,7 +4,9 @@ package app.wikaiwalk.core.wiki
 
 import app.wikaiwalk.core.settings.Settings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.net.URLDecoder
 import kotlin.test.Test
@@ -82,6 +84,28 @@ class WikipediaClientTest {
     fun `error 429 waits as long as asked`() = runTest {
         FakeHttpClient(HttpAnswer(429, "Slow down", "26"), FakeHttpClient.saved("ocean-en")).nearby()
         assertEquals(26_000, currentTime)
+    }
+
+    /** As the real Wikipedia answered on 29 December 2026, with status 200. */
+    @Test
+    fun `a search that is too busy is asked again after 5 seconds`() = runTest {
+        val busy = HttpAnswer(200, """{"error":{"code":"cirrussearch-too-busy-error","info":"Search is currently too busy. Please try again later."},"servedby":"x"}""")
+        assertEquals(FakeHttpClient(FakeHttpClient.saved("giverny-en")).nearby(), FakeHttpClient(busy, FakeHttpClient.saved("giverny-en")).nearby())
+        assertEquals(5_000, currentTime)
+        assertEquals(WikiProblem.TooManyRequests, assertFailsWith<WikiException> { FakeHttpClient(busy, busy, busy).nearby() }.problem)
+    }
+
+    @Test
+    fun `a busy search doesn't hold up the text of a place`() = runTest {
+        val http = FakeHttpClient()
+        http.otherwise = { if ("geosearch" in it) HttpAnswer(200, """{"error":{"code":"cirrussearch-too-busy-error"}}""") else HttpAnswer(200, """{"query":{"pages":[{"extract":"All about it."}]}}""") }
+        val client = WikipediaClient(http)
+        val search = launch { assertFailsWith<WikiException> { client.nearby(Settings(), "en", 1.0, 2.0) } }
+        runCurrent()
+        assertEquals("All about it.", client.text(Settings(), "en", 1))
+        assertEquals(0, currentTime)
+        search.join()
+        assertEquals(10_000, currentTime)
     }
 
     @Test

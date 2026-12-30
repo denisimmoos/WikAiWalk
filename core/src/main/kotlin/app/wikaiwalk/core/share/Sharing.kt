@@ -2,6 +2,7 @@ package app.wikaiwalk.core.share
 
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyKeeper
+import app.wikaiwalk.core.area.SavedAreas
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.YourPlace
@@ -13,9 +14,9 @@ import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.core.settings.withServiceThatHasKey
 
 /** Writes and takes over [Shared] content. It is slow because of the keys, so never use it on the main thread. */
-class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper, private val places: YourPlaces, private val heard: HeardPlaces, private val names: OwnNames) {
+class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper, private val places: YourPlaces, private val heard: HeardPlaces, private val names: OwnNames, private val areas: SavedAreas? = null) {
     fun writeEverything(password: String, nowMillis: Long, photos: List<SavedPhoto> = emptyList()): String =
-        SharedFile.write(Shared.Everything(settings.user.value, keys.all(), places.places.value, nowMillis, photos, names.names.value.all), password)
+        SharedFile.write(Shared.Everything(settings.user.value, keys.all(), places.places.value, nowMillis, photos, names.names.value.all, areas?.plans.orEmpty()), password)
 
     /** A copy with its own keys. The guide of now stays. */
     fun clone(profile: Profile): Boolean = add(listOf(profile), keys.all().filter { it.profile == profile.id })
@@ -37,6 +38,7 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
         settings.change { content.settings }
         takeOver(content.places, replacesAll = true)
         names.takeOver(content.names, replacesAll = true)
+        areas?.takeOver(content.areas) // The saved ones stay, because they can only be loaded with much time.
         return true
     }
 
@@ -48,6 +50,7 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
         if (!add(content.settings.profiles.filter { it.id !in same }, new, same)) return false
         takeOver(content.places, replacesAll = false)
         names.takeOver(content.names, replacesAll = false)
+        areas?.takeOver(content.areas)
         useNewKeys(content.keys)
         return true
     }
@@ -55,10 +58,10 @@ class Sharing(private val settings: SettingsKeeper, private val keys: KeyKeeper,
     /** A key that the phone can't decrypt any more is as good as missing. */
     private fun isUsable(service: String, profile: Long?) = keys.key(service, profile) != null
 
-    /** The pins on the map show which places were heard, like the list does. */
+    /** The pins on the map show which places were heard, like the list does, also in the languages a place had before. */
     private fun takeOver(new: List<YourPlace>, replacesAll: Boolean) {
         places.takeOver(new, replacesAll)
-        heard.takeOver(new.heard().reversed().map { it.article }, replacesAll)
+        heard.takeOver(new.heard().reversed().flatMap { it.otherKeys + it.article.key }, replacesAll)
     }
 
     /** The file may have a key for another AI than the one that is chosen here. */

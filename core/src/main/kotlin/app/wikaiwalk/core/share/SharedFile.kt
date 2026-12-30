@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.share
 
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.area.AreaPlan
 import app.wikaiwalk.core.places.OwnName
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.search.searchAddressOf
@@ -38,7 +39,7 @@ sealed interface Shared {
     }
 
     @Serializable
-    data class Everything(val settings: UserSettings, val keys: List<SharedKey>, val places: List<YourPlace>, val madeAtMillis: Long, val photos: List<SavedPhoto> = emptyList(), val names: List<OwnName> = emptyList()) : Shared
+    data class Everything(val settings: UserSettings, val keys: List<SharedKey>, val places: List<YourPlace>, val madeAtMillis: Long, val photos: List<SavedPhoto> = emptyList(), val names: List<OwnName> = emptyList(), val areas: List<AreaPlan> = emptyList()) : Shared
 }
 
 sealed interface FileResult {
@@ -82,6 +83,8 @@ object SharedFile {
     private const val PROFILES = "profiles"
     private const val ALL = "WikAiWalk profiles"
     private const val BACKUP = "backup"
+
+    private val LANGUAGE = Regex("[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*")
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -162,6 +165,8 @@ object SharedFile {
         storySeconds = storySeconds?.coerceIn(Settings.SHORTEST_STORY_SECONDS, Settings.LONGEST_STORY_SECONDS),
         voicePitch = voicePitch?.coerceIn(-VoiceSound.MOST_PITCH, VoiceSound.MOST_PITCH),
         searchAddress = searchAddress?.let(::searchAddressOf),
+        // It becomes a part of the address of Wikipedia. Something else there would send the position to another server.
+        language = language?.takeIf(LANGUAGE::matches),
     )
 
     private fun List<SharedKey>.known() = filter { AiService.isKnown(it.service) }

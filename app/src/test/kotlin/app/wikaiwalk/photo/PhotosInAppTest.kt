@@ -6,11 +6,15 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
+import androidx.activity.ComponentDialog
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,8 +22,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onLast
@@ -29,6 +35,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.IntentCompat
+import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -58,8 +65,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 /** Takes photos, finds their places and looks at them, in the real app with a made-up camera. */
 @RunWith(RobolectricTestRunner::class)
@@ -210,6 +219,50 @@ class PhotosInAppTest {
     }
 
     private fun photos() = Photos(app.store).all.value
+
+    private fun orientation(): Int {
+        var now = 0
+        scenario.onActivity { now = it.requestedOrientation }
+        return now
+    }
+
+    @Test
+    fun `holding an open photo shows it on the full screen, which turns with the phone, and the X leads back to the photo`() {
+        openGallery()
+        screen.onAllNodes(hasContentDescription("Old mill", substring = true))[0].performClick()
+        waitFor("Open place")
+        val full = hasAnyAncestor(isDialog())
+        fun hold() {
+            val photo = hasContentDescription("Old mill", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and !full
+            waitUntil("the photo") { screen.onAllNodes(photo).fetchSemanticsNodes().isNotEmpty() }
+            screen.onNode(photo).performTouchInput { longClick() }
+            screen.waitForIdle()
+        }
+        val close = hasContentDescription("Close") and full
+        hold()
+        screen.onNode(hasText("Old mill") and full).assertIsDisplayed()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR, orientation())
+        RuntimeEnvironment.setQualifiers("w640dp-h360dp-land")
+        scenario.recreate()
+        screen.waitForIdle()
+        screen.onNode(close).assertIsDisplayed().performClick()
+        screen.waitForIdle()
+        screen.onNode(close).assertDoesNotExist()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, orientation())
+        screen.onNodeWithText("Open place").assertExists()
+        // A tall one stays as the phone wants it. The way back closes only the full screen.
+        waitForButton("Close").performClick()
+        app.photoFiles.picture = { createBitmap(30, 40) }
+        waitUntil("the gallery") { screen.onAllNodes(hasText("Open place")).fetchSemanticsNodes().isEmpty() }
+        screen.onAllNodes(hasContentDescription("Old mill", substring = true))[0].performScrollTo().performClick()
+        waitFor("Open place")
+        hold()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, orientation())
+        screen.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        screen.waitForIdle()
+        screen.onNode(close).assertDoesNotExist()
+        screen.onNodeWithText("Open place").assertExists()
+    }
 
     @Test
     fun `with a key, the weather comes to a new photo and stays with it`() {

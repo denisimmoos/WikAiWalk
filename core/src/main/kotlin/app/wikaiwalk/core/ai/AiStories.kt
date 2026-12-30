@@ -5,6 +5,7 @@ import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.core.wiki.WikiException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.TimeoutCancellationException
@@ -70,6 +71,9 @@ class AiStories(
     private val quickModel: () -> StoryModel = model,
     /** Of the same service. It understands photos. */
     private val photoModel: () -> StoryModel = model,
+    /** The articles whose stories stay, however many there are. */
+    private val kept: () -> Set<String> = { emptySet() },
+    private val isConnected: () -> Boolean = { true },
 ) {
     val service: AiService get() = model().service
 
@@ -77,20 +81,39 @@ class AiStories(
      * Ends with an [AiException] when the AI can't help, also in the middle. [paragraphs] is only
      * called when the story isn't saved yet. Its own exceptions pass through.
      */
-    fun tell(article: Article, paragraphs: suspend () -> List<String>): Flow<StoryPiece> = flow {
+    fun tell(article: Article, /** Also when there is one already. That one stays until the new one is complete. */ isNew: Boolean = false, paragraphs: suspend () -> List<String>): Flow<StoryPiece> = flow {
         // Asked for once, so that key and service always belong together.
         val model = model()
         val profile = settings.user.value.chosen
-        val language = settings.effective.value.language
-        val seconds = settings.effective.value.storySeconds
-        val instructions = settings.effective.value.instructions
-        val audience = settings.effective.value.audience
-        val question = Question(
-            article.key, article.revision, profile.words.trim(), language, StoryPrompt.VERSION, model.name, seconds, instructions,
-            audience.ages, audience.size,
-        )
-        tell(model, profile, question) { StoryPrompt.of(article, paragraphs(), profile, language, seconds, instructions, audience, nextOpening()) }
+        val now = settings.effective.value
+        tell(model, profile, question(article, model), isNew = isNew) {
+            StoryPrompt.of(article, paragraphs(), profile, now.language, now.storySeconds, now.instructions, now.audience, nextOpening())
+        }
     }
+
+    private fun question(article: Article, model: StoryModel): Question {
+        val now = settings.effective.value
+        return Question(
+            article.key, article.revision, settings.user.value.chosen.words.trim(), now.language, StoryPrompt.VERSION, model.name,
+            now.storySeconds, now.instructions, now.audience.ages, now.audience.size,
+        )
+    }
+
+    /** The keys of those [articles] whose story for the profile of now is saved, also from an older version of the article. It reads a file. */
+    fun saved(articles: Collection<Article>): Set<String> {
+        val model = model()
+        val stories = load().map { it.question.copy(revision = 0) }.toSet()
+        return articles.filter { question(it, model).copy(revision = 0) in stories }.map { it.key }.toSet()
+    }
+
+    /** Changes with everything in the settings that changes the stories, and with nothing else. */
+    val style: Int get() = Json.encodeToString(question(NOTHING, model())).hashCode()
+
+    /** Without internet, the story from an older version of the article is better than none. */
+    private fun List<Saved>.find(question: Question): Saved? = firstOrNull { it.question == question }
+        ?: if (isConnected()) null else older(question)
+
+    private fun List<Saved>.older(question: Question): Saved? = firstOrNull { it.question.copy(revision = question.revision) == question }
 
     /** Ends with an [AiException] before anything is searched or paid. */
     fun requireAi() {
@@ -136,31 +159,43 @@ class AiStories(
         profile: Profile,
         question: Question,
         sources: GuideSources? = null,
+        isNew: Boolean = false,
         prompt: suspend () -> Prompt,
     ) {
-        load().firstOrNull { it.question == question }?.let {
+        suspend fun again(story: Saved) {
             emit(StoryPiece.Start(question.language, isSaved = true, profile, sources, model.writer))
-            emit(StoryPiece.Text(it.text))
-            emit(StoryPiece.End(Usage(it.tokensIn, it.tokensOut)))
-            return
+            emit(StoryPiece.Text(story.text))
+            emit(StoryPiece.End(Usage(story.tokensIn, story.tokensOut)))
         }
+        load().takeUnless { isNew }?.find(question)?.let { return again(it) }
 
+        // With a weak signal the phone says that it is connected, but nothing comes.
+        fun older() = if (isNew) null else load().older(question)
         val key = key(model, profile.id)
-        val asked = prompt()
+        val asked = try {
+            prompt()
+        } catch (e: WikiException) {
+            return again(older() ?: throw e)
+        }
         val text = StringBuilder()
         emit(StoryPiece.Start(question.language, isSaved = false, profile, sources, model.writer))
-        write(model, asked, key).collect { piece ->
-            when (piece) {
-                is AiPiece.Text -> {
-                    text.append(piece.text)
-                    emit(StoryPiece.Text(piece.text))
-                }
-                is AiPiece.Done -> {
-                    if (text.isBlank()) throw AiException(AiProblem.NoAnswer)
-                    save(Saved(question, text.toString(), piece.usage.tokensIn, piece.usage.tokensOut))
-                    emit(StoryPiece.End(piece.usage))
+        try {
+            write(model, asked, key).collect { piece ->
+                when (piece) {
+                    is AiPiece.Text -> {
+                        text.append(piece.text)
+                        emit(StoryPiece.Text(piece.text))
+                    }
+                    is AiPiece.Done -> {
+                        if (text.isBlank()) throw AiException(AiProblem.NoAnswer)
+                        save(Saved(question, text.toString(), piece.usage.tokensIn, piece.usage.tokensOut))
+                        emit(StoryPiece.End(piece.usage))
+                    }
                 }
             }
+        } catch (e: AiException) {
+            if (text.isNotEmpty() || e.problem != AiProblem.NoConnection) throw e
+            again(older() ?: throw e)
         }
     }
 
@@ -266,7 +301,9 @@ class AiStories(
         .map { it.getOrThrow() }
 
     private fun save(story: Saved) {
-        store.write(FILE, Json.encodeToString((listOf(story) + load()).take(MAX_SAVED)))
+        val kept = kept()
+        var others = 0
+        store.write(FILE, Json.encodeToString((listOf(story) + load().filter { it.question != story.question }).filter { it.question.article in kept || others++ < MAX_SAVED }))
     }
 
     private fun load(): List<Saved> = store.saved<List<Saved>>(FILE).orEmpty() // A broken file only costs new stories.
@@ -292,6 +329,7 @@ class AiStories(
 
     companion object {
         const val FILE = "stories.json"
+        private val NOTHING = Article(id = 0, language = "", title = "", latitude = 0.0, longitude = 0.0, url = "", revision = 0)
         const val MAX_SAVED = 100
         private const val MAX_BEFORE = 10
         val LONGEST_WAIT = 20.seconds

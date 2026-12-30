@@ -241,4 +241,19 @@ class SafeStoreTest {
         disk.unreadable = setOf(CostMeter.FILE)
         repeat(4) { assertEquals(Take.NotSaved, meter.take(1, 1_000)) }
     }
+
+    @Test
+    fun `the user's own names are never overwritten when they can't be read`() {
+        OwnNames(Start().store).give(mill.article, "The new mill")
+        val before = disk.texts[OwnNames.FILE]
+        assertNotNull(before)
+        disk.unreadable = setOf(OwnNames.FILE)
+        val start = Start()
+        val names = OwnNames(start.store)
+        assertEquals(StoreProblem.Unreadable, start.store.problem.value)
+        assertTrue(start.store.isIncomplete, "no backup without them")
+        disk.unreadable = emptySet()
+        names.give(mill.article.copy(id = 10), "Another one")
+        assertEquals(before, disk.texts[OwnNames.FILE])
+    }
 }

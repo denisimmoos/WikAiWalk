@@ -72,6 +72,7 @@ internal class SettingsPages(activity: MainActivity) : Pages(activity) {
             onPrompt = options::openPrompt,
             onReset = options::resetGlobal,
             onBackup = { options.open(Page.Backup) },
+            onAreas = { options.open(Page.Areas) },
             onGuidedStart = app.guidedStart::startAgain,
             onLegal = { options.open(Page.Legal) },
             onClose = options::close,

@@ -279,4 +279,40 @@ class SharingTest {
         assertTrue(other.sharing.replaceAll(content))
         assertEquals(setOf("en:3"), HeardPlaces(other.store).keys.value)
     }
+
+    @Test
+    fun `a place heard in two languages has its pin in both after a backup`() {
+        val german = Article(7, "de", "Ort 7", 1.0, 2.0, "https://x/de/7", 1, wikidataId = "Q7")
+        phone.places.onHeard(german)
+        phone.places.onHeard(german.copy(id = 70, language = "en"))
+        val content = backupIn(phone.sharing.writeEverything(password, nowMillis = 5_000))
+        for (take in listOf(Sharing::replaceAll, Sharing::addMissing)) {
+            val other = Phone()
+            assertTrue(take(other.sharing, content))
+            assertEquals(setOf("de:7", "en:70"), other.heard.keys.value)
+        }
+    }
+
+    @Test
+    fun `a place that is here gets the star or the story that only the backup has`() {
+        phone.places.onHeard(place(1).article)
+        val content = backupIn(phone.sharing.writeEverything(password, nowMillis = 5_000))
+        val other = Phone().apply { places.onHeard(place(1).article.copy(title = "Newer title")) }
+        assertTrue(other.sharing.addMissing(content))
+        val both = other.places.places.value.single()
+        assertEquals("Newer title", both.article.title)
+        assertTrue(both.isStarred && both.heardAtMillis != null)
+
+        val starred = Phone().apply { places.star(place(1), isStarred = true) }
+        assertTrue(starred.sharing.addMissing(content))
+        assertEquals(1_000, starred.places.places.value.single().heardAtMillis)
+        assertEquals(setOf("en:1"), starred.heard.keys.value)
+    }
+
+    @Test
+    fun `a shared profile can't lead the app to another server`() {
+        fun languageOf(text: String) = profileIn(SharedFile.write(listOf(phone.chosen.copy(language = text)))).profiles.single().language
+        for (odd in listOf("evil.example/x?", "evil.example#", "en.evil", "", "en/", "en\n", "../en", "ü")) assertNull(languageOf(odd), odd)
+        for (good in listOf("de", "pt-BR", "zh-min-nan", "be-x-old", "simple", "zh-Hant-TW")) assertEquals(good, languageOf(good))
+    }
 }

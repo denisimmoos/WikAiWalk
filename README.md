@@ -43,6 +43,7 @@ Tap a feature to open it.
 | [Questions](#questions) | Interrupt the guide and ask. | |
 | [Your places](#your-places) | Star a place and find it again. | |
 | [Photos](#photos) | Find out what you see, and keep your photos by place. | [Keys for the AI](docs/guides/README.md), [OpenWeather](docs/guides/openweather-key.md) |
+| [Without internet](#without-internet) | Save an area on Wi-Fi and walk there offline. | |
 | [Languages](#languages) | Articles from other countries in your language. | |
 | [Current facts](#current-facts) | Opening hours, website, Google Maps. | [Geoapify](docs/guides/geoapify-key.md), [Tavily](docs/guides/tavily-key.md) |
 | [Costs](#costs) | A budget for each service, and real numbers where there are some. | |
@@ -55,7 +56,7 @@ The upper half is the map. Pull the white panel down to see more of it. You are 
 <summary><code>Look around, turn the map, tap a name, vibrate near a sight</code></summary>
 
 **A pin or a row in the list**\
-Shows the place with a picture and a short text. It also says if the place is ahead or on your left. Nothing speaks before you tap **Listen**.
+Shows the place with a picture and a short text. It also says if the place is ahead or on your left. Hold the picture to see it on the full screen. Nothing speaks before you tap **Listen**.
 
 **Drag the map**\
 Shows the places where you look. The small round button at the left, **Back to me**, returns to you.
@@ -171,7 +172,10 @@ Take the photo while the place is open, and tap **Save it to** with its name. **
 Shows all your photos by place, with a camera for another one. **Add a photo** takes one or chooses one from your phone. Things have their own row, **Objects**. Swipe through the photos, change their place or remove them. To remove several, tap **Select** or hold a photo, tick them and tap the red button: only from the app, or from the phone too.
 
 **Another name for a place**\
-Open a photo and tap the pencil next to the name. The new name then stands on all photos of this place, on the map and on postcards. If OpenStreetMap already has a newer name than Wikipedia, the app offers it. This needs a [free key from Geoapify](docs/guides/geoapify-key.md), the pencil doesn't.
+Open a photo and tap the pencil next to the name. The new name then stands on all photos of this place, on the map and on postcards. Choose from the names in the list, type your own, or tap **Ask the AI** for the name of today. If OpenStreetMap already has a newer name than Wikipedia, the app offers it. This needs a [free key from Geoapify](docs/guides/geoapify-key.md), the pencil doesn't.
+
+**On the full screen**\
+Hold an open photo. Two fingers enlarge it, and a wide one turns with the phone. The **X** leads back.
 
 **Close together**\
 In the same list. Photos taken within about 150 m of each other stand together, with a small map.
@@ -198,6 +202,25 @@ With a [free key from OpenWeather](docs/guides/openweather-key.md), a photo you 
 Photos that you have already can be added too. The app can remove these only from its own list, not from your phone.
 
 New photos are in the gallery of your phone, in the album **WikAiWalk**. The [backup](#backup) of the app can save them too. Sounds are only inside WikAiWalk, so remove a photo there and its sound is gone too.
+</details>
+
+### Without internet
+Save an area on Wi-Fi, and its map, places, articles and pictures work there without internet. Your phone's voice reads.
+
+<details>
+<summary><code>Saving, updating and deleting an area</code></summary>
+
+**Save an area**\
+Search a town and tap the small arrow in front of its name, or open **Saved areas** in the **Global settings**. Pinch the map to choose how large the area is, up to 10 km. The page shows about how many MB it takes.
+
+**If you want**\
+AI stories, opening hours and loading with mobile data. All three are off at first, and the page shows what the stories cost.
+
+**Update**\
+The arrow becomes an update button. It loads everything again for free. New AI stories are a switch there.
+
+**After 30 days**\
+An area is deleted by itself. The app tells you three days before. It never does it without internet or while you are there: then it updates the area by itself. Your stars, photos and AI stories stay.
 </details>
 
 ### Languages
@@ -283,11 +306,11 @@ There is no account, no advertising and no server of ours. Profiles, places, pho
 
 | Who | Gets what |
 |---|---|
-| Wikipedia | Your position, or the middle of the map when you look around. While the vibration is on, also with the screen off. The position in a photo, if you choose one that has it, and the name of what the AI sees in a photo. The words you type to search a place |
-| OpenFreeMap | The part of the map you see, also around a photo |
-| The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. Never your exact position |
+| Wikipedia | Your position, or the middle of the map when you look around. While the vibration is on, also with the screen off. The position in a photo, if you choose one that has it, and the name of what the AI sees in a photo. The words you type to search a place. When you save an area, where it is |
+| OpenFreeMap | The part of the map you see, also around a photo, and the areas you save |
+| The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. When you ask it for the name of a place, the names and the first sentences about it. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
-| Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m |
+| Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m. When you save an area with opening hours, where it is |
 | OpenWeather | Only with a key: your position when you take a photo with the app, to within about 1 km |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |

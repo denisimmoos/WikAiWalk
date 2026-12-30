@@ -65,7 +65,10 @@ class PhotoWork(
         withContext(Dispatchers.IO) {
             var isWaiting = false
             fun mayUse(folder: BackupFolder): () -> Boolean = {
-                isActive && (!folder.isInCloud || network.isConnected() && !network.isMobileData()).also { if (!it) isWaiting = true }
+                val isAllowed = !folder.isInCloud || network.isConnected() && !network.isMobileData()
+                if (!isAllowed) isWaiting = true
+                // Android can also stop the job, which says nothing about the Wi-Fi.
+                isAllowed && isActive
             }
             if (hasSomeToBring) {
                 mutableState.value = PhotoWorkState(isBringingBack = true)

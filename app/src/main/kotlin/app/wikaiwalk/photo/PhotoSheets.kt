@@ -49,14 +49,14 @@ import app.wikaiwalk.ui.name
 
 /** They lie over every page. */
 @Composable
-fun PhotoSheets(model: PhotoViewModel, sounds: SoundViewModel, onCamera: (YourPlace?) -> Unit, onGallery: (YourPlace?) -> Unit, onSettings: () -> Unit) {
+fun PhotoSheets(model: PhotoViewModel, sounds: SoundViewModel, onCamera: (YourPlace?) -> Unit, onGallery: (YourPlace?) -> Unit, onSettings: () -> Unit, nameSheet: @Composable (PhotoSheet.Name) -> Unit) {
     sounds.recording?.let { RecordingSheet(it, sounds::stopAndKeep, sounds::throwAway) }
     sounds.problem?.let { SoundProblemSheet(it, onSettings, sounds::closeProblem) }
-    PhotoSheet(model, sounds, onCamera, onGallery)
+    PhotoSheet(model, sounds, onCamera, onGallery, nameSheet)
 }
 
 @Composable
-private fun PhotoSheet(model: PhotoViewModel, sounds: SoundViewModel, onCamera: (YourPlace?) -> Unit, onGallery: (YourPlace?) -> Unit) = when (val sheet = model.sheet) {
+private fun PhotoSheet(model: PhotoViewModel, sounds: SoundViewModel, onCamera: (YourPlace?) -> Unit, onGallery: (YourPlace?) -> Unit, nameSheet: @Composable (PhotoSheet.Name) -> Unit) = when (val sheet = model.sheet) {
     null -> Unit
     is PhotoSheet.Add -> TitledSheet(sheet.place?.let { stringResource(R.string.photo_of, it.article.name()) } ?: stringResource(R.string.photo_of_place), model::closeSheet) {
         SheetAction(R.drawable.ic_camera, stringResource(R.string.photo_take), stringResource(if (sheet.place == null) R.string.photo_take_text else R.string.photo_take_here)) { onCamera(sheet.place) }
@@ -88,7 +88,7 @@ private fun PhotoSheet(model: PhotoViewModel, sounds: SoundViewModel, onCamera: 
         ShareButton(model, model::shareWithSounds)
     }
     is PhotoSheet.Postcards -> PostcardSheet(sheet, model, sounds)
-    is PhotoSheet.Name -> NameSheet(sheet, { model.giveName(sheet.article, it) }, model::closeSheet)
+    is PhotoSheet.Name -> nameSheet(sheet)
     is PhotoSheet.Problem -> TitledSheet(stringResource(sheet.title), model::closeSheet) {
         Message(stringResource(sheet.title), stringResource(sheet.text))
         BigButton(stringResource(R.string.understood), model::closeSheet, Modifier.fillMaxWidth().padding(top = 6.dp), Brand.Yellow, Brand.Navy)

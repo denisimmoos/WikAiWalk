@@ -12,14 +12,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
 
 enum class WikiProblem { NoConnection, TooManyRequests, BadAnswer }
 
-class WikiException(val problem: WikiProblem, val waitMillis: Long = 0, cause: Throwable? = null) :
+class WikiException(val problem: WikiProblem, val waitMillis: Long = 0, cause: Throwable? = null, /** Only this question must wait, and others may be asked. */ val isForThisOnly: Boolean = false) :
     Exception(problem.name, cause)
 
 /** [complete] is false when Wikipedia stopped answering halfway. Some details are missing then. */
@@ -31,6 +33,8 @@ data class PlaceCard(
     val imageUrl: String? = null,
     val author: String? = null,
     val licence: String? = null,
+    /** The same image with more pixels, for zooming in. Null when Wikipedia names none. */
+    val sharpImageUrl: String? = null,
 )
 
 /** Asks Wikipedia, one request at a time, and waits as long as Wikipedia asks for. */
@@ -57,7 +61,12 @@ class WikipediaClient(private val http: HttpClient) {
             "ppprop" to "wikibase_item",
             "inprop" to "url",
         )
-        // Wikipedia can hand out details in portions. Every further answer repeats the pages with more details.
+        val (pages, isComplete) = allPages(settings, language, parameters)
+        return NearbyAnswer(pages.mapNotNull { it.toArticle(language) }, isComplete)
+    }
+
+    /** Wikipedia can hand out details in portions. Every further answer repeats the pages with more details. False when it stopped answering halfway. */
+    private suspend fun allPages(settings: Settings, language: String, parameters: Map<String, String>): Pair<Collection<Page>, Boolean> {
         val pages = LinkedHashMap<Long, Page>()
         var next = emptyMap<String, String>()
         repeat(MAX_PORTIONS) {
@@ -65,16 +74,58 @@ class WikipediaClient(private val http: HttpClient) {
                 request(settings, language, parameters + next)
             } catch (e: WikiException) {
                 if (pages.isEmpty()) throw e
-                return NearbyAnswer(pages.values.mapNotNull { it.toArticle(language) }, complete = false)
+                return pages.values to false
             }
             for (page in answer.query?.pages.orEmpty()) pages.merge(page.pageid, page, Page::plus)
-            if (answer.next.isEmpty()) {
-                return NearbyAnswer(pages.values.mapNotNull { it.toArticle(language) }, complete = true)
-            }
+            if (answer.next.isEmpty()) return pages.values to true
             next = answer.next.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }
         }
-        return NearbyAnswer(pages.values.mapNotNull { it.toArticle(language) }, complete = false)
+        return pages.values to false
     }
+
+    /** An article with little more than its point. */
+    data class Spotted(val id: Long, val language: String, val latitude: Double, val longitude: Double, val wikidataId: String?)
+
+    /** What is around a point, as far as Wikipedia looks at once: [WIDEST_METERS] and [MOST_SPOTTED] articles, the nearest ones. */
+    @Throws(WikiException::class)
+    suspend fun spotted(settings: Settings, language: String, latitude: Double, longitude: Double, radiusMeters: Int): List<Spotted> {
+        val (pages, isComplete) = allPages(
+            settings,
+            language,
+            COMMON + mapOf(
+                "generator" to "geosearch",
+                "ggscoord" to String.format(Locale.ROOT, "%.4f|%.4f", latitude, longitude),
+                "ggsradius" to radiusMeters.coerceIn(10, WIDEST_METERS).toString(),
+                "ggslimit" to MOST_SPOTTED.toString(),
+                "prop" to "coordinates|pageprops",
+                "colimit" to "max",
+                "ppprop" to "wikibase_item",
+            ),
+        )
+        // Without the rest, places would be missing, and nobody would know.
+        if (!isComplete) throw WikiException(WikiProblem.TooManyRequests)
+        return pages.mapNotNull { page ->
+            page.coordinates.firstOrNull()?.let { Spotted(page.pageid, language, it.lat, it.lon, page.pageprops?.wikidataId) }
+        }
+    }
+
+    /** The articles with these [ids], at most [MOST_AT_ONCE]. */
+    @Throws(WikiException::class)
+    suspend fun withIds(settings: Settings, language: String, ids: List<Long>): List<Article> = allPages(
+        settings,
+        language,
+        COMMON + mapOf(
+            "pageids" to ids.joinToString("|"),
+            "prop" to "coordinates|description|pageimages|pageprops|info",
+            "colimit" to "50",
+            "coprop" to "type",
+            "piprop" to "thumbnail",
+            "pilimit" to "50",
+            "pithumbsize" to "640",
+            "ppprop" to "wikibase_item",
+            "inprop" to "url",
+        ),
+    ).first.mapNotNull { it.toArticle(language) }
 
     /** The articles with one of these [titles], also when a title only leads to another one. Without a point on the map they don't count. */
     @Throws(WikiException::class)
@@ -214,7 +265,7 @@ class WikipediaClient(private val http: HttpClient) {
         fun detail(name: String) =
             (image?.extmetadata?.get(name)?.value as? JsonPrimitive)?.content?.let(::withoutHtml)?.ifEmpty { null }
         val licence = detail("LicenseShortName") ?: return null
-        return text.copy(imageUrl = image?.thumburl ?: return null, author = detail("Artist"), licence = licence)
+        return text.copy(imageUrl = image?.thumburl ?: return null, author = detail("Artist"), licence = licence, sharpImageUrl = image.sharpest())
     }
 
     /** The name of the file that Wikidata shows for a place. */
@@ -237,23 +288,24 @@ class WikipediaClient(private val http: HttpClient) {
     private suspend fun request(settings: Settings, language: String, parameters: Map<String, String>): Answer {
         val url = wikiUrl(settings.wikiAddress, language, parameters)
 
-        // The lock is also held while waiting, so that nothing else asks in between.
-        return oneAtATime.withLock {
-            var failure: WikiException? = null
-            for (attempt in 1..ATTEMPTS) {
-                failure = try {
-                    return@withLock read(http.get(url))
+        for (attempt in 1..ATTEMPTS) {
+            val failure = oneAtATime.withLock {
+                val failure = try {
+                    return read(http.get(url))
                 } catch (e: IOException) {
                     WikiException(WikiProblem.NoConnection, FIRST_WAIT_MILLIS shl (attempt - 1), e)
                 } catch (e: WikiException) {
-                    if (e.waitMillis == 0L) throw e
                     e
                 }
-                if (attempt == ATTEMPTS || failure.waitMillis > LONGEST_WAIT_MILLIS) break
-                delay(failure.waitMillis)
+                if (failure.waitMillis == 0L || attempt == ATTEMPTS || failure.waitMillis > LONGEST_WAIT_MILLIS) throw failure
+                // The lock is held while waiting, so that nothing else asks in between.
+                if (!failure.isForThisOnly) delay(failure.waitMillis)
+                failure
             }
-            throw checkNotNull(failure)
+            // A search that is too busy must not hold up the text of a place.
+            if (failure.isForThisOnly) delay(failure.waitMillis)
         }
+        error("The last attempt always ends it")
     }
 
     private fun read(answer: HttpAnswer): Answer {
@@ -270,7 +322,11 @@ class WikipediaClient(private val http: HttpClient) {
         } catch (e: IllegalArgumentException) {
             throw WikiException(WikiProblem.BadAnswer, cause = e)
         }
-        if (read.error != null) throw WikiException(WikiProblem.BadAnswer)
+        if (read.error != null) {
+            // These come with status 200 and are over in a moment, above all when the search has too much to do.
+            val code = ((read.error as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull.orEmpty()
+            throw if (PASSING_ERROR.containsMatchIn(code)) WikiException(WikiProblem.TooManyRequests, SHORTEST_429_WAIT_MILLIS, isForThisOnly = "search" in code) else WikiException(WikiProblem.BadAnswer)
+        }
         return read
     }
 
@@ -360,7 +416,18 @@ class WikipediaClient(private val http: HttpClient) {
     private data class Snak(val datavalue: Detail? = null)
 
     @Serializable
-    private data class ImageInfo(val thumburl: String? = null, val extmetadata: Map<String, Detail> = emptyMap())
+    private data class ImageInfo(
+        val thumburl: String? = null,
+        val extmetadata: Map<String, Detail> = emptyMap(),
+        /** For screens with more pixels: "1.5" and "2" times as wide. Only what the original is large enough for. */
+        val responsiveUrls: JsonElement? = null,
+    ) {
+        fun sharpest(): String? = (responsiveUrls as? JsonObject)?.entries
+            ?.maxByOrNull { it.key.toFloatOrNull() ?: 0f }
+            ?.let { (it.value as? JsonPrimitive)?.contentOrNull }
+            ?.let { if (it.startsWith("//")) "https:$it" else it }
+            ?.takeIf { it.startsWith("https://") }
+    }
 
     @Serializable
     private data class Detail(val value: JsonElement? = null)
@@ -370,6 +437,9 @@ class WikipediaClient(private val http: HttpClient) {
 
     companion object {
         const val SEARCH_RADIUS_METERS = 1000
+        const val WIDEST_METERS = 10_000
+        const val MOST_SPOTTED = 500
+        const val MOST_AT_ONCE = 50
         private const val WIKIDATA = "https://www.wikidata.org/w/api.php"
         private val COMMON = mapOf("action" to "query", "format" to "json", "formatversion" to "2")
         private const val MAX_PORTIONS = 10
@@ -378,6 +448,7 @@ class WikipediaClient(private val http: HttpClient) {
         /** Many of them have no point on the map. */
         private const val MOST_BEGINNINGS = 20
         private const val ATTEMPTS = 3
+        private val PASSING_ERROR = Regex("too-busy|ratelimited|maxlag|readonly|internal_api_error|timeout")
         private const val FIRST_WAIT_MILLIS = 2_000L
         private const val SHORTEST_429_WAIT_MILLIS = 5_000L
         private const val LONGEST_WAIT_MILLIS = 60_000L

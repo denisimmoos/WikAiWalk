@@ -371,6 +371,7 @@ fun SettingsScreen(
     onPrompt: () -> Unit,
     onReset: () -> Unit,
     onBackup: () -> Unit,
+    onAreas: () -> Unit,
     onGuidedStart: () -> Unit,
     onLegal: () -> Unit,
     onClose: () -> Unit,
@@ -388,6 +389,7 @@ fun SettingsScreen(
 
     SmallText(stringResource(R.string.settings_text))
     LinkCard(R.drawable.ic_save, stringResource(R.string.backup_title), stringResource(R.string.topic_backup_text), onBackup)
+    LinkCard(R.drawable.ic_place, stringResource(R.string.areas_title), stringResource(R.string.topic_areas_text), onAreas)
     topic(Page.Usage, R.string.usage_title, R.string.topic_usage_text, summary = { if (openTopic != Page.Usage) parts.usageBars() }) { parts.usage() }
     topic(Page.StorySettings, R.string.topic_story, R.string.topic_story_text) {
         row(SettingsRow.Service, R.string.row_service, global.aiService.title) { parts.service() }

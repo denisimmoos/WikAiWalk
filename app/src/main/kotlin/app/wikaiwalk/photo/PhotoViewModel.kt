@@ -37,6 +37,8 @@ import app.wikaiwalk.core.photo.closeTogether
 import app.wikaiwalk.core.photo.postcardsOf
 import app.wikaiwalk.core.photo.yourPlaceOf
 import app.wikaiwalk.core.places.LookAround
+import app.wikaiwalk.core.places.NameAdvice
+import app.wikaiwalk.core.places.NameHelper
 import app.wikaiwalk.core.places.NewNames
 import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.Place
@@ -87,8 +89,19 @@ sealed interface Look {
 /** Null [picture] with [isGone] means that the photo was deleted outside of the app. */
 data class ShownPhoto(val picture: ImageBitmap? = null, val isGone: Boolean = false)
 
+/** A photo on the full screen, with the [picture] that was already there. */
+class FullPhoto(val id: Long, val picture: ImageBitmap)
+
 /** The sights around the spot where a photo was taken, the nearest first. */
 data class AroundPhoto(val places: List<Place> = emptyList(), val isSearching: Boolean = true, val isFailed: Boolean = false)
+
+/** What the AI says about the name of a place. */
+sealed interface NameHelp {
+    data object NotAsked : NameHelp
+    data object Asking : NameHelp
+    data class Done(val advice: NameAdvice) : NameHelp
+    data class Failed(val why: AiException) : NameHelp
+}
 
 sealed interface PhotoSheet {
     /** Camera or gallery. The new photo is for [place], or for one that is still to be found. */
@@ -131,6 +144,7 @@ class PhotoViewModel(
     private val workshop: SoundWorkshop,
     private val names: OwnNames,
     private val newNames: NewNames,
+    private val nameHelper: NameHelper,
     /** Finds out the weather for a photo that was just taken there. It goes on when the page is closed. */
     private val noteWeather: (Photo, Spot?) -> Unit = { _, _ -> },
 ) : ViewModel() {
@@ -188,8 +202,21 @@ class PhotoViewModel(
         return isFromGallery
     }
 
+    /** Kept here, because a turned phone has another layout. */
+    var full by mutableStateOf<FullPhoto?>(null)
+        private set
+
+    fun openFull(photo: Photo, picture: ImageBitmap) {
+        full = FullPhoto(photo.id, picture)
+    }
+
+    fun closeFull() {
+        full = null
+    }
+
     private fun show(next: PhotoPage?) {
         isOnMap = false
+        full = null
         looking?.cancel()
         if (next == null) group = null
         stopSharing()
@@ -260,11 +287,14 @@ class PhotoViewModel(
 
     fun openSheet(next: PhotoSheet) {
         memory[REPLACED] = null
+        forgetNames()
         sheet = next
+        if (next is PhotoSheet.Name) naming = viewModelScope.launch { otherNames = nameHelper.others(next.article) }
     }
 
     fun closeSheet() {
         if (sheet is PhotoSheet.Postcards || sheet is PhotoSheet.Sounds) stopSharing()
+        forgetNames()
         memory[REPLACED] = null
         sheet = null
     }
@@ -485,7 +515,36 @@ class PhotoViewModel(
 
     fun giveName(article: Article, name: String) {
         names.give(article, name)
-        sheet = null
+        closeSheet()
+    }
+
+    /** For the sheet with the name, what Wikidata knows. */
+    var otherNames by mutableStateOf(emptyList<String>())
+        private set
+    var nameHelp by mutableStateOf<NameHelp>(NameHelp.NotAsked)
+        private set
+    val searchesNames get() = nameHelper.isSearching
+    private var naming: Job? = null
+    private var askingForName: Job? = null
+
+    /** The AI gets the [known] names and the text about the place, and only after a tap. */
+    fun askForName(article: Article, known: List<String>) {
+        askingForName?.cancel()
+        nameHelp = NameHelp.Asking
+        askingForName = viewModelScope.launch {
+            nameHelp = try {
+                NameHelp.Done(nameHelper.ask(article, known))
+            } catch (e: AiException) {
+                NameHelp.Failed(e)
+            }
+        }
+    }
+
+    private fun forgetNames() {
+        naming?.cancel()
+        askingForName?.cancel()
+        otherNames = emptyList()
+        nameHelp = NameHelp.NotAsked
     }
 
     /** The share menu is open. */
@@ -617,6 +676,9 @@ class PhotoViewModel(
     /** For the whole screen. */
     suspend fun picture(photo: Photo): ShownPhoto = load(photo, SCREEN_SIDE)
 
+    /** For zooming in. Null when the photo is gone, or when the phone has too little memory for it. */
+    suspend fun sharpPicture(photo: Photo): ImageBitmap? = load(photo, SHARP_SIDE).picture
+
     private suspend fun load(photo: Photo, side: Int): ShownPhoto =
         withContext(Dispatchers.IO) { files.load(photo.address, side) }?.asImageBitmap().let { ShownPhoto(it, isGone = it == null) }
 
@@ -640,6 +702,9 @@ class PhotoViewModel(
         private const val SAME_WEATHER_METERS = 5000.0
         private const val SMALL_SIDE = 360
         private const val SCREEN_SIDE = 1600
+
+        /** Every point of a photo with twelve million of them, as most phones take them. */
+        private const val SHARP_SIDE = 4096
         private const val MOST_SMALL = 60
 
         /** Within this time, the user is still where the photo was taken. */
@@ -648,7 +713,7 @@ class PhotoViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), PostcardTexts(app.wikipedia, app.settings, app.translations), app.sounds, app.soundFiles, app.soundWorkshop, app.ownNames, app.newNames, app::noteWeather)
+                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), PostcardTexts(app.wikipedia, app.settings, app.translations), app.sounds, app.soundFiles, app.soundWorkshop, app.ownNames, app.newNames, app.nameHelper, app::noteWeather)
             }
         }
     }

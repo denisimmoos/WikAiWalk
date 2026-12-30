@@ -4,7 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,10 +30,12 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import app.wikaiwalk.R
 
 /** White, at the lower edge of the screen and above the keyboard. A tap next to it closes it. */
@@ -55,16 +58,22 @@ fun BottomSheet(
     above: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-    // The sheet has its own shade. Android's would lie on top of it and make it almost black.
-    (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
+    val view = LocalView.current
+    (view.parent as? DialogWindowProvider)?.window?.let {
+        // The sheet has its own shade. Android's would lie on top of it and make it almost black.
+        it.setDimAmount(0f)
+        // The buttons of the phone lie on the white sheet. Android draws them white above a shade.
+        WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = true
+    }
+    val close by rememberUpdatedState(onClose)
     Box(
         Modifier.fillMaxSize().background(Brand.Shade)
-            // TalkBack has a button for it.
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)
+            // No clickable, or TalkBack would read the whole sheet as one button. It has a button for it.
+            .pointerInput(Unit) { detectTapGestures { close() } }
             .statusBarsPadding().imePadding(),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Column(Modifier.widthIn(max = 560.dp).clickable(remember { MutableInteractionSource() }, indication = null) {}) {
+        Column(Modifier.widthIn(max = 560.dp).pointerInput(Unit) { detectTapGestures {} }) {
             above()
             Surface(shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = Color.White) {
                 Column(
@@ -119,8 +128,8 @@ fun InfoBox(@DrawableRes icon: Int, title: String, text: String, color: Color, i
 
 /** One of a few choices, with what it means. */
 @Composable
-fun ChoiceCard(title: String, text: String, isChosen: Boolean, onChoose: () -> Unit) =
-    PickCard(title, text, isChosen, Modifier.selectable(isChosen, role = Role.RadioButton, onClick = onChoose)) { RadioButton(selected = isChosen, onClick = null) }
+fun ChoiceCard(title: String, text: String, isChosen: Boolean, maxLines: Int = 2, /** Something else to tap. */ below: @Composable () -> Unit = {}, onChoose: () -> Unit) =
+    PickCard(title, text, isChosen, Modifier.selectable(isChosen, role = Role.RadioButton, onClick = onChoose), maxLines, below) { RadioButton(selected = isChosen, onClick = null) }
 
 /** One of several things, of which any number can be picked. */
 @Composable
@@ -128,18 +137,21 @@ fun CheckCard(title: String, text: String, isPicked: Boolean, onPick: (Boolean) 
     PickCard(title, text, isPicked, Modifier.toggleable(isPicked, role = Role.Checkbox, onValueChange = onPick)) { Checkbox(checked = isPicked, onCheckedChange = null) }
 
 @Composable
-private fun PickCard(title: String, text: String, isPicked: Boolean, modifier: Modifier, mark: @Composable () -> Unit) = Surface(
+private fun PickCard(title: String, text: String, isPicked: Boolean, modifier: Modifier, maxLines: Int = 2, below: @Composable () -> Unit = {}, mark: @Composable () -> Unit) = Surface(
     Modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.medium,
     color = if (isPicked) Brand.BlueSoft else Color.White,
     contentColor = Brand.Text,
     border = if (isPicked) BorderStroke(2.dp, Brand.Blue) else BorderStroke(1.dp, Brand.Line),
 ) {
-    Row(modifier.padding(14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        mark()
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            if (text.isNotBlank()) Text(text, color = Brand.SecondText, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+    Column {
+        Row(modifier.fillMaxWidth().padding(14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            mark()
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                if (text.isNotBlank()) Text(text, color = Brand.SecondText, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            }
         }
+        below()
     }
 }

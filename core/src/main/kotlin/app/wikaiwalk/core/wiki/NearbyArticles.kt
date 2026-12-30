@@ -23,6 +23,8 @@ data class NearbyState(
     val problem: WikiProblem? = null,
     /** Nobody knows which Wikipedia is the local one, so the user should say so. */
     val isCountryUnknown: Boolean = false,
+    /** There is no internet, and they are from an area that the user has saved. */
+    val isFromArea: Boolean = false,
 )
 
 /** Which Wikipedias are searched at a point, besides that of the user's own language. */
@@ -58,7 +60,9 @@ class NearbyArticles(
     clock: Clock,
     private val wallClock: WallClock,
     private val country: CountrySource,
-    isConnected: () -> Boolean = { true },
+    private val isConnected: () -> Boolean = { true },
+    /** What is in an area that the user has saved. */
+    private val inArea: (Position) -> List<Article>? = { null },
     private val settings: () -> Settings,
 ) {
     private var searches: List<Search>? = null
@@ -78,19 +82,30 @@ class NearbyArticles(
             }
             val wikis = wikis(settings, position)
             val saved = saved(settings, position, wikis)
-            if (saved != null && isFresh(saved, position, wikis)) {
+            val area = if (isConnected()) null else inArea(position)
+            if (area != null) {
+                emit(NearbyState(area.with(saved?.articles), isFromArea = true))
+            } else if (saved != null && isFresh(saved, position, wikis)) {
                 emit(NearbyState(saved.articles, isCountryUnknown = wikis.isCountryUnknown))
             } else {
                 val state = NearbyState(saved?.articles, problem = lastProblem, isCountryUnknown = wikis.isCountryUnknown)
                 if (!pause.isOver) {
-                    emit(state)
+                    emit(state.orArea(position))
                 } else {
                     emit(state.copy(searching = true))
-                    emit(search(settings, position, wikis).copy(isCountryUnknown = wikis.isCountryUnknown))
+                    emit(search(settings, position, wikis).copy(isCountryUnknown = wikis.isCountryUnknown).orArea(position))
                 }
             }
         }
     }.distinctUntilChanged()
+
+    /** The phone can think that it is connected and still get no answer. */
+    private fun NearbyState.orArea(position: Position): NearbyState {
+        if (problem != WikiProblem.NoConnection) return this
+        return copy(articles = (inArea(position) ?: return this).with(articles), problem = null, isFromArea = true)
+    }
+
+    private fun List<Article>.with(saved: List<Article>?) = joined(this, saved.orEmpty()).distinctBy { it.key }
 
     private fun wikis(settings: Settings, position: Position): Wikis {
         settings.wikis?.let { return Wikis(it, areAllWanted = true) }

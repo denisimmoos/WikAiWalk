@@ -19,6 +19,6 @@ class CharacterMeter(store: TextStore, clock: WallClock) : Meter(store, clock, F
         const val LIMIT = 950_000L
 
         /** Google's bills run by the time in California. */
-        private val GOOGLE_TIME = ZoneId.of("America/Los_Angeles")
+        internal val GOOGLE_TIME = ZoneId.of("America/Los_Angeles")
     }
 }

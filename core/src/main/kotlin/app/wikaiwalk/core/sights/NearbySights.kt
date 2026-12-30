@@ -29,7 +29,9 @@ class NearbySights(
     private val store: TextStore,
     clock: Clock,
     private val wallClock: WallClock,
-    isConnected: () -> Boolean = { true },
+    private val isConnected: () -> Boolean = { true },
+    /** What is in an area that the user has saved. */
+    private val inArea: (Position) -> List<Sight>? = { null },
     private val key: suspend () -> ApiKey?,
 ) {
     private var searches: List<Search>? = null
@@ -54,6 +56,7 @@ class NearbySights(
         val isFresh = saved != null && saved.distanceTo(position) < SEARCH_AGAIN_METERS &&
             wallClock.epochMillis() - saved.savedAtMillis in 0 until SEARCH_AGAIN_MILLIS
         if (isFresh) return SightsState(saved.sights)
+        if (!isConnected()) inArea(position)?.let { return SightsState(it) }
         if (pause.isOver) {
             try {
                 val sights = client.nearby(position.latitude, position.longitude, key)
@@ -66,6 +69,7 @@ class NearbySights(
                 pause.begin()
             }
         }
+        if (lastFailure?.problem == AiProblem.NoConnection) inArea(position)?.let { return SightsState(it) }
         return SightsState(saved?.sights.orEmpty(), lastFailure?.problem, lastFailure?.detail)
     }
 

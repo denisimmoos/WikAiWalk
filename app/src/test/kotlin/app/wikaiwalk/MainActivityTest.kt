@@ -8,7 +8,9 @@ import android.content.pm.ActivityInfo
 import android.content.pm.ResolveInfo
 import android.location.Location
 import android.location.LocationManager
+import android.graphics.Bitmap
 import android.os.SystemClock
+import androidx.activity.ComponentDialog
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -21,12 +23,16 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -74,13 +80,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import java.io.ByteArrayOutputStream
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 /** Opens the real app on the oldest and the newest supported Android version. */
 @RunWith(RobolectricTestRunner::class)
@@ -254,6 +263,103 @@ class MainActivityTest {
     }
 
     private val map get() = screen.onNodeWithContentDescription("Map. Places on it: 1. The list shows the same places.")
+
+    @Test
+    fun `holding the picture of a place shows it on the full screen, with zoom, until the X or the way back`() {
+        openMap()
+        app.http.add(FakeHttpClient.saved("card-kursaal-en"))
+        app.http.add(FakeHttpClient.licence("https://x/960px-K.jpg").let { it.copy(body = it.body.replace("\"thumburl\"", "\"responsiveUrls\":{\"2\":\"https://x/1920px-K.jpg\"},\"thumburl\"")) })
+        // The sharp one never comes, and the usual one stays.
+        app.files.answerFor = { if ("1920px" in it) null else app.files.answer }
+        map.performTouchInput { click(center) }
+        waitFor("Image: generalpoteito, CC BY-SA 2.5")
+        val full = hasAnyAncestor(isDialog())
+        fun hold() = screen.onNode(hasContentDescription("Old mill") and !full).performScrollTo().performTouchInput { longClick() }
+        fun picture() = screen.onNode(hasContentDescription("Old mill") and full)
+        fun source() = screen.onNode(hasText("Image: generalpoteito, CC BY-SA 2.5") and full)
+        fun close() = screen.onNode(hasContentDescription("Close") and full)
+        hold()
+        picture().assertIsDisplayed()
+        source().assertIsDisplayed()
+        screen.waitUntil(15_000) { app.files.requests.any { it.first == "https://x/1920px-K.jpg" } }
+        // Zoomed in, nothing covers it. Two more taps show the whole picture again.
+        picture().performTouchInput { doubleClick() }
+        screen.waitForIdle()
+        source().assertDoesNotExist()
+        close().assertIsDisplayed()
+        picture().performTouchInput { doubleClick() }
+        screen.waitForIdle()
+        source().assertIsDisplayed()
+        picture().performTouchInput { pinch(center - Offset(40f, 0f), center - Offset(200f, 0f), center + Offset(40f, 0f), center + Offset(200f, 0f)) }
+        screen.waitForIdle()
+        source().assertDoesNotExist()
+        close().performClick()
+        picture().assertDoesNotExist()
+        // It begins with the whole picture again. The way back only closes the picture, not the place.
+        hold()
+        source().assertIsDisplayed()
+        screen.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        screen.waitForIdle()
+        picture().assertDoesNotExist()
+        screen.onNodeWithText("Google Maps").assertExists()
+        assertEquals(emptyList(), app.phoneVoice.spoken)
+    }
+
+    private fun wideOrTall(width: Int, height: Int) = Download(200, ByteArrayOutputStream().also { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray())
+
+    /** Opens the picture of the place, and says how the screen may turn. */
+    private fun openPicture(answer: Download): Int {
+        openMap()
+        app.http.add(FakeHttpClient.saved("card-kursaal-en"))
+        app.http.add(FakeHttpClient.licence("https://x/960px-K.jpg"))
+        app.files.answerFor = { if ("960px" in it) answer else app.files.answer }
+        map.performTouchInput { click(center) }
+        waitFor("Image: generalpoteito, CC BY-SA 2.5")
+        screen.onNodeWithContentDescription("Old mill").performScrollTo().performTouchInput { longClick() }
+        screen.waitForIdle()
+        return orientation()
+    }
+
+    private fun orientation(): Int {
+        var now = 0
+        scenario!!.onActivity { now = it.requestedOrientation }
+        return now
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h568dp")
+    fun `a long name of a profile doesn't lie below the buttons of an open place`() {
+        app.settings.change { save(chosen.copy(name = "Grandma's stories about old bridges")) }
+        openMap()
+        app.http.add(FakeHttpClient.saved("card-kursaal-en"))
+        app.http.add(FakeHttpClient.licence("https://x/960px-K.jpg"))
+        map.performTouchInput { click(center) }
+        waitFor("Image: generalpoteito, CC BY-SA 2.5")
+        val name = screen.onNodeWithContentDescription("Profile: Grandma's stories about old bridges").getUnclippedBoundsInRoot()
+        assertTrue(name.right <= screen.onNodeWithContentDescription("Take a photo").getUnclippedBoundsInRoot().left, "$name")
+    }
+
+    @Test
+    fun `a wide picture turns with the phone until it is closed`() {
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR, openPicture(wideOrTall(40, 20)))
+        val close = hasContentDescription("Close") and hasAnyAncestor(isDialog())
+        // Android does this when the phone is turned. The panel stands elsewhere then.
+        RuntimeEnvironment.setQualifiers("w640dp-h360dp-land")
+        scenario!!.recreate()
+        screen.waitForIdle()
+        screen.onNode(close).assertIsDisplayed()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR, orientation())
+        screen.onNode(close).performClick()
+        screen.waitForIdle()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, orientation())
+        screen.onNodeWithText("Google Maps").assertExists()
+    }
+
+    @Test
+    fun `a tall picture leaves the screen as the phone wants it`() {
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, openPicture(wideOrTall(20, 40)))
+        screen.onNode(hasContentDescription("Close") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+    }
 
     @Test
     fun `a tap on a symbol shows a card, and only Listen starts the story`() {

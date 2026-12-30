@@ -211,9 +211,19 @@ private fun Grip(isFolded: Boolean, onFold: (Boolean) -> Unit, onDrag: suspend (
     ) { Box(Modifier.size(36.dp, 5.dp).background(Brand.Grip, CircleShape)) }
 }
 
-/** The name of a list or of a screen part, with something small at its right. */
+/** The name of a list or of a screen part, with something small at its right, or below it when a button stands at the [start]. */
 @Composable
-fun PanelTitle(title: String, note: String? = null) = Row(
+fun PanelTitle(title: String, note: String? = null, start: (@Composable () -> Unit)? = null) = if (start != null) Row(
+    Modifier.fillMaxWidth().padding(start = 18.dp, end = 20.dp),
+    Arrangement.spacedBy(8.dp),
+    Alignment.CenterVertically,
+) {
+    start()
+    Column(Modifier.weight(1f)) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+        note?.let { Text(it, color = Brand.SecondText, style = MaterialTheme.typography.bodySmall) }
+    }
+} else Row(
     Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp),
 ) {
