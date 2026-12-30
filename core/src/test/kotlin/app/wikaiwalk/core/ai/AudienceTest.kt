@@ -46,4 +46,28 @@ class AudienceTest {
         settings.change { save(chosen.withoutOwnValues()) }
         assertEquals(Audience(Ages.Mixed, GroupSize.Group), settings.effective.value.audience)
     }
+
+    /** An AI said "Give me a moment." to a German profile, because this stood in its prompt as an example. */
+    @Test
+    fun `no prompt gives the AI an English sentence to say, and each short sentence names the language`() {
+        val article = Article(1, "fr", "Tour", 0.0, 0.0, "", 1)
+        val ways = listOf(WayOn.Nothing, WayOn.Begins, WayOn.GoesOn("Hier."), WayOn.Ends("Hier.")) + WayOn.GoesBack("Turm")
+        val rules = ways.flatMap { way ->
+            WikiHelp.entries.flatMap { wiki ->
+                SearchHelp.entries.flatMap { help ->
+                    (WayBack.entries.map { it.text } zip Moment.entries.map { it.text }).map { (back, moment) ->
+                        StoryPrompt.question(
+                            article, listOf("Texte."), Profile(), "de", "", emptyList(), "Warum?", way, back, help = help, wiki = wiki, moment = moment,
+                        ).rules
+                    }
+                }
+            }
+        }
+        for (rule in rules) {
+            val quoted = Regex("\"[^\"]+\"").findAll(rule).map { it.value }.toList() - "\"Turm\""
+            assertTrue(quoted.isEmpty(), "$quoted")
+            val short = rule.lines().flatMap { it.split(". ") }.filter { Regex("one (very )?(short|plain),?( friendly)? sentence") in it }
+            assertTrue(short.isNotEmpty() && short.all { "in German" in it }, "$short")
+        }
+    }
 }

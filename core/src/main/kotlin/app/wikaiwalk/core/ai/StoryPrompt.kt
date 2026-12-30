@@ -156,7 +156,7 @@ object StoryPrompt {
                     "I may also ask because I did not understand something in the story. Then explain it in simpler words.",
             ),
             instructions?.let { PromptBlock(BlockKind.Instructions, "What I want from you in general, in stories and answers:\n$it") },
-            PromptBlock(BlockKind.Rules, whenUnknown(help, wiki, isPlainObject = article.isObject && article.facts != null, articleLanguage = Locale.forLanguageTag(article.language).getDisplayLanguage(Locale.ENGLISH), moment)),
+            PromptBlock(BlockKind.Rules, whenUnknown(help, wiki, isPlainObject = article.isObject && article.facts != null, articleLanguage = Locale.forLanguageTag(article.language).getDisplayLanguage(Locale.ENGLISH), moment, languageName)),
             today?.let { PromptBlock(BlockKind.Rules, "Today is $it.") },
             if (current.isEmpty()) null else PromptBlock(
                 BlockKind.Rules,
@@ -167,11 +167,11 @@ object StoryPrompt {
             PromptBlock(BlockKind.GroupSize, audience.sizeText + if (wishes.isEmpty()) "" else OWN_WORDS_FIRST),
             PromptBlock(
                 BlockKind.Length,
-                "Write in $languageName, whatever the language of the article or of my question.\n" +
+                "Write in $languageName, whatever the language of the article or of my question. This counts for every sentence, also for a short one before or after the answer.\n" +
                     "Use short sentences that are easy to follow by ear. Keep it short: 60 words at most. Only when my question asks for a long " +
                     "or detailed answer, or for more about something, you may use up to 200 words, but never fill them up with guesses.",
             ),
-            PromptBlock(BlockKind.Rules, closing(wayOn, wayBack) + "$SPOKEN\n$NOTHING_CURRENT" + lastLine(help, wiki, wayOn)),
+            PromptBlock(BlockKind.Rules, closing(wayOn, wayBack, languageName) + "$SPOKEN\n$NOTHING_CURRENT" + lastLine(help, wiki, wayOn)),
         )
         val talk = before.joinToString("") { "\nI asked: ${it.question}\nYou answered: ${it.answer}" }
         val heard = listOfNotNull(
@@ -192,15 +192,15 @@ object StoryPrompt {
     }
 
     /** [isPlainObject] is a thing without an article, like a chair. The AI knows what it is for, and the few facts don't say it. */
-    private fun whenUnknown(help: SearchHelp, wiki: WikiHelp, isPlainObject: Boolean, articleLanguage: String, moment: String) = when {
+    private fun whenUnknown(help: SearchHelp, wiki: WikiHelp, isPlainObject: Boolean, articleLanguage: String, moment: String, languageName: String) = when {
         wiki == WikiHelp.Ready ->
             (if (isPlainObject) OBJECT_FACTS else ONLY_THESE) + " When they do not answer my question, do not guess and do not answer. " +
                 "The app then reads more for you. In that case write only this, whatever else is said here about the end of your answer:\n" +
-                "- one very short sentence, spoken the way my own words want you to talk: $moment. Do not say where you look, and do not use a sentence from the talk so far,\n" +
+                "- one very short sentence in $languageName, spoken the way my own words want you to talk: $moment. Do not say where you look, and do not use a sentence from the talk so far,\n" +
                 "- and on a new line ${SearchWish.WIKI} followed by the title of the one other Wikipedia article that most likely has the " +
                 "answer, for example of the person, the event, the style or the town that I ask about. Write only this title, in $articleLanguage.\n" +
                 (if (help == SearchHelp.Ready) {
-                    "The internet is only for what Wikipedia never has: opening hours, prices, events and other things of today. Only when I ask for that, write $INTERNET, and on the new line " +
+                    "The internet is only for what Wikipedia never has: opening hours, prices, events and other things of today. Only when I ask for that, write ${internet(languageName)}, and on the new line " +
                         "${SearchWish.MARK} followed by good search words: the name of the place, its town, and what I want to know.\n"
                 } else {
                     "Only when I ask for something current like opening hours, prices or events, which Wikipedia does not have, say instead that you " +
@@ -214,7 +214,7 @@ object StoryPrompt {
                 (if (help == SearchHelp.Ready) {
                     "When they do not answer my question, do not guess and do not answer. The app then searches the internet. In that case write " +
                         "only this, whatever else is said here about the end of your answer:\n" +
-                        "- $INTERNET,\n" +
+                        "- ${internet(languageName)},\n" +
                         "- and on a new line ${SearchWish.MARK} followed by good search words: the name of the place, its town, and " +
                         "what I want to know. Use the language in which most will be found."
                 } else {
@@ -228,7 +228,7 @@ object StoryPrompt {
                 "or when I ask for something current like opening hours, prices or events that the current facts do not have, " +
                 "do not guess and do not answer. The app then searches the internet. In that case write only this, whatever " +
                 "else is said here about the end of your answer:\n" +
-                "- $INTERNET,\n" +
+                "- ${internet(languageName)},\n" +
                 "- and on a new line ${SearchWish.MARK} followed by good search words: the name of the place, its town, and " +
                 "what I want to know. Use the language in which most will be found.\n" +
                 "Never do this to explain the story or to answer small talk."
@@ -246,26 +246,26 @@ object StoryPrompt {
     private fun begin(opening: String) =
         "Stay the guide that is described above, but do not use a standard introduction. This time, begin with $opening."
 
-    private fun closing(wayOn: WayOn, wayBack: String) = when (wayOn) {
-        WayOn.Nothing -> "End with one short, friendly sentence in the tone that my own words above want.\n"
+    private fun closing(wayOn: WayOn, wayBack: String, languageName: String) = when (wayOn) {
+        WayOn.Nothing -> "End with one short, friendly sentence in $languageName, in the tone that my own words above want.\n"
         WayOn.Begins ->
             "I asked before your story about this place began, and it begins right after your answer. So end with one " +
-                "short sentence that leads to it. Do not begin the story yourself. $OWN_TONE\n"
+                "short sentence in $languageName that leads to it. Do not begin the story yourself. $OWN_TONE\n"
         is WayOn.GoesOn ->
             "Afterwards your story goes on. The voice speaks the sentence in which I interrupted you again, from its " +
                 "beginning. What comes after it in the story, I have not heard yet. " +
-                "So end with one short sentence that leads back to the story: $wayBack. " +
+                "So end with one short sentence in $languageName that leads back to the story: $wayBack. " +
                 "Do not repeat or continue the story yourself. $OWN_TONE\n"
         is WayOn.GoesBack ->
             "Afterwards you go on with your story about another place, \"${wayOn.title}\", which I interrupted. So end with " +
-                "one short sentence that leads back to it: $wayBack. $OWN_TONE\n"
+                "one short sentence in $languageName that leads back to it: $wayBack. $OWN_TONE\n"
         is WayOn.Ends ->
             "I interrupted you in the last sentence of your story. It is given as interrupted_sentence.\n" +
                 "- If it still tells something about the place, the voice speaks it again after your answer, and then the " +
-                "story is over. So end with one short sentence that fits this, as in \"Let me just finish my last thought.\" " +
+                "story is over. So end with one short sentence in $languageName that says that you only finish your last thought. " +
                 "Do not repeat the sentence yourself.\n" +
                 "- If it only says goodbye or wishes me something, it is not spoken again. So end with a short goodbye of " +
-                "your own, and write ${SearchWish.OVER} on a line of its own at the very end, as a sign for the app.\n$OWN_TONE\n"
+                "your own in $languageName, and write ${SearchWish.OVER} on a line of its own at the very end, as a sign for the app.\n$OWN_TONE\n"
     }
 
     private const val OWN_TONE = "Say it the way my own words above want you to talk: a surfer says it differently than a professor. " +
@@ -299,7 +299,7 @@ object StoryPrompt {
     private const val FACTS = "Use only facts from the article. If it does not cover something, say so and do not guess."
 
     /** Always the same, so that the user knows where the answer will be from. */
-    private const val INTERNET = "only this sentence, in the language of your answer: \"I will look it up on the internet.\""
+    private fun internet(languageName: String) = "only one plain sentence in $languageName that says that you look it up on the internet"
 
     private const val ONLY_THESE = "Use only facts from the article and the current facts, if there are any."
 

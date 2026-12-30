@@ -260,7 +260,7 @@ class QuestionsTest {
             runCurrent()
             narrator.finish()
             runCurrent()
-            assertTrue("I will look it up on the internet." in rules)
+            assertTrue("says that you look it up on the internet" in rules)
             Moment.entries.single { moment -> moment.text in rules }
         }
         assertTrue(moments.zipWithNext().none { (one, next) -> one == next }, "$moments")
