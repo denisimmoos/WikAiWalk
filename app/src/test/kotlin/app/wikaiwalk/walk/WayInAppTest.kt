@@ -302,8 +302,14 @@ class WayInAppTest {
         waitFor("Send")
         screen.onNodeWithText("Send").performClick()
         waitUntil("sent") { app.photoFiles.shared.isNotEmpty() }
-        waitUntil("the menu") { shadowOf(app).peekNextStartedActivity()?.action == Intent.ACTION_CHOOSER }
-        val sent = generateSequence { shadowOf(app).nextStartedActivity }.first { it.action == Intent.ACTION_CHOOSER }.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+        var menu: Intent? = null
+        waitUntil("the menu") {
+            // The screen opens it, so it has to come to rest first. Other things, such as a permission, may have been asked before.
+            screen.waitForIdle()
+            menu = menu ?: generateSequence { shadowOf(app).nextStartedActivity }.firstOrNull { it.action == Intent.ACTION_CHOOSER }
+            menu != null
+        }
+        val sent = menu!!.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
         val text = sent.getStringExtra(Intent.EXTRA_TEXT)!!
         assertTrue("1. Sight 43300 -1900\nhttps://" in text, text)
         assertEquals(1200, app.photoFiles.shared.first().width)

@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.View
 import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.map.MapView
@@ -90,14 +91,19 @@ class MapLibreMaps(
         withTimeoutOrNull(LONGEST_PICTURE_MILLIS) {
             suspendCancellableCoroutine { wait ->
                 val taker = MapSnapshotter(context.applicationContext, options)
-                taker.start({ if (wait.isActive) wait.resume(it.bitmap) }, { if (wait.isActive) wait.resume(null) })
+                taker.start({ if (wait.isActive) wait.resume(it.bitmap) }, {
+                    Log.w(TAG, "The map for a postcard can't be drawn: $it")
+                    if (wait.isActive) wait.resume(null)
+                })
                 wait.invokeOnCancellation { taker.cancel() }
             }
-        }
-    } catch (_: LinkageError) {
+        } ?: null.also { Log.w(TAG, "No map for a postcard, the usual pictures take its place") }
+    } catch (e: LinkageError) {
+        Log.w(TAG, "This phone can't draw the map", e)
         null
-    } catch (_: RuntimeException) {
+    } catch (e: RuntimeException) {
         currentCoroutineContext().ensureActive()
+        Log.w(TAG, "The map for a postcard can't be drawn", e)
         null
     }
 
@@ -155,6 +161,7 @@ class MapLibreMaps(
 }
 
 private const val LONGEST_PICTURE_MILLIS = 15_000L
+private const val TAG = "LanguageMaps"
 
 private fun cameraOf(view: MapView) = CameraPosition.Builder().target(LatLng(view.latitude, view.longitude))
     .zoom(view.zoom - LanguageMap.ZOOM_DIFFERENCE).bearing(view.turn).tilt(0.0).build()

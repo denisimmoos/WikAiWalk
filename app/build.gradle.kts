@@ -83,6 +83,8 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
+            // Two simulated versions of Android stay in the memory together. Gradle's 512 MB were not enough for a postcard at the end.
+            test.maxHeapSize = "1536m"
             test.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             // Robolectric downloads the simulated Android versions by itself, past Gradle's repositories.
             test.systemProperty("robolectric.dependency.repo.url", providers.gradleProperty("mavenCentralMirror").get())
