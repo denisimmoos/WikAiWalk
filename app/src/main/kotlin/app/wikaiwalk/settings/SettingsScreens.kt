@@ -72,6 +72,7 @@ import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Confirmation
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.walk.TourSetting
 import app.wikaiwalk.walk.nameOf
 
 @Composable
@@ -447,6 +448,7 @@ fun SettingsScreen(
             SmallText(stringResource(R.string.translation_disclaimer))
         }
     }
+    topic(Page.TourSettings, R.string.tour_title, R.string.topic_tour_text) { TourSetting(global.tourMinutes) { onChange(global.copy(tourMinutes = it)) } }
     topic(Page.VibrationSettings, R.string.vibration_title, R.string.topic_vibration_text) { parts.vibration() }
     topic(Page.PlacesSettings, R.string.topic_places, R.string.topic_places_text) {
         row(SettingsRow.Position, R.string.location_position, parts.position ?: stringResource(R.string.value_unknown)) { parts.positionDetails() }

@@ -87,12 +87,14 @@ import app.wikaiwalk.core.usage.LiveAccounts
 import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.usage.Usage
 import app.wikaiwalk.core.voice.AllVoices
+import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.GoogleVoice
 import app.wikaiwalk.core.voice.Questions
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.isGoogleVoice
+import app.wikaiwalk.core.walk.AutoTour
 import app.wikaiwalk.core.walk.NearSights
 import app.wikaiwalk.core.walk.Vibrator
 import app.wikaiwalk.core.weather.OpenWeatherClient
@@ -137,6 +139,8 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -278,6 +282,7 @@ open class WikAiWalkApplication : Application() {
     /** Before something is recorded. A story can be continued afterwards. */
     fun silence() {
         questions.stop()
+        tour.pause()
         storyTeller.pause()
     }
 
@@ -418,14 +423,33 @@ open class WikAiWalkApplication : Application() {
                 teller.state.collect {
                     if (it is StoryState.Failed) notice.onStoryFailed(it)
                     if (it !is StoryState.Speaking) return@collect
+                    // The tour says it at the end, because a place that is skipped doesn't count.
+                    if (tour.state.value.isOn && !it.article.isObject) return@collect
                     // Writes hundreds of places into a file, so never on the thread that draws.
-                    withContext(background) {
-                        heard.add(it.article)
-                        yourPlaces.onHeard(it.article)
-                    }
+                    noteHeard(it.article)
                 }
             }
         }
+    }
+
+    private suspend fun noteHeard(article: Article) = withContext(background) {
+        heard.add(article)
+        yourPlaces.onHeard(article)
+    }
+
+    /** The field for a question is open. */
+    val isAsking = MutableStateFlow(false)
+
+    val tour: AutoTour by lazy {
+        AutoTour(
+            storyTeller,
+            surroundings.walk,
+            clock,
+            scope,
+            // Whoever has put the phone away with an open field asks nothing any more.
+            isBusy = combine(questions.state, isAsking, notice.visible) { talk, isAsking, isVisible -> talk.phase != AnswerPhase.None || isAsking && isVisible },
+            longestMinutes = { settings.user.value.global.tourMinutes },
+        ) { article -> scope.launch { noteHeard(article) } }
     }
 
     val placeSearch: PlaceSearch by lazy { PlaceSearch(wikipedia, clock, network::isConnected) { settings.effective.value } }

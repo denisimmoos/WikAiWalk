@@ -38,6 +38,10 @@ import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.core.walk.TourPhase
+import app.wikaiwalk.core.walk.TourState
+import app.wikaiwalk.core.walk.TourVisit
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.legal.ReportSheet
 import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.map.ActionButton
@@ -59,6 +63,7 @@ import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FullPicture
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
+import app.wikaiwalk.ui.OnHold
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.name
@@ -66,6 +71,10 @@ import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.QuestionField
 import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StoryBar
+import app.wikaiwalk.walk.SKIP_BELOW
+import app.wikaiwalk.walk.TourButton
+import app.wikaiwalk.walk.TourOver
+import app.wikaiwalk.walk.TourWalk
 import app.wikaiwalk.wiki.NearbySection
 import app.wikaiwalk.wiki.PlaceItem
 import app.wikaiwalk.wiki.whereabouts
@@ -95,12 +104,15 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val article = card?.place?.article
         val story = (playing as? StoryState.About)?.takeIf { it.article.key == article?.key }
         val isAsking = article != null && asked == article.key
+        stories.Asking(isAsking)
+        val tour by app.tour.state.collectAsStateWithLifecycle()
         fun closeQuestion() {
             asked = null
             app.questions.cancel()
         }
         // Another place was tapped in the meantime.
         LaunchedEffect(article?.key) { if (asked != null && asked != article?.key) closeQuestion() }
+        val told = FollowTour(tour, playing, isAsking)
         fun close() = when {
             isAsking -> closeQuestion()
             card != null -> {
@@ -149,17 +161,44 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             onPlaces = { options.open(Page.Places) },
             actions = StartActions(
                 buttons = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.padding(bottom = if (it || told == null) 0.dp else SKIP_BELOW), Arrangement.spacedBy(10.dp)) {
                         CameraButton(onClick = { apps.takePhoto(null) }, onHold = { apps.choosePhoto(null) })
-                        if (card != null) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
-                            stories.StoryButton(story, onTap = { if (isAsking) asked = null }) {
-                                if (card.place.article.facts != null) {
-                                    ActionButton(stringResource(R.string.guide), it { stories.askGuide(map.placeOf(card)) }, icon = null, Brand.Yellow, isGuide = true)
-                                } else {
-                                    ActionButton(stringResource(R.string.listen), it { stories.tell(card.place.article) }, R.drawable.ic_listen, Brand.Yellow)
+                        if (card != null || tour.isOn) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
+                            if (tour.isOn) {
+                                TourButton(
+                                    tour, app.clock,
+                                    onTap = {
+                                        if (isAsking) asked = null
+                                        app.questions.stop()
+                                        if (tour.phase == TourPhase.Paused) app.tour.resume() else app.tour.pause()
+                                    },
+                                    onStop = {
+                                        app.questions.stop()
+                                        app.tour.stop()
+                                    },
+                                    onSkip = if (told == null) null else {
+                                        {
+                                            if (isAsking) asked = null
+                                            app.questions.stop()
+                                            app.tour.skip()
+                                        }
+                                    },
+                                )
+                            } else if (card != null) {
+                                val hold = OnHold(stringResource(R.string.tour_start)) {
+                                    if (isAsking) asked = null
+                                    stories.startTour(map.placeOf(card))
+                                }
+                                // A tour that was just stopped keeps its story for a moment, but only for the undo.
+                                stories.StoryButton(story.takeIf { tour.phase != TourPhase.Stopped }, onTap = { if (isAsking) asked = null }, hold) {
+                                    if (card.place.article.facts != null) {
+                                        ActionButton(stringResource(R.string.guide), it { stories.askGuide(map.placeOf(card)) }, icon = null, Brand.Yellow, isGuide = true, onHold = hold)
+                                    } else {
+                                        ActionButton(stringResource(R.string.listen), it { stories.tell(card.place.article) }, R.drawable.ic_listen, Brand.Yellow, onHold = hold)
+                                    }
                                 }
                             }
-                            stories.AskButton(isAsking) {
+                            if (card != null) stories.AskButton(isAsking) {
                                 if (isAsking) closeQuestion() else {
                                     asked = card.place.article.key
                                     // The text field needs room.
@@ -187,12 +226,21 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             fun unfold() {
                 options.isPanelFolded = false
             }
+            // While the user looks at another part of the map, its places are more important.
+            val isTourShown = card == null && map.tapped == null && map.looked == null && (tour.phase == TourPhase.Over || tour.isOn && told == null)
+            val placeOf = { stop: Article -> map.placeOf(YourPlace(stop)) }
             when {
-                card != null -> Card(card, story, isAsking, ::close, fold, ::unfold)
+                card != null -> Card(card, story, tour, isAsking, ::close, fold, ::unfold)
                 map.tapped != null -> map.tapped?.let {
                     TappedSection(it, map::choose, apps::openMaps, { options.open(SettingsRow.Sights) }, map::clearTapped, fold, ::unfold)
                 }
                 fold.isFolded -> FoldedList(state, playing, user.chosen)
+                isTourShown && tour.isOn -> TourWalk(
+                    tour,
+                    state.places.firstOrNull { !it.article.isBroad && it.article.facts == null && !tour.has(it.article) },
+                    placeOf, map::selectFromList, map::thumbnail,
+                )
+                isTourShown -> TourOver(tour, placeOf, map::selectFromList, map::thumbnail, app.tour::close)
                 else -> PanelTitle(
                     map.searched?.let { stringResource(R.string.nearby_title_town, it) } ?: stringResource(if (map.looked == null) R.string.nearby_title else R.string.nearby_title_look),
                     stringResource(if (map.looked == null) R.string.nearby_order else R.string.nearby_order_look).takeIf { hasList },
@@ -236,7 +284,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     onOpenLocationSettings = { apps.open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                 )
             }
-            if (card == null && map.tapped == null && hasList) {
+            if (card == null && map.tapped == null && hasList && !isTourShown) {
                 val nearby = map.looked?.nearby ?: state.nearby
                 val places = if (map.looked == null) state.places else map.places
                 NearbySection(
@@ -251,6 +299,27 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 )
             }
         }
+    }
+
+    /**
+     * On an automatic tour, the card of each place opens with its story and closes with its end. What the user
+     * opens or closes in between stays. Returns what is told now.
+     */
+    @Composable
+    private fun FollowTour(tour: TourState, playing: StoryState, isAsking: Boolean): Article? {
+        val told = tour.stops.lastOrNull()?.takeIf { tour.isOn && it.visit == TourVisit.Now && (playing as? StoryState.About)?.article?.key == it.article.key }?.article
+        var shown by rememberSaveable { mutableStateOf<String?>(null) }
+        LaunchedEffect(told?.key, tour.phase, isAsking) {
+            if (isAsking) return@LaunchedEffect
+            val key = map.card?.place?.article?.key
+            if (told != null) {
+                if (shown != told.key && key != told.key) map.show(told)
+            } else if (shown != null && shown == key && (tour.isOn || tour.phase == TourPhase.Over)) {
+                map.closeCard()
+            }
+            shown = told?.key
+        }
+        return told
     }
 
     /** One line of the folded panel, while no place is chosen: what is told, or what is nearest. */
@@ -306,7 +375,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
     }
 
     @Composable
-    private fun ColumnScope.Card(card: CardState, story: StoryState.About?, isAsking: Boolean, onBack: () -> Unit, fold: PanelFold, onUnfold: () -> Unit) {
+    private fun ColumnScope.Card(card: CardState, story: StoryState.About?, tour: TourState, isAsking: Boolean, onBack: () -> Unit, fold: PanelFold, onUnfold: () -> Unit) {
         val user by options.user.collectAsStateWithLifecycle()
         val facts by map.facts.collectAsStateWithLifecycle()
         val saved by map.saved.collectAsStateWithLifecycle()
@@ -347,6 +416,12 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             },
             fold = fold,
             onUnfold = onUnfold,
+            hint = when {
+                tour.phase == TourPhase.Paused -> stringResource(R.string.tour_paused)
+                tour.isOn && story != null -> tour.next?.let { stringResource(R.string.tour_next, it.name()) }
+                tour.isOn || tour.phase == TourPhase.Stopped || story != null || article.facts != null -> null
+                else -> stringResource(R.string.tour_hint)
+            },
             photos = {
                 val own = YourPlace(article, card.place.sight, card.isTappedPoint)
                 val all by photos.all.collectAsStateWithLifecycle()

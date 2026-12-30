@@ -1,6 +1,7 @@
 package app.wikaiwalk.voice
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -14,6 +15,7 @@ import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.Exchange
 import app.wikaiwalk.core.ai.KeyStatus
+import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.search.FactsState
 import app.wikaiwalk.core.settings.Profile
@@ -27,20 +29,21 @@ import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.OnHold
 
 /** What the pages of a place and of an object share: the buttons, the words of the story, its problems, and how it is told. */
 internal class StoryParts(activity: MainActivity) : Pages(activity) {
     /** Pause while the story is told, and otherwise the button that [begins] it. That one wraps what its tap does. */
     @Composable
-    fun StoryButton(story: StoryState.About?, onTap: () -> Unit, begins: @Composable (wrap: (() -> Unit) -> () -> Unit) -> Unit) {
+    fun StoryButton(story: StoryState.About?, onTap: () -> Unit, onHold: OnHold? = null, begins: @Composable (wrap: (() -> Unit) -> () -> Unit) -> Unit) {
         fun tap(what: () -> Unit) = {
             onTap()
             app.questions.stop()
             what()
         }
         when (story) {
-            is StoryState.Speaking -> ActionButton(stringResource(R.string.story_pause), tap(model.teller::pause), R.drawable.ic_pause, Brand.Yellow)
-            is StoryState.Paused -> ActionButton(stringResource(R.string.story_resume), tap(model.teller::resume), R.drawable.ic_listen, Brand.Yellow)
+            is StoryState.Speaking -> ActionButton(stringResource(R.string.story_pause), tap(model.teller::pause), R.drawable.ic_pause, Brand.Yellow, onHold = onHold)
+            is StoryState.Paused -> ActionButton(stringResource(R.string.story_resume), tap(model.teller::resume), R.drawable.ic_listen, Brand.Yellow, onHold = onHold)
             is StoryState.Preparing -> ActionButton(stringResource(R.string.story_stop), tap(model.teller::stop), icon = null, Brand.Yellow)
             else -> begins(::tap)
         }
@@ -136,6 +139,29 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
     fun askGuide(place: Place) {
         val neighbours = map.neighboursOf(place)
         speak { model.teller.tell(place.article) { app.placeGuide.about(place, neighbours) } }
+    }
+
+    /** No story of an automatic tour begins while the user writes a question. */
+    @Composable
+    fun Asking(isAsking: Boolean) = DisposableEffect(isAsking) {
+        app.isAsking.value = isAsking
+        onDispose { app.isAsking.value = false }
+    }
+
+    /** At the place of the open card, which has an article or not. */
+    fun startTour(place: Place) {
+        if (model.state.value.permission != LocationPermission.Precise) {
+            options.toast = Toast(R.string.tour_needs_location)
+            return activity.askForLocation()
+        }
+        val article = place.article
+        val neighbours = map.neighboursOf(place)
+        app.questions.stop()
+        speak {
+            app.tour.start(article) {
+                model.teller.tell(article, if (article.facts == null) null else { { app.placeGuide.about(place, neighbours) } })
+            }
+        }
     }
 
     private fun speak(start: () -> Unit) {

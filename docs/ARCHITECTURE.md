@@ -24,7 +24,7 @@ Two modules are enough. Split further only when one becomes hard to work in.
 | Android version | Runs from Android 12 (API 31), targets API 36 or newer | Google Play requires API 36 for new apps since 31 August 2026 [1]. Android 12 has its own combined location source. Denis tests on Android 17 (API 37). |
 | Build | Android Gradle Plugin 9.5.x with Gradle 9.6 or newer [2], JDK 21 | Current stable versions. Gradle itself needs only JDK 17, but the tests on simulated Android 17 need 21. Pin exact versions in `gradle/libs.versions.toml`. |
 | GPS | Android `LocationManager` with the fused provider, behind `LocationSource` | No Google services needed. Can be swapped if field tests show poor positions. |
-| Background | A foreground service of type `mediaPlayback`, started by the user's tap on a place | A service started while the app is visible may go on playing [3]. A second one of type `location` runs during a walk, for the vibration. |
+| Background | A foreground service of type `mediaPlayback`, started by the user's tap on a place | A service started while the app is visible may go on playing [3]. A second one of type `location` runs during a walk, for the vibration. On an automatic tour, the first one has both types. |
 | Audio | Phone voice writes each part to a sound file; Media3 ExoPlayer plays it in a media session | Pause, repeat, headphone buttons and phone calls then work the usual Android way. Paid voices can use the same path. |
 | Sounds of places | Android's `MediaRecorder` records, and Media3 Transformer makes the recording louder and puts it under a photo as a video | It is from the same family as the player, so no FFmpeg is needed. Recording and making videos are behind `SoundRecorder` and `SoundWorkshop`. |
 | Storage | Small JSON files behind `TextStore`, written so that a crash keeps the old file. Settings and profiles are in `settings.json`. `SafeStore` stands in front: it writes what the user has made in the background, lets changes wait while the phone is full, and never writes over a file that could not be read. If the content of `settings.json` is broken, the app keeps a copy as `settings-broken.json` and starts with the profiles of the app (`DefaultProfile`). | Survives restarts and crashes. The data is small and read as a whole, so a database (Room) would only add weight. Add it when something needs real queries. |
@@ -52,9 +52,20 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 - `StoryService` starts with the tap and runs until the story ends. Android 17 silences background sound without such a service, and gives no error.
 - While a story is prepared, a wake lock of at most 60 s keeps the phone awake, also while the AI writes the rest. The player has its own while it plays.
-- The app never speaks unasked. GPS runs while the app is on the screen, and during a walk for the vibration.
+- The app never speaks unasked. GPS runs while the app is on the screen, during a walk for the vibration, and on an automatic tour.
 - When the voice is slower than the player, the player lets the phone sleep. The wake lock is then taken again, so that the next part still comes.
 - When the app is swiped away, a story that is heard goes on. One that is paused ends.
+
+## How the automatic tour works
+
+- `AutoTour` in `core` decides, and uses the same `StoryTeller` as a tap. It looks at each new position, at the end of each story and when a question is over. A place counts within 50 m, as for the vibration, and not with a position that is less exact or older than 30 seconds. Towns don't count.
+- While another story runs, or the user asks something, the nearest new place only waits. It is told afterwards if the user is still there.
+- The clock follows the voice: a pause by the headphones, a call or a question stops it too. During a pause, GPS is off.
+- `StoryService` starts with the tap that holds "Listen" and stays until the end of the tour, also between two stories, because Android would give a later one neither sound nor the position. It has the types `mediaPlayback` and `location` then. The tour has a plain notification of its own, with a clock that Android counts down. While a story runs, the one with the media controls comes on top. They can't share one: on an emulator, Android 14 threw it away as soon as it lost the media controls.
+- The media controls of Android 13 and newer show "Stop" only because `StoryService` connects a controller of its own to its session, marked as the one for the notification.
+- "Next" on headphones and lock screen skips a story, and is only there on a tour.
+- A place goes into "Heard" at the end of its story, and not when it was skipped.
+- The tour is not saved. When Android ends the app, it is over. When the app is swiped away, a running tour goes on and one that is paused ends.
 
 ## How the AI tells a story
 
@@ -351,6 +362,9 @@ This one is off until the user switches it on.
 
 | Failure | What the user gets |
 |---|---|
+| A story of an automatic tour fails | The usual message for its cause. The place is not tried again on this tour, and the tour goes on with the next one |
+| No position on an automatic tour | The clock goes on, and the panel says what is wrong with the position. The next story starts when it is back |
+| An automatic tour without the permission for the exact position | A line says that the tour needs it, and Android asks for it |
 | The phone lost the key for decrypting | The settings ask for the AI key again. The rest goes on. |
 | No AI key, wrong key, limit reached | One warning, then the plain article. While it plays, a line always says that it is the plain article, why, and what the service says. While the app is not on the screen, the warning is a notification. The user can choose silence instead of the plain article, and then the app always shows why. |
 | The budget of the AI is reached, the user has stopped it, or it is only allowed on Wi-Fi | No request. The same warning as for a missing key, with a button to the usage page or the settings. No internet search either, because nobody could read its pages |

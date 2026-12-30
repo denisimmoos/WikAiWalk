@@ -56,6 +56,7 @@ import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
+import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.legal.ConsentScreen
 import app.wikaiwalk.legal.LegalFacts
@@ -87,6 +88,7 @@ import app.wikaiwalk.sound.SoundViewModel
 import app.wikaiwalk.ui.LocalNames
 import app.wikaiwalk.ui.OpeningScreen
 import app.wikaiwalk.ui.ToastLine
+import app.wikaiwalk.ui.UndoLine
 import app.wikaiwalk.ui.WikAiWalkTheme
 import app.wikaiwalk.ui.isWide
 import app.wikaiwalk.voice.StoryParts
@@ -264,6 +266,8 @@ class MainActivity : ComponentActivity() {
                 options.toast = null
             }
         }
+        val tour by app.tour.state.collectAsStateWithLifecycle()
+        if (tour.phase == TourPhase.Stopped) Box(Modifier.fillMaxSize()) { UndoLine(stringResource(R.string.tour_stopped), app.tour::undo, app.tour::end) }
         options.toast?.let { Box(Modifier.fillMaxSize()) { ToastLine(stringResource(it.text, it.name)) } }
     }
 

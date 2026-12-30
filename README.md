@@ -31,6 +31,9 @@ It works without an account and without a key. Your phone's voice then reads the
 
 <img src="docs/screenshots/start.jpg" width="240" alt="First screen of the guided start, with import, language and guide" /> <img src="docs/screenshots/start-key.jpg" width="240" alt="Guided start, the step for the key of an AI" />
 
+> [!TIP]
+> **Hold it!** Some things in WikAiWalk are behind a long press: on **Listen**, on a picture, on the camera, on a profile. Be curious and try it. Holding **Listen** starts an [automatic tour](#-automatic-tour).
+
 ## Contents
 
 Tap a feature to open it.
@@ -39,6 +42,7 @@ Tap a feature to open it.
 |---|---|---|
 | [Map and places](#map-and-places) | See what is around you. | |
 | [Stories](#stories) | An AI retells the article, a voice reads it. | [Keys for the AI](docs/guides/README.md) |
+| [Automatic tour](#-automatic-tour) | Hold **Listen**, walk, and the next story starts by itself. | |
 | [Your guide](#your-guide) | Facts, history or a bunny for children. | |
 | [Questions](#questions) | Interrupt the guide and ask. | |
 | [Your places](#your-places) | Star a place and find it again. | |
@@ -308,7 +312,7 @@ There is no account, no advertising and no server of ours. Profiles, places, pho
 
 | Who | Gets what |
 |---|---|
-| Wikipedia | Your position, or the middle of the map when you look around. While the vibration is on, also with the screen off. The position in a photo, if you choose one that has it, and the name of what the AI sees in a photo. The words you type to search a place. When you save an area, where it is |
+| Wikipedia | Your position, or the middle of the map when you look around. While the vibration is on or an automatic tour runs, also with the screen off. The position in a photo, if you choose one that has it, and the name of what the AI sees in a photo. The words you type to search a place. When you save an area, where it is |
 | OpenFreeMap | The part of the map you see, also around a photo, and the areas you save |
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. When you ask it for the name of a place, the names and the first sentences about it. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
@@ -330,7 +334,7 @@ The app has the full text in the **Global settings** under **Legal**, with the t
 
 | Permission | For |
 |---|---|
-| Location, precise or rough | To find places around you |
+| Location, precise or rough | To find places around you, and the next one on an automatic tour |
 | Internet and network state | To load articles, pictures, the map and stories |
 | Service in the foreground, wake lock | To go on with the screen off |
 | Notifications | To pause a story from the lock screen. The app also works without it |
@@ -380,6 +384,19 @@ For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md),
 - [OpenStreetMap](https://www.openstreetmap.org/copyright) and its contributors, [OpenMapTiles](https://www.openmaptiles.org) and [OpenFreeMap](https://openfreemap.org), for the map
 - [Natural Earth](https://www.naturalearthdata.com), for the borders of the countries.
 - [Figtree](https://github.com/erikdkennedy/figtree) by Erik Kennedy, for the font.
+
+## 🚶 Automatic tour
+
+Hold **Listen** at a place, put the phone away and walk. The next story starts by itself when you are within 50 m of a new place, but never while another one is running.
+
+<img src="docs/screenshots/tour.jpg" width="240" alt="A story on an automatic tour: Listen has become a clock with 48 minutes left, with the small skip button below it" /> <img src="docs/screenshots/tour-walk.jpg" width="240" alt="Between two stories: the nearest new place, and the places already on this tour" />
+
+- **Tap the clock** for a pause. The time waits too.
+- **Hold the clock** to stop. **Undo** brings the tour back.
+- **The small button below it** skips a story.
+- **The length** is in the **Global settings** under **Automatic tour**: from 15 minutes to 3 hours, 60 minutes at first.
+
+No place comes twice on the same tour. A new tour tells it again. When the time is up, the last story is told to its end.
 
 ## 💌 Greetings from Paris
 
