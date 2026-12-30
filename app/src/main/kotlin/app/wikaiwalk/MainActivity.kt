@@ -2,6 +2,7 @@ package app.wikaiwalk
 
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.Manifest.permission.ACTIVITY_RECOGNITION
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.Manifest.permission.RECORD_AUDIO
 import android.content.Intent
@@ -31,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -80,20 +82,25 @@ import app.wikaiwalk.settings.ProfilesScreen
 import app.wikaiwalk.settings.PromptScreen
 import app.wikaiwalk.settings.SettingsPages
 import app.wikaiwalk.settings.SettingsViewModel
+import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.share.BackupJob
 import app.wikaiwalk.share.ShareSheet
 import app.wikaiwalk.share.SharingPages
 import app.wikaiwalk.share.SharingViewModel
 import app.wikaiwalk.sound.SoundViewModel
+import app.wikaiwalk.ui.LocalDistances
 import app.wikaiwalk.ui.LocalNames
 import app.wikaiwalk.ui.OpeningScreen
 import app.wikaiwalk.ui.ToastLine
 import app.wikaiwalk.ui.UndoLine
 import app.wikaiwalk.ui.WikAiWalkTheme
 import app.wikaiwalk.ui.isWide
+import app.wikaiwalk.ui.phoneDistances
 import app.wikaiwalk.voice.StoryParts
 import app.wikaiwalk.voice.VoicePages
 import app.wikaiwalk.voice.VoicesViewModel
+import app.wikaiwalk.walk.TourPages
+import app.wikaiwalk.walk.TourViewModel
 import app.wikaiwalk.walk.WalkService
 import app.wikaiwalk.wiki.LocalWay
 import kotlin.math.roundToInt
@@ -125,6 +132,7 @@ class MainActivity : ComponentActivity() {
     internal val photos: PhotoViewModel by viewModels { PhotoViewModel.Factory }
     internal val sounds: SoundViewModel by viewModels { SoundViewModel.Factory }
     internal val objects: ObjectViewModel by viewModels { ObjectViewModel.Factory }
+    internal val tours: TourViewModel by viewModels { TourViewModel.Factory }
     internal val cameraQuestion = registerForActivityResult(StartActivityForResult()) {
         apps.isCameraOpen = false
         photos.onCamera(it.resultCode == RESULT_OK, foundPosition())
@@ -144,9 +152,22 @@ class MainActivity : ComponentActivity() {
     private val warningQuestion = registerForActivityResult(RequestPermission()) {}
     private var hasAskedForWarnings = false
 
+    private val stepsQuestion = registerForActivityResult(RequestPermission()) {
+        app.mayCountSteps.value = it
+        options.changeGlobal(options.user.value.global.copy(countsSteps = it))
+        if (!it) options.toast = Toast(R.string.steps_not_allowed)
+    }
+
+    /** Asks Android first. The kilometres work without the steps. */
+    internal fun countSteps(isWanted: Boolean) {
+        tours.isAskingSteps = false
+        if (isWanted) stepsQuestion.launch(ACTIVITY_RECOGNITION) else options.changeGlobal(options.user.value.global.copy(countsSteps = false))
+    }
+
     internal val apps = OtherApps(this)
     internal val stories = StoryParts(this)
     internal val photoPages = PhotoPages(this)
+    internal val tourPages = TourPages(this)
     internal val voicePages = VoicePages(this)
     private val startPage = StartPage(this)
     private val yourPlacesPages = YourPlacesPages(this)
@@ -180,7 +201,7 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
                 // The compass changes all the time, and only a new step builds the screen again.
                 val way by remember { derivedStateOf { map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP } } }
-                CompositionLocalProvider(LocalWay provides way, LocalUriHandler provides apps.links, LocalNames provides names) {
+                CompositionLocalProvider(LocalWay provides way, LocalUriHandler provides apps.links, LocalNames provides names, LocalDistances provides (user.global.distances ?: phoneDistances())) {
                     val isReady by app.consent.isGiven.collectAsStateWithLifecycle()
                     // A file that the user has opened waits until then.
                     if (isReady) sharingPages.Sharing(user)
@@ -196,7 +217,10 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     val hasPhoto = photos.page != null && !photos.isOnMap && (options.page == Page.Start || options.page == Page.Places)
-                    if (!isReady) ConsentScreen(legalFacts(version), app.consent::give) else if (guided.step != null) settingsPages.GuidedStart(user) else if (hasPhoto) photoPages.Page() else when (options.page) {
+                    val wish = tours.wish
+                    val allTours by app.tours.all.collectAsStateWithLifecycle()
+                    val opened = allTours.firstOrNull { it.id == tours.opened }
+                    if (!isReady) ConsentScreen(legalFacts(version), app.consent::give) else if (guided.step != null) settingsPages.GuidedStart(user) else if (hasPhoto) photoPages.Page() else if (wish != null) tourPages.Postcard(wish) else if (opened != null && options.page == Page.Places) tourPages.Large(opened) else when (options.page) {
                         Page.Start -> startPage.Page(isOpening)
                         Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, apps::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)
                         Page.Places -> if (photos.chosen != null) photoPages.SelectPhotos() else if (heard.chosen != null) yourPlacesPages.SelectHeard() else pages.SaveableStateProvider(Page.Places) { yourPlacesPages.YourPlaces() }
@@ -236,6 +260,7 @@ class MainActivity : ComponentActivity() {
                         else -> settingsPages.GlobalSettings(version, user)
                     }
                     if (isReady && guided.step == null) PhotoSheets(photos, sounds, apps::takePhoto, apps::choosePhoto, ::openAppSettings) { photoPages.Name(it) }
+                    if (isReady && guided.step == null) tourPages.Sheets()
                     photoPages.OutgoingPhotos()
                     areaPages.UpdateQuestion()
                     News()
@@ -268,6 +293,9 @@ class MainActivity : ComponentActivity() {
         }
         val tour by app.tour.state.collectAsStateWithLifecycle()
         if (tour.phase == TourPhase.Stopped) Box(Modifier.fillMaxSize()) { UndoLine(stringResource(R.string.tour_stopped), app.tour::undo, app.tour::end) }
+        val way by app.way.state.collectAsStateWithLifecycle()
+        way.thrown?.let { key(it.id) { Box(Modifier.fillMaxSize()) { UndoLine(stringResource(R.string.way_thrown), app.way::undoThrow, app.way::forgetThrown) } } }
+        tours.removed?.let { key(it.id) { Box(Modifier.fillMaxSize()) { UndoLine(stringResource(R.string.tour_deleted), tours::undoRemove, tours::forgetRemoved) } } }
         options.toast?.let { Box(Modifier.fillMaxSize()) { ToastLine(stringResource(it.text, it.name)) } }
     }
 
@@ -322,6 +350,7 @@ class MainActivity : ComponentActivity() {
         options.onPhoneChanged()
         voices.onPhoneChanged()
         checkLocationPermission()
+        app.mayCountSteps.value = checkSelfPermission(ACTIVITY_RECOGNITION) == PERMISSION_GRANTED
     }
 
     /** Android shows no question when the user has already said yes. */

@@ -67,14 +67,17 @@ import app.wikaiwalk.ui.OnHold
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.name
+import app.wikaiwalk.ui.walkedText
 import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.QuestionField
 import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StoryBar
 import app.wikaiwalk.walk.SKIP_BELOW
 import app.wikaiwalk.walk.TourButton
+import app.wikaiwalk.walk.TourButtonActions
 import app.wikaiwalk.walk.TourOver
 import app.wikaiwalk.walk.TourWalk
+import app.wikaiwalk.walk.lastMinutesText
 import app.wikaiwalk.wiki.NearbySection
 import app.wikaiwalk.wiki.PlaceItem
 import app.wikaiwalk.wiki.whereabouts
@@ -113,6 +116,12 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         // Another place was tapped in the meantime.
         LaunchedEffect(article?.key) { if (asked != null && asked != article?.key) closeQuestion() }
         val told = FollowTour(tour, playing, isAsking)
+        val way by app.way.state.collectAsStateWithLifecycle()
+        val step = user.global.tourAddsMinutes
+        val kept by app.tours.all.collectAsStateWithLifecycle()
+        val finished = kept.firstOrNull { tour.phase == TourPhase.Over && it.id == tour.savedId }
+        // Whatever the user opens now is more important than the end of the tour.
+        if (finished != null && card == null && map.tapped == null && !isAsking) return activity.tourPages.Goodbye(finished) { map.follow() }
         fun close() = when {
             isAsking -> closeQuestion()
             card != null -> {
@@ -153,6 +162,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                         modifier,
                         isCovered = isOpening,
                         photo = photoOnMap,
+                        way = way.tour?.way,
                     )
                 }
             },
@@ -161,13 +171,13 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             onPlaces = { options.open(Page.Places) },
             actions = StartActions(
                 buttons = {
-                    Row(Modifier.padding(bottom = if (it || told == null) 0.dp else SKIP_BELOW), Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.padding(bottom = if (it || told == null && !tour.canAdd) 0.dp else SKIP_BELOW), Arrangement.spacedBy(10.dp)) {
                         CameraButton(onClick = { apps.takePhoto(null) }, onHold = { apps.choosePhoto(null) })
                         if (card != null || tour.isOn) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
                             if (tour.isOn) {
                                 TourButton(
-                                    tour, app.clock,
-                                    onTap = {
+                                    tour, app.clock, step,
+                                    TourButtonActions(onTap = {
                                         if (isAsking) asked = null
                                         app.questions.stop()
                                         if (tour.phase == TourPhase.Paused) app.tour.resume() else app.tour.pause()
@@ -183,6 +193,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                             app.tour.skip()
                                         }
                                     },
+                                    onMore = app.tour::extend, onLess = app.tour::reduce),
                                 )
                             } else if (card != null) {
                                 val hold = OnHold(stringResource(R.string.tour_start)) {
@@ -214,6 +225,8 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                         QuestionField(article.key, user.effective(options.phoneLanguage()).language, app.questions::listen, stories::ask)
                     }
                 },
+                // An automatic tour draws its way by itself.
+                below = { if (!tour.isOn && tour.phase != TourPhase.Stopped) activity.tourPages.FeetButton() },
             ),
             isFolded = options.isPanelFolded,
             onFold = {
@@ -236,11 +249,12 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 }
                 fold.isFolded -> FoldedList(state, playing, user.chosen)
                 isTourShown && tour.isOn -> TourWalk(
-                    tour,
-                    state.places.firstOrNull { !it.article.isBroad && it.article.facts == null && !tour.has(it.article) },
-                    placeOf, map::selectFromList, map::thumbnail,
+                    tour, app.clock, app.guide.text.collectAsStateWithLifecycle().value, step,
+                    way.tour?.takeIf { it.meters > 0 || it.steps != null }?.let { listOfNotNull(walkedText(it.meters), it.steps?.let { steps -> pluralStringResource(R.plurals.steps, steps, steps) }).joinToString(", ") },
+                    state.places.filter { !it.article.isBroad && it.article.facts == null && !tour.has(it.article) }.take(PLACES_AROUND),
+                    placeOf, map::selectFromList, map::thumbnail, app.tour::extend, app.tour::decline,
                 )
-                isTourShown -> TourOver(tour, placeOf, map::selectFromList, map::thumbnail, app.tour::close)
+                isTourShown -> TourOver(tour, placeOf, map::selectFromList, map::thumbnail, app.tour::close) { activity.tourPages.WalkOnButton(step) }
                 else -> PanelTitle(
                     map.searched?.let { stringResource(R.string.nearby_title_town, it) } ?: stringResource(if (map.looked == null) R.string.nearby_title else R.string.nearby_title_look),
                     stringResource(if (map.looked == null) R.string.nearby_order else R.string.nearby_order_look).takeIf { hasList },
@@ -418,6 +432,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             onUnfold = onUnfold,
             hint = when {
                 tour.phase == TourPhase.Paused -> stringResource(R.string.tour_paused)
+                tour.canAdd && story != null -> lastMinutesText(tour, app.clock, user.global.tourAddsMinutes)
                 tour.isOn && story != null -> tour.next?.let { stringResource(R.string.tour_next, it.name()) }
                 tour.isOn || tour.phase == TourPhase.Stopped || story != null || article.facts != null -> null
                 else -> stringResource(R.string.tour_hint)
@@ -444,5 +459,10 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             MessageAction(stringResource(R.string.alert_ok)) { app.usage.alerts.close(alert) },
             MessageAction(stringResource(R.string.usage_title)) { options.open(Page.Usage) },
         )
+    }
+
+    private companion object {
+        /** On a tour. The user walks where they like, so none of them is better than the others. */
+        const val PLACES_AROUND = 3
     }
 }

@@ -162,6 +162,7 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
                 model.teller.tell(article, if (article.facts == null) null else { { app.placeGuide.about(place, neighbours) } })
             }
         }
+        activity.tours.askForSteps()
     }
 
     private fun speak(start: () -> Unit) {

@@ -72,7 +72,6 @@ import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Confirmation
 import app.wikaiwalk.ui.SmallText
-import app.wikaiwalk.walk.TourSetting
 import app.wikaiwalk.walk.nameOf
 
 @Composable
@@ -351,6 +350,7 @@ class SettingsParts(
     /** Null while it is not known. */
     val position: String?,
     val positionDetails: @Composable () -> Unit,
+    val tour: @Composable () -> Unit,
     val vibration: @Composable () -> Unit,
     val sights: @Composable () -> Unit,
     val aiSearch: @Composable () -> Unit,
@@ -448,9 +448,10 @@ fun SettingsScreen(
             SmallText(stringResource(R.string.translation_disclaimer))
         }
     }
-    topic(Page.TourSettings, R.string.tour_title, R.string.topic_tour_text) { TourSetting(global.tourMinutes) { onChange(global.copy(tourMinutes = it)) } }
+    topic(Page.TourSettings, R.string.topic_tour, R.string.topic_tour_text) { parts.tour() }
     topic(Page.VibrationSettings, R.string.vibration_title, R.string.topic_vibration_text) { parts.vibration() }
     topic(Page.PlacesSettings, R.string.topic_places, R.string.topic_places_text) {
+        row(SettingsRow.Distances, R.string.distances_title, distancesName(global.distances)) { DistancesSetting(global.distances) { onChange(global.copy(distances = it)) } }
         row(SettingsRow.Position, R.string.location_position, parts.position ?: stringResource(R.string.value_unknown)) { parts.positionDetails() }
         row(SettingsRow.Sights, R.string.sights_title, parts.keyStatus(AiService.Geoapify).capital()) { parts.sights() }
         row(SettingsRow.WebSearch, R.string.link_title, hostOf(global.searchAddress)) {

@@ -42,6 +42,7 @@ import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.settings.Choice
 import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.lengthText
 import kotlin.math.roundToInt
 
 /** For example "Light rain, 12 °C". OpenWeather wants its name, its logo and a link where its data is shown. */
@@ -126,7 +127,7 @@ fun WeatherSetting(keys: KeysViewModel, weather: PhotoWeather, global: GlobalSet
         // The same switch as on the page about usage and costs.
         val isOn = keys.service !in global.switchedOff
         SwitchRow(stringResource(R.string.weather_switch), isOn) { onChange(global.withService(keys.service, it)) }
-        Text(stringResource(R.string.weather_text), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.weather_text, lengthText(1_000.0)), style = MaterialTheme.typography.bodySmall)
         if (isOn) KeySetting(keys, profile = null)
         Column {
             for ((unit, name) in listOf(null to R.string.weather_as_phone, Degrees.Celsius to R.string.weather_in_celsius, Degrees.Fahrenheit to R.string.weather_in_fahrenheit)) {

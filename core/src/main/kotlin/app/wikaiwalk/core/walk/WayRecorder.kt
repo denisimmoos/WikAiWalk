@@ -160,7 +160,12 @@ class WayRecorder(
 
     fun forgetThrown() = mutableState.update { it.copy(thrown = null) }
 
-    /** A story that the user has started, while a walk is drawn. The first time counts. */
+    /** The user has tapped "Listen" there. Another try after a failure counts anew. */
+    fun onTap(article: Article) {
+        if (state.value.isByHand) begun[article.key] = wallClock.epochMillis()
+    }
+
+    /** A story that the user has started has begun, while a walk is drawn. The first time counts. */
     fun onHeard(article: Article) {
         if (article.isObject || !state.value.isByHand) return
         onStory(article)

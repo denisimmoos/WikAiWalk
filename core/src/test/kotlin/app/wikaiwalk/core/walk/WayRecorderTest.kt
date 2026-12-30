@@ -50,8 +50,10 @@ class WayRecorderTest {
         steps.count.value = 5_000
         recorder.start()
         walk(0, 200)
-        recorder.onHeard(kursaal)
+        recorder.onTap(kursaal)
         val heardAt = START + currentTime
+        advanceTimeBy(3_000) // The AI writes.
+        recorder.onHeard(kursaal)
         steps.count.value = 5_270
         walk(220, 400)
         recorder.onHeard(square)

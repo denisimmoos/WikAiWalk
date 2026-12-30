@@ -1,6 +1,7 @@
 package app.wikaiwalk.map
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.RectF
 import android.net.ConnectivityManager
 import android.net.Network
@@ -12,8 +13,13 @@ import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.NamedSpot
 import app.wikaiwalk.core.map.Point
 import java.io.IOException
+import kotlin.coroutines.resume
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -28,6 +34,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.Style
 import org.maplibre.android.module.http.HttpRequestUtil
+import org.maplibre.android.snapshotter.MapSnapshotter
 
 /** Opens maps whose names can be in the user's language, see [LanguageMap]. */
 interface LanguageMaps {
@@ -36,6 +43,9 @@ interface LanguageMaps {
 
     /** Null when this phone can't draw such a map. */
     fun open(context: Context): DrawnMap?
+
+    /** A picture of such a map, [width] times [height] points, each of them [density] pixels wide. Null when that isn't possible, or not soon. */
+    suspend fun picture(context: Context, style: String, view: MapView, width: Int, height: Int, density: Float): Bitmap?
 }
 
 /** A map that only shows. All taps and movements come from the app. Everything runs on the main thread. */
@@ -64,13 +74,35 @@ class MapLibreMaps(
     /** Counts the networks, so that a late failure of an old one does not count for the new one. */
     @Volatile private var network = 0
 
-    override fun open(context: Context): DrawnMap? = try {
-        if (!isPrepared) {
-            MapLibre.getInstance(context.applicationContext)
-            HttpRequestUtil.setOkHttpClient(OkHttpClient.Builder().addInterceptor(::ask).build())
-            followNetwork(context.applicationContext)
-            isPrepared = true
+    private fun prepare(context: Context) {
+        if (isPrepared) return
+        MapLibre.getInstance(context.applicationContext)
+        HttpRequestUtil.setOkHttpClient(OkHttpClient.Builder().addInterceptor(::ask).build())
+        followNetwork(context.applicationContext)
+        isPrepared = true
+    }
+
+    override suspend fun picture(context: Context, style: String, view: MapView, width: Int, height: Int, density: Float): Bitmap? = try {
+        prepare(context)
+        // The names of the sources stand below it.
+        val options = MapSnapshotter.Options(width, height).withPixelRatio(density).withStyleBuilder(Style.Builder().fromJson(style))
+            .withCameraPosition(cameraOf(view)).withLogo(false).withAttribution(false)
+        withTimeoutOrNull(LONGEST_PICTURE_MILLIS) {
+            suspendCancellableCoroutine { wait ->
+                val taker = MapSnapshotter(context.applicationContext, options)
+                taker.start({ if (wait.isActive) wait.resume(it.bitmap) }, { if (wait.isActive) wait.resume(null) })
+                wait.invokeOnCancellation { taker.cancel() }
+            }
         }
+    } catch (_: LinkageError) {
+        null
+    } catch (_: RuntimeException) {
+        currentCoroutineContext().ensureActive()
+        null
+    }
+
+    override fun open(context: Context): DrawnMap? = try {
+        prepare(context)
         MapLibreDrawing(context)
     } catch (_: LinkageError) {
         null // The app brings the drawing code only for the usual processors.
@@ -122,6 +154,11 @@ class MapLibreMaps(
         .body(bytes.toResponseBody()).build()
 }
 
+private const val LONGEST_PICTURE_MILLIS = 15_000L
+
+private fun cameraOf(view: MapView) = CameraPosition.Builder().target(LatLng(view.latitude, view.longitude))
+    .zoom(view.zoom - LanguageMap.ZOOM_DIFFERENCE).bearing(view.turn).tilt(0.0).build()
+
 private class MapLibreDrawing(context: Context) : DrawnMap {
     override val view = org.maplibre.android.maps.MapView(
         context,
@@ -157,9 +194,7 @@ private class MapLibreDrawing(context: Context) : DrawnMap {
 
     override fun moveTo(view: MapView) {
         place = view
-        val camera = CameraPosition.Builder().target(LatLng(view.latitude, view.longitude))
-            .zoom(view.zoom - LanguageMap.ZOOM_DIFFERENCE).bearing(view.turn).tilt(0.0).build()
-        map?.moveCamera(CameraUpdateFactory.newCameraPosition(camera))
+        map?.moveCamera(CameraUpdateFactory.newCameraPosition(cameraOf(view)))
     }
 
     override fun spotsAt(tap: Point, reach: Double): List<NamedSpot> {

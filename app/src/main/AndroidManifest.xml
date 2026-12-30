@@ -23,6 +23,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Only for the step counter, and asked for at the first way that is drawn. The kilometres work without it. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-feature
+        android:name="android.hardware.sensor.stepcounter"
+        android:required="false" />
+
     <!-- For warnings while the screen is off. The controls of a story don't need it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -96,6 +102,11 @@
             android:exported="false"
             android:foregroundServiceType="location"
             android:stopWithTask="true" />
+
+        <service
+            android:name=".walk.WayService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <!-- Once a day, when the user wants it. -->
         <service

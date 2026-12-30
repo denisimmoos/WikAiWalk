@@ -75,6 +75,8 @@ class StartActions(
     val buttons: @Composable (hasRoomBelow: Boolean) -> Unit = {},
     /** Doesn't scroll away. */
     val footer: (@Composable () -> Unit)? = null,
+    /** Below the round buttons at the top. */
+    val below: @Composable () -> Unit = {},
 )
 
 /** How the content of the panel shows itself. */
@@ -106,10 +108,12 @@ fun StartScreen(
             // Above them, the map has its "i".
             Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 12.dp),
             Arrangement.spacedBy(6.dp),
+            Alignment.End,
         ) {
             RoundButton(R.drawable.ic_global_settings, stringResource(R.string.settings_title), onSettings, color = Brand.Red, border = 3.dp, isRaised = true)
             RoundButton(R.drawable.ic_profiles, stringResource(R.string.profiles_title), onProfiles, color = Brand.Blue, border = 3.dp, isRaised = true)
             RoundButton(R.drawable.ic_star, stringResource(R.string.places_title), onPlaces, color = Brand.Yellow, iconColor = Brand.Navy, border = 3.dp, isRaised = true)
+            actions.below()
         }
     }
     @Composable

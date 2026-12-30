@@ -127,6 +127,9 @@ private val typography = Typography().let {
     )
 }
 
+/** For what is drawn outside of a screen. */
+internal val labelStyle: TextStyle = typography.labelMedium
+
 private val shapes = Shapes(
     extraSmall = RoundedCornerShape(12.dp),
     small = RoundedCornerShape(12.dp),

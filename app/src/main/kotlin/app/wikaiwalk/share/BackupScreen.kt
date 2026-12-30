@@ -62,6 +62,7 @@ class BackupActions(
     val onImport: () -> Unit,
     val onRepair: (BackupProblem) -> Unit,
     val onPhotos: (Boolean) -> Unit,
+    val onTours: (Boolean) -> Unit,
     val onSmaller: (Boolean) -> Unit,
     val onPhotoFolder: () -> Unit,
     val onForgetPhotos: () -> Unit,
@@ -77,7 +78,7 @@ class BackupPhotos(
 )
 
 @Composable
-fun BackupScreen(plan: BackupPlan, photos: BackupPhotos, isBusy: Boolean, actions: BackupActions, onClose: () -> Unit) =
+fun BackupScreen(plan: BackupPlan, photos: BackupPhotos, /** How many. */ tours: Int, isBusy: Boolean, actions: BackupActions, onClose: () -> Unit) =
     SubScreen(stringResource(R.string.backup_title), onClose, R.drawable.ic_save) {
         plan.problem?.let { BackupMessage(it, actions.onRepair) }
         if (photos.coming.photos.isNotEmpty()) Coming(photos.coming, photos.work, actions)
@@ -132,6 +133,13 @@ fun BackupScreen(plan: BackupPlan, photos: BackupPhotos, isBusy: Boolean, action
         }
         PhotoCard(plan, photos, isBusy, actions)
         Surface(shape = MaterialTheme.shapes.medium, color = Brand.Card) {
+            IncludeLine(
+                stringResource(R.string.backup_tours),
+                stringResource(if (tours == 0) R.string.backup_tours_none else if (plan.includesTours) R.string.backup_tours_on else R.string.backup_tours_off, pluralStringResource(R.plurals.tours, tours, tours)),
+                plan.includesTours, isBusy, actions.onTours, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        Surface(shape = MaterialTheme.shapes.medium, color = Brand.Card) {
             ValueLine(
                 stringResource(R.string.import_password),
                 stringResource(if (plan.password == null) R.string.backup_not_set else R.string.backup_change),
@@ -144,24 +152,16 @@ fun BackupScreen(plan: BackupPlan, photos: BackupPhotos, isBusy: Boolean, action
 @Composable
 private fun PhotoCard(plan: BackupPlan, photos: BackupPhotos, isBusy: Boolean, actions: BackupActions) = Surface(shape = MaterialTheme.shapes.medium, color = Brand.Card) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().toggleable(plan.includesPhotos, enabled = !isBusy, role = Role.Switch, onValueChange = actions.onPhotos).heightIn(min = 52.dp),
-            Arrangement.spacedBy(12.dp),
-            Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.backup_photos), style = MaterialTheme.typography.titleMedium)
-                val count = pluralStringResource(R.plurals.photos, photos.count, photos.count)
-                SmallText(
-                    when {
-                        photos.count == 0 -> stringResource(R.string.backup_photos_none)
-                        plan.includesPhotos -> stringResource(R.string.backup_photos_on, count)
-                        else -> stringResource(R.string.backup_photos_off, count)
-                    },
-                )
-            }
-            Switch(plan.includesPhotos, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = Brand.Green))
-        }
+        val count = pluralStringResource(R.plurals.photos, photos.count, photos.count)
+        IncludeLine(
+            stringResource(R.string.backup_photos),
+            when {
+                photos.count == 0 -> stringResource(R.string.backup_photos_none)
+                plan.includesPhotos -> stringResource(R.string.backup_photos_on, count)
+                else -> stringResource(R.string.backup_photos_off, count)
+            },
+            plan.includesPhotos, isBusy, actions.onPhotos,
+        )
         if (!plan.includesPhotos) return@Column
         HorizontalDivider()
         Row(Modifier.padding(vertical = 12.dp).height(IntrinsicSize.Min).selectableGroup(), Arrangement.spacedBy(8.dp)) {
@@ -170,6 +170,20 @@ private fun PhotoCard(plan: BackupPlan, photos: BackupPhotos, isBusy: Boolean, a
         }
         SmallText(stringResource(R.string.backup_photos_text), Modifier.padding(bottom = 8.dp))
     }
+}
+
+/** Something that is only in the backup when the user wants it. */
+@Composable
+private fun IncludeLine(title: String, text: String, isOn: Boolean, isBusy: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().toggleable(isOn, enabled = !isBusy, role = Role.Switch, onValueChange = onChange).heightIn(min = 52.dp),
+    Arrangement.spacedBy(12.dp),
+    Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        SmallText(text)
+    }
+    Switch(isOn, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = Brand.Green))
 }
 
 /** With the space that it needs, once that is known. */
