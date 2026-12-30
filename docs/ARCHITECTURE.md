@@ -65,7 +65,18 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - The media controls of Android 13 and newer show "Stop" only because `StoryService` connects a controller of its own to its session, marked as the one for the notification.
 - "Next" on headphones and lock screen skips a story, and is only there on a tour.
 - A place goes into "Heard" at the end of its story, and not when it was skipped.
-- The tour is not saved. When Android ends the app, it is over. When the app is swiped away, a running tour goes on and one that is paused ends.
+- When Android ends the app, the tour is over. What was walked and heard until then is in the history. When the app is swiped away, a running tour goes on and one that is paused ends.
+
+- `TourGuide` says the sentences between the stories, in the app through `SpokenGuide` with a player of its own. `GuideWords` has them in English. For another language, the AI translates them once when a tour begins. Without that, or when the voice fails, the phone vibrates and the panel has the words in English. A story that begins silences the guide, and a guide that hangs is given up after 40 seconds.
+
+## How the way is drawn
+
+- `WayRecorder` in `core` draws, for a tour (as its `TourLog`) and for a walk with the two feet. `WayTracker` leaves out positions that are less exact than 30 m, smooths small jumps, and adds nothing while the user stands. After a minute without a position there is a gap.
+- `WayService`, of type `location`, keeps a walk going with the screen off. On a tour, `StoryService` does that. After 30 minutes in one place, the drawing rests and a notification says that the way waits.
+- About once a minute it writes `way-now.json`, so that hardly anything is lost when Android ends the app. A walk then waits for an answer, and a tour goes into the history.
+- `Tours` keeps the finished ones in `tours.json`. A way is an encoded polyline, about 5 letters for a point and at most 4,000 points.
+- The steps come from the step counter in the phone, which counts without waking it. It needs Android's permission for the physical activity.
+- The map on a postcard is drawn by MapLibre's `MapSnapshotter` in the style of the app. When that isn't possible, the pictures of the usual map are used, and then a plain ground with the way on it.
 
 ## How the AI tells a story
 
@@ -354,7 +365,7 @@ This one is off until the user switches it on.
 
 **Licences.** Wikipedia texts are under CC BY-SA. Each story names and links its article, and says that an AI has retold it. Images have their own licences, so the card shows author and licence with its image. The small pictures in the list lead to that card.
 
-**Privacy.** During a walk with the vibration on, the Wikipedia server also gets the position with the screen off, about every 300 m. The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. It also gets the point of a place, not of the user, when the user opens a photo of that place. Only with small sights switched on, it also gets the position to within about 10 m. OpenWeather gets the position to within about 1 km when the user takes a photo with the app, only with its key. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. After a tap on "Guide", Tavily and the AI get name, address and town of that place, or the names of two places next to it. If the user chooses DeepSeek, it gets the same as the AI or as Tavily, and [keeps it in China](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html). The setting says so. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. Translating also happens on the phone. Google learns which languages are loaded. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone, the reading and the translating, such as model, speed and errors. Wikidata gets the number of the place. Wikipedia gets the words that the user types into the search for a place. Whoever saves an area tells Wikipedia and the map server where it is, and Geoapify too if the opening hours are wanted. The microphone is on only while the page "Recording the place" is open. No service gets a recording. It leaves the phone only when the user shares it or saves it in a backup.
+**Privacy.** During a walk with the vibration on, the Wikipedia server also gets the position with the screen off, about every 300 m. The position, or the middle of the map when the user looks around, goes to the Wikipedia server and, through the map section shown, to the map server. The AI gets the article, the prompt and questions, never the position or the route. Google gets the text that its voice reads, if the user has added a key for it. Geoapify gets the point that the user taps, if the user has added its key. It also gets the point of a place, not of the user, when the user opens a photo of that place. Only with small sights switched on, it also gets the position to within about 10 m. OpenWeather gets the position to within about 1 km when the user takes a photo with the app, only with its key. Tavily gets the name of a place and its town, only after "Listen" and only with its key. For a tapped place without a pin, it gets name, address and town at once. After a tap on "Guide", Tavily and the AI get name, address and town of that place, or the names of two places next to it. If the user chooses DeepSeek, it gets the same as the AI or as Tavily, and [keeps it in China](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html). The setting says so. Google Maps gets a place only when the user opens it there. The picture of the map is read on the phone. Translating also happens on the phone. Google learns which languages are loaded. ML Kit sends Google [technical data](https://developers.google.com/ml-kit/android-data-disclosure) about the phone, the reading and the translating, such as model, speed and errors. Wikidata gets the number of the place. Wikipedia gets the words that the user types into the search for a place. Whoever saves an area tells Wikipedia and the map server where it is, and Geoapify too if the opening hours are wanted. The microphone is on only while the page "Recording the place" is open. No service gets a recording. It leaves the phone only when the user shares it or saves it in a backup. No service gets the way or the steps of a walk. They leave the phone only on a postcard that the user sends, without the steps and the times, or in a backup when the user has switched that on.
 
 ## When something fails
 
@@ -363,6 +374,13 @@ This one is off until the user switches it on.
 | Failure | What the user gets |
 |---|---|
 | A story of an automatic tour fails | The usual message for its cause. The place is not tried again on this tour, and the tour goes on with the next one |
+| The guide can't say its sentence at the end of a tour | The phone vibrates shortly, and the panel shows the words and the buttons |
+| No position while the way is drawn | The way has a dotted gap |
+| No exact position allowed for the two feet | A line says that they need it, and Android asks for it |
+| No step counter, or no permission for it | Only the distance. The settings say why |
+| Android ends the app while a way is drawn | At the next start, a walk asks whether to keep it. A tour is in the history |
+| The map of a postcard doesn't come | The postcard has the way and the numbers on a plain ground |
+| The postcard of a tour can't be drawn or written | A message with a button to try again |
 | No position on an automatic tour | The clock goes on, and the panel says what is wrong with the position. The next story starts when it is back |
 | An automatic tour without the permission for the exact position | A line says that the tour needs it, and Android asks for it |
 | The phone lost the key for decrypting | The settings ask for the AI key again. The rest goes on. |

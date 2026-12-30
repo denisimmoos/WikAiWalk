@@ -39,6 +39,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Error 429 | `error 429 waits as long as asked`, `error 429 without a time waits 5 seconds`, `a very long wait is handed to the caller` | |
 | An answer the app can't read | `broken answers are reported and not repeated`, `without internet the saved places stay, and the app tries again after a pause` | |
 | A story or the position fails on an automatic tour | `a story that fails is not tried again, and the tour goes on`, `an old position starts no story`, `without the exact position, no tour begins` | |
+| The guide can't speak, or no position while the way is drawn | `without an answer, or with half of one, there is only the English text for the screen`, `without a position for a while there is a gap that doesn't count` | A real walk |
 | GPS weak or off | `without any position the search is called lost after a minute`, `lost position is said`, `switched off location shows a message and recovers` | |
 | Phone call or other audio | `a call pauses the story, and it goes on afterwards`, `after a call of a quarter of an hour, the story still goes on` | A real call |
 | Headphones removed | `removed headphones pause the story` | Real headphones |

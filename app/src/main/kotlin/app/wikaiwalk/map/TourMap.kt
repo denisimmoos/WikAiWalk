@@ -35,6 +35,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
@@ -52,13 +53,13 @@ fun Context.clockText(millis: Long): String = DateFormat.getTimeFormat(this).for
 
 /** A still map with the way of a [tour] and its places, each with its number and the time when its story began. */
 @Composable
-fun TourMap(model: MapViewModel, tour: Tour, language: String?, onOpenLicence: (String) -> Unit, modifier: Modifier, onTapLabel: String? = null, onTap: (() -> Unit)? = null) {
+fun TourMap(model: MapViewModel, tour: Tour, language: String?, onOpenLicence: (String) -> Unit, modifier: Modifier, creditsStart: Dp = 8.dp, onTapLabel: String? = null, onTap: (() -> Unit)? = null) {
     val context = LocalContext.current
     val writer = rememberTextMeasurer()
     val label = MaterialTheme.typography.labelMedium
     val times = remember(tour.stops) { tour.stops.map { stop -> stop.heardAtMillis?.let(context::clockText) } }
     val description = pluralStringResource(R.plurals.tour_map, tour.stops.size, tour.stops.size)
-    StillMap(model, language, onOpenLicence, modifier, viewOf = { tour.view(it) ?: MapView.of(0.0, 0.0, MapView.MIN_ZOOM) }) { view, screen ->
+    StillMap(model, language, onOpenLicence, modifier, viewOf = { tour.view(it) ?: MapView.of(0.0, 0.0, MapView.MIN_ZOOM) }, creditsStart) { view, screen ->
         Canvas(
             Modifier.fillMaxSize().semantics { contentDescription = description }
                 .then(if (onTap == null) Modifier else Modifier.clickable(onClickLabel = onTapLabel, onClick = onTap)),

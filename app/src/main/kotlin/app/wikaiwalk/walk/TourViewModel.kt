@@ -65,8 +65,11 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     /** The user has closed the question whether to keep the way, without an answer. */
     var isPutAside by mutableStateOf(false)
 
+    /** Once. A yes that came with a backup from another phone still needs Android's permission here. */
     fun askForSteps() {
-        if (app.settings.user.value.global.countsSteps == null && app.stepSource.isThere) isAskingSteps = true
+        if (app.settings.user.value.global.countsSteps != false && !app.mayCountSteps.value && app.stepSource.isThere) isAskingSteps = true
+        // Android has allowed it already, for example in its settings.
+        else if (app.settings.user.value.global.countsSteps == null && app.mayCountSteps.value) isAskingSteps = true
     }
 
     fun remove(tour: Tour) {
@@ -107,7 +110,10 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     var outgoing by mutableStateOf<OutgoingTour?>(null)
 
     /** What [card] shows. */
-    private var drawn: CardWish? = null
+    private var drawn by mutableStateOf<CardWish?>(null)
+
+    /** A new wish takes a moment until its picture is there. */
+    val isReady: Boolean get() = card != null && !hasFailed && !isSending && wish?.looksLike(drawn) == true
 
     /** The map without anything on it, because only a tick at the way changes it. */
     private var map: Pair<MapView, Bitmap>? = null
@@ -183,7 +189,7 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     fun send(context: Context) {
         val wanted = wish ?: return
         val picture = card ?: return
-        if (isSending || !wanted.looksLike(drawn)) return
+        if (!isReady) return
         isSending = true
         viewModelScope.launch {
             val address = withContext(Dispatchers.IO) { app.photoFiles.share(picture, app.wallClock.epochMillis()) }

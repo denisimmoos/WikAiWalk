@@ -115,7 +115,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         }
         // Another place was tapped in the meantime.
         LaunchedEffect(article?.key) { if (asked != null && asked != article?.key) closeQuestion() }
-        val told = FollowTour(tour, playing, isAsking)
+        val told = followTour(tour, playing, isAsking)
         val way by app.way.state.collectAsStateWithLifecycle()
         val step = user.global.tourAddsMinutes
         val kept by app.tours.all.collectAsStateWithLifecycle()
@@ -320,7 +320,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
      * opens or closes in between stays. Returns what is told now.
      */
     @Composable
-    private fun FollowTour(tour: TourState, playing: StoryState, isAsking: Boolean): Article? {
+    private fun followTour(tour: TourState, playing: StoryState, isAsking: Boolean): Article? {
         val told = tour.stops.lastOrNull()?.takeIf { tour.isOn && it.visit == TourVisit.Now && (playing as? StoryState.About)?.article?.key == it.article.key }?.article
         var shown by rememberSaveable { mutableStateOf<String?>(null) }
         LaunchedEffect(told?.key, tour.phase, isAsking) {

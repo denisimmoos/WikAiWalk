@@ -43,6 +43,7 @@ Tap a feature to open it.
 | [Map and places](#map-and-places) | See what is around you. | |
 | [Stories](#stories) | An AI retells the article, a voice reads it. | [Keys for the AI](docs/guides/README.md) |
 | [Automatic tour](#-automatic-tour) | Hold **Listen**, walk, and the next story starts by itself. | |
+| [Your way and your tours](#-your-way-and-your-tours) | See where you walked, and send it as a postcard. | |
 | [Your guide](#your-guide) | Facts, history or a bunny for children. | |
 | [Questions](#questions) | Interrupt the guide and ask. | |
 | [Your places](#your-places) | Star a place and find it again. | |
@@ -300,6 +301,9 @@ Goes into the folder that you choose. The latest 7 are kept, or as many as you s
 **Include photos**\
 Off at first. **Smaller** looks good on a phone, **Original** keeps every detail, and the page shows how much space each needs. The photos lie beside the backups in the folder **WikAiWalk photos**, each only once and locked. The sounds of the photos are saved there too. Keep this folder together with the backups. If your folder is on the internet, photos go there only over Wi-Fi.
 
+**Include tours**\
+Off at first. They say where you walked and when.
+
 **Import**\
 Replaces everything, or only adds what is missing. Also the way to a new phone. For the photos, the app then asks you for the folder with your backups. Then they come back into the album **WikAiWalk**, each with its place.
 
@@ -308,7 +312,7 @@ Replaces everything, or only adds what is missing. Also the way to a new phone. 
 
 ## 🔒 Privacy and permissions
 
-There is no account, no advertising and no server of ours. Profiles, places, photos, sounds and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password. Photos leave it only when you share them, ask the AI about one or include them in the backup. Sounds leave it only when you share them or include the photos in the backup.
+There is no account, no advertising and no server of ours. Profiles, places, tours, photos, sounds and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password. Photos leave it only when you share them, ask the AI about one or include them in the backup. Sounds leave it only when you share them or include the photos in the backup. The way of a tour leaves it only on a postcard that you send, or when you include the tours in the backup.
 
 | Who | Gets what |
 |---|---|
@@ -334,11 +338,12 @@ The app has the full text in the **Global settings** under **Legal**, with the t
 
 | Permission | For |
 |---|---|
-| Location, precise or rough | To find places around you, and the next one on an automatic tour |
+| Location, precise or rough | To find places around you, the next one on an automatic tour, and to draw your way |
 | Internet and network state | To load articles, pictures, the map and stories |
 | Service in the foreground, wake lock | To go on with the screen off |
 | Notifications | To pause a story from the lock screen. The app also works without it |
 | Vibration | To tell you that a sight is near |
+| Physical activity | Only to count your steps, if you want that. The app also works without it |
 | Start after switching on the phone | To go on with the daily backup, also with its photos |
 | Microphone | Only to record a sound for a photo. The phone asks you the first time. The app also works without it |
 
@@ -389,14 +394,38 @@ For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md),
 
 Hold **Listen** at a place, put the phone away and walk. The next story starts by itself when you are within 50 m of a new place, but never while another one is running.
 
-<img src="docs/screenshots/tour.jpg" width="240" alt="A story on an automatic tour: Listen has become a clock with 48 minutes left, with the small skip button below it" /> <img src="docs/screenshots/tour-walk.jpg" width="240" alt="Between two stories: the nearest new place, and the places already on this tour" />
+<img src="docs/screenshots/tour.jpg" width="240" alt="A story on an automatic tour: Listen has become a clock with 48 minutes left, with the small skip button below it" /> <img src="docs/screenshots/tour-walk.jpg" width="240" alt="Between two stories: the way walked on the map, places around, and the places already on this tour" />
 
 - **Tap the clock** for a pause. The time waits too.
 - **Hold the clock** to stop. **Undo** brings the tour back.
 - **The small button below it** skips a story.
-- **The length** is in the **Global settings** under **Automatic tour**: from 15 minutes to 3 hours, 60 minutes at first.
+- **The length** is in the **Global settings** under **Tours**: from 15 minutes to 3 hours, 60 minutes at first.
+
+Five minutes before the end, a **+** appears below the clock, and the guide asks if you want to walk on. The guide never interrupts a story for that. Each tap on **+** adds 10 minutes, and **−** takes them away again. In the settings, a tap can give up to 30.
 
 No place comes twice on the same tour. A new tour tells it again. When the time is up, the last story is told to its end.
+
+## 👣 Your way and your tours
+
+An automatic tour draws your way on the map and saves it by itself. On any other walk, tap the **two feet** on the map. A second tap asks if you want to keep the way.
+
+<details>
+<summary><code>Kilometres and steps, the history, a postcard of your tour</code></summary>
+
+**How far**\
+You see the distance while you walk. With **Count my steps**, also the steps. Your phone asks you once if the app may count them.
+
+**Your places, Tours**\
+All your tours, the newest first. The map shows the way and the places, each with the time when its story began. Tap a place to open it again.
+
+**Send this tour**\
+A postcard with the map, up to three photos and the places. The text below it has a link to each place. You can leave out the photos, the links or the way. The postcard has no times.
+
+**Kilometres or miles**\
+In the **Global settings** under **Places and internet**, for the whole app.
+
+Your tours stay on your phone. **Include tours** puts them into the backup too, and is off at first.
+</details>
 
 ## 💌 Greetings from Paris
 

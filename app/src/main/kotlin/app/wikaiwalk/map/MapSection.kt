@@ -556,6 +556,8 @@ internal fun StillMap(
     onOpenLicence: (String) -> Unit,
     modifier: Modifier,
     viewOf: (MapScreen) -> MapView,
+    /** Something of the page lies in the other corner. */
+    creditsStart: Dp = 8.dp,
     content: @Composable BoxScope.(MapView, MapScreen) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -577,7 +579,7 @@ internal fun StillMap(
         var isSeen by rememberSaveable { mutableStateOf(false) }
         CreditsButton(
             if (languageMap == null) MapCredits.Pictures else MapCredits.Drawn, isSeen, { isSeen = true }, onOpenLicence,
-            Modifier.align(Alignment.TopEnd).padding(start = 8.dp),
+            Modifier.align(Alignment.TopEnd).padding(start = creditsStart),
         )
     }
 }

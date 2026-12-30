@@ -97,7 +97,8 @@ fun Resources.tourFigures(tour: Tour, distances: Distances): String = listOfNotN
     walkedText(tour.meters, distances),
     tour.steps?.let { getQuantityString(R.plurals.steps, it, it) },
     getString(R.string.tour_minutes, tour.minutes),
-).joinToString(", ")
+    // No unit stands alone in the next line.
+).joinToString(", ") { it.replace(' ', '\u00A0') }
 
 @Composable
 private fun dayText(day: LocalDate): String = when (ChronoUnit.DAYS.between(day, LocalDate.now())) {
@@ -159,7 +160,7 @@ private fun ChosenTour(tour: Tour, actions: TourActions) = Surface(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.tour_open), role = Role.Button) { actions.onOpen(tour) }.padding(vertical = 6.dp)) {
                 Text(name, style = MaterialTheme.typography.titleMedium)
-                SmallText(kindOf(tour) + ", " + resources.tourFigures(tour, LocalDistances.current))
+                SmallText(aboutText(tour))
             }
             RoundButton(R.drawable.ic_pencil, stringResource(R.string.tour_rename), { actions.onRename(tour) }, color = Color.Transparent, iconColor = Brand.Navy)
             RoundButton(R.drawable.ic_delete, stringResource(R.string.tour_delete, name), { actions.onRemove(tour) }, color = Color.Transparent, iconColor = Brand.Red)
@@ -169,8 +170,13 @@ private fun ChosenTour(tour: Tour, actions: TourActions) = Surface(
     }
 }
 
+/** What it was, unless the name says that already, and how long. */
 @Composable
-private fun kindOf(tour: Tour) = stringResource(if (tour.isAutomatic) R.string.tour_title else R.string.walk_kind)
+private fun aboutText(tour: Tour): String {
+    val resources = LocalResources.current
+    val kind = stringResource(if (tour.isAutomatic) R.string.tour_title else R.string.walk_kind)
+    return listOfNotNull(kind.takeIf { it != resources.tourName(tour) }, resources.tourFigures(tour, LocalDistances.current)).joinToString(", ")
+}
 
 /** The number is that on the map. */
 @Composable
@@ -197,7 +203,7 @@ private fun TourRow(tour: Tour, onChoose: () -> Unit) = Row(
     WayPicture(tour, Modifier.size(76.dp, 56.dp))
     Column(Modifier.weight(1f)) {
         Text(resources.tourName(tour), style = MaterialTheme.typography.titleMedium)
-        SmallText(kindOf(tour) + ", " + resources.tourFigures(tour, LocalDistances.current))
+        SmallText(aboutText(tour))
     }
     Icon(painterResource(R.drawable.ic_next), contentDescription = null, Modifier.size(20.dp), tint = Brand.Navy)
 }
@@ -222,8 +228,11 @@ fun TourPage(
             head()
             Figures(tour, photos.all.size)
             buttons()
+            if (tour.stops.isNotEmpty() || photos.all.isNotEmpty()) {
+                val title = if (photos.all.isEmpty()) R.string.tour_places else if (tour.stops.isEmpty()) R.string.places_photos else R.string.tour_places_photos
+                Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            }
             if (photos.all.isNotEmpty()) PhotoRow(photos.all, photos.thumbnail) { photo, picture -> PhotoButton(photo, picture) { photos.onOpen(photo) } }
-            if (tour.stops.isNotEmpty()) Text(stringResource(R.string.tour_stops), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             for (stop in tour.stops) key(stop.article.key) { place(stop) }
         }
     }
@@ -289,7 +298,8 @@ fun TourCardScreen(
     wish: CardWish,
     card: Bitmap?,
     hasFailed: Boolean,
-    isSending: Boolean,
+    /** The [card] shows what the user wishes now. */
+    isReady: Boolean,
     photos: TourPhotos,
     onChange: (CardWish.() -> CardWish) -> Unit,
     onTick: (Photo) -> Unit,
@@ -300,8 +310,8 @@ fun TourCardScreen(
     stringResource(R.string.tour_card_title), onClose, icon = null,
     footer = {
         BigButton(
-            stringResource(if (isSending) R.string.photos_preparing else R.string.tour_card_send), onSend, Modifier.fillMaxWidth(), Brand.Yellow, Brand.Navy,
-            enabled = card != null && !isSending && !hasFailed, icon = R.drawable.ic_send,
+            stringResource(if (isReady || hasFailed) R.string.tour_card_send else R.string.photos_preparing), onSend, Modifier.fillMaxWidth(), Brand.Yellow, Brand.Navy,
+            enabled = isReady, icon = R.drawable.ic_send,
         )
     },
 ) {

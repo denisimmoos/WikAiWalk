@@ -285,7 +285,6 @@ class ReadmePictures {
         shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
         start()
         icon("Draw my way on the map")
-        tap("OK") // Warnings may come first.
         walk(43.3238 to -1.9846, 43.3240 to -1.9826, 43.3238 to -1.9810)
         save("way")
         icon("Stop drawing my way")
@@ -303,8 +302,9 @@ class ReadmePictures {
         app.storyTeller.finish()
         walk(43.3238 to -1.9810, 43.3241 to -1.9792)
         settle()
-        shadowOf(app.mainLooper).idleFor(Duration.ofMinutes(4))
-        locate(43.3241, -1.9789)
+        while (app.tour.state.value.leftAt(app.clock.nowMillis()) > 5 * 60_000 + 8_000) shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(4))
+        locate(43.3242, -1.9786)
+        repeat(4) { settle() }
         save("tour-last-minutes")
         app.storyTeller.finish()
         locate(43.3249, -1.9768)

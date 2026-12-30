@@ -279,7 +279,9 @@ class StoryServiceTest {
         app.tour.pause()
         waitUntil { app.storyTeller.state.value is StoryState.Paused }
         service.get().onTaskRemoved(null)
-        assertEquals(TourPhase.Off, app.tour.state.value.phase)
+        // It is saved, and the goodbye waits for the user.
+        assertEquals(TourPhase.Over, app.tour.state.value.phase)
+        assertEquals(1, app.tours.all.value.size)
         waitUntil { shadowOf(service.get()).isStoppedBySelf }
     }
 
@@ -288,7 +290,8 @@ class StoryServiceTest {
         beginTour()
         service.destroy()
         isDestroyed = true
-        assertEquals(TourPhase.Off, app.tour.state.value.phase)
+        assertEquals(TourPhase.Over, app.tour.state.value.phase)
+        assertEquals(1, app.tours.all.value.size)
         assertEquals(StoryState.Idle, app.storyTeller.state.value)
     }
 }

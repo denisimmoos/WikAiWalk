@@ -485,7 +485,7 @@ class PhotosInAppTest {
         screen.onNodeWithText("Close together").performClick()
         waitFor("Photos taken close to each other stand together.")
         waitFor("4 photos, 0 m away")
-        screen.onNodeWithText("1 photo, 1112 m away").assertExists()
+        screen.onNodeWithText("1 photo, 1.1 km away").assertExists()
         screen.onNodeWithText("No location").assertExists()
         screen.onNodeWithText("A place without a name").assertExists()
         waitForButton("4 photos, Old mill").performClick()

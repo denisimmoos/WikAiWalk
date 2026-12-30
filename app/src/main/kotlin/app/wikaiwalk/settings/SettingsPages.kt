@@ -104,7 +104,7 @@ internal class SettingsPages(activity: MainActivity) : Pages(activity) {
                     else -> null
                 }?.let { coordinates(it) },
                 positionDetails = { PositionDetails(state.location) },
-                tour = { TourSetting(global, app.stepSource.isThere, activity::countSteps, options::changeGlobal) },
+                tour = { TourSetting(global, app.stepSource.isThere, global.countsSteps == true && app.mayCountSteps.collectAsStateWithLifecycle().value, activity::countSteps, options::changeGlobal) },
                 vibration = { VibrationSetting(global, app.vibrator, { apps.open(Intent(Settings.ACTION_SOUND_SETTINGS)) }, options::changeGlobal) },
                 sights = { SightsSetting(keysOf(AiService.Geoapify), global, options::changeGlobal) },
                 aiSearch = { SearchSetting(keysOf(global.searchService), global, options::changeGlobal) },

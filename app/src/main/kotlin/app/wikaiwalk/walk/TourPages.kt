@@ -165,9 +165,9 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
     }
 
     @Composable
-    private fun Map(tour: Tour, modifier: Modifier, onTap: (() -> Unit)? = null) {
+    private fun Map(tour: Tour, modifier: Modifier, hasButton: Boolean = false, onTap: (() -> Unit)? = null) {
         val user by options.user.collectAsStateWithLifecycle()
-        TourMap(map, tour, user.effective(options.phoneLanguage()).mapLanguage, apps::openLink, modifier, stringResource(R.string.tour_open), onTap)
+        TourMap(map, tour, user.effective(options.phoneLanguage()).mapLanguage, apps::openLink, modifier, if (hasButton) 64.dp else 8.dp, stringResource(R.string.tour_open), onTap)
     }
 
     private fun show(place: YourPlace) {
@@ -199,7 +199,7 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
         val photos = photosOf(tour)
         val name = LocalResources.current.tourName(tour)
         TourPage(
-            tour, R.drawable.ic_back, ::close, photos, { it, modifier -> Map(it, modifier) },
+            tour, R.drawable.ic_back, ::close, photos, { it, modifier -> Map(it, modifier, hasButton = true) },
             head = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -224,7 +224,7 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
         BackHandler(onBack = app.tour::close)
         val user by options.user.collectAsStateWithLifecycle()
         TourPage(
-            tour, R.drawable.ic_close, app.tour::close, photosOf(tour), { it, modifier -> Map(it, modifier) },
+            tour, R.drawable.ic_close, app.tour::close, photosOf(tour), { it, modifier -> Map(it, modifier, hasButton = true) },
             head = {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -271,6 +271,6 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
         var tries by remember { mutableIntStateOf(0) }
         LaunchedEffect(wish, tries) { tours.draw(activity) { view, width, height, density -> map.picture(activity, view, width, height, density) } }
         val photos = photosOf(wish.tour)
-        TourCardScreen(wish, tours.card, tours.hasFailed, tours.isSending, photos, tours::change, { tours.tick(it, photos.all) }, { tours.send(activity) }, { tries++ }, tours::closeCard)
+        TourCardScreen(wish, tours.card, tours.hasFailed, tours.isReady, photos, tours::change, { tours.tick(it, photos.all) }, { tours.send(activity) }, { tries++ }, tours::closeCard)
     }
 }

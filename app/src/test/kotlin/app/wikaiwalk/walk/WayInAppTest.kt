@@ -47,6 +47,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 class WayApplication : WorldApplication() {
     override val photoFiles = FakePhotoFiles()
@@ -110,7 +111,7 @@ class WayInAppTest {
             }
         } catch (e: Throwable) {
             val texts = screen.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].joinToString() }
-            throw AssertionError("Not: $what. There is $texts, ${app.storyTeller.state.value}, ${app.tour.state.value}, ${app.way.state.value}", e)
+            throw AssertionError("Not: $what. There is $texts, ${app.storyTeller.state.value}, ${app.tour.state.value}, ${app.way.state.value}, ${ShadowLog.getLogsForTag("TourViewModel").map { it.msg + it.throwable?.stackTraceToString() }}", e)
         }
     }
 
@@ -297,12 +298,10 @@ class WayInAppTest {
         waitUntil("the picture") { has("Postcard") }
         waitFor("Links to the places")
         tap("The way I walked")
-        waitUntil("without the way") { app.photoFiles.shared.isEmpty() }
-        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(1))
-        waitUntil("sent") {
-            screen.onNodeWithText("Send").performClick()
-            app.photoFiles.shared.isNotEmpty()
-        }
+        // Only the picture that the user sees can be sent.
+        waitFor("Send")
+        screen.onNodeWithText("Send").performClick()
+        waitUntil("sent") { app.photoFiles.shared.isNotEmpty() }
         waitUntil("the menu") { shadowOf(app).peekNextStartedActivity()?.action == Intent.ACTION_CHOOSER }
         val sent = generateSequence { shadowOf(app).nextStartedActivity }.first { it.action == Intent.ACTION_CHOOSER }.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
         val text = sent.getStringExtra(Intent.EXTRA_TEXT)!!

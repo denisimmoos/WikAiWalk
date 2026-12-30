@@ -7,6 +7,7 @@ import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.map.HeardPlaces
+import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.YourPlaces
@@ -15,6 +16,9 @@ import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.usage.Budget
+import app.wikaiwalk.core.walk.Tour
+import app.wikaiwalk.core.walk.Tours
+import app.wikaiwalk.core.walk.Way
 import app.wikaiwalk.core.wiki.Article
 import java.io.ByteArrayOutputStream
 import java.util.Base64
@@ -38,7 +42,8 @@ class SharingTest {
         val places = YourPlaces(store, WallClock { 1_000 })
         val heard = HeardPlaces(store)
         val ownNames = OwnNames(store)
-        val sharing = Sharing(settings, keys, places, heard, ownNames)
+        val tours = Tours(store)
+        val sharing = Sharing(settings, keys, places, heard, ownNames, tours = tours)
 
         fun add(profile: Profile) = settings.change { save(profile) }
         fun key(service: AiService, text: String, profile: Long? = null) = assertTrue(keys.save(service.name, profile, ApiKey.of(text)!!))
@@ -314,5 +319,21 @@ class SharingTest {
         fun languageOf(text: String) = profileIn(SharedFile.write(listOf(phone.chosen.copy(language = text)))).profiles.single().language
         for (odd in listOf("evil.example/x?", "evil.example#", "en.evil", "", "en/", "en\n", "../en", "ü")) assertNull(languageOf(odd), odd)
         for (good in listOf("de", "pt-BR", "zh-min-nan", "be-x-old", "simple", "zh-Hant-TW")) assertEquals(good, languageOf(good))
+    }
+
+    @Test
+    fun `tours are in a backup only when the user wants it, and those on the phone stay`() {
+        val tour = Tour(1, isAutomatic = true, startedAtMillis = 1_000, way = Way(listOf(listOf(Spot(43.3, -1.9), Spot(43.301, -1.9)))), meters = 111.0, steps = 150, stops = listOf(place(1).copy(heardAtMillis = 2_000)))
+        phone.tours.put(tour)
+        assertTrue(backupIn(phone.sharing.writeEverything(password, 5_000)).tours.isEmpty())
+        val content = backupIn(phone.sharing.writeEverything(password, 5_000, hasTours = true))
+        assertEquals(listOf(tour), content.tours)
+        val other = Phone().apply { tours.put(tour.copy(id = 2, startedAtMillis = 9_000)) }
+        assertTrue(other.sharing.addMissing(content))
+        assertEquals(listOf(2L, 1L), other.tours.all.value.map { it.id })
+        assertTrue(other.sharing.replaceAll(content.copy(tours = emptyList())))
+        assertEquals(2, other.tours.all.value.size)
+        assertTrue(other.sharing.replaceAll(content))
+        assertEquals(listOf(tour), other.tours.all.value)
     }
 }

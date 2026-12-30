@@ -668,7 +668,7 @@
     <string name="tour_longest">Longest tour: %1$s</string>
     <string name="tour_minutes">%1$d min</string>
     <string name="tour_about">Hold \"Listen\" at a place to start a tour. Then walk: the next story starts by itself when you are within %1$s of a new place. Tap the clock for a pause, and hold it to stop. The small button below it skips a story.</string>
-    <string name="tour_about_time">When the time is up, the story you hear is still told to its end. No place comes twice on the same tour.</string>
+    <string name="tour_about_time">Five minutes before the end, the guide asks if you want to walk on. When the time is up, the story you hear is still told to its end. No place comes twice on the same tour.</string>
     <string name="tour_about_costs">Every place on the way costs as much as a story that you start yourself.</string>
     <string name="tour_about_battery">It goes on with the screen off and uses your position then, so it needs more battery.</string>
     <string name="tour_hint">Hold Listen for an automatic tour.</string>
@@ -692,6 +692,8 @@
     <string name="tour_over_thanks">Thank you for walking with me.</string>
     <string name="tour_over_nothing">The time is up, and no place was near enough for a story.</string>
     <string name="tour_heard_at">Heard at %1$s</string>
+    <string name="tour_places">Places</string>
+    <string name="tour_places_photos">Places and photos</string>
     <string name="tour_share">Share as a postcard</string>
     <string name="tour_send">Send this tour</string>
     <string name="tour_open">Show it large</string>
