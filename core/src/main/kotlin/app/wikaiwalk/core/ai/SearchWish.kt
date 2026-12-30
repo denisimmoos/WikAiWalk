@@ -43,6 +43,9 @@ class SearchWish {
             text.substring(at + mark.length).lineSequence().map { it.trim(' ', '"', '*', '.') }.firstOrNull { it.isNotEmpty() }.orEmpty().take(LONGEST_WORDS)
         }
 
+    /** Whether there was anything for the user. */
+    val hasText: Boolean get() = text.substring(0, given).isNotBlank()
+
     /** The guide has said goodbye, and the rest of the story isn't needed. */
     val isOver: Boolean get() = OVER in text
 

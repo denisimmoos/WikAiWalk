@@ -152,11 +152,6 @@ class AiStories(
     @Volatile
     private var wayBack: WayBack? = null
 
-    @Volatile
-    private var moment: Moment? = null
-
-    private fun nextMoment(): String = Moment.after(moment).also { moment = it }.text
-
     private fun nextWayBack(): String = WayBack.after(wayBack).also { wayBack = it }.text
 
     private fun nextOpening(): String = Opening.after(opening).also { opening = it }.text
@@ -228,6 +223,7 @@ class AiStories(
         wiki: WikiHelp = WikiHelp.None,
         /** For [WikiHelp.Done], what other articles say. */
         articles: List<String> = emptyList(),
+        moment: Moment = Moment.Think,
         paragraphs: suspend () -> List<String>,
     ): Flow<StoryPiece> = flow {
         val model = model()
@@ -244,7 +240,7 @@ class AiStories(
             wiki,
             articles,
             today(),
-            nextMoment(),
+            moment.text,
         )
         emit(StoryPiece.Start(language, isSaved = false, profile, writer = model.writer))
         var isEmpty = true

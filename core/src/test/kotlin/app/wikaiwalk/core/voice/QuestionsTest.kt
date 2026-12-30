@@ -251,16 +251,35 @@ class QuestionsTest {
     fun `before other articles the guide says something else each time, and before the internet always the same`() = runTest {
         start(moneo)
         val moments = (1..6).map {
-            model.answer("Moneo.")
-            questions.ask("Who built it?")
+            model.answer("One moment.\nWIKIPEDIA: Rafael Moneo")
+            model.answer("In Tudela.")
+            questions.ask("Where was the architect born?")
+            runCurrent()
+            val rules = model.prompts.last().rules
+            testScheduler.advanceTimeBy(2001)
             runCurrent()
             narrator.finish()
             runCurrent()
-            val rules = model.prompts.last().rules
             assertTrue("I will look it up on the internet." in rules)
             Moment.entries.single { moment -> moment.text in rules }
         }
         assertTrue(moments.zipWithNext().none { (one, next) -> one == next }, "$moments")
+    }
+
+    @Test
+    fun `an AI that only wants more and more never leaves the user in silence`() = runTest {
+        start(moneo)
+        model.answer("One moment.\nWIKIPEDIA: Rafael Moneo")
+        model.answer("WIKIPEDIA: Tudela")
+        model.answer("SEARCH: Tudela")
+        questions.ask("How large is the town of the architect?")
+        testScheduler.advanceTimeBy(5001)
+        runCurrent()
+        assertEquals(listOf("Rafael Moneo") to listOf("Tudela How large is the town of the architect?"), moneo.asked to search.asked)
+        assertEquals(AiProblem.NoAnswer, questions.state.value.problem)
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
     }
 
     @Test

@@ -5,6 +5,7 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.Exchange
+import app.wikaiwalk.core.ai.Moment
 import app.wikaiwalk.core.ai.ReadArticle
 import app.wikaiwalk.core.ai.SearchHelp
 import app.wikaiwalk.core.ai.SearchWish
@@ -78,6 +79,9 @@ class Questions(
 
     private var work: Job? = null
     private var isStoryWaiting = false
+
+    /** How the guide has last asked for a moment. */
+    private var moment: Moment? = null
 
     /** What the last story was about. */
     private var told: String? = null
@@ -157,6 +161,7 @@ class Questions(
         val parts = Channel<String>(Channel.UNLIMITED)
         var language = article.language
         var isOver = false
+        val nextMoment = Moment.after(moment)
         val title = (teller.state.value as? StoryState.About)?.article?.title
         val wayOn = when {
             !isStoryWaiting -> WayOn.Nothing
@@ -182,7 +187,7 @@ class Questions(
         suspend fun tell(help: SearchHelp, pages: List<String> = emptyList(), wiki: WikiHelp = WikiHelp.None, articles: List<String> = emptyList()): SearchWish {
             val wish = SearchWish()
             stories.answer(
-                article, if (isTold) teller.text else "", before, question, wayOn, current(article), help, pages, wiki, articles,
+                article, if (isTold) teller.text else "", before, question, wayOn, current(article), help, pages, wiki, articles, nextMoment,
             ) { teller.plain(article) }.flowOn(background).collect { piece ->
                 when (piece) {
                     is StoryPiece.Start -> {
@@ -217,6 +222,7 @@ class Questions(
             var words = wish.words
             val title = wish.article
             if (title != null && more != null) {
+                moment = nextMoment
                 startSearch(isInWikipedia = true)
                 val read = withContext(background) { more.search(article, title.ifEmpty { question }) }
                 found { it.copy(articles = read.articles.map { one -> ReadArticle(one.title, one.url) }) }
@@ -225,7 +231,9 @@ class Questions(
                     // Asking the AI in between would only cost time and money.
                     words?.ifEmpty { null } ?: "$title $question".trim()
                 } else {
-                    tell(help, wiki = WikiHelp.Done, articles = read.articles.map { "${it.title}\n${it.text}" }).words
+                    val second = tell(help, wiki = WikiHelp.Done, articles = read.articles.map { "${it.title}\n${it.text}" })
+                    // Once is enough. An AI that wants yet another article gets the internet.
+                    second.words ?: second.article?.let { "$it $question" }
                 }
             }
             if (words != null && canSearch) {
@@ -236,7 +244,9 @@ class Questions(
                 mutableState.update { state ->
                     state.copy(searchFailure = found.failure?.let { SearchFailure(it.problem, it.detail, found.service ?: AiService.Tavily) })
                 }
-                tell(SearchHelp.Done, found.pages.map { "${it.url}\n${it.title}\n${it.text}" })
+                val last = tell(SearchHelp.Done, found.pages.map { "${it.url}\n${it.title}\n${it.text}" })
+                // Nothing more can be searched, so a wish instead of an answer would be silence.
+                if (!last.hasText) throw AiException(AiProblem.NoAnswer)
             } else if (words != null) {
                 mutableState.update { it.copy(isSearchMissing = !it.isWikipediaFailed) }
             }
