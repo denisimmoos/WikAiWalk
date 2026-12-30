@@ -19,7 +19,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [37], application = TestApplication::class)
 class PostcardDrawingTest {
     private val drawing = PostcardDrawing(ApplicationProvider.getApplicationContext())
-    private val mill = PostcardText("Old mill", "It ground corn for the town.", TextSource.Wikipedia, weather = Weather(code = 800, celsius = 19.2))
+    private val mill = PostcardText("Old mill", "It ground corn for the town.", TextSource.Wikipedia, moment = Moment(1_798_659_000_000, Weather(code = 800, celsius = 19.2)))
 
     private fun photo(width: Int, height: Int) = createBitmap(width, height).apply { eraseColor(Color.RED) }
 
@@ -52,7 +52,7 @@ class PostcardDrawingTest {
         }
         val orange = Color.rgb(0xF6, 0x5C, 0x20)
         val googleBlue = Color.rgb(0x42, 0x85, 0xF4)
-        val plain = colours(mill.copy(weather = null))
+        val plain = colours(mill.copy(moment = Moment()))
         assertTrue(orange !in plain && googleBlue !in plain)
         assertTrue(colours(mill).let { orange in it && googleBlue !in it })
         assertTrue(colours(mill.copy(isTranslated = true)).let { orange in it && googleBlue in it })

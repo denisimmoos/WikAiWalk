@@ -166,6 +166,9 @@ private fun LicenceText(licence: Licence) {
 
 const val REPOSITORY = "https://github.com/denisimmoos/WikAiWalk"
 
+/** What a friend reads who gets a postcard. */
+const val README = "$REPOSITORY/blob/development/README.md"
+
 private val SOURCE_LINKS = listOf(
     "CC BY-SA 4.0" to "https://creativecommons.org/licenses/by-sa/4.0/",
     "OpenStreetMap" to "https://www.openstreetmap.org/copyright",

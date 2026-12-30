@@ -747,7 +747,7 @@
     <string name="tour_card_photos_text">Up to %1$d. Tap a photo to choose it.</string>
     <string name="tour_card_way">The way I walked</string>
     <string name="tour_card_way_text">As a blue line on the map</string>
-    <string name="tour_card_walked">%1$s walked, %2$s</string>
+    <string name="tour_card_walked">%1$s walked</string>
     <string name="tour_card_map">Map: %1$s</string>
     <plurals name="tour_more_places">
         <item quantity="one">and %1$d more place</item>
@@ -1138,8 +1138,8 @@
         <item quantity="one">%1$d postcard</item>
         <item quantity="other">%1$d postcards</item>
     </plurals>
-    <string name="postcards_text">One for each place, from the first photo you picked there. A postcard says which place it is, but not when you were there.</string>
-    <string name="postcard_text">It says which place it is, but not when you were there.</string>
+    <string name="postcards_text">One for each place, from the first photo you picked there. A postcard says which place it is, and when you took the photo.</string>
+    <string name="postcard_text">It says which place it is, and when you took the photo.</string>
     <string name="postcard_of">Postcard: %1$s</string>
     <string name="postcards_all">%1$d pictures in all</string>
     <string name="postcards_photos">Your %1$d photos and the postcards. The links go along only with a single postcard.</string>
@@ -1157,6 +1157,50 @@
     <string name="postcard_translated">Translated by Google</string>
     <string name="postcard_weather">Weather data provided by OpenWeather, openweathermap.org</string>
     <string name="photos_preparing">Preparing…</string>
+    <string name="place_share">Share %1$s as a postcard</string>
+    <string name="place_card_picture">A picture for the left?</string>
+    <plurals name="place_card_photos">
+        <item quantity="one">You have %1$d photo of this place. The map comes on the right.</item>
+        <item quantity="other">You have %1$d photos of this place. The map comes on the right.</item>
+    </plurals>
+    <string name="place_card_no_photo">You have no photo of this place yet. The map comes on the right.</string>
+    <string name="place_card_take">Take a photo</string>
+    <string name="place_card_choose">From the phone</string>
+    <string name="place_card_use">Use this photo</string>
+    <string name="place_card_without">Without a picture</string>
+    <string name="place_card_sound">The guide speaks on this postcard</string>
+    <string name="place_card_sound_text">The sound you recorded with the photo stays out.</string>
+    <string name="place_card_text">It says which place it is and when you took the photo.</string>
+    <string name="place_card_text_now">It says which place it is, and the time and weather there now.</string>
+    <string name="place_card_left">Picture on the left</string>
+    <string name="place_card_left_photo">Your photo, tap to change it</string>
+    <string name="place_card_left_guide">The guide waves, tap to add a photo</string>
+    <string name="place_card_tells">The guide tells the story</string>
+    <string name="place_card_tells_text">The same words you have heard</string>
+    <string name="place_card_listen">Listen to it</string>
+    <string name="place_card_stop">Stop</string>
+    <string name="place_card_first">Listen to the place first</string>
+    <string name="place_card_first_text">Then the guide can tell the story on your postcard.</string>
+    <string name="place_card_listen_now">Listen now</string>
+    <string name="place_card_video">A video with links to tap</string>
+    <string name="place_card_image">A picture with links to tap</string>
+    <string name="place_card_links_wikipedia">The place on the map, Wikipedia and WikAiWalk.</string>
+    <string name="place_card_links_map">The place on the map, OpenStreetMap and WikAiWalk.</string>
+    <string name="place_card_links_name">The name in Google Maps, and WikAiWalk.</string>
+    <string name="place_card_making">Making your postcard</string>
+    <string name="place_card_making_voice">The guide tells the story once more.</string>
+    <string name="place_card_making_video">The voice comes onto the postcard.</string>
+    <string name="place_card_part">Part %1$d of %2$d</string>
+    <string name="place_card_percent">%1$d %%</string>
+    <string name="place_card_no_voice_title">The guide can\'t tell the story now</string>
+    <string name="place_card_no_voice">The voice didn\'t work, or your phone couldn\'t make the video. You can try again, or send the postcard as a picture.</string>
+    <string name="place_card_as_picture">Without the voice</string>
+    <string name="place_card_failed">Your phone has too little memory or space for it now.</string>
+    <string name="place_card_story">The story</string>
+    <string name="place_card_retold">Story: Wikipedia, CC BY-SA 4.0, retold by an AI</string>
+    <string name="place_card_guide">Story: told by an AI guide</string>
+    <string name="place_card_plain">Story: Wikipedia, CC BY-SA 4.0</string>
+    <string name="place_card_read">Read more: %1$s</string>
     <plurals name="photos_share">
         <item quantity="one">Share %1$d photo</item>
         <item quantity="other">Share %1$d photos</item>
@@ -1238,7 +1282,7 @@
 
     <!-- Weather with a photo -->
     <string name="weather_title">Weather for photos</string>
-    <string name="weather_text">Each photo you take with WikAiWalk then keeps the weather of its place and time. For this, OpenWeather gets your position to within about %1$s, only when you take a photo. Photos from your phone get no weather.</string>
+    <string name="weather_text">Each photo you take with WikAiWalk then keeps the weather of its place and time. For this, OpenWeather gets your position to within about %1$s, only when you take a photo. Photos from your phone get no weather. For a postcard of a place without a photo, or of a tour, it can get the position of the place, not yours.</string>
     <string name="weather_switch">Save the weather with new photos</string>
     <string name="weather_as_phone">Degrees as on the phone</string>
     <string name="weather_in_celsius">Celsius, °C</string>

@@ -164,6 +164,8 @@ class PhotoViewModel(
     /** The ids of the photos to share or to remove. Null while the user doesn't choose any. */
     var chosen by mutableStateOf(memory.get<LongArray>(CHOSEN)?.toSet())
         private set
+    /** What came from the camera or the phone just now, for whoever has asked for it. */
+    var added by mutableStateOf(emptyList<Photo>())
     var isPreparing by mutableStateOf(false)
         private set
 
@@ -341,6 +343,7 @@ class PhotoViewModel(
                 if (found.isEmpty()) emptyList() else photos.add(found, place).also { new -> replaced?.takeIf { old -> new.none { it.id == old } }?.let(photos::remove) }
             }
             added.forEach(onAdded)
+            this@PhotoViewModel.added = added
             when {
                 added.isEmpty() -> onFailed()
                 place != null -> news = Toast(if (added.size == 1) R.string.toast_photo_saved else R.string.toast_photos_saved)
@@ -469,7 +472,7 @@ class PhotoViewModel(
                 withContext(Dispatchers.IO) {
                     // The first one that is still on the phone.
                     plan.photos.firstNotNullOfOrNull { photo ->
-                        files.postcard(photo.address, text.copy(weather = photo.weather), time, index + 1)?.let { ReadyPostcard(it, plan.title, plan.mapLink, photo) }
+                        files.postcard(photo.address, text.copy(moment = text.moment.copy(millis = photo.takenAtMillis.takeUnless { photo.isUndated }, weather = photo.weather)), time, index + 1)?.let { ReadyPostcard(it, plan.title, plan.mapLink, photo) }
                     }
                 }
             }
@@ -713,7 +716,7 @@ class PhotoViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), PostcardTexts(app.wikipedia, app.settings, app.translations), app.sounds, app.soundFiles, app.soundWorkshop, app.ownNames, app.newNames, app.nameHelper, app::noteWeather)
+                PhotoViewModel(app.photos, app.photoFiles, app.photoFinder, app.lookAround, app.wallClock, app.background, createSavedStateHandle(), app.postcardTexts, app.sounds, app.soundFiles, app.soundWorkshop, app.ownNames, app.newNames, app.nameHelper, app::noteWeather)
             }
         }
     }

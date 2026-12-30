@@ -416,6 +416,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     map.star(card, it)
                     options.toast = Toast(if (it) R.string.toast_star else R.string.toast_star_gone)
                 },
+                onShare = { activity.placeCards.open(YourPlace(article, card.place.sight, card.isTappedPoint)) },
                 onOriginal = map::showOriginal,
                 onTranslate = { map.translate(mayUseMobileData = true) },
             ),

@@ -26,4 +26,5 @@ We have not walked through these pages ourselves, so a button may have another n
 - In the same place you can switch the weather off, and choose between °C and °F.
 - Photos that you choose from your phone, and those from before you had the key, get no weather. The past is not in the free plan.
 - OpenWeather gets your position to within about 1 km, only when you take a photo with the app. It never gets the photo.
+- From version 0.78.0, a postcard of a place or a tour without such a photo shows the weather there now. For that, OpenWeather gets the position of the place, not yours.
 - Never send the key to anybody. The app keeps it encrypted on your phone.

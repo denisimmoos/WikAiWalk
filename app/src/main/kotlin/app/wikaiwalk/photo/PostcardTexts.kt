@@ -3,15 +3,16 @@ package app.wikaiwalk.photo
 import android.net.Uri
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.PostcardPlan
+import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.translate.Translation
 import app.wikaiwalk.core.translate.Translations
-import app.wikaiwalk.core.weather.Degrees
-import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.WikipediaClient
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What stands below the photo. */
@@ -21,8 +22,7 @@ data class PostcardText(
     val about: String? = null,
     val source: TextSource? = null,
     val isTranslated: Boolean = false,
-    val weather: Weather? = null,
-    val degrees: Degrees? = null,
+    val moment: Moment = Moment(),
 )
 
 /** It must be named, because its licence asks for that. */
@@ -32,12 +32,24 @@ enum class TextSource { Wikipedia, OpenStreetMap }
 data class ReadyPostcard(val address: Uri, val title: String, val mapLink: String?, /** The one on it. */ val photo: Photo)
 
 /** Finds the first sentences about each place, in the language of the user where that is possible without asking. */
-class PostcardTexts(private val wikipedia: WikipediaClient, private val settings: SettingsKeeper, private val translations: Translations) {
+class PostcardTexts(
+    private val wikipedia: WikipediaClient,
+    private val settings: SettingsKeeper,
+    private val translations: Translations,
+    /** The name of the country there. */
+    private val countryAt: (Spot) -> String?,
+) {
     /** Never fails. What takes too long is left out, so that the user doesn't wait for a description. */
     suspend fun of(plans: List<PostcardPlan>): List<Pair<PostcardPlan, PostcardText>> {
         val found = mutableMapOf<PostcardPlan, PostcardText>()
         withTimeoutOrNull(LONGEST_WAIT_MILLIS) { for (plan in plans) found[plan] = textOf(plan) }
-        return plans.map { it to (found[it] ?: PostcardText(it.title, it.note)).copy(degrees = settings.user.value.global.degrees) }
+        return plans.map { plan -> plan to (found[plan] ?: PostcardText(plan.title, plan.note)).let { text -> text.copy(title = withCountry(text.title, plan.country), moment = Moment(degrees = settings.user.value.global.degrees)) } }
+    }
+
+    /** "Port of San Sebastián, Spain", unless the name says it already. */
+    private suspend fun withCountry(title: String, at: Spot?): String {
+        val country = at?.let { withContext(Dispatchers.Default) { countryAt(it) } } ?: return title
+        return if (title.contains(country, ignoreCase = true)) title else "$title, $country"
     }
 
     private suspend fun textOf(plan: PostcardPlan): PostcardText {

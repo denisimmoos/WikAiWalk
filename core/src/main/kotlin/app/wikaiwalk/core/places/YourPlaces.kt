@@ -24,6 +24,9 @@ data class YourPlace(
 ) {
     val isStarred: Boolean get() = starredAtMillis != null
 
+    /** Nothing but a name is known, see [placeWithOnlyName]. Its position can be that of the user. */
+    val isOnlyName: Boolean get() = if (sight == null) isTappedPoint && article.facts != null else sight.seenAtMillis == 0L
+
     /** Also in another language, because the user may change the profile. */
     fun isAbout(other: Article) = article.key == other.key || (article.wikidataId != null && article.wikidataId == other.wikidataId)
 }

@@ -147,6 +147,11 @@ class StoryTeller(
     /** The same [parts] before they were translated. Empty when they were not. */
     val originals: StateFlow<List<String>> = mutableOriginals
 
+    private val mutableWhole = MutableStateFlow<ToldStory?>(null)
+
+    /** The current story, once all of it is there without a problem. */
+    val whole: StateFlow<ToldStory?> = mutableWhole
+
     /** The number of the one of the [parts] that is spoken now. */
     val part: StateFlow<Int> get() = narrator.part
 
@@ -212,6 +217,7 @@ class StoryTeller(
                         if (text.value.isEmpty()) throw AiException(AiProblem.NoAnswer)
                         told.clear()
                         mutableAi.update { it.copy(usage = piece.usage) }
+                        mutableWhole.value = ToldStory.of(article, language, text.value, if (guide == null) StoryOrigin.Retold else StoryOrigin.Guide)
                     }
                 }
             }
@@ -255,11 +261,13 @@ class StoryTeller(
         }
         parts.close()
         isWritten = true
+        mutableWhole.value = ToldStory.of(article, translation.to, mutableParts.value, StoryOrigin.Plain, isTranslated = true)
     }
 
     private suspend fun play(article: Article, language: String, parts: List<String>, tapped: Long) {
         mutableParts.value = parts
         isWritten = true
+        mutableWhole.value = ToldStory.of(article, language, parts, StoryOrigin.Plain)
         give(Story(article, language, parts.asFlow()))
         follow(article, language, mutableParts, tapped)
     }
@@ -356,6 +364,7 @@ class StoryTeller(
         text = ""
         mutableParts.value = emptyList()
         mutableOriginals.value = emptyList()
+        mutableWhole.value = null
         narrator.stop()
     }
 }

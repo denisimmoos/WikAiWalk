@@ -74,6 +74,8 @@ import app.wikaiwalk.photo.PhotoPages
 import app.wikaiwalk.photo.PhotoSheets
 import app.wikaiwalk.photo.PhotoViewModel
 import app.wikaiwalk.photo.PickPhoto
+import app.wikaiwalk.photo.PlacePostcardPages
+import app.wikaiwalk.photo.PlacePostcardViewModel
 import app.wikaiwalk.settings.InstructionsScreen
 import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.ProfileParts
@@ -132,6 +134,7 @@ class MainActivity : ComponentActivity() {
     internal val sounds: SoundViewModel by viewModels { SoundViewModel.Factory }
     internal val objects: ObjectViewModel by viewModels { ObjectViewModel.Factory }
     internal val tours: TourViewModel by viewModels { TourViewModel.Factory }
+    internal val placeCards: PlacePostcardViewModel by viewModels { PlacePostcardViewModel.Factory }
     internal val cameraQuestion = registerForActivityResult(StartActivityForResult()) {
         apps.isCameraOpen = false
         photos.onCamera(it.resultCode == RESULT_OK, foundPosition())
@@ -167,6 +170,7 @@ class MainActivity : ComponentActivity() {
     internal val stories = StoryParts(this)
     internal val photoPages = PhotoPages(this)
     internal val tourPages = TourPages(this)
+    private val placeCardPages = PlacePostcardPages(this)
     internal val voicePages = VoicePages(this)
     private val startPage = StartPage(this)
     private val yourPlacesPages = YourPlacesPages(this)
@@ -219,7 +223,7 @@ class MainActivity : ComponentActivity() {
                     val wish = tours.wish
                     val allTours by app.tours.all.collectAsStateWithLifecycle()
                     val opened = allTours.firstOrNull { it.id == tours.opened }
-                    if (!isReady) ConsentScreen(legalFacts(version), app.consent::give) else if (guided.step != null) settingsPages.GuidedStart(user) else if (hasPhoto) photoPages.Page() else if (wish != null) tourPages.Postcard(wish) else if (opened != null && options.page == Page.Places) tourPages.Large(opened) else when (options.page) {
+                    if (!isReady) ConsentScreen(legalFacts(version), app.consent::give) else if (guided.step != null) settingsPages.GuidedStart(user) else if (hasPhoto) photoPages.Page() else if (wish != null) tourPages.Postcard(wish) else if (placeCards.isShown) placeCardPages.Postcard() else if (opened != null && options.page == Page.Places) tourPages.Large(opened) else when (options.page) {
                         Page.Start -> startPage.Page(isOpening)
                         Page.Profiles -> ProfilesScreen(user, options.phoneLanguage(), options::choose, options::edit, options::create, { sharing.open(ShareSheet.Menu(it)) }, apps::chooseFile, { sharing.open(ShareSheet.Share(user.profiles)) }, options::close)
                         Page.Places -> if (photos.chosen != null) photoPages.SelectPhotos() else if (heard.chosen != null) yourPlacesPages.SelectHeard() else pages.SaveableStateProvider(Page.Places) { yourPlacesPages.YourPlaces() }
@@ -260,6 +264,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (isReady && guided.step == null) PhotoSheets(photos, sounds, apps::takePhoto, apps::choosePhoto, ::openAppSettings) { photoPages.Name(it) }
                     if (isReady && guided.step == null) tourPages.Sheets()
+                    if (isReady && guided.step == null) placeCardPages.Sheets()
                     photoPages.OutgoingPhotos()
                     areaPages.UpdateQuestion()
                     News()
@@ -337,7 +342,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         app.notice.isAppVisible = false
-        if (!isChangingConfigurations) sounds.onLeave()
+        if (!isChangingConfigurations) {
+            sounds.onLeave()
+            placeCards.stopPlaying()
+        }
         // From now on, Android may end the app at any time.
         app.safeStore.flush()
         super.onStop()

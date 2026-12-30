@@ -33,7 +33,7 @@ open class WorldApplication : WikAiWalkApplication() {
         consent.give()
     }
 
-    override val http get() = world
+    override val http: HttpClient get() = world
     override val files = object : FileSource {
         override suspend fun get(url: String, etag: String?): Download = world.picture()
     }
@@ -127,6 +127,7 @@ class MadeUpWorld : HttpClient {
             },
         )
         "frankfurter" in url -> """[{"date":"2026-12-24","base":"USD","quote":"EUR","rate":0.9}]"""
+        "openweathermap" in url -> """{"weather":[{"id":804,"icon":"04n"}],"main":{"temp":11.2}}"""
         else -> "{}"
     }
 

@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.photo
 
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.places.placeWithOnlyName
 import app.wikaiwalk.core.wiki.Article
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,5 +82,20 @@ class PostcardsTest {
     fun `a panorama and a very tall picture are whole, with white around them`() {
         assertEquals(PhotoFrame(1000, 500, 0, 125, 1000, 250), PhotoFrame.of(1000, 8000, 2000))
         assertEquals(PhotoFrame(1000, 1800, 275, 0, 450, 1800), PhotoFrame.of(1000, 1000, 4000))
+    }
+
+    @Test
+    fun `nothing about a place with only a name shows a position, because the user may stand there`() {
+        val street = placeWithOnlyName("Calle Mayor", stood.latitude, stood.longitude, "San Sebastián")
+        // Its sight can be missing, for example after a walk that was saved.
+        for (place in listOf(YourPlace(street.article, street.sight, isTappedPoint = true), YourPlace(street.article, isTappedPoint = true))) {
+            assertTrue(place.isOnlyName)
+            assertNull(spotOf(place))
+            assertNull(readLinkOf(place))
+            assertFalse("43.1" in mapLinkOf(place)!!)
+        }
+        assertEquals(Spot(43.3234, -1.9877), spotOf(port))
+        assertEquals("https://x/1", readLinkOf(port))
+        assertNull(spotOf(YourPlace(port.article.copy(latitude = 0.0, longitude = 0.0))))
     }
 }

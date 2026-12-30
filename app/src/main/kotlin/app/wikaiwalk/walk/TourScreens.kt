@@ -275,7 +275,7 @@ private fun Figure(number: String, unit: String, modifier: Modifier) = Column(mo
 }
 
 @Composable
-private fun PhotoRow(photos: List<Photo>, thumbnail: suspend (Photo) -> ShownPhoto, one: @Composable (Photo, ShownPhoto) -> Unit) =
+internal fun PhotoRow(photos: List<Photo>, thumbnail: suspend (Photo) -> ShownPhoto, one: @Composable (Photo, ShownPhoto) -> Unit) =
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
         for (photo in photos) key(photo.id) {
             val shown by produceState(ShownPhoto(), photo.address) { value = thumbnail(photo) }
@@ -287,7 +287,7 @@ private fun PhotoRow(photos: List<Photo>, thumbnail: suspend (Photo) -> ShownPho
 private fun PhotoButton(photo: Photo, shown: ShownPhoto, onClick: () -> Unit) = Picture(photo, shown, Modifier.clickable(role = Role.Button, onClick = onClick))
 
 @Composable
-private fun Picture(photo: Photo, shown: ShownPhoto, modifier: Modifier) = Box(Modifier.size(84.dp, 64.dp).clip(MaterialTheme.shapes.small).background(Brand.Bubble).then(modifier)) {
+internal fun Picture(photo: Photo, shown: ShownPhoto, modifier: Modifier) = Box(Modifier.size(84.dp, 64.dp).clip(MaterialTheme.shapes.small).background(Brand.Bubble).then(modifier)) {
     val label = stringResource(R.string.photo_of, photo.title())
     shown.picture?.let { Image(it, label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
 }

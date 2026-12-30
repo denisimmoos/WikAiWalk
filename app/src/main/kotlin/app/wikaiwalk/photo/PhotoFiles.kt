@@ -27,6 +27,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -53,8 +54,8 @@ interface PhotoFiles {
     /** The photo as a postcard with [text] below it, in the same folder as the copies. Null when it is gone or there is no space. */
     fun postcard(address: String, text: PostcardText, share: Long, number: Int): Uri?
 
-    /** A [picture] that the app has drawn, for other apps. */
-    fun share(picture: Bitmap, share: Long): Uri?
+    /** A [picture] that the app has drawn, for other apps. They show its [name]. */
+    fun share(picture: Bitmap, share: Long, name: String): Uri?
 
     /** A place for a video beside the copies. Null when the phone can't make one. */
     fun forVideo(share: Long, number: Int): NewVideo?
@@ -139,7 +140,7 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
     override fun hold(chosen: List<Uri>): List<NewPhoto> = chosen.mapNotNull { address ->
         attempt("keep a photo of the phone") {
             resolver.takePersistableUriPermission(address, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            NewPhoto(address.toString(), takenAt(address) ?: clock.epochMillis(), isOwn = false, spotIn(address))
+            (takenAt(address) ?: notedAt(address)).let { NewPhoto(address.toString(), it ?: clock.epochMillis(), isOwn = false, spotIn(address), isUndated = it == null) }
         }
     }
 
@@ -157,6 +158,12 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
     private fun takenAt(address: Uri): Long? = attempt("read the date of a photo") {
         resolver.query(address, arrayOf(MediaStore.MediaColumns.DATE_TAKEN), null, null, null)
             ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0).takeIf { taken -> taken > 0 } else null }
+    }
+
+    /** As the camera has written it. */
+    private fun notedAt(address: Uri): Long? = attempt("read the date of a photo") {
+        resolver.openInputStream(address)?.use { ExifInterface(it).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) }
+            ?.let { LocalDateTime.parse(it, NOTED).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
     }
 
     override fun load(address: String, side: Int): Bitmap? = attempt("open a photo") {
@@ -180,7 +187,7 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
         return card?.let { write(it, share, "WikAiWalk-postcard-$number.jpg") }.also { card?.recycle() }
     }
 
-    override fun share(picture: Bitmap, share: Long): Uri? = write(picture, share, "WikAiWalk-tour.jpg")
+    override fun share(picture: Bitmap, share: Long, name: String): Uri? = write(picture, share, "$name.jpg")
 
     /** For other apps. */
     private fun write(picture: Bitmap, share: Long, name: String): Uri? {

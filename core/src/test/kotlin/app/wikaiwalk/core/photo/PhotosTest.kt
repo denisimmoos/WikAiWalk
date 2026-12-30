@@ -50,6 +50,12 @@ class PhotosTest {
     }
 
     @Test
+    fun `a photo without a date is kept as one, so that no postcard shows a wrong day`() {
+        photos.add(listOf(photo(1).copy(isUndated = true), photo(2)), hill)
+        assertEquals(listOf(photo(1).address), Photos(store).all.value.filter { it.isUndated }.map { it.address })
+    }
+
+    @Test
     fun `where a photo was taken is kept, also when the phone tells it only the second time`() {
         photos.add(listOf(photo(1)), null)
         photos.add(listOf(photo(1).copy(spot = Spot(43.3, -1.9))), null)

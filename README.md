@@ -153,6 +153,25 @@ The star next to a name saves a place. The yellow button on the map opens all of
 <img src="docs/screenshots/your-places.jpg" width="240" alt="Your places with three stars" />
 </details>
 
+### A place as a postcard
+Tap the small share button on the picture of a place. Your photo comes on the left, the map on the right, with the country, the day, the time and the weather. Once you have listened to the place, the guide tells its story on the postcard, and it goes out as a video. Before that, or if you like, it is a picture.
+
+<details>
+<summary><code>The picture, the story, places without Wikipedia</code></summary>
+
+**A picture for the left?**\
+Choose one of your photos of this place, take one now or choose one from your phone. A new photo is kept with the place, as always. **Without a picture**, the guide waves.
+
+**The guide tells the story**\
+In the same words that you have heard. **Listen to it** plays it first. Untick it to send only a picture. A sound that you recorded with the photo doesn't go along.
+
+**Links**\
+The message with the postcard has links to the place on the map, to Wikipedia and to WikAiWalk.
+
+**A place without a Wikipedia article**\
+Can be a postcard too, also with what the guide says about it. A place of which the app knows only the name has no map on it, because you may be standing there.
+</details>
+
 ### Photos
 The dark blue camera button takes a photo. Hold it to choose one from your phone instead. An AI can tell you which place it shows, or what the thing in it is: a statue, a painting, a museum piece, a sign or a chair. Your photos are then kept with their places.
 
@@ -189,7 +208,7 @@ In the same list. Photos taken within about 150 m of each other stand together, 
 Share one photo from its page. Or tap **Select** or hold a photo, tick several and share them at once. The copies you send don't say where and when you took them.
 
 **Share postcard**\
-On an open photo, or after **Select**. For each place, one of the photos becomes a postcard, with the name, a few sentences and the weather below it. It goes out with your photos. A single photo goes out as its postcard, with a link to the place on the map.
+On an open photo, or after **Select**. For each place, one of the photos becomes a postcard. Below it stand the name, the country, the day, the time, the weather and a few sentences. It goes out with your photos. A single photo goes out as its postcard, with a link to the place on the map.
 
 **Add sound**\
 Open a photo and tap it to record what is around you: waves, seagulls, bells. Up to 5 minutes. Then play it below the photo, or remove it with the bin. To remove several, tap **Select**, tick the photos, tap the red button and choose **Only the sounds**.
@@ -312,7 +331,7 @@ Replaces everything, or only adds what is missing. Also the way to a new phone. 
 
 ## 🔒 Privacy and permissions
 
-There is no account, no advertising and no server of ours. Profiles, places, tours, photos, sounds and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password. Photos leave it only when you share them, ask the AI about one or include them in the backup. Sounds leave it only when you share them or include the photos in the backup. The way of a tour leaves it only on a postcard that you send, or when you include the tours in the backup.
+There is no account, no advertising and no server of ours. Profiles, places, tours, photos, sounds and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password. Photos leave it only when you share them, ask the AI about one or include them in the backup. Sounds leave it only when you share them or include the photos in the backup. The stories you have heard are kept there for your postcards. The way of a tour leaves it only on a postcard that you send, or when you include the tours in the backup.
 
 | Who | Gets what |
 |---|---|
@@ -321,7 +340,7 @@ There is no account, no advertising and no server of ours. Profiles, places, tou
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. When you ask it for the name of a place, the names and the first sentences about it. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
 | Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m. When you save an area with opening hours, where it is |
-| OpenWeather | Only with a key: your position when you take a photo with the app, to within about 1 km |
+| OpenWeather | Only with a key: your position when you take a photo with the app, to within about 1 km. The position of a place, not yours, for a postcard of it or of a tour |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |
 
@@ -421,7 +440,7 @@ You see the distance while you walk. With **Count my steps**, also the steps. Yo
 All your tours, the newest first. The map shows the way and the places, each with the time when its story began. Tap a place to open it again.
 
 **Send this tour**\
-A postcard with the map, up to three photos and the places. The text below it has a link to each place. You can leave out the photos, the links or the way. The postcard has no times.
+A postcard with the map, up to three photos and the places. It says in which country, on which day and at what time you began, and how the weather was. The text below it has a link to each place. You can leave out the photos, the links or the way. The single places have no times.
 
 **Kilometres or miles**\
 In the **Global settings** under **Places and internet**, for the whole app.

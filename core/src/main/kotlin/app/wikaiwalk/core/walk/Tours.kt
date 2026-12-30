@@ -8,6 +8,7 @@ import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.savedByUser
+import app.wikaiwalk.core.weather.Weather
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -31,6 +32,8 @@ data class Tour(
     val steps: Int? = null,
     /** The places that were heard, in the order of the walk. Each knows when its story began. */
     val stops: List<YourPlace> = emptyList(),
+    /** For its postcard. Null when nobody has asked for it in time. */
+    val weather: Weather? = null,
 ) {
     val minutes: Int get() = ((walkedMillis + 30_000) / 60_000).toInt()
 

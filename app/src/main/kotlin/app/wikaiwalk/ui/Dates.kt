@@ -35,3 +35,6 @@ fun momentText(millis: Long, inSentence: Boolean = false): String {
         else -> stringResource(R.string.date_at, dateText(day), time)
     }
 }
+
+/** With the day of the week, for example "Wednesday, 30 December 2026". */
+fun longDateText(date: LocalDate, locale: Locale): String = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))

@@ -133,8 +133,8 @@ fun ChoiceCard(title: String, text: String, isChosen: Boolean, maxLines: Int = 2
 
 /** One of several things, of which any number can be picked. */
 @Composable
-fun CheckCard(title: String, text: String, isPicked: Boolean, onPick: (Boolean) -> Unit) =
-    PickCard(title, text, isPicked, Modifier.toggleable(isPicked, role = Role.Checkbox, onValueChange = onPick)) { Checkbox(checked = isPicked, onCheckedChange = null) }
+fun CheckCard(title: String, text: String, isPicked: Boolean, /** Something else to tap. */ below: @Composable () -> Unit = {}, onPick: (Boolean) -> Unit) =
+    PickCard(title, text, isPicked, Modifier.toggleable(isPicked, role = Role.Checkbox, onValueChange = onPick), below = below) { Checkbox(checked = isPicked, onCheckedChange = null) }
 
 @Composable
 private fun PickCard(title: String, text: String, isPicked: Boolean, modifier: Modifier, maxLines: Int = 2, below: @Composable () -> Unit = {}, mark: @Composable () -> Unit) = Surface(

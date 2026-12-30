@@ -26,6 +26,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.WorldApplication
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.location.Distances
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.FakeVibrator
@@ -288,6 +290,7 @@ class WayInAppTest {
 
     @Test
     fun `the postcard of a tour goes to other apps with its links`() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
         startTour()
         finishStory()
         walkAlong()
@@ -296,6 +299,8 @@ class WayInAppTest {
         tap("Share as a postcard")
         waitFor("Your postcard")
         waitUntil("the picture") { has("Postcard") }
+        // The weather of that day stays with the tour, so a postcard of next week still has it.
+        assertEquals(804, app.tours.all.value.first().weather?.code)
         waitFor("Links to the places")
         tap("The way I walked")
         // Only the picture that the user sees can be sent.

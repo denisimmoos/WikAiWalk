@@ -845,7 +845,7 @@ class PhotosInAppTest {
         assertTrue(app.photoFiles.copies.isEmpty())
         val (photo, below) = app.photoFiles.postcards.single()
         assertEquals("content://phone/2", photo)
-        assertEquals(PostcardText("Old mill", "It ground corn for the town.", TextSource.Wikipedia, weather = Weather(code = 800, celsius = 19.2)), below)
+        assertEquals(PostcardText("Old mill, United States", "It ground corn for the town.", TextSource.Wikipedia, moment = Moment(app.photos.all.value.first { it.address == "content://phone/2" }.takenAtMillis, Weather(code = 800, celsius = 19.2))), below)
         waitFor("Select")
     }
 
@@ -901,7 +901,7 @@ class PhotosInAppTest {
         waitFor("5 pictures in all")
         val (photo, below) = app.photoFiles.postcards.single()
         assertTrue(photo != "content://phone/2")
-        assertEquals(PostcardText("Old mill"), below)
+        assertEquals(PostcardText("Old mill, United States", moment = Moment(app.photos.all.value.first { it.address == photo }.takenAtMillis)), below)
         screen.onAllNodes(hasText("Share")).onLast().performScrollTo().performClick()
         assertEquals(4, IntentCompat.getParcelableArrayListExtra(shared(), Intent.EXTRA_STREAM, Uri::class.java)!!.size)
         waitFor("Some photos couldn't be shared")

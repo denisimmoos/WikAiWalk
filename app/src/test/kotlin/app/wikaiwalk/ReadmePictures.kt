@@ -85,7 +85,7 @@ open class ReadmeApplication : WikAiWalkApplication() {
     override val quickModel = FakeStoryModel()
     override val compass = FakeCompass().apply { degrees.value = 30.0 }
     override val network = FakeNetworkSource()
-    override val country = FakeCountrySource("US")
+    override val country = FakeCountrySource("ES")
     override val translator = FakeTranslator()
     override val vibrator = FakeVibrator()
     override val photoFiles = FakePhotoFiles()
@@ -346,6 +346,47 @@ class ReadmePictures {
         save("settings-distances")
     }
 
+    /** A place as a talking postcard, from the button on its picture to the postcard itself. */
+    @Test
+    fun drawPlaceCard() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.photoFiles.picture = { address -> picture(address).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
+        start()
+        tap("Kursaal Congress Centre and Auditorium")
+        settle()
+        save("place-share")
+        icon("Share Kursaal Congress Centre and Auditorium as a postcard")
+        save("place-card-question")
+        tap("Without a picture")
+        repeat(3) { settle() }
+        save("place-card-not-heard")
+        savePlaceCard("place-card-plain")
+        back()
+
+        tap("Listen")
+        settle()
+        app.storyTeller.finish()
+        val address = "content://media/kursaal.jpg"
+        app.photoFiles.gallery += address
+        app.photos.add(listOf(NewPhoto(address, app.wallClock.epochMillis(), isOwn = true)), app.yourPlaces.places.value.first())
+        app.photos.giveWeather(address, Weather(code = 801, celsius = 19.0))
+        settle()
+        icon("Share Kursaal Congress Centre and Auditorium as a postcard")
+        save("place-card-question-photo")
+        tap("Use this photo")
+        repeat(3) { settle() }
+        save("place-card")
+        savePlaceCard("place-card-photo")
+    }
+
+    /** What goes out with "Share". */
+    private fun savePlaceCard(name: String) {
+        app.photoFiles.shared.clear()
+        tap("Share")
+        repeat(3) { settle() }
+        app.photoFiles.shared.lastOrNull()?.let { card -> File(folder, "$name.jpg").outputStream().use { card.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+    }
+
     private fun walk(vararg way: Pair<Double, Double>) {
         for ((from, to) in way.toList().zipWithNext()) for (part in 0..8) {
             locate(from.first + (to.first - from.first) * part / 8, from.second + (to.second - from.second) * part / 8)
@@ -436,6 +477,7 @@ class ReadmePictures {
     private var hasAllTexts = false
 
     private fun wikipedia(url: String): HttpAnswer = when {
+        "openweathermap" in url -> HttpAnswer(200, """{"weather":[{"id":801,"icon":"02d"}],"main":{"temp":19.0}}""")
         "gpssearch" in url -> pages(florence, 100)
         "gscoord=43.77" in url -> pages(florence.drop(1), 101)
         "gscoord" in url -> pages(sights, 1)

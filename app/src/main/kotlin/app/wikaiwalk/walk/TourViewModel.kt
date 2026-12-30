@@ -18,20 +18,21 @@ import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.mapLinkOf
+import app.wikaiwalk.core.photo.spotOf
 import app.wikaiwalk.core.walk.NamedPlace
 import app.wikaiwalk.core.walk.Tour
 import app.wikaiwalk.core.walk.linksText
 import app.wikaiwalk.core.walk.photosForCard
-import app.wikaiwalk.legal.REPOSITORY
+import app.wikaiwalk.core.walk.spot
+import app.wikaiwalk.core.weather.Weather
+import app.wikaiwalk.legal.README
 import app.wikaiwalk.map.MapCredits
 import app.wikaiwalk.map.drawTourOn
+import app.wikaiwalk.photo.Moment
 import app.wikaiwalk.photo.PostcardDrawing
 import app.wikaiwalk.photo.TourCard
 import app.wikaiwalk.settings.Toast
-import app.wikaiwalk.ui.dateText
 import app.wikaiwalk.ui.walkedText
-import java.time.Instant
-import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -118,6 +119,9 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     /** The map without anything on it, because only a tick at the way changes it. */
     private var map: Pair<MapView, Bitmap>? = null
 
+    /** Once for each postcard is enough. */
+    private var hasAskedWeather = false
+
     fun openCard(tour: Tour, photos: List<Photo>) {
         closeCard()
         wish = CardWish(tour, photosForCard(photos))
@@ -129,6 +133,7 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         drawn = null
         map = null
         hasFailed = false
+        hasAskedWeather = false
     }
 
     fun change(how: CardWish.() -> CardWish) {
@@ -149,11 +154,12 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
             val screen = MapScreen(MAP_WIDTH * DENSITY.toDouble(), MAP_HEIGHT * DENSITY.toDouble(), 256.0 * DENSITY)
             val view = wanted.tour.view(screen, isLeftOut = !wanted.hasWay)
             val empty = if (view == null) null else map?.takeIf { it.first == view }?.second ?: mapPicture(view, MAP_WIDTH, MAP_HEIGHT, DENSITY).also { map = view to it }
+            val moment = Moment(wanted.tour.startedAtMillis, weatherOf(wanted.tour), app.settings.user.value.global.degrees)
             val picture = withContext(Dispatchers.Default) {
                 val drawnMap = empty?.copy(Bitmap.Config.ARGB_8888, true)
                 if (drawnMap != null && view != null) drawTourOn(drawnMap, context, wanted.tour, view, screen, DENSITY, wanted.hasWay)
                 val photos = if (!wanted.hasPhotos) emptyList() else withContext(Dispatchers.IO) { wanted.photos.mapNotNull { app.photoFiles.load(it.address, PHOTO_SIDE) } }
-                PostcardDrawing(context).draw(cardOf(context, wanted, drawnMap, photos))
+                PostcardDrawing(context).draw(cardOf(context, wanted, drawnMap, photos, moment))
             }
             card = picture
             drawn = wanted
@@ -171,17 +177,31 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         hasFailed = true
     }
 
-    private fun cardOf(context: Context, wish: CardWish, map: Bitmap?, photos: List<Bitmap>): TourCard {
+    /** Of a photo on the way. Otherwise OpenWeather is asked for the first place, as long as the weather is still the same. */
+    private suspend fun weatherOf(tour: Tour): Weather? {
+        (tour.weather ?: tour.photosOf(app.photos.all.value).firstNotNullOfOrNull { it.weather })?.let { return it }
+        val kept = app.tours.all.value.firstOrNull { it.id == tour.id } ?: return null
+        if (kept.weather != null || hasAskedWeather || app.wallClock.epochMillis() - tour.endedAtMillis !in 0..STILL_THE_SAME_MILLIS) return kept.weather
+        hasAskedWeather = true
+        return tour.stops.firstNotNullOfOrNull(::spotOf)?.let { app.weatherAt(it) }
+            ?.also { weather -> withContext(app.background) { app.tours.put(kept.copy(weather = weather)) } }
+    }
+
+    private fun withCountry(name: String, tour: Tour): String {
+        val country = tour.stops.firstNotNullOfOrNull { it.spot }?.let(app::countryAt) ?: return name
+        return if (name.contains(country, ignoreCase = true)) name else "$name, $country"
+    }
+
+    private fun cardOf(context: Context, wish: CardWish, map: Bitmap?, photos: List<Bitmap>, moment: Moment): TourCard {
         val names = app.ownNames.names.value
         val stops = wish.tour.stops
         val more = stops.size - MOST_PLACES
-        val day = Instant.ofEpochMilli(wish.tour.startedAtMillis).atZone(ZoneId.systemDefault()).toLocalDate()
         return TourCard(
             map, photos,
-            context.resources.tourName(wish.tour),
+            withCountry(context.resources.tourName(wish.tour), wish.tour), moment,
             stops.take(MOST_PLACES).mapIndexed { index, stop -> "${index + 1}  ${names.of(stop.article)}" } +
                 listOfNotNull(if (more > 0) context.resources.getQuantityString(R.plurals.tour_more_places, more, more) else null),
-            context.getString(R.string.tour_card_walked, context.resources.walkedText(wish.tour.meters, app.distances), dateText(day, context.resources.configuration.locales[0])),
+            context.getString(R.string.tour_card_walked, context.resources.walkedText(wish.tour.meters, app.distances)),
             context.getString(R.string.tour_card_map, (if (app.settings.effective.value.mapLanguage == null) MapCredits.Pictures else MapCredits.Drawn).line),
         )
     }
@@ -192,7 +212,7 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         if (!isReady) return
         isSending = true
         viewModelScope.launch {
-            val address = withContext(Dispatchers.IO) { app.photoFiles.share(picture, app.wallClock.epochMillis()) }
+            val address = withContext(Dispatchers.IO) { app.photoFiles.share(picture, app.wallClock.epochMillis(), "WikAiWalk-tour") }
             isSending = false
             if (address == null) hasFailed = true else outgoing = OutgoingTour(address, textOf(context, wanted))
         }
@@ -204,13 +224,14 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         return linksText(
             context.resources.tourName(wish.tour),
             if (wish.hasLinks) wish.tour.stops.map { NamedPlace(names.of(it.article), mapLinkOf(it)) } else emptyList(),
-            context.getString(R.string.postcard_made_with, "$REPOSITORY/blob/development/README.md"),
+            context.getString(R.string.postcard_made_with, README),
             more = { context.resources.getQuantityString(R.plurals.tour_more_places, it, it) },
         )
     }
 
     companion object {
         const val MOST_PHOTOS = 3
+        private const val STILL_THE_SAME_MILLIS = 60 * 60_000L
         private const val MOST_PLACES = 5
         private const val PHOTO_SIDE = 800
 
