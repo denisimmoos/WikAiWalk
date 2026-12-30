@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
+import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaStyleNotificationHelper
 import androidx.media3.session.SessionCommand
@@ -49,7 +50,11 @@ class StoryService : LifecycleService() {
     private lateinit var questions: Questions
     private lateinit var tour: AutoTour
     private lateinit var player: StoryPlayer
-    private lateinit var session: MediaSession
+    internal lateinit var session: MediaSession
+        private set
+
+    /** Only with this one does Android learn that the media controls may show "Stop". It does nothing else. */
+    private lateinit var forAndroid: ListenableFuture<MediaController>
     private lateinit var wakeLock: PowerManager.WakeLock
     private var following = false
 
@@ -79,6 +84,9 @@ class StoryService : LifecycleService() {
             .setCallback(SessionCallback())
             .setMediaButtonPreferences(listOf(stop))
             .build()
+        forAndroid = MediaController.Builder(this, session.token)
+            .setConnectionHints(Bundle().apply { putBoolean(MediaController.KEY_MEDIA_NOTIFICATION_CONTROLLER_FLAG, true) })
+            .buildAsync()
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WikAiWalk:preparing")
             .apply { setReferenceCounted(false) }
@@ -188,6 +196,7 @@ class StoryService : LifecycleService() {
             teller.stop()
         }
         releaseWakeLock()
+        MediaController.releaseFuture(forAndroid)
         session.release()
         super.onDestroy()
     }

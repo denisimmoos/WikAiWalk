@@ -94,6 +94,17 @@ class StoryServiceTest {
     }
 
     @Test
+    fun `the media controls of newer Android versions have a button that stops`() {
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        tell()
+        waitUntil { app.storyTeller.state.value is StoryState.Speaking }
+        // The simulated Android doesn't pass on the buttons themselves. Media3 only tells it about them with this one.
+        val session = service.get().session
+        waitUntil { session.mediaNotificationControllerInfo != null }
+        assertEquals(listOf("Stop"), session.mediaButtonPreferences.map { it.displayName.toString() })
+    }
+
+    @Test
     fun `the notification can pause, go on and stop`() {
         app.phoneVoice.millisPerPart = SilentVoice.LONG
         tell()
