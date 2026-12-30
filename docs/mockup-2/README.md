@@ -104,6 +104,17 @@ Drawn on 29 December 2026. Nothing of it is built or decided. Places, sizes, cos
 |---|
 | ![](screens/120-weather-logo.png) Below the weather |
 
+## Share a place as a talking postcard
+
+Drawn on 30 December 2026 for [issue 135](https://github.com/denisimmoos/WikAiWalk/issues/135). Not built. Photos, texts and times are made up.
+
+![](screens/167-place-postcards.png)
+
+| | | | |
+|---|---|---|---|
+| ![](screens/168-place-share.png) Share, on the left of the picture | ![](screens/169-place-picture.png) Choose one of the photos | ![](screens/170-place-no-photo.png) No photo of this place yet | ![](screens/171-place-postcard.png) What will be sent |
+| ![](screens/172-place-making.png) Making it | ![](screens/173-place-received.png) How it arrives | ![](screens/174-place-playing.png) Turned and playing | ![](screens/175-place-not-told.png) No picture, and the story is not told yet |
+
 ## In the code
 
 The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
