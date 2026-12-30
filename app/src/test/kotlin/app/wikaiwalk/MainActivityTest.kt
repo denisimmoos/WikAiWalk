@@ -1108,7 +1108,7 @@ class MainActivityTest {
         app.http.add(FakeHttpClient.saved("card-kursaal-en"))
         app.http.add(FakeHttpClient.licence("https://x/960px-K.jpg"))
         map.performTouchInput { click(center) }
-        waitFor("To translate this, the app needs 35 MB once. After that, it also works without internet.")
+        waitFor("To translate this with Google, the app needs 35 MB once. After that, it also works without internet.")
         assertTrue(hasPart("The Kursaal Congress Centre"))
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         screen.onNodeWithText("Listen").performClick()

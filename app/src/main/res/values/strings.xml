@@ -61,7 +61,7 @@
     <string name="translation_original_in">Original in %1$s.</string>
     <string name="translation_voice">The voice goes on in %1$s.</string>
     <string name="translation_loading">The app is loading %1$s for the translator. It needs this only once.</string>
-    <string name="translation_needs_loading">To translate this, the app needs %1$d MB once. After that, it also works without internet.</string>
+    <string name="translation_needs_loading">To translate this with Google, the app needs %1$d MB once. After that, it also works without internet.</string>
     <string name="translation_load">Load now</string>
     <string name="translation_failed">The translation doesn\'t work right now.</string>
     <string name="translation_retry">Try again</string>
@@ -997,7 +997,7 @@
     <string name="postcard_from_wikipedia">Text: Wikipedia, CC BY-SA</string>
     <string name="postcard_from_map">Place: © OpenStreetMap contributors</string>
     <string name="postcard_translated">Translated by Google</string>
-    <string name="postcard_weather">Weather: OpenWeather</string>
+    <string name="postcard_weather">Weather data provided by OpenWeather, openweathermap.org</string>
     <string name="photos_preparing">Preparing…</string>
     <plurals name="photos_share">
         <item quantity="one">Share %1$d photo</item>

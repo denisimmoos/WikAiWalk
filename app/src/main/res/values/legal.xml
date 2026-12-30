@@ -126,6 +126,8 @@
         <item>Weather data provided by OpenWeather (Open Database License).</item>
         <item>Translations</item>
         <item>Made by Google Translate on your phone. Google gives no warranty for them.</item>
+        <item>Logos of others</item>
+        <item>The logo of OpenWeather and the badge of Google Translate belong to their owners. They are not under the licence of this app.</item>
     </string-array>
     <string name="software">Software in this app</string>
     <string name="software_text">Tap a part to open its page.</string>

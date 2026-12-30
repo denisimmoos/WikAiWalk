@@ -235,7 +235,7 @@ The app also searches the Wikipedia of the country you are in. Your phone transl
 On a translated place. Shows the text in its own language, and back.
 
 **Translation**\
-Works on your phone and is free. Each language is loaded once, about 35 MB.
+[Google Translate](https://cloud.google.com/translate) does it, on your phone and free. Each language is loaded once, about 35 MB.
 
 **Wikipedias**\
 In the **Global settings** under **Languages**. Choose which ones the app searches.

@@ -3,13 +3,17 @@ package app.wikaiwalk.photo
 import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,20 +44,25 @@ import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.Brand
 import kotlin.math.roundToInt
 
-/** For example "Light rain, 12 °C". OpenWeather wants its name and a link where its data is shown. */
+/** For example "Light rain, 12 °C". OpenWeather wants its name, its logo and a link where its data is shown. */
 @Composable
 fun WeatherLine(weather: Weather, degrees: Degrees?, modifier: Modifier = Modifier, color: Color = Brand.Navy, sourceColor: Color = Brand.SecondText) {
     val browser = LocalUriHandler.current
-    Column(modifier) {
+    Column(modifier, Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             symbolOf(weather)?.let { Icon(painterResource(it), contentDescription = null, Modifier.size(22.dp), tint = color) }
             Text(weatherText(LocalContext.current, weather, degrees), color = color, style = MaterialTheme.typography.titleSmall)
         }
-        Text(
-            stringResource(R.string.weather_source),
-            Modifier.clickable(role = Role.Button) { browser.openUri(OpenWeatherClient.SITE) },
-            color = sourceColor, textDecoration = TextDecoration.Underline, style = MaterialTheme.typography.bodySmall,
-        )
+        Row(
+            Modifier.clickable(role = Role.Button) { browser.openUri(OpenWeatherClient.SITE) }.heightIn(min = 48.dp),
+            Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+        ) {
+            // Its letters are black, so it needs white behind it on a dark page. The words beside it name it for TalkBack.
+            Surface(shape = MaterialTheme.shapes.small, color = Color.White) {
+                Image(painterResource(R.drawable.openweather_logo), contentDescription = null, Modifier.padding(6.dp).size(84.dp, 32.dp))
+            }
+            Text(stringResource(R.string.weather_source), color = sourceColor, textDecoration = TextDecoration.Underline, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

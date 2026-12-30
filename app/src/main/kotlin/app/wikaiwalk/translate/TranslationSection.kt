@@ -1,5 +1,6 @@
 package app.wikaiwalk.translate
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,9 +116,12 @@ fun TranslationNotes(
     }
 }
 
-/** Google wants to be named next to every translation, with a link. */
+/** Google wants its badge next to every translation, unchanged and with a link. The words above it name it for TalkBack. */
 @Composable
-fun TranslatedByGoogle(from: String, isArticle: Boolean, onOpenGoogle: () -> Unit) = SmallText(
-    stringResource(if (isArticle) R.string.translation_from else R.string.translation_in, languageName(from)),
-    Modifier.clickable(role = Role.Button, onClick = onOpenGoogle),
-)
+fun TranslatedByGoogle(from: String, isArticle: Boolean, onOpenGoogle: () -> Unit) = Column(
+    Modifier.clickable(role = Role.Button, onClick = onOpenGoogle).padding(vertical = 4.dp),
+    Arrangement.spacedBy(6.dp),
+) {
+    SmallText(stringResource(if (isArticle) R.string.translation_from else R.string.translation_in, languageName(from)))
+    Image(painterResource(R.drawable.google_translate_badge), contentDescription = null, Modifier.size(176.dp, 16.dp))
+}
