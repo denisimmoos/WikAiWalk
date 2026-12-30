@@ -104,13 +104,6 @@ Drawn on 29 December 2026. Nothing of it is built or decided. Places, sizes, cos
 |---|
 | ![](screens/120-weather-logo.png) Below the weather |
 
-**Show the next place on an automatic tour.** Drawn on 30 December 2026. Not built.
-
-| | | |
-|---|---|---|
-| ![](screens/121-next-arrow.png) An arrow leads there | ![](screens/122-next-turned.png) The arrow turns with the user | ![](screens/123-next-near.png) Nearly there |
-| ![](screens/124-next-other.png) Another place | ![](screens/125-next-no-compass.png) Without a compass | ![](screens/126-next-locked.png) With the screen locked |
-
 **A goodbye at the end of an automatic tour.** Drawn on 30 December 2026. Not built.
 
 | | | |
@@ -134,13 +127,20 @@ Drawn on 29 December 2026. Nothing of it is built or decided. Places, sizes, cos
 | ![](screens/142-tours-saved.png) The tour is over, and saved | ![](screens/143-tours-history.png) Map, route and destinations | ![](screens/144-tours-other.png) Another tour |
 | ![](screens/145-tours-postcard.png) Its postcard | ![](screens/146-tours-received.png) It arrives with links | ![](screens/147-tours-undo.png) Undo |
 
-**10 more minutes on an automatic tour.** Drawn on 30 December 2026. Not built.
+**10 more minutes on an automatic tour.** Drawn on 30 December 2026. The table below it replaces what happens after a tap on +.
 
 | | | |
 |---|---|---|
 | ![](screens/151-more-sign.png) 5 minutes left | ![](screens/152-more-question.png) The guide asks | ![](screens/153-more-thanks.png) 10 minutes more |
 | ![](screens/154-more-walking.png) The + stays | ![](screens/155-more-locked.png) With the screen locked | ![](screens/156-more-over.png) Go on after the end |
 | ![](screens/150-steps-setting.png) How much one + adds | | |
+
+**+ and − add up the minutes.** Drawn on 30 December 2026.
+
+| | | |
+|---|---|---|
+| ![](screens/161-plus-first.png) The first tap | ![](screens/162-plus-second.png) The second tap | ![](screens/163-minus.png) − takes 10 minutes away |
+| ![](screens/164-minus-end.png) Down to the old end | ![](screens/165-plus-thanks.png) The guide is happy | ![](screens/166-plus-locked.png) With the screen locked |
 
 **Kilometres or miles.** Drawn on 30 December 2026. Not built.
 
