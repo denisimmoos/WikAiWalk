@@ -221,6 +221,8 @@ The arrow becomes an update button. It loads everything again for free. New AI s
 
 **After 30 days**\
 An area is deleted by itself. The app tells you three days before. It never does it without internet or while you are there: then it updates the area by itself. Your stars, photos and AI stories stay.
+
+<img src="docs/screenshots/search-town.jpg" width="240" alt="Florence after a search, with the small arrow in front of its name" /> <img src="docs/screenshots/area.jpg" width="240" alt="Saving the area around Florence, with a frame on the map and the size in MB" />
 </details>
 
 ### Languages
