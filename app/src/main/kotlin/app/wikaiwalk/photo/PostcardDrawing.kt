@@ -31,11 +31,12 @@ class PostcardDrawing(private val context: Context) {
         val weather = text.weather?.let { lines(weatherText(context, it, text.degrees), 49f, Brand.Navy, isBold = true, most = 2, width = INNER - if (sky == null) 0 else ICON + GAP) }
         val app = lines(context.getString(R.string.app_name), 42f, Brand.Navy, isBold = true, most = 1, width = INNER - LOGO - GAP)
         val address = lines(REPOSITORY.removePrefix("https://"), 42f, Brand.BlueText, most = 1, width = INNER - LOGO - GAP)
-        val sources = sourcesOf(text)?.let { lines(it, 33f, Brand.SecondText, most = 2) }
+        val sources = sourcesOf(text)?.let { lines(it, 33f, Brand.SecondText, most = 3) }
+        val badges = badgesOf(text)
 
         val footer = maxOf(LOGO, app.height + address.height)
         val height = EDGE + frame.height + 46 + title.height + (about?.let { 14 + it.height } ?: 0) + (weather?.let { 30 + maxOf(it.height, ICON) } ?: 0) +
-            36 + 3 + 30 + footer + (sources?.let { 24 + it.height } ?: 0) + EDGE
+            36 + 3 + 30 + footer + (sources?.let { 24 + it.height } ?: 0) + (if (badges.isEmpty()) 0 else 24 + BADGES) + EDGE
         val card = createBitmap(WIDTH, height)
         val canvas = Canvas(card)
         canvas.drawColor(android.graphics.Color.WHITE)
@@ -72,7 +73,18 @@ class PostcardDrawing(private val context: Context) {
         put(app, EDGE + LOGO + GAP, top)
         put(address, EDGE + LOGO + GAP, top + app.height)
         y += footer
-        if (sources != null) put(sources, top = y + 24)
+        if (sources != null) {
+            put(sources, top = y + 24)
+            y += 24 + sources.height
+        }
+        var x = EDGE
+        for ((badge, height) in badges) {
+            val width = height * badge.intrinsicWidth / badge.intrinsicHeight
+            val top = y + 24 + (BADGES - height) / 2
+            badge.setBounds(x, top, x + width, top + height)
+            badge.draw(canvas)
+            x += width + 2 * GAP
+        }
         return card
     }
 
@@ -85,6 +97,12 @@ class PostcardDrawing(private val context: Context) {
         R.string.postcard_translated.takeIf { text.isTranslated },
         R.string.postcard_weather.takeIf { text.weather != null },
     ).joinToString(" · ") { context.getString(it) }.ifEmpty { null }
+
+    /** What OpenWeather and Google want to be shown next to what comes from them, with its height. */
+    private fun badgesOf(text: PostcardText): List<Pair<Drawable, Int>> = listOfNotNull(
+        text.weather?.let { icon(R.drawable.openweather_logo) }?.to(BADGES),
+        icon(R.drawable.google_translate_badge)?.takeIf { text.isTranslated }?.to(36),
+    )
 
     private fun lines(text: String, size: Float, color: Color, isBold: Boolean = false, most: Int, width: Int = INNER): StaticLayout {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -114,5 +132,6 @@ class PostcardDrawing(private val context: Context) {
         private const val ICON = 66
         private const val LOGO = 104
         private const val GAP = 26
+        private const val BADGES = 80
     }
 }

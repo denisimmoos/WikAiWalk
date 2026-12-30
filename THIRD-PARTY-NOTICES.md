@@ -10,6 +10,15 @@ WikAiWalk contains or shows parts of other projects. The app itself is under the
 | Lettering of the logo, as drawn shapes | [Outfit](https://github.com/Outfitio/Outfit-Fonts) | SIL Open Font License 1.1 |
 | Borders of the countries, `core/src/main/resources/countries.bin` | [Natural Earth](https://www.naturalearthdata.com) | Public domain |
 
+## Logos of others
+
+They belong to their owners and are not under the license of this app. They are shown unchanged, because the owners ask for it.
+
+| Part | From | Why |
+|---|---|---|
+| Logo of OpenWeather, `openweather_logo.png` | [OpenWeather](https://openweathermap.org) | [Its rules](https://openweathermap.org/faq) want it next to the weather |
+| Badge "powered by Google Translate", `google_translate_badge.png` | [Google](https://docs.cloud.google.com/translate/attribution) | Its rules want it next to every translation |
+
 ## Google ML Kit
 
 `com.google.mlkit:translate` translates texts, `com.google.mlkit:text-recognition` reads names on the map. Both work on the phone. They are **not open source**. The [ML Kit terms](https://developers.google.com/ml-kit/terms) apply to them and to the libraries of Google Play services that they bring along.
