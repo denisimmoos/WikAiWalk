@@ -29,6 +29,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
@@ -50,6 +51,7 @@ private enum class Tab(@StringRes val title: Int, @StringRes val empty: Int) {
     Starred(R.string.places_starred, R.string.places_no_star),
     Heard(R.string.places_heard, R.string.places_not_heard),
     Photos(R.string.places_photos, R.string.places_no_photo),
+    Tours(R.string.places_tours, R.string.tours_none),
 }
 
 /** What the user has starred, what the app has told about, and the photos of the user. */
@@ -71,8 +73,10 @@ fun YourPlacesScreen(
     onAddPhoto: () -> Unit,
     /** Null while there is no photo. */
     gallery: (@Composable () -> Unit)? = null,
+    /** The history of the tours. */
+    tours: @Composable () -> Unit = {},
 ) = Box(Modifier.fillMaxSize()) {
-    Places(places, placeOf, hasPosition, thumbnail, onOpen, onStar, onClose, heardActions, onAddPhoto, gallery)
+    Places(places, placeOf, hasPosition, thumbnail, onOpen, onStar, onClose, heardActions, onAddPhoto, gallery, tours)
     if (removed != null) key(removed) {
         val gone = removed.places
         UndoLine(
@@ -95,6 +99,7 @@ private fun Places(
     heardActions: HeardActions,
     onAddPhoto: () -> Unit,
     gallery: (@Composable () -> Unit)?,
+    tours: @Composable () -> Unit,
 ) = SubScreen(stringResource(R.string.places_title), onClose, R.drawable.ic_star, Brand.Navy, Brand.YellowSoft) {
     var tab by rememberSaveable { mutableStateOf(Tab.Starred) }
     Row(Modifier.fillMaxWidth().background(Brand.Bubble, CircleShape).padding(4.dp).selectableGroup()) {
@@ -102,12 +107,18 @@ private fun Places(
             Text(
                 stringResource(one.title),
                 Modifier.weight(1f).clip(CircleShape).background(if (one == tab) Color.White else Color.Transparent)
-                    .selectable(one == tab, role = Role.Tab) { tab = one }.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp),
+                    .selectable(one == tab, role = Role.Tab) { tab = one }.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 4.dp),
                 color = if (one == tab) Brand.Text else Brand.SecondText,
                 textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleSmall,
             )
         }
+    }
+    if (tab == Tab.Tours) {
+        tours()
+        return@SubScreen
     }
     if (tab == Tab.Photos) {
         Pill(stringResource(R.string.photo_add_any), onAddPhoto)

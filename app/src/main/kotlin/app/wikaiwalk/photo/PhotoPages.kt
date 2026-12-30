@@ -286,6 +286,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 onShowOnMap = wayToMap(photo),
             ),
             buttons = {
+                stories.Asking(isAsking)
                 stories.StoryButton(story, onTap = { isAsking = false }) {
                     ActionButton(stringResource(R.string.listen), it { stories.tellObject(article) }, R.drawable.ic_listen, Brand.Yellow)
                 }

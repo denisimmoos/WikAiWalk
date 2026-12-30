@@ -758,7 +758,8 @@ class MainActivityTest {
         // The real clock tells when the server may be asked again.
         app.files.answer = Download(200, FakeFileSource.PICTURE)
         Thread.sleep(WebFiles.SHORT_PAUSE_MILLIS)
-        screen.waitUntil(15_000) {
+        // The app tries again after 15 seconds of the simulated clock. A busy computer needs long to simulate that.
+        screen.waitUntil(60_000) {
             shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(1))
             screen.onAllNodes(hasText("The map can't be loaded", substring = true)).fetchSemanticsNodes().isEmpty()
         }
@@ -1178,6 +1179,29 @@ class MainActivityTest {
         screen.onNodeWithText("Open settings").performScrollTo().performClick()
         screen.onNodeWithText("When to use the AI").assertExists()
         app.storyTeller.stop()
+    }
+
+    @Test
+    fun `an answer from another article links it`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
+        openMap(millisPerPart = 15_000)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        app.storyModel.answer("I will look it up.\nWIKIPEDIA: Rafael Moneo")
+        app.storyModel.answer("He was born in Tudela.")
+        app.http.add(FakeHttpClient.saved("search-moneo-ca"))
+        app.http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":116633,"extract":"Born in Tudela."}]}}"""))
+        screen.onNodeWithText("Ask").performClick()
+        screen.onNode(hasSetTextAction()).performTextInput("Where was the architect born?")
+        screen.onNodeWithContentDescription("Send").performClick()
+        waitFor("From other Wikipedia articles. Read for this answer:")
+        waitFor("Rafael Moneo")
+        waitFor("I will look it up.\n\nHe was born in Tudela.")
     }
 
     @Test

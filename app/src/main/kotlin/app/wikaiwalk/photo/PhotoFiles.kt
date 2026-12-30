@@ -53,6 +53,9 @@ interface PhotoFiles {
     /** The photo as a postcard with [text] below it, in the same folder as the copies. Null when it is gone or there is no space. */
     fun postcard(address: String, text: PostcardText, share: Long, number: Int): Uri?
 
+    /** A [picture] that the app has drawn, for other apps. */
+    fun share(picture: Bitmap, share: Long): Uri?
+
     /** A place for a video beside the copies. Null when the phone can't make one. */
     fun forVideo(share: Long, number: Int): NewVideo?
 
@@ -167,24 +170,26 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
 
     override fun copy(address: String, share: Long, number: Int): Uri? {
         val picture = load(address, SHARED_SIDE) ?: return null
-        return write(picture, share, "WikAiWalk-$number.jpg")
+        return write(picture, share, "WikAiWalk-$number.jpg").also { picture.recycle() }
     }
 
     override fun postcard(address: String, text: PostcardText, share: Long, number: Int): Uri? {
         val photo = load(address, PostcardDrawing.PHOTO_SIDE) ?: return null
         val card = attempt("draw a postcard") { PostcardDrawing(context).draw(photo, text) }
         photo.recycle()
-        return card?.let { write(it, share, "WikAiWalk-postcard-$number.jpg") }
+        return card?.let { write(it, share, "WikAiWalk-postcard-$number.jpg") }.also { card?.recycle() }
     }
 
-    /** For other apps. The [picture] can't be used after that. */
+    override fun share(picture: Bitmap, share: Long): Uri? = write(picture, share, "WikAiWalk-tour.jpg")
+
+    /** For other apps. */
     private fun write(picture: Bitmap, share: Long, name: String): Uri? {
         return attempt("write a picture to share") {
             val copy = newCopy(share, name)
             val isWritten = copy.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }
             if (!isWritten) throw IOException("The photo can't be written")
             FileProvider.getUriForFile(context, "${context.packageName}.files", copy)
-        }.also { picture.recycle() }
+        }
     }
 
     override fun forVideo(share: Long, number: Int): NewVideo? = attempt("make a file for a video") {

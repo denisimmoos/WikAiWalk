@@ -32,7 +32,35 @@ class SearchWishTest {
 
     @Test
     fun `quotes and more lines are no search words`() {
-        assertEquals("" to "old mill", read("SEARCH:\n\"old mill\"\nand more"))
+        assertEquals("" to "old mill", read("SEARCH:\n\"old mill\"\n"))
+        assertEquals("One moment.\n" to "old mill", read("One moment.\nSEARCH: old mill\nand more"))
+    }
+
+    @Test
+    fun `the wish for another article is taken out too`() {
+        val answer = "I will look it up.\nWIKIPEDIA: Rafael Moneo\n"
+        for (size in 1..answer.length) {
+            val wish = SearchWish()
+            assertEquals("I will look it up.\n", answer.chunked(size).joinToString("") { wish.add(it) } + wish.end())
+            assertEquals("Rafael Moneo" to null, wish.article to wish.words)
+        }
+        assertEquals("Wikipedia: a normal word" to null, read("Wikipedia: a normal word"))
+    }
+
+    @Test
+    fun `a wish can come first, and only the sentence after it is for the user`() {
+        for (first in listOf("WIKIPEDIA: Rafael Moneo", "**WIKIPEDIA:** Rafael Moneo", "\nWIKIPEDIA:\nRafael Moneo")) {
+            val answer = "$first\n\nGive me a moment. SEA.\nHe was born"
+            for (size in 1..answer.length) {
+                val wish = SearchWish()
+                assertEquals("Give me a moment. SEA.", answer.chunked(size).joinToString("") { wish.add(it) } + wish.end(), "$first, $size")
+                assertEquals("Rafael Moneo" to true, wish.article to wish.hasText)
+            }
+        }
+        val silent = SearchWish()
+        assertEquals("", silent.add("WIKIPEDIA: Rafael Moneo") + silent.end())
+        assertEquals(false, silent.hasText)
+        assertEquals("Bye!" to null, read("THE-END:\nBye!"))
     }
 
     @Test

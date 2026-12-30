@@ -156,7 +156,11 @@ fun BigButton(
 /** Sources, distances and hints. */
 @Composable
 fun SmallText(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier, color = Brand.SecondText, style = MaterialTheme.typography.bodySmall)
+    Text(
+        text,
+        text.readAloud().let { if (it == text) modifier else modifier.semantics { contentDescription = it } },
+        color = Brand.SecondText, style = MaterialTheme.typography.bodySmall,
+    )
 
 /** For words that stand where nothing can grow, so they can't become as large as the rest. */
 @Composable

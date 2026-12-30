@@ -20,6 +20,7 @@ import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.sights.readableHours
 import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.dateText
+import app.wikaiwalk.ui.lengthText
 
 /** The key for Geoapify, and what the app may ask without a tap. */
 @Composable
@@ -27,7 +28,7 @@ fun SightsSetting(keys: KeysViewModel, global: GlobalSettings, onChange: (Global
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         KeySetting(keys, profile = null)
         SwitchRow(stringResource(R.string.sights_small), global.showsSmallSights) { onChange(global.copy(showsSmallSights = it)) }
-        Text(stringResource(R.string.sights_small_text), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.sights_small_text, lengthText(10.0)), style = MaterialTheme.typography.bodySmall)
     }
 }
 

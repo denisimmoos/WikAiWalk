@@ -1,6 +1,7 @@
 package app.wikaiwalk.map
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.view.View
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.map.NamedSpot
@@ -22,6 +23,8 @@ class FakeLanguageMaps : LanguageMaps {
     var spots = emptyList<NamedSpot>()
 
     override fun open(context: Context): DrawnMap? = if (isPossible) Drawn(context).also { opened = it } else null
+
+    override suspend fun picture(context: Context, style: String, view: MapView, width: Int, height: Int, density: Float): Bitmap? = null
 
     inner class Drawn(context: Context) : DrawnMap {
         override val view = View(context)

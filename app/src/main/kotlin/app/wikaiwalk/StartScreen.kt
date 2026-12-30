@@ -71,9 +71,12 @@ import kotlinx.coroutines.launch
 
 /** What lies on the edge between the map and the panel, and what stays at the bottom of the panel. */
 class StartActions(
-    val buttons: @Composable () -> Unit = {},
+    /** In the upright phone, there is room for a small one below them, on the panel. */
+    val buttons: @Composable (hasRoomBelow: Boolean) -> Unit = {},
     /** Doesn't scroll away. */
     val footer: (@Composable () -> Unit)? = null,
+    /** Below the round buttons at the top. */
+    val below: @Composable () -> Unit = {},
 )
 
 /** How the content of the panel shows itself. */
@@ -105,10 +108,12 @@ fun StartScreen(
             // Above them, the map has its "i".
             Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 12.dp),
             Arrangement.spacedBy(6.dp),
+            Alignment.End,
         ) {
             RoundButton(R.drawable.ic_global_settings, stringResource(R.string.settings_title), onSettings, color = Brand.Red, border = 3.dp, isRaised = true)
             RoundButton(R.drawable.ic_profiles, stringResource(R.string.profiles_title), onProfiles, color = Brand.Blue, border = 3.dp, isRaised = true)
             RoundButton(R.drawable.ic_star, stringResource(R.string.places_title), onPlaces, color = Brand.Yellow, iconColor = Brand.Navy, border = 3.dp, isRaised = true)
+            actions.below()
         }
     }
     @Composable
@@ -126,7 +131,7 @@ fun StartScreen(
                 map(Modifier.fillMaxSize(), 0.dp)
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                     top()
-                    Box(Modifier.align(Alignment.BottomEnd).padding(12.dp)) { actions.buttons() }
+                    Box(Modifier.align(Alignment.BottomEnd).padding(12.dp)) { actions.buttons(false) }
                 }
             }
             Panel(
@@ -189,7 +194,7 @@ fun StartScreen(
             },
             Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (edge() - 12.dp.toPx()).roundToInt()) },
         )
-        Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (edge() - ABOVE_EDGE.toPx()).roundToInt()) }.padding(end = 14.dp)) { actions.buttons() }
+        Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (edge() - ABOVE_EDGE.toPx()).roundToInt()) }.padding(end = 14.dp)) { actions.buttons(true) }
     }
 }
 

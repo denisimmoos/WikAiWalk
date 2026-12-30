@@ -6,6 +6,7 @@ import app.wikaiwalk.core.ai.MemoryKeySource
 import app.wikaiwalk.core.legal.FakeReportSender
 import app.wikaiwalk.core.legal.Provider
 import app.wikaiwalk.core.legal.ReportForm
+import app.wikaiwalk.core.location.Distances
 import app.wikaiwalk.core.location.FakeCompass
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.Point
@@ -17,6 +18,7 @@ import app.wikaiwalk.core.photo.FakeSoundWorkshop
 import app.wikaiwalk.core.settings.storeOfEarlierVersion
 import app.wikaiwalk.core.share.FakeBackupFolder
 import app.wikaiwalk.core.translate.FakeTranslator
+import app.wikaiwalk.core.walk.FakeSteps
 import app.wikaiwalk.core.walk.FakeVibrator
 import app.wikaiwalk.core.wiki.FakeCountrySource
 import app.wikaiwalk.core.wiki.FakeHttpClient
@@ -66,6 +68,8 @@ open class TestApplication : WikAiWalkApplication() {
     override val nameReader = NameReader { picture ->
         listOfNotNull(nameOnMap?.let { ReadWord(it, Point(picture.width / 2.0, picture.height / 2.0), 100.0, 30.0) })
     }
+    override val stepSource = FakeSteps()
+    override val usualDistances = Distances.Kilometres
     override val languageMaps = FakeLanguageMaps()
     public override val translator = FakeTranslator()
     override val vibrator = FakeVibrator()

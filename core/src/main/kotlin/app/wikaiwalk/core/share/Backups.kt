@@ -60,6 +60,8 @@ data class BackupPlan(
     val folderName: String = "",
     val keep: Int = USUAL_KEEP,
     val includesPhotos: Boolean = false,
+    /** The history of the tours, which says where the user was and when. */
+    val includesTours: Boolean = false,
     /** Otherwise the photos are saved as they are. */
     val hasSmallerPhotos: Boolean = true,
     /** Encrypted like a key. */
@@ -139,7 +141,7 @@ class Backups(
         val time = TIME.format(Instant.ofEpochMilli(clock.epochMillis()).atZone(zone()))
         val name = (if (isDaily) DAILY else BY_HAND) + time + SharedFile.ENDING
         val list = if (plan.value.includesPhotos) photos.list(address, plan.value.hasSmallerPhotos) else emptyList()
-        val everything = sharing.writeEverything(password, clock.epochMillis(), list).encodeToByteArray()
+        val everything = sharing.writeEverything(password, clock.epochMillis(), list, plan.value.includesTours).encodeToByteArray()
         // Only now all of it was read.
         if (!isComplete()) return BackupProblem.NotComplete
         if (!folder.write(name) { it.write(everything) }) return BackupProblem.NotWritten

@@ -42,6 +42,11 @@ class FakePhotoFiles : PhotoFiles {
     override fun postcard(address: String, text: PostcardText, share: Long, number: Int): Uri? =
         if (address in gallery && hasSpaceForPostcards) "content://app/postcard-$number".toUri().also { postcards += address to text; gallery += it.toString() } else null
 
+    /** The postcards of tours. */
+    val shared: MutableList<Bitmap> = Collections.synchronizedList(mutableListOf())
+
+    override fun share(picture: Bitmap, share: Long): Uri? = if (hasSpaceForPostcards) "content://app/tour".toUri().also { shared += picture } else null
+
     override fun forVideo(share: Long, number: Int): NewVideo? = if (isFull) null else NewVideo(File("video-$number"), "content://app/video-$number".toUri())
 
     override fun delete(address: String) = (!refusesToDelete && address !in undeletable).also { if (it) gallery -= address }

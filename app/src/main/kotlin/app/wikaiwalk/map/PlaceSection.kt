@@ -264,6 +264,8 @@ fun PlaceSection(
     onUnfold: () -> Unit,
     /** The photos of the user. */
     photos: @Composable () -> Unit = {},
+    /** About the automatic tour. */
+    hint: String? = null,
 ) {
     val article = place.article
     val translation = state.translation
@@ -306,6 +308,7 @@ fun PlaceSection(
                 }
             }
         }
+        hint?.let { Text(it, color = Brand.BlueText, style = MaterialTheme.typography.titleSmall) }
         notices()
         photos()
         Bubbles(article.key, state.hours, facts, actions.onOpenSettings) {
@@ -386,8 +389,16 @@ fun ActionButton(
     modifier: Modifier = Modifier,
     /** In place of the icon, the friendly guide. */
     isGuide: Boolean = false,
+    onHold: OnHold? = null,
 ) = LimitedFont {
-    Surface(onClick, modifier.softShadow(8.dp).size(72.dp), shape = CircleShape, color = color, contentColor = Brand.Navy, border = BorderStroke(4.dp, Color.White)) {
+    Surface(
+        modifier.softShadow(8.dp).size(72.dp).clip(CircleShape)
+            .combinedClickable(role = Role.Button, onLongClickLabel = onHold?.label, onLongClick = onHold?.action, onClick = onClick),
+        shape = CircleShape,
+        color = color,
+        contentColor = Brand.Navy,
+        border = BorderStroke(4.dp, Color.White),
+    ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             when {
                 isGuide -> Image(painterResource(GuideFace.Calm.picture), contentDescription = null, Modifier.size(36.dp))

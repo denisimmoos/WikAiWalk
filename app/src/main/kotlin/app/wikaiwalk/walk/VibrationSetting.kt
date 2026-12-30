@@ -16,6 +16,7 @@ import app.wikaiwalk.core.walk.Vibrator
 import app.wikaiwalk.settings.Choice
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.lengthText
 
 @StringRes
 fun nameOf(vibration: Vibration): Int = when (vibration) {
@@ -43,7 +44,7 @@ fun VibrationSetting(global: GlobalSettings, vibrator: Vibrator, onOpenPhoneSett
             }
         }
         SmallText(
-            if (vibrator.isThere) stringResource(R.string.vibration_text, NearSights.NEAR_METERS.toInt()) else stringResource(R.string.vibration_missing),
+            if (vibrator.isThere) stringResource(R.string.vibration_text, lengthText(NearSights.NEAR_METERS)) else stringResource(R.string.vibration_missing),
         )
         if (vibrator.isThere && global.vibration != Vibration.Off) {
             Text(stringResource(R.string.vibration_again), style = MaterialTheme.typography.titleSmall)

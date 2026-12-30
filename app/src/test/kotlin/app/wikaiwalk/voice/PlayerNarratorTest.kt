@@ -335,15 +335,18 @@ class PlayerNarratorTest {
     }
 
     @Test
-    fun `previous on the headphones means the story, not the part, and there is no next`() {
+    fun `previous on the headphones means the story, not the part, and next is only there on a tour`() {
         voice.millisPerPart = SilentVoice.LONG
         val pressed = mutableListOf<String>()
+        var isTour = false
         val buttons = StoryPlayer(
             narrator.player,
             onPlay = { pressed += "play" },
             onPause = { pressed += "pause" },
             onRepeat = { pressed += "repeat" },
             onStop = { pressed += "stop" },
+            canSkip = { isTour },
+            onSkip = { pressed += "skip" },
         )
         narrator.play(story(3))
         waitFor<NarratorState.Speaking>()
@@ -352,7 +355,10 @@ class PlayerNarratorTest {
         buttons.stop()
         buttons.pause()
         buttons.play()
-        assertEquals(listOf("repeat", "stop", "pause", "play"), pressed)
+        isTour = true
+        buttons.refresh()
+        buttons.seekToNext()
+        assertEquals(listOf("repeat", "stop", "pause", "play", "skip"), pressed)
     }
 
     @Test

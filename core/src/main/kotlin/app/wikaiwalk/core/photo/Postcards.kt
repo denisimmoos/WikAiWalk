@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.photo
 
 import app.wikaiwalk.core.places.Names
+import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.wiki.Article
 import kotlin.math.roundToInt
@@ -50,10 +51,13 @@ private fun planOf(photos: List<Photo>, names: Names): PostcardPlan {
     return PostcardPlan(photos, names.of(article), article, note = null, mapLinkOf(photo))
 }
 
-private fun mapLinkOf(photo: Photo): String? = photo.place?.let {
-    val where = listOfNotNull(it.sight?.address, it.sight?.town)
+private fun mapLinkOf(photo: Photo): String? = photo.place?.let(::mapLinkOf)
+
+/** To the place in Google Maps. Null when nobody knows where it is. */
+fun mapLinkOf(place: YourPlace): String? {
+    val where = listOfNotNull(place.sight?.address, place.sight?.town)
     // A place without a pin can have the position of the user, so Google Maps gets only its name.
-    if (it.isTappedPoint) MapsLink.search((listOf(it.article.title) + where).distinct().joinToString(", ")) else linkTo(it.article, where)
+    return if (place.isTappedPoint) MapsLink.search((listOf(place.article.title) + where).distinct().joinToString(", ")) else linkTo(place.article, where)
 }
 
 private fun linkTo(article: Article, where: List<String> = emptyList()): String? {

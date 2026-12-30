@@ -1,5 +1,6 @@
 package app.wikaiwalk.voice
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -11,6 +12,7 @@ import androidx.media3.session.MediaStyleNotificationHelper
 import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.VoiceResult
+import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import kotlinx.coroutines.awaitCancellation
@@ -71,7 +73,7 @@ class StoryServiceTest {
 
     /** What headphones, lock screen and Android's media controls talk to. */
     private fun connect(): MediaController {
-        val token = MediaStyleNotificationHelper.MediaStyle.getSessionToken(shadowOf(service.get()).lastForegroundNotification)
+        val token = MediaStyleNotificationHelper.MediaStyle.getSessionToken(ofStory() ?: shadowOf(service.get()).lastForegroundNotification)
         val future = MediaController.Builder(app, checkNotNull(token)).buildAsync()
         waitUntil { future.isDone }
         return future.get()
@@ -90,6 +92,17 @@ class StoryServiceTest {
         buttons.play()
         waitUntil { app.storyTeller.state.value is StoryState.Speaking }
         buttons.release()
+    }
+
+    @Test
+    fun `the media controls of newer Android versions have a button that stops`() {
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        tell()
+        waitUntil { app.storyTeller.state.value is StoryState.Speaking }
+        // The simulated Android doesn't pass on the buttons themselves. Media3 only tells it about them with this one.
+        val session = service.get().session
+        waitUntil { session.mediaNotificationControllerInfo != null }
+        assertEquals(listOf("Stop"), session.mediaButtonPreferences.map { it.displayName.toString() })
     }
 
     @Test
@@ -187,5 +200,98 @@ class StoryServiceTest {
         service.get().onTaskRemoved(null)
         assertEquals(StoryState.Idle, app.storyTeller.state.value)
         waitUntil { shadowOf(service.get()).isStoppedBySelf }
+    }
+
+    private val place = article.copy(wikidataId = "Q1")
+
+    private fun beginTour() {
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        app.http.otherwise = { FakeHttpClient.saved("text-kursaal-en") }
+        app.tour.start(place)
+        service.create().startCommand(0, 1)
+        waitUntil { app.storyTeller.state.value is StoryState.Speaking }
+    }
+
+    private fun shown(id: Int) = shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(id)
+    private fun ofStory() = shown(1)
+    private fun ofTour() = shown(7)
+    private fun Notification.titles() = actions.map { it.title.toString() }
+    private fun Notification.press(title: String) {
+        service.get().onStartCommand(shadowOf(actions.single { it.title.toString() == title }.actionIntent).savedIntent, 0, 2)
+    }
+
+    @Test
+    fun `on a tour, the service may use the position and stays between two stories`() {
+        beginTour()
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION, service.get().foregroundServiceType)
+        assertEquals(listOf("Pause", "Skip", "Stop"), ofStory().titles())
+        assertEquals(listOf("Pause", "Stop"), ofTour().titles())
+        ofStory().press("Skip")
+        // Android throws a notification away that was one with media controls, so the tour never had them.
+        waitUntil { ofStory() == null }
+        assertEquals("Automatic tour", shadowOf(ofTour()).contentTitle.toString())
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+        ofTour().press("Pause")
+        waitUntil { ofTour().titles() == listOf("Go on", "Stop") }
+        assertEquals("Paused, 60 min left", shadowOf(ofTour()).contentText.toString())
+        assertEquals(TourPhase.Paused, app.tour.state.value.phase)
+        ofTour().press("Go on")
+        waitUntil { app.tour.state.value.phase == TourPhase.Running }
+        app.tour.stop()
+        waitUntil { ofTour().titles() == listOf("Go on", "Stop") }
+        ofTour().press("Go on")
+        assertEquals(TourPhase.Running, app.tour.state.value.phase)
+        ofTour().press("Stop")
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        assertEquals(TourPhase.Off, app.tour.state.value.phase)
+    }
+
+    @Test
+    fun `when a tour ends in the middle of a story, no notification stays`() {
+        beginTour()
+        ofStory().press("Stop")
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        service.destroy()
+        isDestroyed = true
+        assertEquals(null, ofStory())
+    }
+
+    @Test
+    fun `next on the headphones skips a story on a tour, and a pause stops the clock`() {
+        beginTour()
+        val buttons = connect()
+        waitUntil { buttons.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT) }
+        buttons.pause()
+        waitUntil { app.tour.state.value.phase == TourPhase.Paused }
+        buttons.play()
+        waitUntil { app.tour.state.value.phase == TourPhase.Running }
+        buttons.seekToNext()
+        waitUntil { app.storyTeller.state.value == StoryState.Idle }
+        assertEquals(TourPhase.Running, app.tour.state.value.phase)
+        buttons.release()
+    }
+
+    @Test
+    fun `when the app is swiped away, a tour goes on, but not one that waits`() {
+        beginTour()
+        service.get().onTaskRemoved(null)
+        assertEquals(TourPhase.Running, app.tour.state.value.phase)
+        app.tour.pause()
+        waitUntil { app.storyTeller.state.value is StoryState.Paused }
+        service.get().onTaskRemoved(null)
+        // It is saved, and the goodbye waits for the user.
+        assertEquals(TourPhase.Over, app.tour.state.value.phase)
+        assertEquals(1, app.tours.all.value.size)
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+    }
+
+    @Test
+    fun `when Android ends the service, the tour stops too`() {
+        beginTour()
+        service.destroy()
+        isDestroyed = true
+        assertEquals(TourPhase.Over, app.tour.state.value.phase)
+        assertEquals(1, app.tours.all.value.size)
+        assertEquals(StoryState.Idle, app.storyTeller.state.value)
     }
 }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlin.coroutines.CoroutineContext
@@ -40,12 +41,18 @@ class Surroundings(
     scope: CoroutineScope,
     background: CoroutineContext = EmptyCoroutineContext,
 ) {
+    /** From the last search, whoever wanted it. */
+    @Volatile
+    var lastArticles: List<Article> = emptyList()
+        private set
+
     private val location = locationStatus(source, clock)
         .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
 
     private val nearby = nearbyArticles
         .around(location.filterIsInstance<LocationStatus.Found>().map { it.position })
         .flowOn(background)
+        .onEach { state -> state.articles?.let { lastArticles = it } }
         .onStart { emit(NearbyState()) }
         // Screen and walk share one search.
         .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
@@ -55,6 +62,9 @@ class Surroundings(
         .around(location.filterIsInstance<LocationStatus.Found>().map { it.position })
         .flowOn(background)
         .onStart { emit(SightsState()) }
+
+    /** Without any search. */
+    val positions: Flow<Position> = location.filterIsInstance<LocationStatus.Found>().map { it.position }.distinctUntilChanged()
 
     /** Only the articles: small sights cost credits, so they are never searched without the screen. */
     val walk: Flow<Walk> = combine(location.filterIsInstance<LocationStatus.Found>().map { it.position }.distinctUntilChanged(), nearby) { position, nearby ->

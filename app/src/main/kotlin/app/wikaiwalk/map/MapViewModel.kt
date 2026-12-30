@@ -1,6 +1,7 @@
 package app.wikaiwalk.map
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.runtime.getValue
@@ -8,8 +9,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -59,11 +67,15 @@ import app.wikaiwalk.core.wiki.PlaceCard
 import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.core.wiki.thumbnailUrl
+import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.isWide
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -300,6 +312,21 @@ class MapViewModel(
     suspend fun loadStyle(language: String): String? = styles.get(LanguageMap.STYLE_ADDRESS)?.let { bytes ->
         withContext(Dispatchers.Default) { LanguageMap.style(bytes.decodeToString(), language) }
     }.also { isMapMissing = it == null }
+
+    /** The map below a postcard, without any pin. What can't be loaded stays white. */
+    suspend fun picture(context: Context, view: MapView, width: Int, height: Int, density: Float): Bitmap {
+        val language = settings.effective.value.mapLanguage
+        if (language != null) loadStyle(language)?.let { style -> languageMaps.picture(context, style, view, width, height, density) }?.let { return it.copy(Bitmap.Config.ARGB_8888, true) }
+        val picture = createBitmap((width * density).toInt(), (height * density).toInt()).apply { eraseColor(Brand.Bubble.toArgb()) }
+        val screen = MapScreen(picture.width.toDouble(), picture.height.toDouble(), 256.0 * density)
+        val tiles = view.tiles(screen)
+        // They come side by side, and a missing one doesn't stop the postcard.
+        val loaded = withTimeoutOrNull(LONGEST_WAIT_MILLIS) { coroutineScope { tiles.map { async { it.id to load(it.id) } }.awaitAll() } }.orEmpty().toMap()
+        CanvasDrawScope().draw(Density(density), LayoutDirection.Ltr, Canvas(picture.asImageBitmap()), Size(picture.width.toFloat(), picture.height.toFloat())) {
+            for (tile in tiles) drawTile(tile, loaded[tile.id], ::picture)
+        }
+        return picture
+    }
 
     /** Its parts, after the style is there. */
     suspend fun followLanguageMap(): Unit = languageMaps.isMissing.collect { isMapMissing = it }
@@ -634,6 +661,7 @@ class MapViewModel(
         /** The map and the places come first. */
         private const val PREPARE_AFTER_MILLIS = 2_000L
         private const val LONGEST_READING_MILLIS = 5_000L
+        private const val LONGEST_WAIT_MILLIS = 15_000L
 
         /** A place that is further away would make the map too small. */
         private const val FURTHEST_WITH_PHOTO_METERS = 3_000

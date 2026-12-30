@@ -38,6 +38,8 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | The country is unknown | `where the app doesn't know the country, it asks for it once` | |
 | Error 429 | `error 429 waits as long as asked`, `error 429 without a time waits 5 seconds`, `a very long wait is handed to the caller` | |
 | An answer the app can't read | `broken answers are reported and not repeated`, `without internet the saved places stay, and the app tries again after a pause` | |
+| A story or the position fails on an automatic tour | `a story that fails is not tried again, and the tour goes on`, `an old position starts no story`, `without the exact position, no tour begins` | |
+| The guide can't speak, or no position while the way is drawn | `without an answer, or with half of one, there is only the English text for the screen`, `without a position for a while there is a gap that doesn't count` | A real walk |
 | GPS weak or off | `without any position the search is called lost after a minute`, `lost position is said`, `switched off location shows a message and recovers` | |
 | Phone call or other audio | `a call pauses the story, and it goes on afterwards`, `after a call of a quarter of an hour, the story still goes on` | A real call |
 | Headphones removed | `removed headphones pause the story` | Real headphones |
@@ -54,6 +56,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | A report can't be sent | `a report has its six fields, and counts only with a receipt`, `with a key the AI tells the story, in the language of the profile` | |
 | No introduction or image | `without the map and Wikipedia, a place can still be heard from its card` | |
 | A question gets no answer | `without an answer there is a reason, and the story goes on`, `an answer that breaks off is spoken as far as it goes` | |
+| Other articles for a question can't be read | `when Wikipedia fails and there is no internet search, a line says so and the AI still answers`, `a slow or busy Wikipedia doesn't let the user wait for long`, `without another article, the internet is asked at once` | |
 | The beginning of the cut sentence isn't found | `a sentence without a pause before it belongs to the one before`, `odd files don't break it` | |
 | No app for speech | `a typed question is answered, and the story goes on` | Speaking a question |
 | A voice names its country in an unusual way | `a voice that names its country in the old way is still offered` | |

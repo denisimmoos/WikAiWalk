@@ -55,8 +55,8 @@ import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.lengthText
 import app.wikaiwalk.ui.name
-import kotlin.math.roundToInt
 
 @Composable
 fun NearbySection(
@@ -97,7 +97,7 @@ fun NearbySection(
         if (state.searching || isLooking && state.articles == null && state.problem == null) SmallText(stringResource(R.string.nearby_searching))
         when {
             places.isEmpty() -> if (state.articles != null) {
-                Text(stringResource(if (isLooking) R.string.nearby_empty_look else R.string.nearby_empty, WikipediaClient.SEARCH_RADIUS_METERS))
+                Text(stringResource(if (isLooking) R.string.nearby_empty_look else R.string.nearby_empty, lengthText(WikipediaClient.SEARCH_RADIUS_METERS.toDouble())))
             }
             else -> {
                 for (place in places) key(place.article.key) { PlaceItem(place, onSelect, thumbnail, note = note?.invoke(place)) }
@@ -169,11 +169,7 @@ val LocalWay = compositionLocalOf<Double?> { null }
 fun distanceText(place: Place): String = distanceText(place.distanceMeters)
 
 @Composable
-fun distanceText(meters: Double): String = if (meters < 10_000) {
-    stringResource(R.string.nearby_distance, meters.roundToInt())
-} else {
-    stringResource(R.string.nearby_distance_far, (meters / 1000).roundToInt())
-}
+fun distanceText(meters: Double): String = lengthText(meters)
 
 /** For example "250 m, on your left", or "250 m, north-east" when nobody knows where the user looks. Empty while the own position is unknown. */
 @Composable

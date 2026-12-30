@@ -15,6 +15,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
+import app.wikaiwalk.core.walk.Tour
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -39,7 +40,7 @@ sealed interface Shared {
     }
 
     @Serializable
-    data class Everything(val settings: UserSettings, val keys: List<SharedKey>, val places: List<YourPlace>, val madeAtMillis: Long, val photos: List<SavedPhoto> = emptyList(), val names: List<OwnName> = emptyList(), val areas: List<AreaPlan> = emptyList()) : Shared
+    data class Everything(val settings: UserSettings, val keys: List<SharedKey>, val places: List<YourPlace>, val madeAtMillis: Long, val photos: List<SavedPhoto> = emptyList(), val names: List<OwnName> = emptyList(), val areas: List<AreaPlan> = emptyList(), val tours: List<Tour> = emptyList()) : Shared
 }
 
 sealed interface FileResult {

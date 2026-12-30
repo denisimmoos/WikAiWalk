@@ -55,6 +55,7 @@ internal class SharingPages(activity: MainActivity) : Pages(activity) {
         BackupScreen(
             plan,
             BackupPhotos(all.size, sharing.photoSizes, progress, coming, work),
+            app.tours.all.collectAsStateWithLifecycle().value.size,
             sharing.isBusy,
             BackupActions(
                 onNow = { sharing.backUp(BackupStep.Now) },
@@ -72,6 +73,7 @@ internal class SharingPages(activity: MainActivity) : Pages(activity) {
                 onImport = apps::chooseFile,
                 onRepair = sharing::repair,
                 onPhotos = sharing::includePhotos,
+                onTours = sharing::includeTours,
                 onSmaller = sharing::chooseSize,
                 onPhotoFolder = { sharing.chooseFolder(BackupStep.Photos) },
                 onForgetPhotos = sharing::forgetPhotos,

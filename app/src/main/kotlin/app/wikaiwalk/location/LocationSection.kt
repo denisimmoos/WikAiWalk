@@ -18,6 +18,7 @@ import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.GuideFace
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
+import app.wikaiwalk.ui.lengthText
 import kotlin.math.ceil
 
 @Composable
@@ -78,7 +79,7 @@ private fun Status(status: LocationStatus, onOpenLocationSettings: () -> Unit) {
 fun PositionDetails(status: LocationStatus?) = when (status) {
     is LocationStatus.Found -> Column {
         Text(coordinates(status.position))
-        Text(stringResource(R.string.location_accuracy, ceil(status.position.accuracyMeters).toInt()))
+        Text(stringResource(R.string.location_accuracy, lengthText(ceil(status.position.accuracyMeters))))
         val age = status.ageSeconds.toInt()
         Text(pluralStringResource(R.plurals.location_age, age, age))
     }
