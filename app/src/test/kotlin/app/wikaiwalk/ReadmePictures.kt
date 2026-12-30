@@ -100,11 +100,11 @@ class NewPhoneApplication : ReadmeApplication() {
 /** The real map with its real style, drawn by `readme-map.js` just before a picture is taken. */
 class PictureMaps : LanguageMaps {
     override val isMissing = MutableStateFlow(false)
-    private var opened: Drawing? = null
+    private val opened = mutableListOf<Drawing>()
 
-    override fun open(context: Context): DrawnMap = Drawing(context).also { opened = it }
+    override fun open(context: Context): DrawnMap = Drawing(context).also { opened += it }
 
-    fun draw() = opened?.draw()
+    fun draw() = opened.forEach { it.draw() }
 
     private inner class Drawing(context: Context) : DrawnMap {
         override val view = ImageView(context)
@@ -124,7 +124,7 @@ class PictureMaps : LanguageMaps {
         override fun stop() = Unit
 
         override fun close() {
-            if (opened === this) opened = null
+            opened -= this
         }
 
         fun draw() {
@@ -182,6 +182,9 @@ class ReadmePictures {
         save("search")
         tap("Florence")
         save("search-town")
+        icon("Save Florence for a walk without internet")
+        save("area")
+        icon("Close")
         icon("Back to me")
 
         tap("Kursaal Congress Centre and Auditorium")
@@ -305,6 +308,10 @@ class ReadmePictures {
         Sight("Florence", "City in Tuscany, Italy", 43.7714, 11.2542, ""),
         Sight("Florence Cathedral", "Cathedral in Florence, Italy", 43.7731, 11.256, ""),
         Sight("Florence Baptistery", "Baptistery in Florence, Italy", 43.7731, 11.2551, ""),
+        Sight("Ponte Vecchio", "Bridge in Florence, Italy", 43.768, 11.2531, ""),
+        Sight("Palazzo Vecchio", "Town hall of Florence, Italy", 43.7693, 11.2562, ""),
+        Sight("Palazzo Pitti", "Palace in Florence, Italy", 43.7652, 11.25, ""),
+        Sight("Basilica of Santa Croce", "Church in Florence, Italy", 43.7685, 11.2624, ""),
     )
 
     private fun wikipedia(url: String): HttpAnswer = when {

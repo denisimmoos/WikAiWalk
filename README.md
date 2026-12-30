@@ -174,6 +174,9 @@ Shows all your photos by place, with a camera for another one. **Add a photo** t
 **Another name for a place**\
 Open a photo and tap the pencil next to the name. The new name then stands on all photos of this place, on the map and on postcards. Choose from the names in the list, type your own, or tap **Ask the AI** for the name of today. If OpenStreetMap already has a newer name than Wikipedia, the app offers it. This needs a [free key from Geoapify](docs/guides/geoapify-key.md), the pencil doesn't.
 
+**On the full screen**\
+Hold an open photo. Two fingers enlarge it, and a wide one turns with the phone. The **X** leads back.
+
 **Close together**\
 In the same list. Photos taken within about 150 m of each other stand together, with a small map.
 
