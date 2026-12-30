@@ -134,6 +134,13 @@ Drawn on 29 December 2026. Nothing of it is built or decided. Places, sizes, cos
 | ![](screens/142-tours-saved.png) The tour is over, and saved | ![](screens/143-tours-history.png) Map, route and destinations | ![](screens/144-tours-other.png) Another tour |
 | ![](screens/145-tours-postcard.png) Its postcard | ![](screens/146-tours-received.png) It arrives with links | ![](screens/147-tours-undo.png) Undo |
 
+**10 more minutes on an automatic tour.** Drawn on 30 December 2026. Not built.
+
+| | | |
+|---|---|---|
+| ![](screens/151-more-sign.png) 5 minutes left | ![](screens/152-more-question.png) The guide asks | ![](screens/153-more-thanks.png) 10 minutes more |
+| ![](screens/154-more-walking.png) The + stays | ![](screens/155-more-locked.png) With the screen locked | ![](screens/156-more-over.png) Go on after the end |
+
 ## In the code
 
 The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
