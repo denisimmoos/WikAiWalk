@@ -189,10 +189,14 @@ class WebFacts(
 
     private val isOn get() = settings.effective.value.searchesInternet
 
-    /** Only a summary has a tone. Bare facts are the same for every profile with the same language. */
+    /**
+     * Only a summary has a tone. Bare facts are the same for every profile with the same language. After a change
+     * of the AI, the new one reads the saved pages again.
+     */
     private fun style(hasTone: Boolean = true) = Style(
         settings.effective.value.language,
         if (hasTone) listOfNotNull(settings.user.value.chosen.words.trim().ifEmpty { null }, audience()).joinToString("\n") else "",
+        stories.quickWriter,
     )
 
     /** Null for the usual one, so that what older versions have saved still counts. */
@@ -285,7 +289,12 @@ class WebFacts(
 
     /** What changes the words, but not the search. */
     @Serializable
-    private data class Style(val language: String, val words: String)
+    private data class Style(
+        val language: String,
+        val words: String,
+        /** Versions up to 0.73.3 have not written down which AI it was. */
+        val writer: String = "",
+    )
 
     @Serializable
     private data class Summary(val style: Style, val facts: Facts)

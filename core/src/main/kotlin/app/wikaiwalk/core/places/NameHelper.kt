@@ -73,7 +73,7 @@ class NameHelper(
     suspend fun ask(article: Article, names: List<String>): NameAdvice = withContext(background) {
         val language = settings.effective.value.language
         val searches = isSearching
-        val question = listOf(article.key, language, searches)
+        val question = listOf(article.key, language, searches, stories.quickWriter)
         answered[question]?.let { return@withContext it }
         // Without the AI, a search would be wasted.
         stories.requireAi()
