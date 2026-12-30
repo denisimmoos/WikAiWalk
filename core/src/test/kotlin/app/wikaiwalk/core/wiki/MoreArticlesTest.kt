@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 class MoreArticlesTest {
     private val http = FakeHttpClient()
-    private val more = MoreArticles(WikipediaClient(http)) { Settings(language = "de") }
+    private val more = MoreArticles(WikipediaClient(http), { _, _ -> listOf("CH") }) { Settings(language = "de") }
     private val kursaal = Article(1, "ca", "Kursaal", 0.0, 0.0, "https://x/1", 1)
     private val nothing = HttpAnswer(200, """{"batchcomplete":true}""")
     private fun text(words: String) = HttpAnswer(200, """{"query":{"pages":[{"pageid":116633,"extract":"$words"}]}}""")
@@ -46,6 +46,57 @@ class MoreArticlesTest {
         repeat(3) { http.add(nothing) }
         assertEquals(FoundArticles(emptyList()), more.search(kursaal, "Nobody"))
         assertEquals(listOf("ca", "de", "en"), http.requests.map { it.substringAfter("//").substringBefore('.') })
+    }
+
+    private val fork = kursaal.copy(id = -8, language = "en", title = "Golden Fork", facts = listOf("A restaurant."))
+
+    private fun hits(vararg titles: String) = HttpAnswer(
+        200,
+        titles.withIndex().joinToString(",", """{"query":{"pages":[""", "]}}") { (index, title) ->
+            """{"pageid":${index + 1},"index":${index + 1},"title":"$title","extract":"Begin","fullurl":"https://de.wikipedia.org/wiki/$index","lastrevid":1}"""
+        },
+    )
+
+    @Test
+    fun `a place without an article is looked for by its whole name and its town, first in the languages of the country`() = runTest {
+        repeat(4) { http.add(nothing) }
+        assertEquals(emptyList(), more.mentions(fork, "Example Town"))
+        assertEquals(listOf("de", "fr", "it", "en"), http.requests.map { it.substringAfter("//").substringBefore('.') })
+        assertTrue(http.requests.all { "gsrsearch=%22Golden+Fork%22+Example+Town" in it }, http.requests.first())
+        assertEquals(emptyList(), more.mentions(fork, ""), "any restaurant with this name could be found")
+        assertEquals(4, http.requests.size)
+    }
+
+    @Test
+    fun `only the paragraphs about the place count, and an article of its own comes first`() = runTest {
+        http.add(hits("Example Town", "Golden Fork (Example Town)"))
+        http.add(text("== Food ==\\nThe mill is old.\\nThe Golden Fork opened in 1890."))
+        http.add(text("The inn stands in Example Town.\\nIt is red."))
+        repeat(3) { http.add(nothing) }
+        assertEquals(emptyList(), more.mentions(fork, "Other Town"), "another town")
+        http.add(hits("Example Town", "Golden Fork (Example Town)"))
+        http.add(text("== Food ==\\nThe mill is old.\\nThe Golden Fork opened in 1890."))
+        http.add(text("The inn stands in Example Town.\\nIt is red."))
+        val (own, mentioned) = more.mentions(fork, "Example Town")
+        assertEquals(true to "The inn stands in Example Town.\nIt is red.", own.isAbout to own.text)
+        assertEquals(false to "The Golden Fork opened in 1890.", mentioned.isAbout to mentioned.text)
+    }
+
+    @Test
+    fun `an article about such things in general is none about this place`() = runTest {
+        http.add(hits("Golden Fork"))
+        http.add(text("Many inns have this name. " + "x".repeat(700) + "\\nThe Golden Fork in Example Town is red."))
+        assertEquals(listOf(false to "The Golden Fork in Example Town is red."), more.mentions(fork, "Example Town").map { it.isAbout to it.text })
+    }
+
+    @Test
+    fun `when Wikipedia is slow or away, the place is told without it`() = runTest {
+        http.otherwise = { null }
+        assertEquals(emptyList(), more.mentions(fork, "Example Town"))
+        http.waitFor = { delay(60_000) }
+        val before = currentTime
+        assertEquals(emptyList(), more.mentions(fork, "Example Town"))
+        assertTrue(currentTime - before <= 5_000)
     }
 
     @Test

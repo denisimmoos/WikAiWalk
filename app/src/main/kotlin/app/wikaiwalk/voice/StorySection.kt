@@ -225,9 +225,9 @@ private fun GuideSourcesText(sources: GuideSources) {
     Column {
         val problem = sources.problem
         val text = when {
-            problem == AiProblem.NoKey -> stringResource(R.string.guide_no_key)
+            problem == AiProblem.NoKey -> stringResource(if (sources.urls.isEmpty()) R.string.guide_no_key else R.string.guide_no_key_wikipedia)
             problem != null -> stringResource(R.string.search_failed) + " " + problemText(problem, sources.detail, sources.service) + " " +
-                stringResource(R.string.guide_only_ai)
+                stringResource(if (sources.urls.isEmpty()) R.string.guide_only_ai else R.string.guide_only_wikipedia)
             sources.urls.isEmpty() -> stringResource(R.string.search_nothing) + " " + stringResource(R.string.guide_only_ai)
             else -> stringResource(R.string.guide_read)
         }

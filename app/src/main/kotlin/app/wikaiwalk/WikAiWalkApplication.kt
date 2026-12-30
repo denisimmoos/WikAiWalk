@@ -403,14 +403,16 @@ open class WikAiWalkApplication : Application() {
     private fun webSearch(): WebSearch =
         if (settings.user.value.global.searchService == AiService.DeepSeek) deepSeekSearch else tavily
 
-    val webFacts: WebFacts by lazy { WebFacts(::webSearch, placeNames, stories, keys, safeStore, settings, wallClock, background) }
+    val webFacts: WebFacts by lazy { WebFacts(::webSearch, placeNames, stories, keys, safeStore, settings, wallClock, background, moreArticles) }
+
+    private val moreArticles by lazy { MoreArticles(wikipedia, country) { settings.effective.value } }
 
     val placeGuide: PlaceGuide by lazy { PlaceGuide(webFacts, stories) }
 
     val questions: Questions by lazy {
         val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)
         scope.launch { settings.effective.collect { answers.setSound(it.sound) } }
-        Questions(storyTeller, stories, answers, scope, background, current = { webFacts.lines(it) + placeGuide.lines(it) }, search = webFacts, more = MoreArticles(wikipedia) { settings.effective.value })
+        Questions(storyTeller, stories, answers, scope, background, current = { webFacts.lines(it) + placeGuide.lines(it) }, search = webFacts, more = moreArticles)
     }
 
     val storyTeller: StoryTeller by lazy {

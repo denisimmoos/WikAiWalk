@@ -259,7 +259,7 @@ On every place. If it has no website, your browser searches for it. Both need no
 From OpenStreetMap, with the date. They need a [free key from Geoapify](docs/guides/geoapify-key.md).
 
 **Guide**\
-On a place without an article. The AI looks for more about it and tells you. It can be wrong, and the app says so.
+On a place without an article. The AI looks for more about it, first in Wikipedia and then on the internet, and tells you. It can be wrong, and the app says so.
 
 **Internet search**\
 Off at first. Adds current facts to a story, with a [free key from Tavily](docs/guides/tavily-key.md) or with DeepSeek.
