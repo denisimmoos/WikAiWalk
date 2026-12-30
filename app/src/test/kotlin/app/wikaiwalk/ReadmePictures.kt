@@ -249,6 +249,26 @@ class ReadmePictures {
     }
 
     @Test
+    fun drawTour() {
+        hasAllTexts = true
+        app.storyModel.answer("Look up at the numbers above the windows. This square was once used for bullfights. ")
+        start()
+        locate(43.3238, -1.9842)
+        tap("Plaza de la Constitución")
+        screen.onNode(hasText("Listen")).performTouchInput { longClick() }
+        settle()
+        tap("OK") // About the costs.
+        app.storyTeller.finish()
+        settle()
+        shadowOf(app.mainLooper).idleFor(Duration.ofMinutes(12))
+        locate(43.3241, -1.9789)
+        save("tour")
+        app.storyTeller.finish()
+        locate(43.3249, -1.9768)
+        save("tour-walk")
+    }
+
+    @Test
     @Config(application = NewPhoneApplication::class)
     fun drawStart() {
         scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -290,12 +310,14 @@ class ReadmePictures {
         settle()
     }
 
-    private fun locate() {
+    private fun locate(north: Double = 43.3235, east: Double = -1.9803) {
+        // GPS reports every two seconds.
+        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(3))
         val locations = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         shadowOf(locations).simulateLocation(
             Location(LocationManager.FUSED_PROVIDER).apply {
-                latitude = 43.3235
-                longitude = -1.9803
+                latitude = north
+                longitude = east
                 accuracy = 6f
                 time = System.currentTimeMillis()
                 elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
@@ -314,6 +336,9 @@ class ReadmePictures {
         Sight("Basilica of Santa Croce", "Church in Florence, Italy", 43.7685, 11.2624, ""),
     )
 
+    /** Otherwise only the Kursaal has one. */
+    private var hasAllTexts = false
+
     private fun wikipedia(url: String): HttpAnswer = when {
         "gpssearch" in url -> pages(florence, 100)
         "gscoord=43.77" in url -> pages(florence.drop(1), 101)
@@ -321,7 +346,7 @@ class ReadmePictures {
         // The pictures are drawn for this, so no photographer may stand below them.
         "imageinfo" in url -> FakeHttpClient.licence("https://upload.wikimedia.org/kursaal.jpg")
             .let { it.copy(body = it.body.replace("generalpoteito", "WikAiWalk").replace("CC BY-SA 2.5", "drawing")) }
-        "pageids=2&" !in "$url&" -> HttpAnswer(404, "")
+        !hasAllTexts && "pageids=2&" !in "$url&" -> HttpAnswer(404, "")
         "exintro" in url -> FakeHttpClient.saved("card-kursaal-en")
         else -> FakeHttpClient.saved("text-kursaal-en")
     }

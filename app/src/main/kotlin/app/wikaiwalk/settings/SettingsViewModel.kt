@@ -28,7 +28,7 @@ enum class Page {
     Start, Profiles, Profile, Places, Search, Settings,
 
     /** The topics of the global settings. They open in place, so each is the page [Settings] with one open card. */
-    Usage, StorySettings, VoiceSettings, LanguageSettings, VibrationSettings, PlacesSettings, Sources,
+    Usage, StorySettings, VoiceSettings, LanguageSettings, TourSettings, VibrationSettings, PlacesSettings, Sources,
 
     /** Both belong to the topic [StorySettings]. */
     Instructions, Prompt,

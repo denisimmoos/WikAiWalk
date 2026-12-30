@@ -16,6 +16,7 @@ import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.genderOf
 import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.voice.speaks
+import app.wikaiwalk.core.walk.AutoTour
 import app.wikaiwalk.core.walk.NearSights
 import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.weather.Degrees
@@ -135,6 +136,8 @@ data class GlobalSettings(
     val vibratesAgainAfterMinutes: Int = NearSights.AGAIN_AFTER_MINUTES.first(),
     /** The map has the direction in which the user walks at the top, and otherwise north. */
     val turnsMap: Boolean = true,
+    /** The longest automatic tour, see [AutoTour]. */
+    val tourMinutes: Int = AutoTour.USUAL_MINUTES,
     val ages: Ages = Ages.Adults,
     val groupSize: GroupSize = GroupSize.One,
     /** For the weather of a photo. Null means as on the phone. */

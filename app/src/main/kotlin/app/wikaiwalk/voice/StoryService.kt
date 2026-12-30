@@ -29,6 +29,9 @@ import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.Questions
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
+import app.wikaiwalk.core.walk.AutoTour
+import app.wikaiwalk.core.walk.TourPhase
+import app.wikaiwalk.walk.minutesLeft
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.flow.combine
@@ -41,24 +44,31 @@ import kotlinx.coroutines.launch
  */
 @OptIn(UnstableApi::class)
 class StoryService : LifecycleService() {
+    private val app get() = application as WikAiWalkApplication
     private lateinit var teller: StoryTeller
     private lateinit var questions: Questions
+    private lateinit var tour: AutoTour
     private lateinit var player: StoryPlayer
     private lateinit var session: MediaSession
     private lateinit var wakeLock: PowerManager.WakeLock
     private var following = false
 
+    /** What Android knows about this service now. */
+    private var shownTypes = 0
+
     override fun onCreate() {
         super.onCreate()
-        val app = application as WikAiWalkApplication
         teller = app.storyTeller
+        tour = app.tour
         questions = app.questions
         player = StoryPlayer(
             app.narrator.player,
-            onPlay = teller::resume,
-            onPause = teller::pause,
+            onPlay = ::resume,
+            onPause = ::pause,
             onRepeat = teller::repeat,
-            onStop = teller::stop,
+            onStop = ::stop,
+            canSkip = { tour.state.value.isOn },
+            onSkip = tour::skip,
         )
         val stop = CommandButton.Builder(CommandButton.ICON_STOP)
             .setDisplayName(getString(R.string.story_stop))
@@ -81,11 +91,13 @@ class StoryService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
-            ACTION_PAUSE -> teller.pause()
-            ACTION_RESUME -> teller.resume()
-            ACTION_STOP -> teller.stop()
+            ACTION_PAUSE -> pause()
+            ACTION_RESUME -> resume()
+            ACTION_SKIP -> tour.skip()
+            ACTION_STOP -> stop()
         }
         try {
+            shownTypes = 0 // Every start wants an answer.
             show()
         } catch (e: ForegroundServiceStartNotAllowedException) {
             Log.w(TAG, "Android doesn't allow the service now", e)
@@ -95,7 +107,9 @@ class StoryService : LifecycleService() {
         if (!following) {
             following = true
             lifecycleScope.launch {
-                combine(teller.state, questions.state) { story, talk -> story to (talk.phase == AnswerPhase.Thinking || talk.isSearching) }
+                combine(teller.state, questions.state, tour.state) { story, talk, tour ->
+                    Triple(story, talk.phase == AnswerPhase.Thinking || talk.isSearching, tour.phase)
+                }
                     .distinctUntilChanged()
                     .collect { (story, isAnswerComing) -> follow(story, isAnswerComing) }
             }
@@ -103,17 +117,30 @@ class StoryService : LifecycleService() {
         return START_NOT_STICKY
     }
 
+    /** The clock of a tour stops with its story, and also while the user walks between two of them. */
+    private fun pause() = if (tour.state.value.isOn) tour.pause() else teller.pause()
+
+    private fun resume() = if (tour.state.value.isOn) tour.resume() else teller.resume()
+
+    private fun stop() = if (tour.state.value.isOn) tour.end() else teller.stop()
+
     private fun follow(story: StoryState, isAnswerComing: Boolean) {
         // The player keeps the phone awake while it plays. The AI and the voice may still work on
         // the rest then, so this lock stays until its time is over or the story ends.
         if (story is StoryState.Preparing || isAnswerComing) wakeLock.acquire(PREPARING_MILLIS)
-        if (isStoryActive()) {
+        // A tour takes a breath before the next story, and a sleeping phone would never end it.
+        else if (tour.state.value.phase == TourPhase.Running && !isStoryActive()) wakeLock.acquire(BETWEEN_MILLIS)
+        if (isActive()) {
+            player.refresh()
             show()
         } else {
             releaseWakeLock()
             stopSelf()
         }
     }
+
+    /** Between two stories of a tour too. A new start later would give no sound and no position. */
+    private fun isActive() = isStoryActive() || tour.state.value.isOn || tour.state.value.phase == TourPhase.Stopped
 
     private fun isStoryActive(): Boolean = questions.state.value.phase != AnswerPhase.None || when (teller.state.value) {
         StoryState.Idle, is StoryState.Finished, is StoryState.Failed -> false
@@ -122,12 +149,26 @@ class StoryService : LifecycleService() {
 
     /** Shows the notification, or a newer one in its place. */
     private fun show() {
-        startForeground(NOTIFICATION, notification(teller.state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        val media = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        val types = if (tour.state.value.isOn) media or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else media
+        val notification = notification(teller.state.value)
+        // With the screen off, Android looks at the right to the position again at every start.
+        if (types == shownTypes && tour.state.value.isOn) return getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification)
+        try {
+            startForeground(NOTIFICATION, notification, types)
+            shownTypes = types
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Android gives no position now", e)
+            tour.end()
+            startForeground(NOTIFICATION, notification, media)
+            shownTypes = media
+        }
     }
 
-    /** The app was swiped away. A story that is heard goes on, but one that waits is forgotten. */
+    /** The app was swiped away. A story that is heard and a running tour go on, but one that waits is forgotten. */
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
+        if (tour.state.value.phase == TourPhase.Paused || tour.state.value.phase == TourPhase.Stopped) tour.end()
         if (teller.state.value is StoryState.Paused && questions.state.value.phase == AnswerPhase.None) teller.stop()
     }
 
@@ -139,10 +180,11 @@ class StoryService : LifecycleService() {
     }
 
     override fun onDestroy() {
-        (application as WikAiWalkApplication).narrator.player.removeListener(gap)
+        app.narrator.player.removeListener(gap)
         // Without this service nothing may go on in the background.
-        if (isStoryActive()) {
+        if (isActive()) {
             questions.stop()
+            tour.end()
             teller.stop()
         }
         releaseWakeLock()
@@ -155,25 +197,40 @@ class StoryService : LifecycleService() {
     }
 
     /** Android 12 shows these buttons. Newer versions take theirs from the media session. */
-    private fun notification(story: StoryState): Notification =
-        NotificationCompat.Builder(this, CHANNEL)
+    private fun notification(story: StoryState): Notification {
+        val now = tour.state.value
+        // Between two stories there is nothing to play, and the media controls of Android would be empty.
+        val isWalking = now.isOn && !isStoryActive()
+        val isPaused = if (now.isOn) now.phase == TourPhase.Paused else story is StoryState.Paused
+        return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_listen)
-            .setContentTitle((story as? StoryState.About)?.article?.title ?: getString(R.string.app_name))
+            .setContentTitle(if (isWalking) getString(R.string.tour_title) else (story as? StoryState.About)?.article?.title ?: getString(R.string.app_name))
             .setContentIntent(openApp())
             .addAction(
-                if (story is StoryState.Paused) {
+                if (isPaused) {
                     action(android.R.drawable.ic_media_play, R.string.story_resume, ACTION_RESUME)
                 } else {
                     action(android.R.drawable.ic_media_pause, R.string.story_pause, ACTION_PAUSE)
                 },
             )
+            .apply {
+                if (now.isOn) {
+                    setContentText(if (isPaused) getString(R.string.tour_paused_left, minutesLeft(now, app.clock.nowMillis())) else getString(if (isWalking) R.string.tour_walk_text else R.string.tour_title))
+                    // Android counts down by itself, without waking the phone.
+                    if (!isPaused) setWhen(System.currentTimeMillis() + now.leftAt(app.clock.nowMillis())).setUsesChronometer(true).setChronometerCountDown(true)
+                    if (!isWalking) addAction(action(android.R.drawable.ic_media_next, R.string.tour_skip_short, ACTION_SKIP))
+                }
+            }
             .addAction(action(android.R.drawable.ic_menu_close_clear_cancel, R.string.story_stop, ACTION_STOP))
-            .setStyle(MediaStyleNotificationHelper.MediaStyle(session).setShowActionsInCompactView(0, 1))
+            .apply {
+                if (!isWalking) setStyle(MediaStyleNotificationHelper.MediaStyle(session).setShowActionsInCompactView(0, 1))
+            }
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
+    }
 
     private fun action(icon: Int, label: Int, action: String) = NotificationCompat.Action(
         icon,
@@ -202,7 +259,7 @@ class StoryService : LifecycleService() {
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
-            if (customCommand == STOP_COMMAND) teller.stop()
+            if (customCommand == STOP_COMMAND) stop()
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
     }
@@ -212,8 +269,10 @@ class StoryService : LifecycleService() {
         private const val CHANNEL = "story"
         private const val NOTIFICATION = 1
         private const val PREPARING_MILLIS = 60_000L
+        private const val BETWEEN_MILLIS = 3_000L
         private const val ACTION_PAUSE = "app.wikaiwalk.PAUSE"
         private const val ACTION_RESUME = "app.wikaiwalk.RESUME"
+        private const val ACTION_SKIP = "app.wikaiwalk.SKIP"
         private const val ACTION_STOP = "app.wikaiwalk.STOP"
         private val STOP_COMMAND = SessionCommand(ACTION_STOP, Bundle.EMPTY)
 

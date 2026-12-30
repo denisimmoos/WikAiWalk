@@ -11,6 +11,7 @@ import androidx.media3.session.MediaStyleNotificationHelper
 import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.VoiceResult
+import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import kotlinx.coroutines.awaitCancellation
@@ -187,5 +188,77 @@ class StoryServiceTest {
         service.get().onTaskRemoved(null)
         assertEquals(StoryState.Idle, app.storyTeller.state.value)
         waitUntil { shadowOf(service.get()).isStoppedBySelf }
+    }
+
+    private val place = article.copy(wikidataId = "Q1")
+
+    private fun beginTour() {
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        app.http.otherwise = { FakeHttpClient.saved("text-kursaal-en") }
+        app.tour.start(place)
+        service.create().startCommand(0, 1)
+        waitUntil { app.storyTeller.state.value is StoryState.Speaking }
+    }
+
+    private fun shown() = shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(1) ?: shadowOf(service.get()).lastForegroundNotification
+    private fun titles() = shown().actions.map { it.title.toString() }
+    private fun press(title: String) {
+        service.get().onStartCommand(shadowOf(shown().actions.single { it.title.toString() == title }.actionIntent).savedIntent, 0, 2)
+    }
+
+    @Test
+    fun `on a tour, the service may use the position and stays between two stories`() {
+        beginTour()
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION, service.get().foregroundServiceType)
+        assertEquals(listOf("Pause", "Skip", "Stop"), titles())
+        press("Skip")
+        waitUntil { titles() == listOf("Pause", "Stop") }
+        assertEquals("Automatic tour", shadowOf(shown()).contentTitle.toString())
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+        press("Pause")
+        waitUntil { titles() == listOf("Go on", "Stop") }
+        assertEquals("Paused, 60 min left", shadowOf(shown()).contentText.toString())
+        assertEquals(TourPhase.Paused, app.tour.state.value.phase)
+        press("Go on")
+        waitUntil { app.tour.state.value.phase == TourPhase.Running }
+        press("Stop")
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        assertEquals(TourPhase.Off, app.tour.state.value.phase)
+    }
+
+    @Test
+    fun `next on the headphones skips a story on a tour, and a pause stops the clock`() {
+        beginTour()
+        val buttons = connect()
+        waitUntil { buttons.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT) }
+        buttons.pause()
+        waitUntil { app.tour.state.value.phase == TourPhase.Paused }
+        buttons.play()
+        waitUntil { app.tour.state.value.phase == TourPhase.Running }
+        buttons.seekToNext()
+        waitUntil { app.storyTeller.state.value == StoryState.Idle }
+        assertEquals(TourPhase.Running, app.tour.state.value.phase)
+        buttons.release()
+    }
+
+    @Test
+    fun `when the app is swiped away, a tour goes on, but not one that waits`() {
+        beginTour()
+        service.get().onTaskRemoved(null)
+        assertEquals(TourPhase.Running, app.tour.state.value.phase)
+        app.tour.pause()
+        waitUntil { app.storyTeller.state.value is StoryState.Paused }
+        service.get().onTaskRemoved(null)
+        assertEquals(TourPhase.Off, app.tour.state.value.phase)
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+    }
+
+    @Test
+    fun `when Android ends the service, the tour stops too`() {
+        beginTour()
+        service.destroy()
+        isDestroyed = true
+        assertEquals(TourPhase.Off, app.tour.state.value.phase)
+        assertEquals(StoryState.Idle, app.storyTeller.state.value)
     }
 }
