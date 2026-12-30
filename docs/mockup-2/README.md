@@ -142,6 +142,12 @@ Drawn on 29 December 2026. Nothing of it is built or decided. Places, sizes, cos
 | ![](screens/154-more-walking.png) The + stays | ![](screens/155-more-locked.png) With the screen locked | ![](screens/156-more-over.png) Go on after the end |
 | ![](screens/150-steps-setting.png) How much one + adds | | |
 
+**Kilometres or miles.** Drawn on 30 December 2026. Not built.
+
+| | | |
+|---|---|---|
+| ![](screens/158-units-setting.png) The setting | ![](screens/159-units-walk.png) A tour in miles and feet | ![](screens/160-units-tours.png) The history |
+
 ## In the code
 
 The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
