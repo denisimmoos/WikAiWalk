@@ -243,6 +243,8 @@ class StoryService : LifecycleService() {
             .setContentText(if (isPaused) getString(R.string.tour_paused_left, minutesLeft(now, app.clock.nowMillis())) else getString(R.string.tour_walk_text))
             // Android counts down by itself, without waking the phone.
             .apply { if (!isPaused) setWhen(System.currentTimeMillis() + left).setUsesChronometer(true).setChronometerCountDown(true) }
+            // Otherwise Android folds it together with the one of the walk, and hides the clock and the buttons.
+            .setGroup("tour")
             .setOngoing(true)
             .build()
     }
