@@ -125,6 +125,7 @@ Drawn on 29 December 2026. Nothing of it is built or decided. Places, sizes, cos
 | ![](screens/133-way-tour.png) An automatic tour draws it | ![](screens/134-way-tour-later.png) It grows | ![](screens/135-way-tour-saved.png) It is saved at the end |
 | ![](screens/136-way-button.png) A button for normal walks | ![](screens/137-way-drawing.png) While it draws | ![](screens/138-way-keep.png) Keep it or not |
 | ![](screens/139-way-locked.png) With the screen locked | ![](screens/140-way-list.png) Saved walks are in the tours | ![](screens/141-way-large.png) One of them, large |
+| ![](screens/148-steps-ask.png) Count the steps too? | ![](screens/149-steps-none.png) Without a step counter | ![](screens/150-steps-setting.png) The settings |
 
 **The history of tours.** Drawn on 30 December 2026. Not built.
 
