@@ -381,4 +381,12 @@ For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md),
 - [Natural Earth](https://www.naturalearthdata.com), for the borders of the countries.
 - [Figtree](https://github.com/erikdkennedy/figtree) by Erik Kennedy, for the font.
 
+## 💌 Greetings from Paris
+
+<p align="center">
+  <img src="docs/video/WikAiWalk-greetings-from-paris.gif" width="320" alt="Denis, the stick figure, saves Paris on Wi-Fi, walks there without internet, records the birds at the Seine and sends the children a postcard with their song" />
+  <br />
+  🔊 With sound: <a href="docs/video/WikAiWalk-greetings-from-paris.mp4">watch the video</a> (1 min 33 s)
+</p>
+
 [![Tests](https://img.shields.io/github/actions/workflow/status/denisimmoos/WikAiWalk/checks.yml?branch=development&label=tests)](https://github.com/denisimmoos/WikAiWalk/actions/workflows/checks.yml) [![Security](https://img.shields.io/github/actions/workflow/status/denisimmoos/WikAiWalk/security.yml?branch=development&label=security)](https://github.com/denisimmoos/WikAiWalk/actions/workflows/security.yml) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE) [![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)](#-get-the-app) [![Vibe coded](https://img.shields.io/badge/vibe%20coded-with%20AI-blueviolet)](#contents)
