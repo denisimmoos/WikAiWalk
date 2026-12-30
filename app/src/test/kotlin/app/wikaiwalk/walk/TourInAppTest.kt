@@ -102,8 +102,11 @@ class TourInAppTest {
     private fun waitForStory(title: String) = waitUntil("story $title") { (app.storyTeller.state.value as? StoryState.Speaking)?.article?.title == title }
     private fun icon(label: String) = screen.onNodeWithContentDescription(label, substring = true)
     private fun finishStory() {
+        fun spoken() = (app.storyTeller.state.value as? StoryState.Speaking)?.article?.key
+        val finished = spoken()
         app.storyTeller.finish()
-        waitUntil("the end") { app.storyTeller.state.value !is StoryState.Speaking }
+        // On a slow computer, the next story may already have begun.
+        waitUntil("the end") { spoken() == null || spoken() != finished }
     }
 
     private fun begin() {
