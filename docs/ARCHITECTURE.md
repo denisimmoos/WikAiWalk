@@ -61,7 +61,8 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - `AutoTour` in `core` decides, and uses the same `StoryTeller` as a tap. It looks at each new position, at the end of each story and when a question is over. A place counts within 50 m, as for the vibration, and not with a position that is less exact or older than 30 seconds. Towns don't count.
 - While another story runs, or the user asks something, the nearest new place only waits. It is told afterwards if the user is still there.
 - The clock follows the voice: a pause by the headphones, a call or a question stops it too. During a pause, GPS is off.
-- `StoryService` starts with the tap that holds "Listen" and stays until the end of the tour, also between two stories, because Android would give a later one neither sound nor the position. It has the types `mediaPlayback` and `location` then. Between two stories, its notification is a plain one with a clock that Android counts down.
+- `StoryService` starts with the tap that holds "Listen" and stays until the end of the tour, also between two stories, because Android would give a later one neither sound nor the position. It has the types `mediaPlayback` and `location` then. The tour has a plain notification of its own, with a clock that Android counts down. While a story runs, the one with the media controls comes on top. They can't share one: on an emulator, Android 14 threw it away as soon as it lost the media controls.
+- The media controls of Android 13 and newer show "Stop" only because `StoryService` connects a controller of its own to its session, marked as the one for the notification.
 - "Next" on headphones and lock screen skips a story, and is only there on a tour.
 - A place goes into "Heard" at the end of its story, and not when it was skipped.
 - The tour is not saved. When Android ends the app, it is over. When the app is swiped away, a running tour goes on and one that is paused ends.

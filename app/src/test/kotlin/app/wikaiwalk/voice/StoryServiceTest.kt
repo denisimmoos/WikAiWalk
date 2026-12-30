@@ -1,5 +1,6 @@
 package app.wikaiwalk.voice
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -72,7 +73,7 @@ class StoryServiceTest {
 
     /** What headphones, lock screen and Android's media controls talk to. */
     private fun connect(): MediaController {
-        val token = MediaStyleNotificationHelper.MediaStyle.getSessionToken(shadowOf(service.get()).lastForegroundNotification)
+        val token = MediaStyleNotificationHelper.MediaStyle.getSessionToken(ofStory() ?: shadowOf(service.get()).lastForegroundNotification)
         val future = MediaController.Builder(app, checkNotNull(token)).buildAsync()
         waitUntil { future.isDone }
         return future.get()
@@ -211,30 +212,48 @@ class StoryServiceTest {
         waitUntil { app.storyTeller.state.value is StoryState.Speaking }
     }
 
-    private fun shown() = shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(1) ?: shadowOf(service.get()).lastForegroundNotification
-    private fun titles() = shown().actions.map { it.title.toString() }
-    private fun press(title: String) {
-        service.get().onStartCommand(shadowOf(shown().actions.single { it.title.toString() == title }.actionIntent).savedIntent, 0, 2)
+    private fun shown(id: Int) = shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(id)
+    private fun ofStory() = shown(1)
+    private fun ofTour() = shown(7)
+    private fun Notification.titles() = actions.map { it.title.toString() }
+    private fun Notification.press(title: String) {
+        service.get().onStartCommand(shadowOf(actions.single { it.title.toString() == title }.actionIntent).savedIntent, 0, 2)
     }
 
     @Test
     fun `on a tour, the service may use the position and stays between two stories`() {
         beginTour()
         assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION, service.get().foregroundServiceType)
-        assertEquals(listOf("Pause", "Skip", "Stop"), titles())
-        press("Skip")
-        waitUntil { titles() == listOf("Pause", "Stop") }
-        assertEquals("Automatic tour", shadowOf(shown()).contentTitle.toString())
+        assertEquals(listOf("Pause", "Skip", "Stop"), ofStory().titles())
+        assertEquals(listOf("Pause", "Stop"), ofTour().titles())
+        ofStory().press("Skip")
+        // Android throws a notification away that was one with media controls, so the tour never had them.
+        waitUntil { ofStory() == null }
+        assertEquals("Automatic tour", shadowOf(ofTour()).contentTitle.toString())
         assertFalse(shadowOf(service.get()).isStoppedBySelf)
-        press("Pause")
-        waitUntil { titles() == listOf("Go on", "Stop") }
-        assertEquals("Paused, 60 min left", shadowOf(shown()).contentText.toString())
+        ofTour().press("Pause")
+        waitUntil { ofTour().titles() == listOf("Go on", "Stop") }
+        assertEquals("Paused, 60 min left", shadowOf(ofTour()).contentText.toString())
         assertEquals(TourPhase.Paused, app.tour.state.value.phase)
-        press("Go on")
+        ofTour().press("Go on")
         waitUntil { app.tour.state.value.phase == TourPhase.Running }
-        press("Stop")
+        app.tour.stop()
+        waitUntil { ofTour().titles() == listOf("Go on", "Stop") }
+        ofTour().press("Go on")
+        assertEquals(TourPhase.Running, app.tour.state.value.phase)
+        ofTour().press("Stop")
         waitUntil { shadowOf(service.get()).isStoppedBySelf }
         assertEquals(TourPhase.Off, app.tour.state.value.phase)
+    }
+
+    @Test
+    fun `when a tour ends in the middle of a story, no notification stays`() {
+        beginTour()
+        ofStory().press("Stop")
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        service.destroy()
+        isDestroyed = true
+        assertEquals(null, ofStory())
     }
 
     @Test
