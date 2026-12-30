@@ -104,6 +104,20 @@ Drawn on 29 December 2026. Nothing of it is built or decided. Places, sizes, cos
 |---|
 | ![](screens/120-weather-logo.png) Below the weather |
 
+**Show the next place on an automatic tour.** Drawn on 30 December 2026. Not built.
+
+| | | |
+|---|---|---|
+| ![](screens/121-next-arrow.png) An arrow leads there | ![](screens/122-next-turned.png) The arrow turns with the user | ![](screens/123-next-near.png) Nearly there |
+| ![](screens/124-next-other.png) Another place | ![](screens/125-next-no-compass.png) Without a compass | ![](screens/126-next-locked.png) With the screen locked |
+
+**A goodbye at the end of an automatic tour.** Drawn on 30 December 2026. Not built.
+
+| | | |
+|---|---|---|
+| ![](screens/127-bye-over.png) The time is up | ![](screens/128-bye-places.png) Places and photos | ![](screens/129-bye-postcard.png) The postcard |
+| ![](screens/130-bye-way.png) With the way walked | ![](screens/131-bye-received.png) How it arrives | ![](screens/132-bye-no-photos.png) Without photos |
+
 ## In the code
 
 The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
