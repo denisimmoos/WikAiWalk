@@ -259,6 +259,8 @@ class ReadmePictures {
     @Test
     fun drawTour() {
         hasAllTexts = true
+        // Otherwise the question about the steps covers the page.
+        app.settings.change { copy(global = global.copy(countsSteps = false)) }
         app.storyModel.answer("Look up at the numbers above the windows. This square was once used for bullfights. ")
         start()
         locate(43.3238, -1.9842)

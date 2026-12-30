@@ -16,7 +16,7 @@ WikAiWalk shows the places around you that have a Wikipedia article. Tap one, an
 > [!NOTE]
 > **About this project:** this app is entirely vibe coded: it was written with AI. It is still being tested on real walks, so expect rough edges.
 
-<img src="docs/screenshots/map.jpg" width="240" alt="Map with a blue dot for you and a blue pin for a sight, and the list of places below" /> <img src="docs/screenshots/place.jpg" width="240" alt="A place with its picture, a short text, Listen and Ask" />
+<img src="docs/screenshots/map.jpg" width="240" alt="Map with a blue dot for you, a blue pin for a sight and the two feet on the right, and the list of places below" /> <img src="docs/screenshots/place.jpg" width="240" alt="A place with its picture, a short text, Listen and Ask" />
 
 <sub>Maps in the pictures: OpenFreeMap © OpenMapTiles, data from OpenStreetMap</sub>
 
@@ -394,7 +394,7 @@ For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md),
 
 Hold **Listen** at a place, put the phone away and walk. The next story starts by itself when you are within 50 m of a new place, but never while another one is running.
 
-<img src="docs/screenshots/tour.jpg" width="240" alt="A story on an automatic tour: Listen has become a clock with 48 minutes left, with the small skip button below it" /> <img src="docs/screenshots/tour-walk.jpg" width="240" alt="Between two stories: the way walked on the map, places around, and the places already on this tour" />
+<img src="docs/screenshots/tour.jpg" width="240" alt="A story on an automatic tour: Listen has become a clock with 48 minutes left, with the small skip button below it" /> <img src="docs/screenshots/tour-walk.jpg" width="240" alt="Between two stories: the way walked on the map, places around, and the places already on this tour" /> <img src="docs/screenshots/tour-last-minutes.jpg" width="240" alt="The last five minutes: a yellow + beside the skip button, below the clock" />
 
 - **Tap the clock** for a pause. The time waits too.
 - **Hold the clock** to stop. **Undo** brings the tour back.
@@ -408,6 +408,8 @@ No place comes twice on the same tour. A new tour tells it again. When the time 
 ## 👣 Your way and your tours
 
 An automatic tour draws your way on the map and saves it by itself. On any other walk, tap the **two feet** on the map. A second tap asks if you want to keep the way.
+
+<img src="docs/screenshots/way.jpg" width="240" alt="The way as a blue line on the map, with 0.5 km and 486 steps beside the stop button" /> <img src="docs/screenshots/tours.jpg" width="240" alt="The Tours tab: a map with the way and three numbered places, and below it the tour with its times" /> <img src="docs/screenshots/tour-postcard.jpg" width="240" alt="The postcard of a tour with map, photos and places, and what to leave out" />
 
 <details>
 <summary><code>Kilometres and steps, the history, a postcard of your tour</code></summary>
