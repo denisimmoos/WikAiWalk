@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -25,7 +26,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.WorldApplication
-import app.wikaiwalk.close
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.TourPhase
@@ -63,6 +63,8 @@ class TourInAppTest {
 
     private fun open(vararg granted: String = arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)) {
         app.phoneVoice.millisPerPart = SilentVoice.LONG
+        // Without the question about the steps, which has its own test.
+        app.settings.change { copy(global = global.copy(countsSteps = false)) }
         shadowOf(app).grantPermissions(*granted)
         shadowOf(locationManager).setLocationEnabled(true)
         shadowOf(locationManager).setProviderEnabled(LocationManager.FUSED_PROVIDER, true)
@@ -126,23 +128,23 @@ class TourInAppTest {
         assertEquals("Sight 43300 -1900", (app.storyTeller.state.value as StoryState.Speaking).article.title)
         walkTo(-1.9)
         finishStory()
-        waitFor("Walk on")
+        waitFor("Walk where you like")
         icon("Automatic tour").assertIsDisplayed()
         assertEquals(0, screen.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Skip this story"))).fetchSemanticsNodes().size)
         waitFor("Already on this tour")
         waitUntil("heard") { app.yourPlaces.places.value.any { it.heardAtMillis != null && it.article.title == "Sight 43300 -1900" } }
         walkTo(-1.899)
         waitForStory("Sight 43300 -1899")
-        waitUntil("its card") { app.tour.state.value.stops.size == 2 && isThere("Sight 43300 -1899") && !isThere("Walk on") }
+        waitUntil("its card") { app.tour.state.value.stops.size == 2 && isThere("Sight 43300 -1899") && !isThere("Walk where you like") }
     }
 
     @Test
     fun `between two stories, the card of a place doesn't offer another tour`() {
         begin()
         finishStory()
-        waitFor("Walk on")
+        waitFor("Walk where you like")
         screen.onAllNodes(hasText("Sight 43300 -1899")).onFirst().performScrollTo().performClick()
-        waitUntil("the card") { !isThere("Walk on") && isThere("Sight 43300 -1899") }
+        waitUntil("the card") { !isThere("Walk where you like") && isThere("Sight 43300 -1899") }
         icon("Automatic tour").assertIsDisplayed()
         assertFalse(isThere("Hold Listen for an automatic tour."))
     }
@@ -151,7 +153,7 @@ class TourInAppTest {
     fun `the small button skips a story, and the place is not in Heard`() {
         begin()
         icon("Skip this story").performClick()
-        waitFor("Walk on")
+        waitFor("Walk where you like")
         waitFor("Skipped")
         assertEquals(TourVisit.Skipped, app.tour.state.value.stops.single().visit)
         assertTrue(app.yourPlaces.places.value.none { it.heardAtMillis != null })
@@ -168,7 +170,7 @@ class TourInAppTest {
         icon("Automatic tour, paused").performClick()
         waitForStory("Sight 43300 -1900")
         finishStory()
-        waitFor("Walk on")
+        waitFor("Walk where you like")
         icon("left. Pause").performClick()
         waitFor("Paused. The clock waits too.")
         walkTo(-1.899)
@@ -189,10 +191,12 @@ class TourInAppTest {
         waitForStory("Sight 43300 -1900")
         icon("left. Pause").performSemanticsAction(SemanticsActions.OnLongClick) // As TalkBack does it.
         waitFor("Automatic tour stopped")
-        waitUntil("the undo is over") { app.tour.state.value.phase == TourPhase.Off }
+        waitUntil("the undo is over") { app.tour.state.value.phase == TourPhase.Over }
+        waitFor("That was your tour!")
         assertEquals(StoryState.Idle, app.storyTeller.state.value)
-        waitFor("Hold Listen for an automatic tour.")
         assertFalse(isThere("Automatic tour stopped"))
+        screen.onAllNodesWithContentDescription("Close").onFirst().performClick()
+        waitFor("Places around you")
     }
 
     @Test
@@ -200,12 +204,13 @@ class TourInAppTest {
         app.settings.change { copy(global = global.copy(tourMinutes = 15)) }
         begin()
         finishStory()
-        waitFor("Walk on")
+        waitFor("Walk where you like")
         shadowOf(app.mainLooper).idleFor(Duration.ofMinutes(16))
-        waitFor("Your tour is over")
-        waitFor("15 min, 1 place heard.")
-        assertFalse(isThere("Walk on"))
-        screen.close()
+        waitFor("That was your tour!")
+        waitUntil("the figures") { app.tours.all.value.single().minutes in 15..16 }
+        waitFor("Saved in your tours")
+        assertFalse(isThere("Walk where you like"))
+        screen.onAllNodesWithContentDescription("Close").onFirst().performClick()
         waitFor("Places around you")
     }
 
@@ -213,8 +218,10 @@ class TourInAppTest {
     fun `a new tour tells a place again that was heard before`() {
         begin()
         finishStory()
-        waitFor("Walk on")
+        waitFor("Walk where you like")
         app.tour.end()
+        waitFor("That was your tour!")
+        screen.onAllNodesWithContentDescription("Close").onFirst().performClick()
         waitFor("Places around you")
         screen.onAllNodes(hasText("Sight 43300 -1899")).onFirst().performScrollTo().performClick()
         waitFor("Hold Listen for an automatic tour.")
@@ -250,7 +257,7 @@ class TourInAppTest {
         finishStory()
         walkTo(-1.899)
         waitForStory("Sight 43300 -1899")
-        screen.close()
+        screen.onAllNodesWithContentDescription("Close").onFirst().performClick()
         waitUntil("its card") { isThere("Sight 43300 -1899") && !isThere("Sight 43300 -1900") }
     }
 
@@ -258,9 +265,9 @@ class TourInAppTest {
     fun `turning the phone keeps the tour and its card`() {
         begin()
         finishStory()
-        waitFor("Walk on")
+        waitFor("Walk where you like")
         scenario!!.recreate()
-        waitFor("Walk on")
+        waitFor("Walk where you like")
         walkTo(-1.899)
         waitForStory("Sight 43300 -1899")
         scenario!!.recreate()
@@ -292,7 +299,7 @@ class TourInAppTest {
     fun `the longest time is a setting`() {
         open()
         walkTo(-1.9)
-        screen.openSettings("Automatic tour")
+        screen.openSettings("Tours")
         waitFor("Longest tour: 60 min")
         icon("Longest tour: 60 min").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(90f) }
         waitFor("Longest tour: 90 min")

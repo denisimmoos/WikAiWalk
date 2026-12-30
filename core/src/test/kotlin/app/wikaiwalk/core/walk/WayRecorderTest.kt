@@ -231,11 +231,6 @@ class WayRecorderTest {
         assertEquals("[{", store.read(Tours.BROKEN_FILE))
     }
 
-    private class FakeSteps(override var isThere: Boolean = true) : StepSource {
-        val count = MutableStateFlow(0L)
-        override fun counts() = count
-    }
-
     private companion object {
         const val START = 1_800_000_000_000
     }

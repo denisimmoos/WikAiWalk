@@ -324,7 +324,8 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val told = tour.stops.lastOrNull()?.takeIf { tour.isOn && it.visit == TourVisit.Now && (playing as? StoryState.About)?.article?.key == it.article.key }?.article
         var shown by rememberSaveable { mutableStateOf<String?>(null) }
         LaunchedEffect(told?.key, tour.phase, isAsking) {
-            if (isAsking) return@LaunchedEffect
+            // Until the time for an undo is over, nobody knows whether the tour goes on.
+            if (isAsking || tour.phase == TourPhase.Stopped) return@LaunchedEffect
             val key = map.card?.place?.article?.key
             if (told != null) {
                 if (shown != told.key && key != told.key) map.show(told)

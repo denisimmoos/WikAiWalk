@@ -30,6 +30,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.FakeNetworkSource
 import app.wikaiwalk.core.ai.FakeStoryModel
 import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.location.Distances
 import app.wikaiwalk.core.map.Download
 import app.wikaiwalk.core.location.FakeCompass
 import app.wikaiwalk.core.map.FakeFileSource
@@ -41,6 +42,7 @@ import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.settings.GuidedStart
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.translate.FakeTranslator
+import app.wikaiwalk.core.walk.FakeSteps
 import app.wikaiwalk.core.walk.FakeVibrator
 import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.FakeCountrySource
@@ -87,6 +89,8 @@ open class ReadmeApplication : WikAiWalkApplication() {
     override val translator = FakeTranslator()
     override val vibrator = FakeVibrator()
     override val photoFiles = FakePhotoFiles()
+    override val stepSource = FakeSteps()
+    override val usualDistances = Distances.Kilometres
     override fun phoneLanguage() = "en"
 
     /** The first start. */
@@ -128,18 +132,22 @@ class PictureMaps : LanguageMaps {
         }
 
         fun draw() {
-            val place = place ?: return
-            val written = File.createTempFile("style", ".json").apply { writeText(checkNotNull(style)) }
-            val picture = File.createTempFile("map", ".png")
             val density = view.resources.displayMetrics.density
-            val command = listOf("node", File("src/test/readme-map.js").path, written.path) +
-                listOf(place.latitude, place.longitude, place.zoom - LanguageMap.ZOOM_DIFFERENCE, place.turn) +
-                listOf((view.width / density).roundToInt(), (view.height / density).roundToInt(), density, picture.path)
-            val process = ProcessBuilder(command.map { it.toString() }).redirectErrorStream(true).start()
-            val said = process.inputStream.bufferedReader().readText()
-            check(process.waitFor() == 0) { said }
-            view.setImageBitmap(BitmapFactory.decodeFile(picture.path))
+            if (view.width > 0) view.setImageBitmap(draw(checkNotNull(style), place ?: return, (view.width / density).roundToInt(), (view.height / density).roundToInt(), density))
         }
+    }
+
+    override suspend fun picture(context: Context, style: String, view: MapView, width: Int, height: Int, density: Float): Bitmap = draw(style, view, width, height, density)
+
+    private fun draw(style: String, place: MapView, width: Int, height: Int, density: Float): Bitmap {
+        val written = File.createTempFile("style", ".json").apply { writeText(style) }
+        val picture = File.createTempFile("map", ".png")
+        val command = listOf("node", File("src/test/readme-map.js").path, written.path) +
+            listOf(place.latitude, place.longitude, place.zoom - LanguageMap.ZOOM_DIFFERENCE, place.turn, width, height, density, picture.path)
+        val process = ProcessBuilder(command.map { it.toString() }).redirectErrorStream(true).start()
+        val said = process.inputStream.bufferedReader().readText()
+        check(process.waitFor() == 0) { said }
+        return BitmapFactory.decodeFile(picture.path)
     }
 }
 
@@ -266,6 +274,92 @@ class ReadmePictures {
         app.storyTeller.finish()
         locate(43.3249, -1.9768)
         save("tour-walk")
+    }
+
+    /** A way along the river with three places, as an automatic tour. */
+    @Test
+    fun drawWay() {
+        hasAllTexts = true
+        app.storyModel.answer("Look up at the numbers above the windows. This square was once used for bullfights. ")
+        app.settings.change { copy(global = global.copy(countsSteps = true, tourMinutes = 15)) }
+        shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
+        start()
+        icon("Draw my way on the map")
+        tap("OK") // Warnings may come first.
+        walk(43.3238 to -1.9846, 43.3240 to -1.9826, 43.3238 to -1.9810)
+        save("way")
+        icon("Stop drawing my way")
+        save("way-keep")
+        tap("Throw away")
+        settle()
+        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(20))
+
+        locate(43.3238, -1.9842)
+        tap("Plaza de la Constitución")
+        screen.onNode(hasText("Listen")).performTouchInput { longClick() }
+        settle()
+        tap("OK")
+        walk(43.3238 to -1.9842, 43.3240 to -1.9826, 43.3238 to -1.9810)
+        app.storyTeller.finish()
+        walk(43.3238 to -1.9810, 43.3241 to -1.9792)
+        settle()
+        shadowOf(app.mainLooper).idleFor(Duration.ofMinutes(4))
+        locate(43.3241, -1.9789)
+        save("tour-last-minutes")
+        app.storyTeller.finish()
+        locate(43.3249, -1.9768)
+        save("tour-question")
+        icon("10 more minutes")
+        icon("10 more minutes")
+        save("tour-more")
+        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(11))
+        settle()
+        save("tour-nice")
+        walk(43.3249 to -1.9768, 43.3260 to -1.9748)
+        app.storyTeller.finish()
+        app.tour.end()
+        addTourPhotos()
+        save("tour-over")
+        tap("Share as a postcard")
+        repeat(5) { settle() }
+        save("tour-postcard")
+        app.photoFiles.shared.clear()
+        tap("Send")
+        settle()
+        app.photoFiles.shared.firstOrNull()?.let { card -> File(folder, "card.jpg").outputStream().use { card.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+        back()
+        icon("Close")
+        icon("Your places")
+        tap("Tours")
+        save("tours")
+        icon("Map of the tour with 3 places")
+        save("tour-large")
+        back()
+        icon("Close")
+        icon("Global settings")
+        tap("Tours")
+        save("settings-tours")
+        tap("Places and internet")
+        tap("Distances")
+        save("settings-distances")
+    }
+
+    private fun walk(vararg way: Pair<Double, Double>) {
+        for ((from, to) in way.toList().zipWithNext()) for (part in 0..8) {
+            locate(from.first + (to.first - from.first) * part / 8, from.second + (to.second - from.second) * part / 8)
+            shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(9))
+            app.stepSource.count.value += 27
+        }
+    }
+
+    private fun addTourPhotos() {
+        app.photoFiles.picture = { address -> picture(address).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
+        val tour = app.tours.all.value.first()
+        app.tours.put(tour.copy(endedAtMillis = System.currentTimeMillis() + 60_000))
+        for (file in listOf("urgull", "square", "kursaal")) {
+            app.photoFiles.gallery += "content://media/$file.jpg"
+            app.photos.add(listOf(NewPhoto("content://media/$file.jpg", tour.startedAtMillis + 1_000, isOwn = true)), null)
+        }
     }
 
     @Test

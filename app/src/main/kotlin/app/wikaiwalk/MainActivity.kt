@@ -95,7 +95,6 @@ import app.wikaiwalk.ui.ToastLine
 import app.wikaiwalk.ui.UndoLine
 import app.wikaiwalk.ui.WikAiWalkTheme
 import app.wikaiwalk.ui.isWide
-import app.wikaiwalk.ui.phoneDistances
 import app.wikaiwalk.voice.StoryParts
 import app.wikaiwalk.voice.VoicePages
 import app.wikaiwalk.voice.VoicesViewModel
@@ -201,7 +200,7 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = options.page != Page.Start, onBack = options::back)
                 // The compass changes all the time, and only a new step builds the screen again.
                 val way by remember { derivedStateOf { map.way?.let { (it / WAY_STEP).roundToInt() * WAY_STEP } } }
-                CompositionLocalProvider(LocalWay provides way, LocalUriHandler provides apps.links, LocalNames provides names, LocalDistances provides (user.global.distances ?: phoneDistances())) {
+                CompositionLocalProvider(LocalWay provides way, LocalUriHandler provides apps.links, LocalNames provides names, LocalDistances provides (user.global.distances ?: app.usualDistances)) {
                     val isReady by app.consent.isGiven.collectAsStateWithLifecycle()
                     // A file that the user has opened waits until then.
                     if (isReady) sharingPages.Sharing(user)

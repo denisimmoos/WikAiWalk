@@ -470,7 +470,10 @@ open class WikAiWalkApplication : Application() {
             townAt = { townNear(surroundings.lastArticles, it) },
         )
     }
-    val distances: Distances get() = settings.user.value.global.distances ?: phoneDistances()
+    val distances: Distances get() = settings.user.value.global.distances ?: usualDistances
+
+    /** What people use where the phone is from. */
+    open val usualDistances: Distances get() = phoneDistances()
 
     val guide: SpokenGuide by lazy {
         SpokenGuide(
