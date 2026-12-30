@@ -13,6 +13,7 @@ import app.wikaiwalk.core.ai.FakeStoryModel
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.ai.Moment
 import app.wikaiwalk.core.ai.ReadArticle
 import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.ai.WayBack
@@ -244,6 +245,22 @@ class QuestionsTest {
         narrator.finish()
         runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
+    }
+
+    @Test
+    fun `before other articles the guide says something else each time, and before the internet always the same`() = runTest {
+        start(moneo)
+        val moments = (1..6).map {
+            model.answer("Moneo.")
+            questions.ask("Who built it?")
+            runCurrent()
+            narrator.finish()
+            runCurrent()
+            val rules = model.prompts.last().rules
+            assertTrue("I will look it up on the internet." in rules)
+            Moment.entries.single { moment -> moment.text in rules }
+        }
+        assertTrue(moments.zipWithNext().none { (one, next) -> one == next }, "$moments")
     }
 
     @Test

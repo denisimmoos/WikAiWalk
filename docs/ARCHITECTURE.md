@@ -258,6 +258,7 @@ This one is off until the user switches it on.
 - The bubbles on the card show the facts with page and date. They come below the buttons, so they don't move "Listen".
 - **Questions:** the AI gets the article first. When it has no answer there, it says one short sentence, which is spoken at once, and ends with a line `WIKIPEDIA:` and the title of another article. `SearchWish` takes this line out.
   - `MoreArticles` searches this title in the language of the article, then in that of the user, then in English. It reads up to 12,000 letters of the best article and the beginning of the next two, in at most 12 seconds. That is 2 requests in most cases, and needs no key.
+  - The guide bridges the wait with another sentence each time, in one of the ways of `Moment`. Before the internet it always says that it looks there (Denis).
   - The AI answers from them, or ends with a line `SEARCH:` and search words. `WebFacts` then makes one search, and the AI answers from the pages. So a question costs at most three calls of the AI.
   - The internet comes only when Wikipedia has nothing (Denis). Opening hours, prices and events are never taken from Wikipedia, so a question about them skips the other articles. The AI knows the date, to leave out events that are over.
   - The second and the third call have only the beginning of the article, to save money. The switch doesn't matter, because the question is the wish to know. Without a key, the line only brings up a hint. Whether each AI follows this well was never tried with a real key.

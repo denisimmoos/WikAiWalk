@@ -35,3 +35,19 @@ enum class WayBack(val text: String) {
         fun after(last: WayBack?, random: Random = Random): WayBack = (entries - setOfNotNull(last)).random(random)
     }
 }
+
+/** What the guide says while the app reads other articles, so that it doesn't sound the same every time. */
+enum class Moment(val text: String) {
+    Think("ask me to let you think for a moment, as in \"Let me think for a second.\""),
+    Wait("ask me for a moment, as in \"Give me a moment.\""),
+    Question("call it a good question, as in \"Good question, one moment.\""),
+    Memory("say that you have to search your memory, as in \"Hm, how was that again?\""),
+    Curious("say that you want to know it too, as in \"Now I am curious myself.\""),
+    Sure("say that you want to be sure, as in \"I want to get this right, one second.\""),
+    ;
+
+    companion object {
+        /** Never the same one twice in a row. */
+        fun after(last: Moment?, random: Random = Random): Moment = (entries - setOfNotNull(last)).random(random)
+    }
+}
