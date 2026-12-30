@@ -1181,6 +1181,29 @@ class MainActivityTest {
     }
 
     @Test
+    fun `an answer from another article links it`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
+        openMap(millisPerPart = 15_000)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        app.storyModel.answer("I will look it up.\nWIKIPEDIA: Rafael Moneo")
+        app.storyModel.answer("He was born in Tudela.")
+        app.http.add(FakeHttpClient.saved("search-moneo-ca"))
+        app.http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":116633,"extract":"Born in Tudela."}]}}"""))
+        screen.onNodeWithText("Ask").performClick()
+        screen.onNode(hasSetTextAction()).performTextInput("Where was the architect born?")
+        screen.onNodeWithContentDescription("Send").performClick()
+        waitFor("From other Wikipedia articles. Read for this answer:")
+        waitFor("Rafael Moneo")
+        waitFor("I will look it up.\n\nHe was born in Tudela.")
+    }
+
+    @Test
     fun `a typed question is answered, and the story goes on`() {
         // The simulated speaker takes all sound at once, a real one only half a second ahead. After a pause,
         // the player would then wait for ever if more than 50 s were ready. So there are many short parts.

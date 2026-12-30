@@ -110,6 +110,7 @@ import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.CountrySource
 import app.wikaiwalk.core.wiki.HttpClient
+import app.wikaiwalk.core.wiki.MoreArticles
 import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.WikipediaClient
@@ -409,7 +410,7 @@ open class WikAiWalkApplication : Application() {
     val questions: Questions by lazy {
         val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)
         scope.launch { settings.effective.collect { answers.setSound(it.sound) } }
-        Questions(storyTeller, stories, answers, scope, background, current = { webFacts.lines(it) + placeGuide.lines(it) }, search = webFacts)
+        Questions(storyTeller, stories, answers, scope, background, current = { webFacts.lines(it) + placeGuide.lines(it) }, search = webFacts, more = MoreArticles(wikipedia) { settings.effective.value })
     }
 
     val storyTeller: StoryTeller by lazy {

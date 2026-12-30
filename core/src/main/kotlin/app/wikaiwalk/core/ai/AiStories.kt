@@ -6,6 +6,7 @@ import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.WikiException
+import java.time.LocalDate
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.TimeoutCancellationException
@@ -58,7 +59,11 @@ data class Exchange(
     val foundAtMillis: Long = 0,
     /** The service and its model, for a report. */
     val writer: String = "",
+    /** The other articles of Wikipedia that were read for the answer. */
+    val articles: List<ReadArticle> = emptyList(),
 )
+
+data class ReadArticle(val title: String, val url: String)
 
 /** Lets the AI retell articles for the chosen profile, and keeps the stories so that none is paid for twice. */
 class AiStories(
@@ -74,6 +79,7 @@ class AiStories(
     /** The articles whose stories stay, however many there are. */
     private val kept: () -> Set<String> = { emptySet() },
     private val isConnected: () -> Boolean = { true },
+    private val today: () -> LocalDate = LocalDate::now,
 ) {
     val service: AiService get() = model().service
 
@@ -214,6 +220,9 @@ class AiStories(
         help: SearchHelp = SearchHelp.Missing,
         /** For [SearchHelp.Done], what was found for this question. */
         pages: List<String> = emptyList(),
+        wiki: WikiHelp = WikiHelp.None,
+        /** For [WikiHelp.Done], what other articles say. */
+        articles: List<String> = emptyList(),
         paragraphs: suspend () -> List<String>,
     ): Flow<StoryPiece> = flow {
         val model = model()
@@ -227,6 +236,9 @@ class AiStories(
             settings.effective.value.audience,
             help,
             pages,
+            wiki,
+            articles,
+            today(),
         )
         emit(StoryPiece.Start(language, isSaved = false, profile, writer = model.writer))
         var isEmpty = true

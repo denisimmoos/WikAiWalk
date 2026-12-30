@@ -36,6 +36,17 @@ class SearchWishTest {
     }
 
     @Test
+    fun `the wish for another article is taken out too`() {
+        val answer = "I will look it up.\nWIKIPEDIA: Rafael Moneo\n"
+        for (size in 1..answer.length) {
+            val wish = SearchWish()
+            assertEquals("I will look it up.\n", answer.chunked(size).joinToString("") { wish.add(it) } + wish.end())
+            assertEquals("Rafael Moneo" to null, wish.article to wish.words)
+        }
+        assertEquals("Wikipedia: a normal word" to null, read("Wikipedia: a normal word"))
+    }
+
+    @Test
     fun `the sign for a goodbye is taken out too`() {
         val answer = "A miller. Bye!\nTHE-END:"
         for (size in 1..answer.length) {

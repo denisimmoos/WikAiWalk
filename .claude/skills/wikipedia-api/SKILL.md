@@ -31,6 +31,7 @@ This request was run on 23 December 2026. Real answers are in `core/src/testFixt
 - From a Claude cloud session, `ca.wikipedia.org` can be reached for trying a real request, slowly.
 - An article can keep an old name of a place. Never rename by itself: offer the other names, and let the user choose.
 
+- Other articles for a question: `generator=search` with `prop=extracts&exintro=1&exlimit=max` gives five beginnings in one request. A search for a person also finds the works. Seen in a real answer.
 - Article text: `prop=extracts&explaintext=1` for one page at a time.
 - Image author and licence: `prop=imageinfo&iiprop=extmetadata|url&iiurlwidth=960` with the file name. Every Wikipedia also knows the files of Commons.
 - Image of a place whose article has none: `action=wbgetclaims&property=P18&entity=<Wikidata id>` at `www.wikidata.org`. Written from the documentation, not checked with a real answer.

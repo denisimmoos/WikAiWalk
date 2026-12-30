@@ -13,6 +13,7 @@ import app.wikaiwalk.core.ai.FakeStoryModel
 import app.wikaiwalk.core.ai.KeyCipher
 import app.wikaiwalk.core.ai.KeyKeeper
 import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.ai.ReadArticle
 import app.wikaiwalk.core.ai.Usage
 import app.wikaiwalk.core.ai.WayBack
 import app.wikaiwalk.core.search.QuestionSearch
@@ -22,8 +23,11 @@ import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.core.wiki.ArticleSearch
 import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.core.wiki.FoundArticle
+import app.wikaiwalk.core.wiki.FoundArticles
 import app.wikaiwalk.core.wiki.WikipediaClient
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -32,6 +36,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -61,12 +66,23 @@ class QuestionsTest {
 
     private val search = FakeSearch(listOf(WebPage("Parking", "https://parking.example/kursaal", "The garage costs 2 euros.")))
 
+    private class FakeArticles(var found: FoundArticles) : ArticleSearch {
+        val asked = mutableListOf<String>()
+        override suspend fun search(article: Article, words: String): FoundArticles {
+            asked += words
+            delay(2000)
+            return found
+        }
+    }
+
+    private val moneo = FakeArticles(FoundArticles(listOf(FoundArticle("Rafael Moneo", "https://x/moneo", "He was born in Tudela."))))
+
     /** A story about the Kursaal is playing. */
-    private fun TestScope.start() {
+    private fun TestScope.start(more: ArticleSearch? = null) {
         keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
-        val stories = AiStories({ model }, keys, store, settings)
+        val stories = AiStories({ model }, keys, store, settings, today = { LocalDate.of(2026, 12, 30) })
         teller = StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, storyNarrator, { currentTime }, backgroundScope)
-        questions = Questions(teller, stories, narrator, backgroundScope, search = search)
+        questions = Questions(teller, stories, narrator, backgroundScope, search = search, more = more)
         http.add(FakeHttpClient.saved("text-kursaal-en"))
         model.answer("Two cubes of glass stand here.")
         teller.tell(kursaal)
@@ -138,7 +154,7 @@ class QuestionsTest {
             assertTrue(part in prompt.material, part)
         }
         assertEquals("My question: And when?", prompt.task)
-        for (rule in listOf("Use only facts from the article", "Write in English", "60 words at most", "last sentence of your story", settings.user.value.chosen.words)) {
+        for (rule in listOf("Use only facts from the article", "Write in English", "60 words at most", "up to 200 words", "last sentence of your story", settings.user.value.chosen.words)) {
             assertTrue(rule in prompt.rules, rule)
         }
         narrator.finish()
@@ -200,6 +216,122 @@ class QuestionsTest {
         )
         narrator.finish()
         runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+    }
+
+    @Test
+    fun `what the article doesn't say is read in another article, before the internet`() = runTest {
+        start(moneo)
+        model.answer("I will look it up.\nWIKIPEDIA: Rafael Moneo")
+        model.answer("The article about Moneo says Tudela.")
+        questions.ask("Where was the architect born?")
+        runCurrent()
+        assertTrue("WIKIPEDIA:" in model.prompts.last().rules && "SEARCH:" in model.prompts.last().rules)
+        assertEquals(true to true, questions.state.value.let { it.isSearching to it.isInWikipedia })
+        assertEquals(AnswerPhase.Speaking, questions.state.value.phase)
+        testScheduler.advanceTimeBy(2001)
+        runCurrent()
+        assertEquals(listOf("Rafael Moneo"), moneo.asked)
+        assertEquals(emptyList(), search.asked)
+        val prompt = model.prompts.last()
+        assertTrue("<other_article>\nRafael Moneo\nHe was born in Tudela.\n</other_article>" in prompt.material)
+        assertTrue("WIKIPEDIA:" !in prompt.rules, "once is enough")
+        assertEquals(listOf("I will look it up.", "The article about Moneo says Tudela."), narrator.played.single().parts.toList())
+        assertEquals(false to false, questions.state.value.let { it.isSearching to it.isInWikipedia })
+        val said = questions.state.value.talk.single()
+        assertEquals("I will look it up.\n\nThe article about Moneo says Tudela.", said.answer)
+        assertEquals(listOf(ReadArticle("Rafael Moneo", "https://x/moneo")) to emptyList(), said.articles to said.pages)
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+    }
+
+    @Test
+    fun `the internet is asked when the other articles don't say it either`() = runTest {
+        start(moneo)
+        model.answer("I will look it up.\nWIKIPEDIA: Rafael Moneo")
+        model.answer("Now I look on the internet.\nSEARCH: Moneo favourite food")
+        model.answer("parking.example says fish.")
+        questions.ask("What does the architect like to eat?")
+        testScheduler.advanceTimeBy(5001)
+        runCurrent()
+        assertEquals(listOf("Moneo favourite food"), search.asked)
+        val said = questions.state.value.talk.single()
+        assertEquals("I will look it up.\n\nNow I look on the internet.\n\nparking.example says fish.", said.answer)
+        assertEquals(emptyList<ReadArticle>() to listOf("https://parking.example/kursaal"), said.articles to said.pages, "only what the answer is from")
+        assertEquals(4, model.prompts.size)
+    }
+
+    @Test
+    fun `without another article, the internet is asked at once`() = runTest {
+        start(moneo)
+        moneo.found = FoundArticles(emptyList())
+        model.answer("WIKIPEDIA: Rafael Moneo")
+        model.answer("parking.example says Tudela.")
+        questions.ask("Where was the architect born?")
+        testScheduler.advanceTimeBy(5001)
+        runCurrent()
+        assertEquals(listOf("Rafael Moneo Where was the architect born?"), search.asked)
+        assertEquals(3, model.prompts.size)
+        assertEquals(false, questions.state.value.isWikipediaFailed)
+    }
+
+    @Test
+    fun `when Wikipedia fails and there is no internet search, a line says so and the AI still answers`() = runTest {
+        start(moneo)
+        search.isReady = false
+        moneo.found = FoundArticles(emptyList(), isFailed = true)
+        model.answer("I will look it up.\nWIKIPEDIA: Rafael Moneo")
+        model.answer("I could not find it.\nSEARCH:")
+        questions.ask("Where was the architect born?")
+        testScheduler.advanceTimeBy(2001)
+        runCurrent()
+        assertTrue("(No other article was found.)" in model.prompts.last().material)
+        assertEquals("I will look it up.\n\nI could not find it.", questions.state.value.talk.single().answer.trim())
+        assertEquals(true to false, questions.state.value.let { it.isWikipediaFailed to it.isSearchMissing })
+        assertEquals(emptyList(), search.asked)
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+    }
+
+    @Test
+    fun `without a key, other articles are still read, and then comes the hint`() = runTest {
+        start(moneo)
+        search.isReady = false
+        model.answer("I will look it up.\nWIKIPEDIA: Rafael Moneo")
+        model.answer("Wikipedia does not say it.\nSEARCH:")
+        questions.ask("What does the architect like to eat?")
+        testScheduler.advanceTimeBy(2001)
+        runCurrent()
+        assertTrue(questions.state.value.isSearchMissing)
+        assertEquals(listOf(ReadArticle("Rafael Moneo", "https://x/moneo")), questions.state.value.talk.single().articles)
+    }
+
+    @Test
+    fun `what is current goes straight to the internet`() = runTest {
+        start(moneo)
+        model.answer("I will look it up.\nSEARCH: Kursaal parking price")
+        model.answer("parking.example says 2 euros.")
+        questions.ask("What does parking cost?")
+        testScheduler.advanceTimeBy(3001)
+        runCurrent()
+        assertEquals(emptyList<String>() to listOf("Kursaal parking price"), moneo.asked to search.asked)
+        assertTrue(model.prompts.takeLast(2).all { "Today is 2026-12-30." in it.rules }, "it must know which events are over")
+        assertTrue("Always try to put an answer together" in model.prompts.last().rules)
+    }
+
+    @Test
+    fun `stopping while other articles are read ends everything`() = runTest {
+        start(moneo)
+        model.answer("WIKIPEDIA: Rafael Moneo")
+        questions.ask("Where was the architect born?")
+        runCurrent()
+        questions.cancel()
+        testScheduler.advanceTimeBy(5000)
+        runCurrent()
+        assertEquals(false to false, questions.state.value.let { it.isSearching to it.isInWikipedia })
+        assertEquals(2, model.prompts.size)
         assertIs<StoryState.Speaking>(teller.state.value)
     }
 
