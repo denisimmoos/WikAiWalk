@@ -118,6 +118,14 @@ Drawn on 29 December 2026. Nothing of it is built or decided. Places, sizes, cos
 | ![](screens/127-bye-over.png) The time is up | ![](screens/128-bye-places.png) Places and photos | ![](screens/129-bye-postcard.png) The postcard |
 | ![](screens/130-bye-way.png) With the way walked | ![](screens/131-bye-received.png) How it arrives | ![](screens/132-bye-no-photos.png) Without photos |
 
+**The way walked on the map.** Drawn on 30 December 2026. Not built.
+
+| | | |
+|---|---|---|
+| ![](screens/133-way-tour.png) An automatic tour draws it | ![](screens/134-way-tour-later.png) It grows | ![](screens/135-way-tour-save.png) Save it at the end |
+| ![](screens/136-way-button.png) A button for normal walks | ![](screens/137-way-drawing.png) While it draws | ![](screens/138-way-keep.png) Keep it or not |
+| ![](screens/139-way-locked.png) With the screen locked | ![](screens/140-way-list.png) The saved ways | ![](screens/141-way-open.png) One of them |
+
 ## In the code
 
 The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
