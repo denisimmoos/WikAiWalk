@@ -4,7 +4,7 @@ package app.wikaiwalk.core.walk
 
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.ApiKey
-import app.wikaiwalk.core.photo.Spot
+import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.usage.FakeAllowance
 import app.wikaiwalk.core.walk.GuideLine.Kind
@@ -27,11 +27,15 @@ import kotlinx.coroutines.test.runTest
 class SkyWatchTest {
     private var key: ApiKey? = ApiKey.of("not-a-real-key-1234")
     private val http = FakeHttpClient()
-    private val spot = Spot(43.31724, -1.98214)
+    private val spot = Position(43.31724, -1.98214, 5.0, 0)
 
     /** The sun sets there at 16:41. */
     private var start = "2026-12-31T10:00:00Z"
     private var now = 804
+    private var celsius = 9.0
+    private var feels = 9.0
+    private var icon = "10d"
+    private var times = SkyTimes()
 
     /** By the hour at the end of each step: the chance and the number of the weather. */
     private var forecast = mapOf(12 to (0.1 to 804), 15 to (0.8 to 500), 18 to (0.1 to 804), 21 to (0.1 to 804))
@@ -40,11 +44,11 @@ class SkyWatchTest {
         val clock = WallClock { Instant.parse(start).toEpochMilli() + currentTime }
         http.otherwise = { url ->
             if ("forecast" in url) {
-                val steps = forecast.map { (hour, it) -> """{"dt":${Instant.parse("2026-12-31T00:00:00Z").epochSecond + hour * 3600},"weather":[{"id":${it.second},"icon":"10d"}],"main":{"temp":9},"pop":${it.first}}""" }
+                val steps = forecast.map { (hour, it) -> """{"dt":${Instant.parse("2026-12-31T00:00:00Z").epochSecond + hour * 3600},"weather":[{"id":${it.second},"icon":"$icon"}],"main":{"temp":$celsius,"feels_like":$feels},"pop":${it.first}}""" }
                 HttpAnswer(200, """{"list":$steps}""")
-            } else HttpAnswer(200, """{"weather":[{"id":$now,"icon":"04d"}],"main":{"temp":9.0}}""")
+            } else HttpAnswer(200, """{"weather":[{"id":$now,"icon":"$icon"}],"main":{"temp":9.0}}""")
         }
-        return SkyWatch(OpenWeatherClient(http, WeatherMeter(MemoryTextStore(), clock), FakeAllowance(WeatherMeter.LIMIT)), clock, backgroundScope) { key }
+        return SkyWatch(OpenWeatherClient(http, WeatherMeter(MemoryTextStore(), clock), FakeAllowance(WeatherMeter.LIMIT)), clock, backgroundScope, { times }, { key != null }) { key }
     }
 
     private fun TestScope.hints(watch: SkyWatch): List<SkyHint> {
@@ -60,15 +64,35 @@ class SkyWatchTest {
         return found
     }
 
+    private fun startAt(time: String, minutes: Int = 60): List<Kind> {
+        start = "2026-12-31T${time}:00Z"
+        lateinit var found: List<Kind>
+        runTest {
+            val watch = watch()
+            assertEquals(null, watch.hintsForStart(spot, minutes * 60_000L))
+            runCurrent()
+            found = watch.hintsForStart(spot, minutes * 60_000L)!!.map { it.kind }
+        }
+        return found
+    }
+
+    private fun List<SkyHint>.said() = map { it.kind to it.minutes }
+
     @Test
-    fun `rain is said for the hours in which it is likely`() {
-        // The step until 12:00 is dry and still long enough to wait.
-        assertEquals(emptyList(), hintsAt("10:00"))
-        // Now the next one counts, although it only begins at 12:00.
-        assertEquals(listOf(SkyHint(Kind.Rain, 239)), hintsAt("11:01"))
-        assertEquals(listOf(SkyHint(Kind.Rain, 100)), hintsAt("13:20"))
+    fun `rain is said as long before as the user wants, and without a time when it can come now`() {
+        assertEquals(emptyList(), hintsAt("11:44"))
+        assertEquals(listOf(Kind.Rain to 15), hintsAt("11:45").said())
+        times = SkyTimes(rain = 30)
+        assertEquals(listOf(Kind.Rain to 30), hintsAt("11:30").said())
+        times = SkyTimes(rain = 5)
+        assertEquals(emptyList(), hintsAt("11:54"))
+        assertEquals(listOf(Kind.Rain to 0), hintsAt("11:59").said())
+        assertEquals(listOf(Kind.Rain to 0), hintsAt("13:20").said())
         // The rest of these hours is too short to know anything about it.
         assertEquals(emptyList(), hintsAt("14:10"))
+        // Unless it goes on.
+        forecast = forecast + (18 to (0.6 to 500))
+        assertEquals(listOf(Kind.Rain to 0), hintsAt("14:10").said())
     }
 
     @Test
@@ -82,29 +106,103 @@ class SkyWatchTest {
     }
 
     @Test
-    fun `nobody needs a warning while it rains`() {
+    fun `nobody needs a warning while it rains, but of a thunderstorm after it`() {
         now = 501
         assertEquals(emptyList(), hintsAt("13:00"))
+        assertEquals(emptyList(), hintsAt("11:50"))
+        forecast = forecast + (18 to (0.6 to 211))
+        assertEquals(listOf(Kind.Thunderstorm to 10), hintsAt("14:50").said())
     }
 
     @Test
-    fun `the sunset is said 40 to 10 minutes before, with the light when the sky is clear`() {
+    fun `the same rain is one hint, and changed weather is a new one`() = runTest {
+        start = "2026-12-31T11:46:00Z"
+        val watch = watch()
+        fun TestScope.idAfter(minutes: Int): String? {
+            advanceTimeBy(minutes * 60_000L)
+            return hints(watch).firstOrNull()?.id
+        }
+        val first = idAfter(0)
+        assertTrue(first != null)
+        // Before and after the hours of the rain begin.
+        assertEquals(first, idAfter(5))
+        assertEquals(first, idAfter(20))
+        // It rains, and then it is dry again.
+        now = 501
+        assertEquals(null, idAfter(15))
+        now = 804
+        val second = idAfter(15)
+        assertTrue(second != null && second != first)
+        assertEquals(second, idAfter(15))
+        // The forecast becomes dry, and then wet again.
+        forecast = forecast + (15 to (0.1 to 804))
+        assertEquals(null, idAfter(15))
+        forecast = forecast + (15 to (0.7 to 500)) + (18 to (0.7 to 500))
+        assertFalse(idAfter(15) in setOf(null, first, second))
+    }
+
+    @Test
+    fun `the sun is said as long before as the user wants, with the light when the sky is clear`() {
         forecast = emptyMap()
-        assertEquals(emptyList(), hintsAt("15:58"))
-        val soon = hintsAt("16:11").single()
+        assertEquals(emptyList(), hintsAt("16:18"))
+        val soon = hintsAt("16:25").single()
         assertEquals(Kind.Sunset, soon.kind)
-        assertTrue(soon.minutes in 29..33, "$soon")
+        assertTrue(soon.minutes in 15..19, "$soon")
         now = 801
-        assertEquals(Kind.SunsetClear, hintsAt("16:11").single().kind)
-        assertEquals(emptyList(), hintsAt("16:35"))
+        assertEquals(Kind.SunsetClear, hintsAt("16:25").single().kind)
+        assertEquals(soon.id, hintsAt("16:25").single().id)
         assertEquals(emptyList(), hintsAt("16:50"))
+        times = SkyTimes(sun = 60)
+        assertEquals(Kind.SunsetClear, hintsAt("15:45").single().kind)
+        times = SkyTimes(sun = 5)
+        assertEquals(emptyList(), hintsAt("16:33"))
+        // It rises at 7:40.
+        assertEquals(emptyList(), hintsAt("07:30"))
+        times = SkyTimes()
+        assertEquals(Kind.Sunrise, hintsAt("07:25").single().kind)
+    }
+
+    @Test
+    fun `at the start, only what falls into the time of the tour counts`() {
+        assertEquals(emptyList(), startAt("10:00", minutes = 60))
+        assertEquals(listOf(Kind.RainLater), startAt("10:00", minutes = 150))
+        // Then it is the same hint as on the way.
+        assertEquals(listOf(Kind.Rain), startAt("11:50"))
+        assertEquals(listOf(Kind.Rain), startAt("13:00"))
+        now = 501
+        assertEquals(emptyList(), startAt("13:00"))
+    }
+
+    @Test
+    fun `it is hot from 27 degrees on, measured or felt, but not in the dark`() {
+        forecast = mapOf(12 to (0.0 to 800))
+        celsius = 26.4
+        assertEquals(emptyList(), startAt("10:00"))
+        celsius = 26.5
+        assertEquals(listOf(Kind.Hot), startAt("10:00"))
+        celsius = 25.0
+        feels = 28.0
+        assertEquals(listOf(Kind.Hot), startAt("10:00"))
+        icon = "10n"
+        assertEquals(emptyList(), startAt("10:00"))
+    }
+
+    @Test
+    fun `without an answer, the start waits for nothing`() = runTest {
+        val watch = watch()
+        http.otherwise = { HttpAnswer(500, "") }
+        assertEquals(null, watch.hintsForStart(spot, 60_000))
+        runCurrent()
+        assertEquals(emptyList(), watch.hintsForStart(spot, 60_000))
+        key = null
+        assertEquals(emptyList(), watch().hintsForStart(spot, 60_000))
     }
 
     @Test
     fun `without a key, only the sunset is known, and nobody is asked`() {
         key = null
         assertEquals(emptyList(), hintsAt("13:00"))
-        assertEquals(Kind.Sunset, hintsAt("16:11").single().kind)
+        assertEquals(Kind.Sunset, hintsAt("16:25").single().kind)
         assertEquals(emptyList(), http.requests)
     }
 

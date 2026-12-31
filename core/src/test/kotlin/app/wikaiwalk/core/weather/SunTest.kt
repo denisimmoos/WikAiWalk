@@ -9,7 +9,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class SunsetTest {
+class SunTest {
     private fun millis(time: String) = Instant.parse(time).toEpochMilli()
 
     /** Compared with the Python library astral 3.2, which uses the formulas of NOAA. */
@@ -27,7 +27,22 @@ class SunsetTest {
         )) {
             // From every hour of the day before.
             for (hours in 1..22) {
-                val found = assertNotNull(nextSunset(spot, millis(time) - hours * 3_600_000L), "$spot, $hours hours before")
+                val found = assertNotNull(nextSun(SunTurn.Set, spot, millis(time) - hours * 3_600_000L), "$spot, $hours hours before")
+                assertTrue(abs(found - millis(time)) <= 120_000, "$spot: ${Instant.ofEpochMilli(found)}, not $time")
+            }
+        }
+    }
+
+    @Test
+    fun `the sunrise is right too`() {
+        for ((spot, time) in listOf(
+            Spot(43.317, -1.982) to "2026-12-31T07:40:29Z",
+            Spot(-33.86, 151.2) to "2026-08-21T20:26:50Z",
+            Spot(64.15, -21.94) to "2026-10-03T07:42:47Z",
+            Spot(35.68, 139.7) to "2026-08-09T19:56:05Z",
+        )) {
+            for (hours in 1..22) {
+                val found = assertNotNull(nextSun(SunTurn.Rise, spot, millis(time) - hours * 3_600_000L), "$spot, $hours hours before")
                 assertTrue(abs(found - millis(time)) <= 120_000, "$spot: ${Instant.ofEpochMilli(found)}, not $time")
             }
         }
@@ -35,15 +50,15 @@ class SunsetTest {
 
     @Test
     fun `just after a sunset, it is the one of the next day`() {
-        val first = assertNotNull(nextSunset(Spot(43.317, -1.982), millis("2026-12-31T12:00:00Z")))
-        val next = assertNotNull(nextSunset(Spot(43.317, -1.982), first))
+        val first = assertNotNull(nextSun(SunTurn.Set, Spot(43.317, -1.982), millis("2026-12-31T12:00:00Z")))
+        val next = assertNotNull(nextSun(SunTurn.Set, Spot(43.317, -1.982), first))
         assertEquals(24.0, (next - first) / 3_600_000.0, 0.1)
     }
 
     @Test
     fun `there is none where the sun stays up or down`() {
-        assertNull(nextSunset(Spot(78.22, 15.65), millis("2026-06-20T12:00:00Z")))
-        assertNull(nextSunset(Spot(78.22, 15.65), millis("2026-12-31T12:00:00Z")))
-        assertNull(nextSunset(Spot(90.0, 0.0), millis("2026-12-31T12:00:00Z")))
+        assertNull(nextSun(SunTurn.Set, Spot(78.22, 15.65), millis("2026-06-20T12:00:00Z")))
+        assertNull(nextSun(SunTurn.Set, Spot(78.22, 15.65), millis("2026-12-31T12:00:00Z")))
+        assertNull(nextSun(SunTurn.Set, Spot(90.0, 0.0), millis("2026-12-31T12:00:00Z")))
     }
 }

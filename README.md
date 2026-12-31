@@ -428,7 +428,7 @@ Hold **Listen** at a place, or the **two feet** on the map, put the phone away a
 - **The small button below it** skips a story.
 - **Tap any place on the map** to hear it at once, also a far one. It belongs to your tour then. Afterwards the map comes back to you, and the story before goes on. Heard enough of it? Tap the little guide beside the skip button.
 - **Each place keeps its weather** from the moment you heard it, if you have a key for OpenWeather.
-- **The guide looks at the sky.** Between two stories, it tells you when the sun sets soon and, with a key for OpenWeather, when rain, snow or a thunderstorm is likely in the next hours. Each time in other words.
+- **The guide looks at the sky.** Between two stories, it tells you when the sun rises or sets soon and, with a key for OpenWeather, when rain, snow or a thunderstorm is likely. Each time in other words. At the start it says if you should expect rain, and from 27 °C on it reminds you of sun cream and of drinking enough. How many minutes before is in the **Global settings** under **Weather**.
 - **The length** is in the **Global settings** under **Tours**: from 15 minutes to 3 hours, 60 minutes at first.
 
 Five minutes before the end, a **+** appears below the clock, and the guide asks if you want to walk on. The guide never interrupts a story for that. Each tap on **+** adds 10 minutes, and **−** takes them away again. In the settings, a tap can give up to 30.

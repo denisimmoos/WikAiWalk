@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -67,6 +68,7 @@ import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.walk.AutoTour
 import app.wikaiwalk.core.walk.NearSights
+import app.wikaiwalk.core.walk.SkyWatch
 import app.wikaiwalk.core.walk.Tour
 import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.TourState
@@ -74,6 +76,7 @@ import app.wikaiwalk.core.walk.TourStop
 import app.wikaiwalk.core.walk.TourVisit
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.photo.OpenWeatherSource
+import app.wikaiwalk.photo.degreesText
 import app.wikaiwalk.settings.MinutesSlider
 import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.BigButton
@@ -357,7 +360,7 @@ fun TourSetting(global: GlobalSettings, hasStepCounter: Boolean, countsSteps: Bo
     SmallText(stringResource(if (hasStepCounter) R.string.steps_count_text else R.string.steps_missing))
     SmallText(stringResource(R.string.tour_about, lengthText(NearSights.NEAR_METERS)))
     SmallText(stringResource(R.string.tour_about_time))
-    SmallText(stringResource(R.string.tour_about_sky))
+    SmallText(stringResource(R.string.tour_about_sky, degreesText(LocalContext.current, SkyWatch.HOT_CELSIUS.toDouble(), global.degrees)))
     SmallText(stringResource(R.string.tour_about_costs))
     SmallText(stringResource(R.string.tour_about_battery))
 }

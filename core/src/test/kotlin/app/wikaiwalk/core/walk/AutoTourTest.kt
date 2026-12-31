@@ -58,6 +58,11 @@ class AutoTourTest {
     private val log = FakeLog()
     private var hints = emptyList<SkyHint>()
     private var skyAsked = 0
+    private var startHints: () -> List<SkyHint>? = { emptyList() }
+    private val sky = object : TourSky {
+        override fun hintsAt(position: Position) = hints.also { skyAsked++ }
+        override fun hintsForStart(position: Position, forMillis: Long) = startHints()
+    }
 
     private class FakeGuide : TourGuide {
         val said = mutableListOf<GuideLine>()
@@ -111,7 +116,7 @@ class AutoTourTest {
             AiStories({ FakeStoryModel() }, KeyKeeper(store, KeyCipher(MemoryKeySource())), store, settings),
             narrator, { currentTime }, backgroundScope,
         )
-        return AutoTour(teller, walk, { currentTime }, backgroundScope, isBusy, { minutes }, { adds }, guide, log, { skyAsked++; hints }) { told += it.title }.also { runCurrent() }
+        return AutoTour(teller, walk, { currentTime }, backgroundScope, isBusy, { minutes }, { adds }, guide, log, sky) { told += it.title }.also { runCurrent() }
     }
 
     private suspend fun TestScope.walkTo(place: Article, accuracy: Double = 5.0, articles: List<Article> = all) = walkTo(place.latitude, accuracy, articles)
@@ -847,7 +852,7 @@ class AutoTourTest {
     fun `the guide speaks of the sky after the story, once, and before the next one`() = runTest {
         val tour = tour()
         begin(tour)
-        hints = listOf(SkyHint(GuideLine.Kind.Rain, 90), SkyHint(GuideLine.Kind.Sunset, 30))
+        hints = listOf(SkyHint(GuideLine.Kind.Rain, 90), SkyHint(GuideLine.Kind.Sunset, 30, "Set"))
         walkTo(square)
         assertEquals(emptyList(), kinds())
         assertEquals(0, guide.knocks)
@@ -860,28 +865,113 @@ class AutoTourTest {
         assertEquals(1, played().size)
         wait(guide.millis + AutoTour.BREATH_MILLIS)
         assertEquals(listOf("Kursaal", "Square"), played())
-        hints = listOf(SkyHint(GuideLine.Kind.Rain, 70), SkyHint(GuideLine.Kind.SunsetClear, 25))
+        hints = listOf(SkyHint(GuideLine.Kind.Rain, 70), SkyHint(GuideLine.Kind.SunsetClear, 25, "Set"))
         finishStory()
         walkTo(square)
         assertEquals(2, guide.said.size)
     }
 
     @Test
-    fun `a thunderstorm is said after rain, but not the other way round`() = runTest {
+    fun `rain is said again when it is news, and on a new tour`() = runTest {
         val tour = tour()
         begin(tour)
         finishStory()
-        for (kind in listOf(GuideLine.Kind.Rain, GuideLine.Kind.Thunderstorm, GuideLine.Kind.Snow)) {
-            hints = listOf(SkyHint(kind, 90))
+        for (id in listOf("wet 1", "wet 1", "wet 2")) {
+            hints = listOf(SkyHint(GuideLine.Kind.Rain, 15, id))
             walkTo(0.005)
             wait(10_000)
         }
-        assertEquals(listOf(GuideLine.Kind.Rain, GuideLine.Kind.Thunderstorm), kinds())
-        // A new tour is another walk.
+        assertEquals(2, guide.said.size)
         tour.end()
         begin(tour)
         finishStory()
         assertEquals(3, guide.said.size)
+    }
+
+    @Test
+    fun `at the start, the guide says what to expect, and then the first story begins`() = runTest {
+        startHints = { if (currentTime < 1_000) null else listOf(SkyHint(GuideLine.Kind.RainLater, 50), SkyHint(GuideLine.Kind.Hot, 0)) }
+        val tour = tour()
+        begin(tour)
+        walkTo(square)
+        assertEquals(emptyList(), played())
+        wait(1_000)
+        assertEquals(listOf(GuideLine.Kind.RainLater), kinds())
+        wait(guide.millis + AutoTour.BREATH_MILLIS)
+        assertEquals(listOf(GuideLine.Kind.RainLater, GuideLine.Kind.Hot), kinds())
+        assertEquals(emptyList(), played())
+        wait(guide.millis + AutoTour.BREATH_MILLIS)
+        assertEquals(listOf("Kursaal"), played())
+        finishStory()
+        assertEquals(listOf("Kursaal", "Square"), played())
+        assertEquals(2, guide.said.size)
+    }
+
+    @Test
+    fun `also without a chosen place, the first story waits for the forecast`() = runTest {
+        startHints = { if (currentTime < 1_000) null else listOf(SkyHint(GuideLine.Kind.Hot, 0)) }
+        val tour = tour()
+        tour.start()
+        walkTo(square)
+        assertEquals(emptyList(), played())
+        wait(1_200)
+        assertEquals(listOf(GuideLine.Kind.Hot), kinds())
+        wait(guide.millis + AutoTour.BREATH_MILLIS)
+        assertEquals(listOf("Square"), played())
+    }
+
+    @Test
+    fun `the first story doesn't wait long for the forecast, which is said after it`() = runTest {
+        var known: List<SkyHint>? = null
+        startHints = { known }
+        val tour = tour()
+        begin(tour)
+        wait(AutoTour.OPENING_MILLIS - 300)
+        assertEquals(emptyList(), played())
+        wait(600)
+        assertEquals(listOf("Kursaal"), played())
+        known = listOf(SkyHint(GuideLine.Kind.Hot, 0))
+        finishStory()
+        assertEquals(listOf(GuideLine.Kind.Hot), kinds())
+    }
+
+    @Test
+    fun `a pause, another place and a stop at the start lose nothing`() = runTest {
+        startHints = { listOf(SkyHint(GuideLine.Kind.Hot, 0)) }
+        val tour = tour()
+        begin(tour)
+        wait(1_000)
+        tour.pause()
+        wait(60_000)
+        assertEquals(emptyList(), played())
+        tour.resume()
+        wait(1_000)
+        assertEquals(2, guide.said.size)
+        // Tapped while the guide speaks.
+        assertTrue(tour.visit(church))
+        runCurrent()
+        assertEquals(listOf("Church"), played())
+        finishStory()
+        assertEquals(listOf("Church", "Kursaal"), played())
+        assertEquals(2, guide.said.size)
+        tour.end()
+        begin(tour)
+        tour.stop()
+        tour.end()
+        wait(60_000)
+        assertEquals(2, played().size)
+    }
+
+    @Test
+    fun `the place that waits at the start isn't told twice when the user taps it`() = runTest {
+        startHints = { listOf(SkyHint(GuideLine.Kind.Hot, 0)) }
+        val tour = tour()
+        begin(tour)
+        tour.visit(kursaal)
+        runCurrent()
+        finishStory()
+        wait(60_000)
+        assertEquals(listOf("Kursaal"), played())
     }
 
     @Test

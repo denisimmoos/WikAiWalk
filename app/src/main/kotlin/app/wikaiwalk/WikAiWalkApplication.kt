@@ -98,6 +98,7 @@ import app.wikaiwalk.core.voice.ToldStories
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.walk.AutoTour
+import app.wikaiwalk.core.walk.SkyTimes
 import app.wikaiwalk.core.walk.SkyWatch
 import app.wikaiwalk.core.walk.GuideWords
 import app.wikaiwalk.core.walk.NearSights
@@ -339,7 +340,9 @@ open class WikAiWalkApplication : Application() {
     }
     /** For the hints of the guide on an automatic tour. */
     private val skyWatch: SkyWatch by lazy {
-        SkyWatch(openWeather, wallClock, scope) { if (isOn(AiService.OpenWeather)) withContext(background) { keys.key(AiService.OpenWeather.name, null) } else null }
+        SkyWatch(openWeather, wallClock, scope, { settings.user.value.global.run { SkyTimes(sunMinutes, rainMinutes) } }, { isOn(AiService.OpenWeather) && keys.has(AiService.OpenWeather.name, null) }) {
+            withContext(background) { keys.key(AiService.OpenWeather.name, null) }
+        }
     }
     fun noteWeather(photo: Photo, spot: Spot?) {
         scope.launch(background) { photoWeather.note(photo, spot) }
@@ -529,7 +532,7 @@ open class WikAiWalkApplication : Application() {
 
     val guide: SpokenGuide by lazy {
         SpokenGuide(
-            GuideWords(safeStore, { settings.effective.value.language }) { stories.sumUp(it) },
+            GuideWords(safeStore, { settings.effective.value.language }, { settings.effective.value.audience }) { stories.sumUp(it) },
             narrator = { PlayerNarrator(this, voice, File(cacheDir, "guide"), scope, ::voiceFor) },
             { vibrator }, { settings.effective.value }, getString(R.string.tour_title),
         )
@@ -546,7 +549,7 @@ open class WikAiWalkApplication : Application() {
             longestMinutes = { settings.user.value.global.tourMinutes },
             addsMinutes = { settings.user.value.global.tourAddsMinutes },
             guide, way,
-            sky = { position -> Spot.of(position.latitude, position.longitude)?.let(skyWatch::hintsAt).orEmpty() },
+            skyWatch,
         ) { article -> scope.launch { noteHeard(article) } }.also { tour ->
             // Long before the guide needs them.
             scope.launch { tour.state.map { it.isOn }.distinctUntilChanged().collect { if (it) guide.prepare() } }

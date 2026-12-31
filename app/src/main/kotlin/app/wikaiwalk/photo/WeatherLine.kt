@@ -39,6 +39,7 @@ import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.weather.Degrees
+import app.wikaiwalk.core.walk.SkyWatch
 import app.wikaiwalk.core.weather.MapWeather
 import app.wikaiwalk.core.weather.OpenWeatherClient
 import app.wikaiwalk.core.weather.PhotoWeather
@@ -160,7 +161,7 @@ fun symbolOf(weather: Weather): Int? = when (weather.sky) {
     Sky.Squalls, Sky.Tornado -> R.drawable.ic_weather_wind
 }
 
-/** Where the weather is shown, how often the map asks for it, its unit, the key, and why there is none. */
+/** Where the weather is shown, how often the map asks for it, how long before the guide speaks of it, its unit, the key, and why there is none. */
 @Composable
 fun WeatherSetting(keys: KeysViewModel, weather: PhotoWeather, onMap: MapWeather, global: GlobalSettings, onChange: (GlobalSettings) -> Unit) {
     val problem by weather.problem.collectAsStateWithLifecycle()
@@ -171,6 +172,11 @@ fun WeatherSetting(keys: KeysViewModel, weather: PhotoWeather, onMap: MapWeather
         if (global.showsWeather) {
             MinutesSlider(R.string.weather_minutes, global.weatherMinutes, MapWeather.MINUTES) { onChange(global.copy(weatherMinutes = it)) }
         }
+        MinutesSlider(R.string.weather_sun_before, global.sunMinutes, SkyWatch.SUN_MINUTES) { onChange(global.copy(sunMinutes = it)) }
+        if (global.savesWeather || global.showsWeather) {
+            MinutesSlider(R.string.weather_rain_before, global.rainMinutes, SkyWatch.RAIN_MINUTES) { onChange(global.copy(rainMinutes = it)) }
+        }
+        SmallText(stringResource(R.string.weather_before_text))
         Text(stringResource(R.string.weather_degrees_title))
         Column(Modifier.selectableGroup()) {
             val ofPhone = stringResource(if (phoneDegrees() == Degrees.Fahrenheit) R.string.weather_in_fahrenheit else R.string.weather_in_celsius)

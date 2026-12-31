@@ -103,8 +103,8 @@ private val Article.name get() = wikidataId ?: key
  * Tells one place after the other while the user walks, until the time is up. It never starts a story while
  * another one is running or the user asks something, and no place comes twice. Only a place that the user chooses
  * interrupts a story, which goes on afterwards. The time stands still during a
- * pause, and a story that has begun is told to its end. Between two stories, the guide says once when rain is likely
- * or the sun sets soon. Some minutes before the end, the [TourGuide] asks once
+ * pause, and a story that has begun is told to its end. At the start and between two stories, the guide says when rain is likely
+ * and when the sun rises or sets, see [SkyWatch]. Some minutes before the end, the [TourGuide] asks once
  * whether the user wants more time. Use it on the main thread only.
  */
 class AutoTour(
@@ -120,8 +120,7 @@ class AutoTour(
     private val addsMinutes: () -> Int = { LEAST_ADDED_MINUTES },
     private val guide: TourGuide = TourGuide.Silent,
     private val log: TourLog = NoLog,
-    /** What there is to say about the sky at this position, the most urgent first. Asked again and again while the tour runs. */
-    private val sky: (Position) -> List<SkyHint> = { emptyList() },
+    private val sky: TourSky = TourSky.Unknown,
     /** A place was told and not skipped. */
     private val onTold: (Article) -> Unit = {},
 ) {
@@ -148,8 +147,20 @@ class AutoTour(
     private var mustThank = false
 
     /** The hints that were begun on this tour, and those that need no second try. */
-    private val begunHints = mutableSetOf<GuideLine.Kind>()
-    private val saidHints = mutableSetOf<GuideLine.Kind>()
+    private val begunHints = mutableSetOf<String>()
+    private val saidHints = mutableSetOf<String>()
+
+    /** Where the tour begins. Null until the user is at a place. */
+    private var begins: Position? = null
+
+    /** Begins the first story, which waits for a moment so that the guide can say what to expect from the sky. */
+    private var first: (() -> Unit)? = null
+    private var firstArticle: Article? = null
+    private var firstUntil = 0L
+
+    /** The sky was looked at for the start. What is left of it to say is in [opening]. */
+    private var hasOpened = false
+    private var opening = emptyList<SkyHint>()
 
     /** The time is up, but the user can still answer. */
     private var waitsUntil = 0L
@@ -180,12 +191,12 @@ class AutoTour(
     }
 
     /** At this place. A story about it that is already running belongs to the tour then, otherwise [tell] starts it. */
-    fun start(article: Article, tell: () -> Unit = { teller.tell(article) }) = begin({ it.key == article.key }, tell)
+    fun start(article: Article, tell: () -> Unit = { teller.tell(article) }) = begin(article, { it.key == article.key }, tell)
 
     /** Where the user is. A story that is already running goes on and belongs to the tour, otherwise the first one starts at the first place that is near enough. */
-    fun start() = begin({ true }, {})
+    fun start() = begin(null, { true }, {})
 
-    private fun begin(belongs: (Article) -> Boolean, tell: () -> Unit) {
+    private fun begin(article: Article?, belongs: (Article) -> Boolean, tell: () -> Unit) {
         val story = teller.state.value
         forget()
         begunHints.clear()
@@ -195,8 +206,50 @@ class AutoTour(
         log.onStart()
         val isRunning = story.running?.let(belongs) == true
         // Before the first position comes, or a nearer place would be told in its place.
-        if (isRunning) onStory(story) else tell()
+        when {
+            isRunning -> onStory(story)
+            story.running != null -> tell()
+            else -> {
+                firstUntil = clock.nowMillis() + OPENING_MILLIS
+                if (article != null) {
+                    begins = Position(article.latitude, article.longitude, 0.0, clock.nowMillis())
+                    first = tell
+                    firstArticle = article
+                }
+            }
+        }
         if (state.value.phase == TourPhase.Paused) resume() else run()
+        if (firstUntil == 0L) return
+        look()
+        scope.launch {
+            while (!hasOpened && clock.nowMillis() < firstUntil) {
+                delay(OPENING_STEP_MILLIS)
+                look()
+            }
+        }
+    }
+
+    /** True while the first story waits. Then nothing else may begin. */
+    private fun open(left: Long): Boolean {
+        if (!hasOpened) {
+            val hints = if (guide.isReady) (begins ?: last?.position)?.let { sky.hintsForStart(it, left) } else null
+            if (hints != null) {
+                hasOpened = true
+                opening = hints
+            } else if (clock.nowMillis() < firstUntil) return true
+        }
+        opening.firstOrNull { it.id !in saidHints }?.let {
+            say(it)
+            return true
+        }
+        val tell = first ?: return false
+        val isStillNew = firstArticle?.let { !state.value.has(it) } != false
+        first = null
+        firstArticle = null
+        if (!isStillNew) return false
+        tell()
+        onStory(teller.state.value)
+        return true
     }
 
     fun pause() {
@@ -397,6 +450,12 @@ class AutoTour(
     private fun clear() {
         adding?.cancel()
         waiting.clear()
+        begins = null
+        first = null
+        firstArticle = null
+        firstUntil = 0
+        hasOpened = false
+        opening = emptyList()
         current = null
         isSpoken = false
         hasAsked = false
@@ -421,17 +480,11 @@ class AutoTour(
 
     /** Once on each tour. When something cuts it, for example a question, it is tried one more time. */
     private fun say(hint: SkyHint) {
-        if (!begunHints.add(hint.kind)) saidHints += hint.kind
-        say(hint.kind, inMinutes = hint.minutes)
+        if (!begunHints.add(hint.id)) saidHints += hint.id
+        say(hint.kind, inMinutes = hint.minutes) { saidHints += hint.id }
     }
 
-    private fun isNew(hint: SkyHint) = when (hint.kind) {
-        GuideLine.Kind.Sunset, GuideLine.Kind.SunsetClear -> GuideLine.Kind.Sunset !in saidHints && GuideLine.Kind.SunsetClear !in saidHints
-        // Whoever knows of a thunderstorm needs no word about rain.
-        else -> hint.kind !in saidHints && GuideLine.Kind.Thunderstorm !in saidHints
-    }
-
-    private fun say(kind: GuideLine.Kind, leftMillis: Long = 0, inMinutes: Int = 0) {
+    private fun say(kind: GuideLine.Kind, leftMillis: Long = 0, inMinutes: Int = 0, onSaid: () -> Unit = {}) {
         hush()
         val line = GuideLine(kind, ((leftMillis + 59_999) / 60_000).toInt(), addsMinutes(), inMinutes)
         mutableState.value = state.value.copy(says = line, isSpeaking = true)
@@ -439,7 +492,7 @@ class AutoTour(
         speaking = scope.launch {
             withTimeoutOrNull(SPEAKING_MILLIS) { guide.say(line) }
             speaking = null
-            if (kind.isHint) saidHints += kind
+            onSaid()
             mutableState.value = state.value.copy(isSpeaking = false)
             if (kind == GuideLine.Kind.AskLast) waitsUntil = clock.nowMillis() + WAITING_MILLIS
             lookSoon()
@@ -519,6 +572,7 @@ class AutoTour(
         }
         // Before anything else, also when the time is up: a story that has begun is told to its end.
         if (isFree) waiting.removeLastOrNull()?.let { return goOn(it) }
+        if (isFree && left > 0 && state.value.says?.isQuestion != true && open(left)) return
         if (isFree && mustAsk) {
             mustAsk = false
             return say(if (left == 0L) GuideLine.Kind.AskLast else if (isNothingNear()) GuideLine.Kind.AskNothingNear else GuideLine.Kind.Ask, left)
@@ -528,7 +582,7 @@ class AutoTour(
             return say(GuideLine.Kind.Nice)
         }
         val isTimeUp = left == 0L
-        val hint = if (isTimeUp) null else last?.let { sky(it.position) }?.firstOrNull(::isNew)
+        val hint = if (isTimeUp) null else last?.let { sky.hintsAt(it.position) }?.firstOrNull { it.id !in saidHints }
         // A question on the screen stays there until it is answered.
         if (hint != null && isFree && !state.value.isAdding && state.value.says?.isQuestion != true) return say(hint)
         if (isTimeUp && isFree && !state.value.isAdding && now >= waitsUntil) return finish()
@@ -628,6 +682,10 @@ class AutoTour(
         /** A voice that hangs doesn't stop the tour. */
         const val SPEAKING_MILLIS = 40_000L
         private const val READING_MILLIS = 8_000L
+
+        /** So long the first story waits for the forecast. */
+        const val OPENING_MILLIS = 4_000L
+        private const val OPENING_STEP_MILLIS = 200L
 
         /** Time to take the phone out of the pocket. */
         const val READING_HINT_MILLIS = 60_000L

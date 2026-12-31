@@ -18,7 +18,7 @@ data class GuideLine(val kind: Kind, val leftMinutes: Int = 0, val moreMinutes: 
         Nice,
         Bye,
 
-        /** Likely within the next hours. */
+        /** Likely from [inMinutes] on, or with 0 at any time. */
         Rain,
         Snow,
         Thunderstorm,
@@ -28,13 +28,22 @@ data class GuideLine(val kind: Kind, val leftMinutes: Int = 0, val moreMinutes: 
 
         /** The same, and there are hardly any clouds. */
         SunsetClear,
+        Sunrise,
+
+        /** At the start: likely on the way, but not soon. */
+        RainLater,
+        SnowLater,
+        ThunderstormLater,
+
+        /** At the start: it is or gets hot. */
+        Hot,
         ;
 
         /** A remark about the sky, see [SkyWatch]. */
-        val isHint: Boolean get() = this in setOf(Rain, Snow, Thunderstorm, Sunset, SunsetClear)
+        val isHint: Boolean get() = this >= Rain
 
         /** Known from OpenWeather. */
-        val usesWeather: Boolean get() = isHint && this != Sunset
+        val usesWeather: Boolean get() = isHint && this != Sunset && this != Sunrise
     }
 
     val isQuestion: Boolean get() = kind == Kind.Ask || kind == Kind.AskNothingNear || kind == Kind.AskLast
@@ -43,6 +52,9 @@ data class GuideLine(val kind: Kind, val leftMinutes: Int = 0, val moreMinutes: 
 interface TourGuide {
     /** Comes back when it was said, or when it can't be said. A cancelled one is silent at once. */
     suspend fun say(line: GuideLine)
+
+    /** Whether it knows its words, or can't get them. They are written at the start of a tour. */
+    val isReady: Boolean get() = true
 
     /** The end is near, but a story is running. */
     fun knock()

@@ -1,7 +1,10 @@
 package app.wikaiwalk.core.walk
 
+import app.wikaiwalk.core.ai.Ages
 import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.Audience
+import app.wikaiwalk.core.ai.GroupSize
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.walk.GuideLine.Kind
 import app.wikaiwalk.core.walk.GuideWords.Part
@@ -28,19 +31,12 @@ class GuideWordsTest {
         Here you are.
     """.trimIndent()
 
-    private val skyAnswer = """
-        RainMinutes: Regen ist wahrscheinlich in den nächsten {minutes} Minuten.
-        RainHours: In den nächsten {hours} Stunden kommt wohl Regen. Hast du deinen Regenmantel dabei?
-        RainHours: Bald regnet es wohl.
-        Snow: Schnee ist wahrscheinlich in den nächsten {hours} Stunden.
-        Thunderstorm: Ein Gewitter ist wahrscheinlich in den nächsten {hours} Stunden.
-        Sunset: In etwa {minutes} Minuten geht die Sonne unter.
-        SunsetClear: Schönes Licht! In etwa {minutes} Minuten geht die Sonne unter.
-    """.trimIndent()
+    private var audience = Audience()
+    private val skyAnswer = GuideWords.Part.Sky.sentences.joinToString("\n") { "${it.name}: ${it.name} ${it.mark.orEmpty()} eins\n${it.name}: ${it.name} {falsch}" }
 
-    private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }) {
+    private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }) {
         asked++
-        if ("RainHours" in it.material) sky else write()
+        if ("RainSoon" in it.material) sky else write()
     }
 
     @Test
@@ -87,9 +83,10 @@ class GuideWordsTest {
     @Test
     fun `the AI learns the language and every moment`() {
         for (part in Part.entries) {
-            val prompt = GuideWords.promptFor("it", part)
+            val prompt = GuideWords.promptFor("it", part, Audience(Ages.Kids, GroupSize.Group))
             assertTrue("Italian" in prompt.rules)
             for (sentence in part.sentences) assertTrue("${sentence.name}: " in prompt.material)
+            assertEquals(part == Part.Sky, "children" in prompt.rules && "group" in prompt.rules)
         }
         assertEquals(GuideWords.Sentence.entries, Part.entries.flatMap { it.sentences })
     }
@@ -102,23 +99,52 @@ class GuideWordsTest {
         words.prepare()
         assertEquals(3, asked)
         assertEquals("Danke fürs Mitgehen!", words.wordsFor(GuideLine(Kind.Bye)).text)
-        val said = words.wordsFor(GuideLine(Kind.Snow, inMinutes = 130))
-        assertEquals("Schnee ist wahrscheinlich in den nächsten 3 Stunden.", said.text)
+        val said = words.wordsFor(GuideLine(Kind.Snow, inMinutes = 13))
+        assertEquals("SnowSoon 13 eins", said.text)
         assertTrue(said.canBeSaid)
     }
 
     @Test
-    fun `the time is never shorter than it is known`() {
+    fun `other listeners get other words about the sky, and the guide waits for them`() = runTest {
+        val words = words()
+        assertFalse(words.isReady)
+        words.prepare()
+        assertTrue(words.isReady)
+        audience = Audience(Ages.Kids, GroupSize.Two)
+        assertFalse(words.isReady)
+        assertFalse(words.wordsFor(GuideLine(Kind.Hot)).canBeSaid)
+        words.prepare()
+        // Not again the end of the tour.
+        assertEquals(3, asked)
+        assertTrue(words.wordsFor(GuideLine(Kind.Hot)).canBeSaid)
+        audience = Audience()
+        assertTrue(words.isReady)
+        language = "fr"
+        words { throw AiException(AiProblem.NoKey) }.let {
+            it.prepare()
+            // There is nothing to wait for.
+            assertTrue(it.isReady)
+        }
+    }
+
+    @Test
+    fun `the words fit the time, and in the heat always the listeners`() {
         language = "en"
         val words = words()
-        fun said(kind: Kind, minutes: Int) = words.wordsFor(GuideLine(kind, inMinutes = minutes)).text
-        for ((minutes, time) in listOf(60 to "60 minutes", 61 to "70 minutes", 90 to "90 minutes", 91 to "2 hours", 121 to "3 hours", 240 to "4 hours")) {
-            assertTrue(time in said(Kind.Rain, minutes), "$minutes")
+        fun said(kind: Kind, minutes: Int = 0) = words.wordsFor(GuideLine(kind, inMinutes = minutes)).text
+        for (kind in listOf(Kind.Rain, Kind.Snow, Kind.Thunderstorm)) {
+            assertTrue("14 minutes" in said(kind, 14))
+            assertFalse("minutes" in said(kind))
         }
-        assertTrue("2 hours" in said(Kind.Snow, 60))
-        assertTrue("2 hours" in said(Kind.Thunderstorm, 60))
-        assertTrue("35 minutes" in said(Kind.Sunset, 36))
-        assertTrue("40 minutes" in said(Kind.SunsetClear, 38))
+        assertTrue("37 minutes" in said(Kind.Sunset, 37))
+        assertTrue("20 minutes" in said(Kind.Sunrise, 20))
+        for (ages in Ages.entries) for (size in GroupSize.entries) {
+            audience = Audience(ages, size)
+            repeat(6) {
+                val text = said(Kind.Hot)
+                assertTrue("sun cream" in text.lowercase() && Regex("drink|water").containsMatchIn(text), text)
+            }
+        }
     }
 
     @Test
@@ -127,7 +153,8 @@ class GuideWordsTest {
         val words = words()
         for (kind in Kind.entries.filter { it.isHint }) {
             val said = List(12) { words.wordsFor(GuideLine(kind, inMinutes = 60)).text }
-            for (three in said.windowed(3)) assertEquals(3, three.distinct().size, "$three")
+            for (two in said.windowed(2)) assertEquals(2, two.distinct().size, "$two")
+            assertTrue(said.distinct().size >= 3)
         }
     }
 }

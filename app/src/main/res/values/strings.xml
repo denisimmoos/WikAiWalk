@@ -204,7 +204,7 @@
     <string name="topic_story_text">AI, listeners, length and instructions</string>
     <string name="topic_places">Places and internet</string>
     <string name="topic_places_text">Distances, hours, small sights, search, your position</string>
-    <string name="topic_weather_text">Map, photos, °C or °F, and the key</string>
+    <string name="topic_weather_text">Map, photos, rain and sun on tours, °C or °F, and the key</string>
     <string name="topic_vibration_text">Short, twice, long or off, and how often</string>
     <string name="topic_sources_text">Addresses of Wikipedia and the map</string>
     <string name="ages_title">Who\'s listening?</string>
@@ -254,7 +254,7 @@
     <string name="sources_map_reset">Use the usual map</string>
     <string name="settings_reset">Reset all settings</string>
     <string name="settings_reset_title">Reset all settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the length of tours and your steps, kilometres or miles, the names and the top of the map, budgets, switches, currency, the weather on the map and its degrees, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the length of tours and your steps, kilometres or miles, the names and the top of the map, budgets, switches, currency, the weather on the map, its degrees and how long before the guide speaks of it, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="wikis_title">Wikipedias</string>
     <string name="wikis_text">Where the app looks for places. The Wikipedia in your own language is always one of them.</string>
@@ -675,7 +675,7 @@
     <string name="tour_minutes">%1$d min</string>
     <string name="tour_about">Hold \"Listen\" at a place, or the two feet on the map, to start a tour. Then walk: the next story starts by itself when you are within %1$s of a new place. Tap the clock for a pause, and hold it or the two feet to stop. The small button below it skips a story. Tap any place on the map to hear it at once. It belongs to your tour then, and the story before goes on after it.</string>
     <string name="tour_about_time">Five minutes before the end, the guide asks if you want to walk on. When the time is up, the story you hear is still told to its end. No place comes twice on the same tour.</string>
-    <string name="tour_about_sky">Between two stories, the guide tells you once when the sun sets soon, and with a key for OpenWeather, when rain, snow or a thunderstorm is likely in the next hours.</string>
+    <string name="tour_about_sky">Between two stories, the guide tells you when the sun rises or sets soon, and with a key for OpenWeather, when rain, snow or a thunderstorm is likely. At the start it says what to expect, and on a day with %1$s or more it thinks of sun cream and drinking. How long before is in the global settings, under \"Weather\".</string>
     <string name="tour_about_costs">Every place on the way costs as much as a story that you start yourself.</string>
     <string name="tour_about_battery">It goes on with the screen off and uses your position then, so it needs more battery.</string>
     <string name="tour_hint">Hold Listen for an automatic tour.</string>
@@ -1306,6 +1306,9 @@
     <string name="start_weather_on">On the map, and with each new photo</string>
     <string name="weather_map_switch">Show the weather on the map</string>
     <string name="weather_minutes">Ask for new weather every %1$s</string>
+    <string name="weather_sun_before">On a tour, speak of sunrise and sunset %1$s before</string>
+    <string name="weather_rain_before">On a tour, speak of rain, snow and thunderstorms %1$s before</string>
+    <string name="weather_before_text">The guide waits until a story is over, so it can be a little later. The free forecast knows the chance of rain only for 3 whole hours, and the guide speaks before these hours begin. It does so again only if the weather has changed in between.</string>
     <string name="weather_map_problem">The map got no new weather.</string>
     <string name="map_weather">Weather here: %1$s</string>
     <string name="map_weather_open">show more</string>

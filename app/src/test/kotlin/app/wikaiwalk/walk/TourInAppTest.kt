@@ -429,22 +429,40 @@ class TourInAppTest {
     }
 
     @Test
-    fun `with a key, the guide warns of rain after the story, and says where that comes from`() {
+    fun `with a key, the guide warns of rain before the first story, and says where that comes from`() {
         app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.world.firstRain = 1
-        begin()
-        walkTo(-1.8993)
+        open()
         // The guide has only one sentence.
-        app.phoneVoice.millisPerPart = 2_000
-        finishStory()
+        app.phoneVoice.millisPerPart = 5_000
+        walkTo(-1.9)
+        waitFor("Sight 43300 -1900")
+        icon("Draw my way").performTouchInput { longClick() }
         waitFor("The guide says")
         val said = app.guide.text.value
-        assertTrue("3 hours" in said && "ain" in said, said)
+        assertTrue(Regex("[Rr]ain|wet").containsMatchIn(said), said)
         waitFor(said)
+        assertEquals(StoryState.Idle, app.storyTeller.state.value)
         screen.onNodeWithText("Weather data provided by OpenWeather").performScrollTo().assertIsDisplayed()
-        // The rest of the tour goes on as always.
-        walkTo(-1.899)
-        waitForStory("Sight 43300 -1899")
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        waitForStory("Sight 43300 -1900")
+    }
+
+    @Test
+    fun `how long before the guide speaks of rain and sun is a setting`() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        open()
+        walkTo(-1.9)
+        screen.openSettings("Weather")
+        val sun = "On a tour, speak of sunrise and sunset 20 min before"
+        waitFor(sun)
+        icon(sun).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(47f) }
+        waitFor("On a tour, speak of sunrise and sunset 47 min before")
+        val rain = "On a tour, speak of rain, snow and thunderstorms 15 min before"
+        icon(rain).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
+        waitFor("On a tour, speak of rain, snow and thunderstorms 30 min before")
+        assertEquals(47, app.settings.user.value.global.sunMinutes)
+        assertEquals(30, app.settings.user.value.global.rainMinutes)
     }
 
     @Test

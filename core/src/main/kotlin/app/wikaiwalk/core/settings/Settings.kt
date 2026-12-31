@@ -18,6 +18,7 @@ import app.wikaiwalk.core.voice.genderOf
 import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.voice.speaks
 import app.wikaiwalk.core.walk.AutoTour
+import app.wikaiwalk.core.walk.SkyWatch
 import app.wikaiwalk.core.walk.NearSights
 import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.weather.Degrees
@@ -155,6 +156,9 @@ data class GlobalSettings(
     val weatherOnMap: Boolean = true,
     /** After how long the map asks for new weather. One of [MapWeather.MINUTES]. */
     val weatherMinutes: Int = MapWeather.USUAL_MINUTES,
+    /** How long before the guide of an automatic tour speaks of the sun, one of [SkyWatch.SUN_MINUTES], and of rain, one of [SkyWatch.RAIN_MINUTES]. */
+    val sunMinutes: Int = SkyWatch.USUAL_SUN_MINUTES,
+    val rainMinutes: Int = SkyWatch.USUAL_RAIN_MINUTES,
 ) {
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
         AiService.Claude, AiService.ChatGpt, AiService.Gemini, AiService.DeepSeek -> when (aiLimitDollars) {

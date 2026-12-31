@@ -69,7 +69,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 - When Android ends the app, the tour is over. What was walked and heard until then is in the history. When the app is swiped away, a running tour goes on and one that is paused ends.
 
 - `TourGuide` says the sentences between the stories, in the app through `SpokenGuide` with a player of its own. `GuideWords` has them in English. For another language, the AI writes them once when a tour begins, those about the end and those about the sky apart, so that an update only asks for what is new. Without that, or when the voice fails, the phone vibrates and the panel has the words in English. A story that begins silences the guide, and a guide that hangs is given up after 40 seconds.
-- `SkyWatch` looks at the sky for the guide with each position of a running tour, and so never during a pause. It calculates the sunset on the phone (`nextSunset`), without internet. Every 15 minutes it asks OpenWeather for the weather and the forecast, which are two questions, and after a failure again after 5. A forecast older than an hour counts no more. It takes the first step of 3 hours that goes on for at least one more hour. If its chance is 50 percent or more and nothing falls now, `AutoTour` lets the guide say it once, after the story and before the next one. A hint that was cut, for example by a question, is tried once more.
+- `SkyWatch` looks at the sky for the guide with each position of a running tour, and so never during a pause. It calculates sunrise and sunset on the phone (`nextSun`), without internet. Every 15 minutes it asks OpenWeather for the weather and the forecast, which are two questions, and after a failure again after 5. A forecast older than an hour counts no more. A step of 3 hours with a chance of 50 percent or more gives a hint as many minutes before it begins as the user has set, or at once when it has begun and goes on for at least an hour. While it already falls, there is none. `AutoTour` lets the guide say each hint once, after the story and before the next one. The hint gets a new `id`, and is said again, when the weather was dry, wet or of another kind in between. One that was cut, for example by a question, is tried once more. At the start, `AutoTour` holds back the first story for up to 4 seconds, until `SkyWatch.hintsForStart` knows the forecast for the length of the tour and the guide has its words. Without a key, nothing waits. The sentences about the sky are kept for each audience, those about the end for everybody.
 
 ## How the way is drawn
 
@@ -390,7 +390,7 @@ This one is off until the user switches it on.
 |---|---|
 | A story of an automatic tour fails | The usual message for its cause. The place is not tried again on this tour, and the tour goes on with the next one |
 | The guide can't say its sentence at the end of a tour | The phone vibrates shortly, and the panel shows the words and the buttons |
-| No forecast on an automatic tour | The guide says nothing about rain, and the tour goes on. The sunset needs no internet |
+| No forecast on an automatic tour | The guide says nothing about rain, and the tour goes on. Sunrise and sunset need no internet |
 | The guide can't say its sentence about the sky | The phone vibrates shortly, and the panel shows the words for a minute |
 | No position while the way is drawn | The way has a dotted gap |
 | No exact position allowed for the two feet | A line says that they need it, and Android asks for it |
