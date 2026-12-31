@@ -117,7 +117,7 @@ Three profiles come with the app. Change them, or describe your own guide in you
 <details>
 <summary><code>Profiles, listeners and the whole prompt</code></summary>
 
-**Blue button**\
+**Green button**\
 Lists the profiles. Tap one to choose it. **Edit** opens it.
 
 **Describe your guide in your own words**\

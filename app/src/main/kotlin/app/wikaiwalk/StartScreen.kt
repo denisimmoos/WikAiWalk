@@ -111,7 +111,7 @@ fun StartScreen(
             Alignment.End,
         ) {
             RoundButton(R.drawable.ic_global_settings, stringResource(R.string.settings_title), onSettings, color = Brand.Red, border = 3.dp, isRaised = true)
-            RoundButton(R.drawable.ic_profiles, stringResource(R.string.profiles_title), onProfiles, color = Brand.Blue, border = 3.dp, isRaised = true)
+            RoundButton(R.drawable.ic_profiles, stringResource(R.string.profiles_title), onProfiles, color = Brand.Green, border = 3.dp, isRaised = true)
             RoundButton(R.drawable.ic_star, stringResource(R.string.places_title), onPlaces, color = Brand.Yellow, iconColor = Brand.Navy, border = 3.dp, isRaised = true)
             actions.below()
         }

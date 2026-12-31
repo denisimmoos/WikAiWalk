@@ -32,7 +32,7 @@ object Brand {
     val RedSoft = Color(0xFFFDEEEB)
     val RedText = Color(0xFFB3261A)
 
-    /** The profiles and the sights. */
+    /** The sights, the way walked and what is chosen. */
     val Blue = Color(0xFF1667E0)
     val BlueSoft = Color(0xFFE9F1FE)
     val BlueText = Color(0xFF1257C0)
@@ -40,7 +40,7 @@ object Brand {
     /** The dot that shows where the user is. Lighter than the pins of the sights. */
     val You = Color(0xFF2B8CFF)
 
-    /** A single profile, and what is saved. */
+    /** The profiles, and what is saved. */
     val Green = Color(0xFF17803F)
     val GreenSoft = Color(0xFFE7F5EC)
 

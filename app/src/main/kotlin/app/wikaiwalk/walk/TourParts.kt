@@ -171,7 +171,7 @@ fun lastMinutesText(tour: TourState, clock: Clock, step: Int): String {
 @Composable
 fun WayButton(drawn: Tour?, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     if (drawn == null) {
-        RoundButton(R.drawable.ic_feet, stringResource(R.string.way_start), onClick, iconColor = Brand.Navy, isRaised = true, iconSize = 26.dp)
+        RoundButton(R.drawable.ic_feet, stringResource(R.string.way_start), onClick, color = Brand.Blue, border = 3.dp, isRaised = true, iconSize = 26.dp)
         return@Row
     }
     val text = listOfNotNull(walkedText(drawn.meters), drawn.steps?.let { pluralStringResource(R.plurals.steps, it, it) }).joinToString(" · ")

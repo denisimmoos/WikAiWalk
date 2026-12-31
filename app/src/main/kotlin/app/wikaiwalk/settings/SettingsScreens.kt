@@ -86,7 +86,7 @@ fun ProfilesScreen(
     onImport: () -> Unit,
     onShareAll: () -> Unit,
     onClose: () -> Unit,
-) = SubScreen(stringResource(R.string.profiles_title), onClose, R.drawable.ic_profiles, Brand.Blue, Brand.BlueSoft) {
+) = SubScreen(stringResource(R.string.profiles_title), onClose, R.drawable.ic_profiles, Brand.Green, Brand.GreenSoft) {
     SmallText(stringResource(R.string.profiles_text))
     for (profile in user.profiles) {
         val isChosen = profile.id == user.chosen.id
