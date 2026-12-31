@@ -66,7 +66,7 @@ private fun PhotoSheet(model: PhotoViewModel, sounds: SoundViewModel, onCamera: 
         SmallText(stringResource(R.string.photo_private))
     }
     is PhotoSheet.Remove -> RemoveSheet(
-        sheet.photos, { model.remove(sheet.photos, it) },
+        sheet.photos, sheet.photos.count(model::mayDelete), { model.remove(sheet.photos, it) },
         onRemoveSounds = {
             sounds.stopPlaying()
             model.removeSounds(sheet.photos)
@@ -181,21 +181,20 @@ private enum class Removal { FromApp, FromPhone, OnlySound }
 
 /** Only from the app, or from the phone too. Or only what was to be heard, and then the photos stay. */
 @Composable
-private fun RemoveSheet(photos: List<Photo>, onRemove: (isDeletedFromPhone: Boolean) -> Unit, onRemoveSounds: () -> Unit, onClose: () -> Unit) {
+private fun RemoveSheet(photos: List<Photo>, /** So many can be deleted from the phone. */ deletable: Int, onRemove: (isDeletedFromPhone: Boolean) -> Unit, onRemoveSounds: () -> Unit, onClose: () -> Unit) {
     val count = photos.size
-    val own = photos.count { it.isOwn }
     val sounds = photos.count { it.sound != null }
     TitledSheet(if (count == 1) stringResource(R.string.photo_remove_title) else pluralStringResource(R.plurals.photos_remove_title, count, count), onClose) {
         var removal by rememberSaveable { mutableStateOf(Removal.FromApp) }
         val isDeleted = removal == Removal.FromPhone
         val stays = if (count == 1) stringResource(R.string.photo_remove_here_text) else stringResource(R.string.photos_remove_here_text)
-        if (own > 0 || sounds > 0) ChoiceCard(stringResource(R.string.photo_remove_here), stays, removal == Removal.FromApp) { removal = Removal.FromApp }
-        if (own > 0) ChoiceCard(
+        ChoiceCard(stringResource(R.string.photo_remove_here), stays, removal == Removal.FromApp) { removal = Removal.FromApp }
+        if (deletable > 0) ChoiceCard(
             stringResource(if (count == 1) R.string.photo_remove_phone else R.string.photos_remove_phone),
             when {
                 count == 1 -> stringResource(R.string.photo_remove_phone_text)
-                own == count -> stringResource(R.string.photos_remove_phone_text)
-                else -> stringResource(R.string.photos_remove_phone_some, own, count)
+                deletable == count -> stringResource(R.string.photos_remove_phone_text)
+                else -> stringResource(R.string.photos_remove_phone_some, deletable, count)
             },
             isDeleted,
         ) { removal = Removal.FromPhone }
@@ -203,8 +202,8 @@ private fun RemoveSheet(photos: List<Photo>, onRemove: (isDeletedFromPhone: Bool
             pluralStringResource(R.plurals.sounds_remove_only, sounds, sounds), stringResource(if (count == 1) R.string.sound_remove_only_text else R.string.sounds_remove_only_text), removal == Removal.OnlySound,
         ) { removal = Removal.OnlySound }
         when {
-            own == 0 && sounds == 0 -> SmallText(if (count == 1) stays else stays + " " + stringResource(R.string.photos_remove_not_own))
-            own in 1..<count -> SmallText(stringResource(R.string.photos_remove_others))
+            deletable == 0 -> SmallText(stringResource(if (count == 1) R.string.photo_remove_not_possible else R.string.photos_remove_not_possible))
+            deletable < count -> SmallText(stringResource(R.string.photos_remove_others))
         }
         if (sounds > 0 && removal != Removal.OnlySound) SmallText(stringResource(R.string.sounds_go_too))
         BigButton(
@@ -212,7 +211,7 @@ private fun RemoveSheet(photos: List<Photo>, onRemove: (isDeletedFromPhone: Bool
                 removal == Removal.OnlySound -> pluralStringResource(R.plurals.sounds_remove, sounds, sounds)
                 count == 1 -> stringResource(if (isDeleted) R.string.photo_delete else R.string.photo_remove_yes)
                 // The others only leave the app.
-                isDeleted && own == count -> pluralStringResource(R.plurals.photos_delete, count, count)
+                isDeleted && deletable == count -> pluralStringResource(R.plurals.photos_delete, count, count)
                 else -> pluralStringResource(R.plurals.photos_remove, count, count)
             },
             { if (removal == Removal.OnlySound) onRemoveSounds() else onRemove(isDeleted) },

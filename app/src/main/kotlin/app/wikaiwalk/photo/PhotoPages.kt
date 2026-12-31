@@ -1,6 +1,7 @@
 package app.wikaiwalk.photo
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.IntentSenderRequest
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
@@ -344,6 +345,15 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         postcard.mapLink?.let { activity.getString(R.string.postcard_on_map, it) },
         activity.getString(R.string.postcard_made_with, README),
     ).joinToString("\n")
+
+    /** Android's question whether photos may be deleted. */
+    @Composable
+    fun DeleteQuestion() = LaunchedEffect(photos.deleteQuestion) {
+        photos.deleteQuestion?.let {
+            photos.onDeleteQuestionShown()
+            activity.deleteQuestion.launch(IntentSenderRequest.Builder(it).build())
+        }
+    }
 
     /** The share menu of the phone, once the copies are ready. */
     @Composable

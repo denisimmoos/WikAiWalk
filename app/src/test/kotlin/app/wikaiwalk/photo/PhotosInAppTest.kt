@@ -704,6 +704,7 @@ class PhotosInAppTest {
             waitFor("Remove")
             screen.onNodeWithText("Remove").performClick()
             waitFor("Remove photo")
+            screen.onNodeWithText("Your phone doesn't let WikAiWalk delete this photo. You can delete it in the gallery of your phone.").assertIsDisplayed()
             screen.onNodeWithText("Delete it from the phone too").assertDoesNotExist()
             screen.onNodeWithText("Remove photo").performClick()
             waitUntil("removed") { photos().size == 1 - it }
@@ -859,7 +860,7 @@ class PhotosInAppTest {
         screen.onAllNodes(hasText("Select all"))[0].performClick()
         waitForButton("Remove 3 photos").performClick()
         waitFor("Remove 3 photos?")
-        // None of them was taken with the app.
+        // Android can't ask about any of them.
         screen.onNodeWithText("Delete them from the phone too").assertDoesNotExist()
         // Behind the question is the list with its own cross.
         screen.onAllNodes(hasContentDescription("Close")).onLast().performClick()
@@ -904,6 +905,98 @@ class PhotosInAppTest {
         waitFor("Deleted")
         assertEquals(3, photos().size)
         assertTrue("content://own/2" !in app.photoFiles.gallery)
+    }
+
+    /** As Android's photo picker gives them. */
+    private fun picked(number: Int) = "content://media/picker/0/com.android.providers.media.photopicker/media/$number"
+
+    /** The last one that the app has shown. */
+    private var question: Any? = null
+
+    /** To Android's question, which only then deletes them. The phone of the test can't show it. */
+    private fun answerDeletion(isYes: Boolean, meanwhile: () -> Unit = {}) {
+        waitUntil("Android's question") {
+            var next: Any? = null
+            scenario.onActivity { next = shadowOf(it).lastIntentSenderRequest }
+            (next != null && next !== question).also { if (it) question = next }
+        }
+        meanwhile()
+        if (isYes) app.photoFiles.gallery -= app.photoFiles.asked.last().toSet()
+        scenario.onActivity { ViewModelProvider(it)[PhotoViewModel::class.java].onDeleteAnswer(isYes) }
+        app.photoFiles.asked.clear()
+    }
+
+    @Test
+    fun `a photo from the phone is deleted there too, once Android has asked`() {
+        app.photoFiles.gallery += listOf(picked(1), picked(2))
+        app.photos.add((1..2).map { NewPhoto(picked(it), it * 1_000L, isOwn = false) }, null)
+        open()
+        waitForButton("Your places").performClick()
+        screen.onNodeWithText("Photos").performClick()
+        waitFor("2 photos")
+        screen.onAllNodes(hasContentDescription("No place yet, ", substring = true))[0].performClick()
+        fun wish() {
+            waitFor("Remove")
+            screen.onNodeWithText("Remove").performClick()
+            waitFor("Delete it from the phone too")
+            // Never without a clear wish.
+            screen.onNodeWithText("Remove photo").assertExists()
+            screen.onNodeWithText("Delete it from the phone too").performClick()
+            screen.onNodeWithText("Delete photo").performClick()
+        }
+        app.photoFiles.canAsk = false
+        wish()
+        waitFor("The photo is still there")
+        screen.onNodeWithText("OK").performClick()
+        app.photoFiles.canAsk = true
+        wish()
+        answerDeletion(isYes = false)
+        waitFor("Nothing was removed")
+        assertEquals(2, photos().size)
+        wish()
+        answerDeletion(isYes = true) {
+            assertEquals(listOf(picked(2)), app.photoFiles.asked.single())
+            // Turned while Android asks.
+            scenario.recreate()
+            assertEquals(2, photos().size)
+        }
+        waitFor("Deleted")
+        assertEquals(picked(1), photos().single().address)
+        // Somebody has deleted it in the gallery, and Android needn't ask.
+        app.photoFiles.asked.clear()
+        app.photoFiles.gallery.clear()
+        wish()
+        waitUntil("removed") { photos().isEmpty() }
+        assertTrue(app.photoFiles.asked.isEmpty())
+    }
+
+    @Test
+    fun `of several photos, Android asks only about those of other apps, and a no keeps all of them`() {
+        app.photoFiles.gallery += listOf("content://own/1", picked(1), picked(2))
+        app.photos.add(listOf(NewPhoto("content://own/1", 1, isOwn = true), NewPhoto(picked(1), 2, isOwn = false), NewPhoto(picked(2), 3, isOwn = false)), null)
+        openGallery()
+        screen.onNodeWithText("Select").performClick()
+        waitFor("Select photos")
+        screen.onAllNodes(hasText("Select all"))[1].performScrollTo().performClick()
+        fun wish() {
+            waitForButton("Remove 4 photos").performClick()
+            waitFor("Delete them from the phone too")
+            screen.onNodeWithText("3 of 4. They can't be brought back.").assertIsDisplayed()
+            screen.onNodeWithText("Delete them from the phone too").performClick()
+            screen.onNodeWithText("Remove 4 photos").performClick()
+            waitUntil("Android's question") { app.photoFiles.asked.isNotEmpty() }
+            assertEquals(setOf(picked(1), picked(2)), app.photoFiles.asked.single().toSet())
+        }
+        wish()
+        answerDeletion(isYes = false)
+        waitFor("Nothing was removed")
+        assertEquals(7, photos().size)
+        assertEquals(7, app.photoFiles.gallery.size)
+        wish()
+        answerDeletion(isYes = true)
+        waitFor("Deleted")
+        assertEquals((1..3).map { "content://phone/$it" }.toSet(), photos().map { it.address }.toSet())
+        assertEquals((1..4).map { "content://phone/$it" }.toSet(), app.photoFiles.gallery)
     }
 
     /** Wikipedia says this about the mill. */

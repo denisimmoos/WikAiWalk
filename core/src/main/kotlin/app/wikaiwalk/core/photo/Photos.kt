@@ -33,7 +33,7 @@ data class Photo(
     val takenAtMillis: Long,
     /** Null until the user, or the AI with the user's yes, has found the place. */
     val place: YourPlace? = null,
-    /** Taken with this app, so the app may also delete it from the phone. */
+    /** Taken with this app, so the app may delete it from the phone without Android asking the user. */
     val isOwn: Boolean = false,
     /** Null when the file doesn't say it, or the phone has kept it back. */
     val spot: Spot? = null,

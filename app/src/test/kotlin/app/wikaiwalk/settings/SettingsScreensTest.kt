@@ -109,6 +109,27 @@ class SettingsScreensTest {
     }
 
     @Test
+    fun `a profile that was opened is the chosen one, saved or not, and a new one only when it is saved`() {
+        val before = user().profiles.size
+        openProfile("Mit Kindern")
+        save()
+        screen.onNodeWithText("Mit Kindern").assertIsSelected()
+        assertEquals("Mit Kindern", user().chosen.name)
+        icon("Edit Surfer dude")
+        screen.onNodeWithContentDescription("Name").performTextReplacement("Nobody")
+        screen.close()
+        screen.onNodeWithText("Surfer dude").assertIsSelected()
+        assertEquals("Surfer dude", user().chosen.name)
+        icon("Edit Mit Kindern")
+        screen.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        screen.onNodeWithText("Mit Kindern").assertIsSelected()
+        tap("New profile")
+        screen.close()
+        assertEquals("Mit Kindern", user().chosen.name)
+        assertEquals(before, user().profiles.size)
+    }
+
+    @Test
     fun `the vibration is short at first, and a tap on another one lets it be felt`() {
         screen.openSettings("Vibrate near a sight")
         screen.onNodeWithText("Twice").performScrollTo().performClick()

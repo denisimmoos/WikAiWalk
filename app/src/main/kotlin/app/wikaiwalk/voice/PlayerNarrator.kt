@@ -2,6 +2,7 @@ package app.wikaiwalk.voice
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -10,11 +11,14 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.util.StuckPlayerException
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import app.wikaiwalk.core.voice.Narrator
 import app.wikaiwalk.core.voice.NarratorState
 import app.wikaiwalk.core.voice.SentenceStart
 import app.wikaiwalk.core.voice.Story
+import app.wikaiwalk.core.voice.StuckSpot
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.VoiceResult
 import app.wikaiwalk.core.voice.VoiceSound
@@ -89,6 +93,8 @@ class PlayerNarrator(
     /** Why the voice has stopped before the last part. The listener hears the good ones first. */
     private var endedBy: VoiceResult? = null
 
+    private var stuck = StuckSpot()
+
     /** Ended by [finish], before its last word. */
     private var isOver = false
     private var storyCounter = 0
@@ -100,7 +106,7 @@ class PlayerNarrator(
 
             override fun onPlayerError(error: PlaybackException) {
                 Log.w(TAG, "The player failed", error)
-                fail(VoiceResult.Failed)
+                if (!goOnWhenStuck(error)) fail(VoiceResult.Failed)
             }
         })
     }
@@ -136,6 +142,7 @@ class PlayerNarrator(
         isVoiceOld = false
         allPartsReady = false
         endedBy = null
+        stuck = StuckSpot()
         isOver = false
         playingPart.value = first
         mutableState.value = NarratorState.Preparing(story)
@@ -217,6 +224,13 @@ class PlayerNarrator(
     private fun goOnAfterGap(): Boolean {
         if (player.playbackState != Player.STATE_ENDED || !player.hasNextMediaItem()) return false
         player.seekToNextMediaItem()
+        return true
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun goOnWhenStuck(error: PlaybackException): Boolean {
+        if (story == null || error.cause !is StuckPlayerException || !stuck.mayGoOn(playingPart.value, player.currentPosition)) return false
+        player.prepare()
         return true
     }
 

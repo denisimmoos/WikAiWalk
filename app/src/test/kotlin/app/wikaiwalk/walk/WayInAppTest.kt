@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
@@ -33,6 +34,7 @@ import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.FakeVibrator
 import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.map.FakeLanguageMaps
+import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.openSettings
 import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.photo.FakePhotoFiles
@@ -230,6 +232,30 @@ class WayInAppTest {
         walkTo(-1.9)
         waitUntil("the story") { (app.storyTeller.state.value as? StoryState.Speaking)?.article?.title == "Sight 43300 -1900" }
         assertTrue(app.way.state.value.tour!!.isAutomatic)
+        app.tour.end()
+    }
+
+    @Test
+    fun `a tour starts on the map that follows and turns, wherever the user has looked before`() {
+        app.settings.change { copy(global = global.copy(turnsMap = false)) }
+        open()
+        tap("Sight 43300 -1899")
+        waitFor("Listen")
+        lateinit var map: MapViewModel
+        scenario!!.onActivity {
+            map = ViewModelProvider(it)[MapViewModel::class.java]
+            map.look()
+        }
+        assertFalse(map.isFollowing)
+        icon("Draw my way").performTouchInput { longClick() }
+        waitUntil("the story") { (app.storyTeller.state.value as? StoryState.Speaking)?.article?.title == "Sight 43300 -1899" }
+        waitUntil("the map") { map.isFollowing }
+        assertTrue(app.settings.user.value.global.turnsMap)
+        // The place that is told stays open.
+        assertTrue(isThere("Sight 43300 -1899"))
+        // During the tour, the user can still choose north.
+        icon("Top of the map").performClick()
+        assertFalse(app.settings.user.value.global.turnsMap)
         app.tour.end()
     }
 

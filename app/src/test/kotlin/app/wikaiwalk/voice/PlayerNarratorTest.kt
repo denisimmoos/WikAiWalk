@@ -273,6 +273,17 @@ class PlayerNarratorTest {
         waitFor<NarratorState.Speaking>()
     }
 
+    @Test
+    fun `a player that was stuck for a moment goes on, and the story isn't lost`() {
+        voice.millisPerPart = 3_000
+        narrator.play(story(2))
+        waitFor<NarratorState.Speaking>()
+        // The clock runs ahead while the thread of the player doesn't come along.
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(12))
+        waitUntil("the end") { narrator.state.value is NarratorState.Finished || narrator.state.value is NarratorState.Failed }
+        assertIs<NarratorState.Finished>(narrator.state.value)
+    }
+
     /** Lists its files late the first time, like a phone that is busy. */
     private class SlowFolder(folder: File, private val until: CountDownLatch) : File(folder.path) {
         private val wasAsked = AtomicBoolean()

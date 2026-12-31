@@ -1,14 +1,17 @@
 package app.wikaiwalk.photo
 
 import android.content.ClipData
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Environment
+import android.os.Process
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.MediaStore.Images.Media
@@ -23,6 +26,7 @@ import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.PhotoDate
 import app.wikaiwalk.core.photo.PhotoGallery
 import app.wikaiwalk.core.photo.Spot
+import app.wikaiwalk.core.photo.galleryNumber
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -63,6 +67,15 @@ interface PhotoFiles {
 
     /** Only for photos taken with the app. False when it is still there. */
     fun delete(address: String): Boolean
+
+    /** Whether Android can ask the user to delete this photo, which another app has made. Quick. */
+    fun mayAskToDelete(address: String): Boolean
+
+    /** Android's own question. With a yes, Android itself deletes these photos. Null when it can't ask. */
+    fun deleteQuestion(addresses: List<String>): IntentSender?
+
+    /** False when the photo was deleted, or the app may not open it any more. */
+    fun isThere(address: String): Boolean
 }
 
 /** The [address] is for the app that gets it. */
@@ -71,6 +84,9 @@ class NewVideo(val file: File, val address: Uri)
 class AndroidPhotoFiles(private val context: Context, private val clock: WallClock) : PhotoFiles, PhotoGallery {
     private val resolver = context.contentResolver
     private val file = File(context.cacheDir, "camera/photo.jpg")
+
+    /** The number of the user of the phone. Android gives each one this many numbers for apps. */
+    private val user = Process.myUid() / 100_000
 
     override fun forCamera(): Uri? = attempt("make a file for the camera") {
         file.parentFile?.mkdirs()
@@ -231,6 +247,16 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
         resolver.delete(address.toUri(), null, null)
         true
     } == true
+
+    override fun mayAskToDelete(address: String): Boolean = numberOf(address) != null
+
+    override fun deleteQuestion(addresses: List<String>): IntentSender? = attempt("ask to delete photos") {
+        val images = Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        val wanted = addresses.map { ContentUris.withAppendedId(images, numberOf(it) ?: throw IOException("Not in the gallery")) }
+        MediaStore.createDeleteRequest(resolver, wanted).intentSender
+    }
+
+    private fun numberOf(address: String): Long? = galleryNumber(address, user)
 
     /** Camera, gallery and photo picker are other apps, which may throw whatever they like. */
     private fun <T : Any> attempt(what: String, how: () -> T?): T? = try {

@@ -159,11 +159,12 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         onDispose { app.isAsking.value = false }
     }
 
-    /** At the place of the open card, which has an article or not. Without a card, where the user is. */
-    fun startTour(place: Place?) {
+    /** At the place of the open card, which has an article or not. Without a card, where the user is. False when it can't start. */
+    fun startTour(place: Place?): Boolean {
         if (model.state.value.permission != LocationPermission.Precise) {
             options.toast = Toast(R.string.tour_needs_location)
-            return activity.askForLocation()
+            activity.askForLocation()
+            return false
         }
         app.questions.stop()
         if (place == null) speak(app.tour::start) else speak {
@@ -174,6 +175,7 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
             }
         }
         activity.tours.askForSteps()
+        return true
     }
 
     private fun speak(start: () -> Unit) {

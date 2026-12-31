@@ -150,12 +150,11 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         }
         fun startTour() {
             if (isAsking) asked = null
-            // The map comes back to the user, whose place is where it begins.
-            if (card == null) {
-                map.clearTapped()
-                map.follow()
-            }
-            stories.startTour(card?.let(map::placeOf))
+            if (card == null) map.clearTapped()
+            if (!stories.startTour(card?.let(map::placeOf))) return
+            // The map comes back to the user and turns along the way, also when north was at the top before.
+            map.turnWithUser(true)
+            map.follow()
         }
         val all by photos.all.collectAsStateWithLifecycle()
         val ownPhoto = photos.page?.takeIf { photos.isOnMap }?.let { page -> all.firstOrNull { it.id == page.id } }

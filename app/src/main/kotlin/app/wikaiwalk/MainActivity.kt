@@ -24,6 +24,7 @@ import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVis
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -142,6 +143,9 @@ class MainActivity : ComponentActivity() {
 
     internal val photoQuestion = registerForActivityResult(PickPhoto()) { photos.onChosen(listOfNotNull(it)) }
     internal val photosQuestion = registerForActivityResult(PickMultipleVisualMedia(MOST_PHOTOS)) { photos.onChosen(it) }
+
+    /** Android asks before the app may delete photos that it hasn't taken. */
+    internal val deleteQuestion = registerForActivityResult(StartIntentSenderForResult()) { photos.onDeleteAnswer(it.resultCode == RESULT_OK) }
 
     private val soundQuestion = registerForActivityResult(RequestPermission()) { sounds.onPermission(it, shouldShowRequestPermissionRationale(RECORD_AUDIO)) }
 
@@ -266,6 +270,7 @@ class MainActivity : ComponentActivity() {
                     if (isReady && guided.step == null) tourPages.Sheets()
                     if (isReady && guided.step == null) placeCardPages.Sheets()
                     photoPages.OutgoingPhotos()
+                    photoPages.DeleteQuestion()
                     areaPages.UpdateQuestion()
                     News()
                 }

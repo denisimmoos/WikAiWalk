@@ -42,6 +42,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | The guide can't speak, or no position while the way is drawn | `without an answer, or with half of one, there is only the English text for the screen`, `without a position for a while there is a gap that doesn't count` | A real walk |
 | GPS weak or off | `without any position the search is called lost after a minute`, `lost position is said`, `switched off location shows a message and recovers` | |
 | Phone call or other audio | `a call pauses the story, and it goes on afterwards`, `after a call of a quarter of an hour, the story still goes on` | A real call |
+| The player hasn't moved for a while | `a player that was stuck for a moment goes on, and the story isn't lost`, `it goes on twice from the same spot, and again as often once the story has moved` | |
 | Headphones removed | `removed headphones pause the story` | Real headphones |
 | The phone is full, and a change can't be saved | `on a full phone the changes wait with a message, and are saved when there is room`, `a full phone has a message on the start screen until the changes are saved` | A really full phone |
 | The phone is full, and costs can't be counted | `a full phone is never called a reached budget, by none of the six services` | |
@@ -67,7 +68,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | The AI can't be asked about a photo | `each problem of the AI has its message, and the photo stays`, `without a key, the user chooses the place or adds the key, and comes back to the photo` | |
 | The place on a photo has no article | `a place far from here without an article can be looked up elsewhere`, `a place without an article has its name, here with a card and elsewhere for a search` | |
 | A photo was deleted in the phone | `a photo that is gone says so, and a cancelled camera changes nothing` | |
-| The phone doesn't let the app delete a photo | `photos are kept by place, and can be looked at and removed` | |
+| The phone doesn't let the app delete a photo | `photos are kept by place, and can be looked at and removed`, `a photo from the phone is deleted there too, once Android has asked`, `of several photos, Android asks only about those of other apps, and a no keeps all of them` | Android's own question |
 | A photo has no position, or the phone keeps it back | `zeros and impossible numbers are no position`, `the position is read from the file, also when only the original has it` | The switch in Android's photo picker |
 | Wikipedia knows nothing around the photo or doesn't answer | `without sights around the photo or without Wikipedia, the AI can still help` | |
 | No weather for a photo | `without internet it tries again, but not when the weather may have changed`, `a refused key is asked once and never shown`, `without the weather, a photo is as before, and one from the phone never asks for it` | A real key |

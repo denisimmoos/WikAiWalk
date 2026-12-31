@@ -1276,8 +1276,9 @@
     <string name="photos_remove_phone">Delete them from the phone too</string>
     <string name="photos_remove_phone_text">They can\'t be brought back.</string>
     <string name="photos_remove_phone_some">%1$d of %2$d. They can\'t be brought back.</string>
-    <string name="photos_remove_not_own">WikAiWalk can delete only photos that were taken with it.</string>
-    <string name="photos_remove_others">WikAiWalk can delete only photos that were taken with it. The others stay in the gallery of your phone.</string>
+    <string name="photo_remove_not_possible">Your phone doesn\'t let WikAiWalk delete this photo. You can delete it in the gallery of your phone.</string>
+    <string name="photos_remove_not_possible">Your phone doesn\'t let WikAiWalk delete these photos. You can delete them in the gallery of your phone.</string>
+    <string name="photos_remove_others">Your phone doesn\'t let WikAiWalk delete the others. They stay in the gallery of your phone.</string>
     <plurals name="photos_remove">
         <item quantity="one">Remove %1$d photo</item>
         <item quantity="other">Remove %1$d photos</item>
@@ -1299,6 +1300,7 @@
     <string name="toast_photos_saved">Photos saved here</string>
     <string name="toast_photo_removed">Removed</string>
     <string name="toast_photo_deleted">Deleted</string>
+    <string name="toast_photo_not_removed">Nothing was removed</string>
 
     <!-- Weather with a photo -->
     <string name="weather_title">Weather</string>
