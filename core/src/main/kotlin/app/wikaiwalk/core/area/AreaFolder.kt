@@ -17,8 +17,6 @@ class NoRoomException(cause: Throwable? = null) : RuntimeException("The phone is
 internal class AreaFolder(val folder: File) {
     private val answers = File(folder, "answers")
 
-    fun has(url: String): Boolean = File(answers, nameOf(url)).exists()
-
     /** Null when it isn't there, or when it is from before [since]. Empty when the server has nothing for this address. */
     fun read(url: String, since: Long = Long.MIN_VALUE): ByteArray? = try {
         File(answers, nameOf(url)).takeIf { it.exists() }?.let { file ->

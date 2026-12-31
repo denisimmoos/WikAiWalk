@@ -56,7 +56,6 @@ import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.weather.Degrees
 import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.Article
-import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import java.io.IOException
 import java.time.Duration

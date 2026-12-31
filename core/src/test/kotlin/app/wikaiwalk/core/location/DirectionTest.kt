@@ -4,6 +4,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DirectionTest {
+    private fun direction(fromLatitude: Double, fromLongitude: Double, toLatitude: Double, toLongitude: Double) =
+        directionOf(bearing(fromLatitude, fromLongitude, toLatitude, toLongitude))
+
     @Test
     fun `all eight directions`() {
         val steps = listOf(1 to 0, 1 to 1, 0 to 1, -1 to 1, -1 to 0, -1 to -1, 0 to -1, 1 to -1)

@@ -475,7 +475,7 @@ class TourInAppTest {
     fun `with a key and dry weather, the guide says at the start what is coming`() {
         app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
         open()
-        app.phoneVoice.millisPerPart = 5_000
+        app.phoneVoice.millisPerPart = 2_000
         walkTo(-1.9)
         waitFor("Sight 43300 -1900")
         icon("Draw my way").performTouchInput { longClick() }

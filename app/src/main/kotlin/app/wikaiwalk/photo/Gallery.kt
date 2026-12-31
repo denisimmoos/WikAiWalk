@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -101,6 +100,7 @@ import app.wikaiwalk.ui.Tick
 import app.wikaiwalk.ui.momentText
 import app.wikaiwalk.ui.name
 import app.wikaiwalk.wiki.distanceText
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** Photos that stand together in the gallery. */
@@ -405,7 +405,8 @@ fun PhotoScreen(
     val scope = rememberCoroutineScope()
     // The last one was removed, or another one was chosen elsewhere.
     LaunchedEffect(index, photos.size) { if (!pager.isScrollInProgress && pager.currentPage != index) pager.scrollToPage(index) }
-    LaunchedEffect(photos) { snapshotFlow { pager.settledPage }.collect { page -> photos.getOrNull(page)?.let(actions.onShown) } }
+    // Only a change counts. On a slow phone, this can start late, and then the first page is that of a photo that was just deleted.
+    LaunchedEffect(photos) { snapshotFlow { pager.settledPage }.drop(1).collect { page -> photos.getOrNull(page)?.let(actions.onShown) } }
 
     @Composable
     fun top() = Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

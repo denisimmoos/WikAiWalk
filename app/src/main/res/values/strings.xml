@@ -368,6 +368,7 @@
     <string name="summary_off">With the AI internet search, you get a short summary of this place here.</string>
     <string name="summary_reading">The AI is reading %1$s…</string>
     <string name="summary_switch_on">Switch it on in the global settings</string>
+    <string name="summary_switch_on_profile">Switch it on in your profile</string>
     <string name="link_title">Web search</string>
     <string name="link_text">A place opens its own website, if it has one. If not, your browser searches for its name, its town and its opening hours. This needs no key and costs nothing.</string>
     <string name="link_address">Address of the search</string>

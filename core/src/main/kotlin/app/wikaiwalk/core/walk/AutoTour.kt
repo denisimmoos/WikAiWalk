@@ -61,8 +61,6 @@ data class TourState(
     val stops: List<TourStop> = emptyList(),
     /** The user is there already, but another story is still running. */
     val next: Article? = null,
-    /** All that the user has added to [wholeMillis]. */
-    val extraMillis: Long = 0,
     /** Only the last minutes are left, so the user can add some. */
     val isEnding: Boolean = false,
     /** The user is adding time just now. */
@@ -78,9 +76,6 @@ data class TourState(
 ) {
     /** Whether the buttons for more time are there. */
     val canAdd: Boolean get() = isOn && (isEnding || isAdding)
-
-    /** Without the pauses. */
-    fun walkedAt(nowMillis: Long): Long = (wholeMillis + extraMillis - leftAt(nowMillis)).coerceAtLeast(0)
 
     val isOn: Boolean get() = phase == TourPhase.Running || phase == TourPhase.Paused
 
@@ -374,7 +369,7 @@ class AutoTour(
         val tour = state.value
         val left = (tour.leftAt(now) + minutes * 60_000L).coerceAtLeast(0)
         mutableState.value = tour.copy(
-            leftMillis = left, sinceMillis = now, extraMillis = tour.extraMillis + minutes * 60_000L,
+            leftMillis = left, sinceMillis = now,
             isAdding = true, addedMinutes = tour.addedMinutes + minutes, says = null,
         )
         adding?.cancel()
@@ -406,7 +401,7 @@ class AutoTour(
         hasOpened = true
         val more = addsMinutes() * 60_000L
         mutableState.value = state.value.let {
-            it.copy(leftMillis = more, extraMillis = it.extraMillis + it.leftMillis.let { left -> more - left }, savedId = null, says = null, isEnding = false)
+            it.copy(leftMillis = more, savedId = null, says = null, isEnding = false)
         }
         if (id == null) log.onStart() else log.onMore(id)
         mustThank = true

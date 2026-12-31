@@ -1,7 +1,6 @@
 package app.wikaiwalk
 
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -448,7 +447,9 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 onOpenLink = apps::openLink,
                 onOpenMaps = { apps.openMaps(MapsLink.of(card.place, card.name)) },
                 onListen = stories::tell,
-                onSwitchOnSearch = { options.open(SettingsRow.AiSearch) }.takeIf { !(user.chosen.searchesInternet ?: user.global.searchesInternet) },
+                onSwitchOnSearch = { if (user.chosen.searchesInternet == false) options.edit(user.chosen) else options.open(SettingsRow.AiSearch) }
+                    .takeIf { !(user.chosen.searchesInternet ?: user.global.searchesInternet) },
+                isSearchOffInProfile = user.chosen.searchesInternet == false,
                 onOpenSettings = options::open,
                 onBack = onBack,
                 onHoldImage = { map.showPicture(true) },

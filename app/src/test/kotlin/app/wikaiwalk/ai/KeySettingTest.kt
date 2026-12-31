@@ -15,7 +15,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
@@ -283,6 +282,14 @@ class KeySettingTest {
         screen.onNodeWithText("servers in China", substring = true).assertExists()
         screen.onNodeWithText("5678", substring = true).assertExists()
         screen.onNodeWithText("How to get a key: DeepSeek").assertExists()
+    }
+
+    @Test
+    fun `the key for the internet search can be added while the search is off, because questions use it too`() {
+        screen.openSettings("Places and internet", "AI internet search")
+        assertFalse(app.settings.user.value.global.searchesInternet)
+        screen.onNodeWithText("How to get a key: Tavily").assertExists()
+        screen.onNodeWithText("Add key").performScrollTo().assertExists()
     }
 
     @Test

@@ -230,6 +230,8 @@ class PlaceActions(
     val onListen: (Article) -> Unit,
     /** Null when the internet search is on. */
     val onSwitchOnSearch: (() -> Unit)?,
+    /** The profile has its own "no", so the global switch would change nothing. */
+    val isSearchOffInProfile: Boolean,
     val onOpenSettings: (SettingsRow) -> Unit,
     val onBack: () -> Unit,
     /** Shows it on the full screen. */
@@ -352,7 +354,7 @@ private fun Introduction(state: CardState, article: Article, facts: FactsState?,
         if (state.isTappedPoint) {
             // The map knows this at once. The rest comes from the internet.
             state.place.sight?.let { listOfNotNull(it.address, it.town) }?.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(", ")) }
-            Summary(facts, actions.onSwitchOnSearch) { actions.onListen(article) }
+            Summary(facts, actions.isSearchOffInProfile, actions.onSwitchOnSearch) { actions.onListen(article) }
         } else {
             // A small sight, with the little that OpenStreetMap knows about it.
             card?.introduction?.let { Translated(it) }
