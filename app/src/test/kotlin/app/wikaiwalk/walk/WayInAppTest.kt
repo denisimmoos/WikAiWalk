@@ -215,6 +215,38 @@ class WayInAppTest {
         icon("Draw my way").performClick()
         waitFor("Drawing your way needs your exact location")
         assertNull(app.way.state.value.tour)
+        icon("Draw my way").performTouchInput { longClick() }
+        waitFor("The automatic tour needs your exact location")
+        assertFalse(app.tour.state.value.isOn)
+    }
+
+    @Test
+    fun `holding the feet starts an automatic tour at the place where the user is`() {
+        open()
+        waitFor("Sight 43300 -1900")
+        icon("Draw my way").performTouchInput { longClick() }
+        waitUntil("the tour") { app.tour.state.value.isOn && has("Automatic tour") && !has("Draw my way") }
+        walkTo(-1.9)
+        waitUntil("the story") { (app.storyTeller.state.value as? StoryState.Speaking)?.article?.title == "Sight 43300 -1900" }
+        assertTrue(app.way.state.value.tour!!.isAutomatic)
+        app.tour.end()
+    }
+
+    @Test
+    fun `holding the feet takes the open place and the way that is drawn already`() {
+        open()
+        icon("Draw my way").performClick()
+        waitUntil("the button") { has("Stop drawing") }
+        val begun = app.way.state.value.tour!!.id
+        tap("Sight 43300 -1899")
+        waitFor("Listen")
+        icon("Stop drawing").performTouchInput { longClick() }
+        waitUntil("the story") { (app.storyTeller.state.value as? StoryState.Speaking)?.article?.title == "Sight 43300 -1899" }
+        assertTrue(app.tour.state.value.isOn)
+        assertEquals(begun, app.way.state.value.tour!!.id)
+        assertTrue(app.way.state.value.tour!!.isAutomatic)
+        assertFalse(isThere("Keep this way?"))
+        app.tour.end()
     }
 
     private fun startTour() {
@@ -304,6 +336,14 @@ class WayInAppTest {
         waitFor("Links to the places")
         tap("The way I walked")
         // Only the picture that the user sees can be sent.
+        waitFor("Send")
+        app.photoFiles.hasSpaceForPostcards = false
+        screen.onNodeWithText("Send").performClick()
+        // The phone was full, and the user has made room.
+        waitFor("Try again")
+        app.photoFiles.hasSpaceForPostcards = true
+        tap("Try again")
+        waitUntil("no message") { !isThere("Try again") }
         waitFor("Send")
         screen.onNodeWithText("Send").performClick()
         waitUntil("sent") { app.photoFiles.shared.isNotEmpty() }

@@ -83,6 +83,14 @@ class MoreArticlesTest {
     }
 
     @Test
+    fun `an article that can't be read doesn't take the other one away`() = runTest {
+        http.add(hits("Example Town", "Golden Fork (Example Town)"))
+        http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":1,"extract":""}]}}"""))
+        http.add(text("The inn stands in Example Town."))
+        assertEquals(listOf("Golden Fork (Example Town)"), more.mentions(fork, "Example Town").map { it.title })
+    }
+
+    @Test
     fun `an article about such things in general is none about this place`() = runTest {
         http.add(hits("Golden Fork"))
         http.add(text("Many inns have this name. " + "x".repeat(700) + "\\nThe Golden Fork in Example Town is red."))

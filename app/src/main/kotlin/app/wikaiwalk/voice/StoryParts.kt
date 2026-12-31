@@ -148,16 +148,16 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         onDispose { app.isAsking.value = false }
     }
 
-    /** At the place of the open card, which has an article or not. */
-    fun startTour(place: Place) {
+    /** At the place of the open card, which has an article or not. Without a card, where the user is. */
+    fun startTour(place: Place?) {
         if (model.state.value.permission != LocationPermission.Precise) {
             options.toast = Toast(R.string.tour_needs_location)
             return activity.askForLocation()
         }
-        val article = place.article
-        val neighbours = map.neighboursOf(place)
         app.questions.stop()
-        speak {
+        if (place == null) speak(app.tour::start) else speak {
+            val article = place.article
+            val neighbours = map.neighboursOf(place)
             app.tour.start(article) {
                 model.teller.tell(article, if (article.facts == null) null else { { app.placeGuide.about(place, neighbours) } })
             }

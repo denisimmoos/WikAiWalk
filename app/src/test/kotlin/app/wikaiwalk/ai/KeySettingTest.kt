@@ -107,12 +107,12 @@ class KeySettingTest {
         screen.onNodeWithText("As on the phone: Fahrenheit, °F").assertIsSelected()
         tap("Celsius, °C")
         assertEquals(Degrees.Celsius, app.settings.user.value.global.degrees)
-        screen.onNodeWithContentDescription("Ask for new weather every 15 min").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(26f)) }
-        assertEquals(25, app.settings.user.value.global.weatherMinutes)
+        screen.onNodeWithContentDescription("Ask for new weather every 15 min").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(23f)) }
+        assertEquals(23, app.settings.user.value.global.weatherMinutes)
         tap("Save the weather with new photos")
         assertEquals(emptySet(), app.settings.user.value.global.switchedOff)
         tap("Show the weather on the map")
-        screen.onNodeWithText("Ask for new weather every 25 min").assertDoesNotExist()
+        screen.onNodeWithText("Ask for new weather every 23 min").assertDoesNotExist()
         assertEquals(setOf(AiService.OpenWeather), app.settings.user.value.global.switchedOff)
         screen.onNodeWithText("Test key").assertDoesNotExist()
     }

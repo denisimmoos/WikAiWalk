@@ -55,7 +55,9 @@ internal class PlacePostcardPages(activity: MainActivity) : Pages(activity) {
         BackHandler(onBack = placeCards::close)
         val names by app.ownNames.names.collectAsStateWithLifecycle()
         var tries by remember { mutableIntStateOf(0) }
-        LaunchedEffect(wish, names, tries) { placeCards.draw(activity) { view, width, height, density -> map.picture(activity, view, width, height, density) } }
+        // While it is made, that draws it itself.
+        val spoken = placeCards.seconds.takeIf { placeCards.making == null }
+        LaunchedEffect(wish, names, spoken, tries) { placeCards.draw(activity) { view, width, height, density -> map.picture(activity, view, width, height, density) } }
         val tour by app.tour.state.collectAsStateWithLifecycle()
         PlaceCardScreen(
             wish, names.of(wish.place.article), PlaceCardState(placeCards.card, placeCards.hasFailed, placeCards.isReady, placeCards.hasLostVoice, placeCards.isPlaying, placeCards.seconds),
@@ -66,7 +68,10 @@ internal class PlacePostcardPages(activity: MainActivity) : Pages(activity) {
                 // A tour chooses its places itself.
                 onListenNow = if (tour.isOn) null else { { listenNow(wish.place) } },
                 onSend = { placeCards.share(activity) },
-                onAgain = { tries++ },
+                onAgain = {
+                    placeCards.forgetFailure()
+                    tries++
+                },
                 onClose = placeCards::close,
             ),
         )

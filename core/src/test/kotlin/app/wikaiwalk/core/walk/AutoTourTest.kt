@@ -152,6 +152,37 @@ class AutoTourTest {
     }
 
     @Test
+    fun `without a chosen place, the first one near enough begins it`() = runTest {
+        val tour = tour()
+        tour.start()
+        runCurrent()
+        assertTrue(tour.state.value.isOn)
+        walkTo(0.005)
+        assertEquals(emptyList(), played())
+        walkTo(square)
+        assertEquals(listOf("Square"), played())
+        assertEquals(listOf("Square" to TourVisit.Now), tour.visits())
+        assertEquals("start", log.events.first())
+    }
+
+    @Test
+    fun `without a chosen place, the story that is already running begins it, also after a pause`() = runTest {
+        val tour = tour()
+        teller.tell(kursaal)
+        runCurrent()
+        walkTo(square)
+        teller.pause()
+        runCurrent()
+        tour.start()
+        runCurrent()
+        assertEquals(TourPhase.Running, tour.state.value.phase)
+        assertIs<StoryState.Speaking>(teller.state.value)
+        assertEquals(listOf("Kursaal" to TourVisit.Now), tour.visits())
+        finishStory()
+        assertEquals(listOf("Kursaal", "Square"), tour.visits().map { it.first })
+    }
+
+    @Test
     fun `the chosen place comes first, also when the user stands at another one`() = runTest {
         val tour = tour()
         walkTo(square)
@@ -461,6 +492,21 @@ class AutoTourTest {
         wait(60_000)
         assertEquals(TourPhase.Over, tour.state.value.phase)
         assertEquals(listOf(GuideLine.Kind.Ask, GuideLine.Kind.Bye), kinds())
+    }
+
+    @Test
+    fun `the goodbye stops when something else needs silence`() = runTest {
+        val tour = tour(minutes = 15)
+        begin(tour)
+        finishStory()
+        walkTo(kursaal)
+        wait(15 * 60_000L)
+        assertTrue(tour.state.value.isSpeaking && GuideLine.Kind.Bye in kinds())
+        tour.pause()
+        runCurrent()
+        assertEquals(1, guide.cut)
+        assertFalse(tour.state.value.isSpeaking)
+        assertEquals(TourPhase.Over, tour.state.value.phase)
     }
 
     @Test

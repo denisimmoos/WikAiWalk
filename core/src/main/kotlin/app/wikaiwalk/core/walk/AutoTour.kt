@@ -145,21 +145,27 @@ class AutoTour(
     }
 
     /** At this place. A story about it that is already running belongs to the tour then, otherwise [tell] starts it. */
-    fun start(article: Article, tell: () -> Unit = { teller.tell(article) }) {
+    fun start(article: Article, tell: () -> Unit = { teller.tell(article) }) = begin({ it.key == article.key }, tell)
+
+    /** Where the user is. A story that is already running goes on and belongs to the tour, otherwise the first one starts at the first place that is near enough. */
+    fun start() = begin({ true }, {})
+
+    private fun begin(belongs: (Article) -> Boolean, tell: () -> Unit) {
         val story = teller.state.value
         forget()
         val whole = longestMinutes() * 60_000L
         mutableState.value = TourState(TourPhase.Running, whole, whole, clock.nowMillis())
         log.onStart()
-        val isRunning = story.running?.key == article.key
+        val isRunning = story.running?.let(belongs) == true
         // Before the first position comes, or a nearer place would be told in its place.
         if (isRunning) onStory(story) else tell()
         if (state.value.phase == TourPhase.Paused) resume() else run()
     }
 
     fun pause() {
-        if (state.value.phase != TourPhase.Running) return
+        // Also the goodbye, when the tour is over already.
         hush()
+        if (state.value.phase != TourPhase.Running) return
         if (teller.state.value.running != null) teller.pause()
         hold()
     }

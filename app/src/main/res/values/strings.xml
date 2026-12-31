@@ -673,7 +673,7 @@
     <string name="distances_example">For example %1$s and %2$s</string>
     <string name="tour_longest">Longest tour: %1$s</string>
     <string name="tour_minutes">%1$d min</string>
-    <string name="tour_about">Hold \"Listen\" at a place to start a tour. Then walk: the next story starts by itself when you are within %1$s of a new place. Tap the clock for a pause, and hold it to stop. The small button below it skips a story.</string>
+    <string name="tour_about">Hold \"Listen\" at a place, or the two feet on the map, to start a tour. Then walk: the next story starts by itself when you are within %1$s of a new place. Tap the clock for a pause, and hold it to stop. The small button below it skips a story.</string>
     <string name="tour_about_time">Five minutes before the end, the guide asks if you want to walk on. When the time is up, the story you hear is still told to its end. No place comes twice on the same tour.</string>
     <string name="tour_about_costs">Every place on the way costs as much as a story that you start yourself.</string>
     <string name="tour_about_battery">It goes on with the screen off and uses your position then, so it needs more battery.</string>
@@ -710,7 +710,7 @@
     <string name="walk_in">A walk in %1$s</string>
     <string name="walk_mine">My walk</string>
     <string name="walk_kind">Walk</string>
-    <string name="tours_none">No tour yet. Hold \"Listen\" at a place to start one, or tap the two feet on the map to draw your way.</string>
+    <string name="tours_none">No tour yet. Hold \"Listen\" at a place or the two feet on the map to start one. Tap the two feet to only draw your way.</string>
     <string name="tours_private">Your tours stay on this phone. Nobody else sees them unless you share one.</string>
     <string name="tours_older">Show older tours</string>
     <plurals name="tours">
@@ -759,7 +759,7 @@
     <string name="backup_tours_on">%1$s, with where you walked and when</string>
     <string name="backup_tours_off">%1$s. Now they are not in the backup.</string>
     <string name="tour_stopped">Automatic tour stopped</string>
-    <string name="tour_needs_location">The automatic tour needs your location</string>
+    <string name="tour_needs_location">The automatic tour needs your exact location</string>
     <string name="walk_channel">Vibrate near a sight</string>
     <string name="walk_title">Your walk</string>
     <string name="walk_text">Your phone vibrates when a sight is near.</string>

@@ -165,9 +165,9 @@ fun lastMinutesText(tour: TourState, clock: Clock, step: Int): String {
 
 /** Draws the way of a walk. While it does, it shows how long the way of the [drawn] walk is. */
 @Composable
-fun WayButton(drawn: Tour?, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+fun WayButton(drawn: Tour?, onHold: OnHold, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     if (drawn == null) {
-        RoundButton(R.drawable.ic_feet, stringResource(R.string.way_start), onClick, color = Brand.Blue, border = 3.dp, isRaised = true, iconSize = 26.dp)
+        RoundButton(R.drawable.ic_feet, stringResource(R.string.way_start), onClick, color = Brand.Blue, border = 3.dp, isRaised = true, onHold = onHold, iconSize = 26.dp)
         return@Row
     }
     val text = listOfNotNull(walkedText(drawn.meters), drawn.steps?.let { pluralStringResource(R.plurals.steps, it, it) }).joinToString(" · ")
@@ -177,7 +177,7 @@ fun WayButton(drawn: Tour?, onClick: () -> Unit) = Row(verticalAlignment = Align
             color = Color.White, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium,
         )
     }
-    RoundButton(R.drawable.ic_stop, stringResource(R.string.way_stop), onClick, color = Brand.Navy, border = 3.dp, isRaised = true, iconSize = 20.dp)
+    RoundButton(R.drawable.ic_stop, stringResource(R.string.way_stop), onClick, color = Brand.Navy, border = 3.dp, isRaised = true, onHold = onHold, iconSize = 20.dp)
 }
 
 /** [left] goes from 1 to 0. */

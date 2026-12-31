@@ -32,7 +32,7 @@ It works without an account and without a key. Your phone's voice then reads the
 <img src="docs/screenshots/start.jpg" width="240" alt="First screen of the guided start, with import, language and guide" /> <img src="docs/screenshots/start-key.jpg" width="240" alt="Guided start, the step for the key of an AI" />
 
 > [!TIP]
-> **Hold it!** Some things in WikAiWalk are behind a long press: on **Listen**, on a picture, on the camera, on a profile. Be curious and try it. Holding **Listen** starts an [automatic tour](#-automatic-tour).
+> **Hold it!** Some things in WikAiWalk are behind a long press: on **Listen**, on the two feet, on a picture, on the camera, on a profile. Be curious and try it. Holding **Listen** or the **two feet** starts an [automatic tour](#-automatic-tour).
 
 ## Contents
 

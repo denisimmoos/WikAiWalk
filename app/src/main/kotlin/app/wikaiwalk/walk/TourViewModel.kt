@@ -145,6 +145,11 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         copy(photos = all.filter { it in ticked }, hasPhotos = ticked.isNotEmpty())
     }
 
+    /** Of sending it too, when the picture itself is there. */
+    fun forgetFailure() {
+        hasFailed = false
+    }
+
     /** Draws what the user wishes now. Cancel it when that changes. */
     suspend fun draw(context: Context, mapPicture: suspend (MapView, Int, Int, Float) -> Bitmap) {
         val wanted = wish ?: return

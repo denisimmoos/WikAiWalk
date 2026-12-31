@@ -31,6 +31,9 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
 
     private val mutex = Mutex()
     private var triedAt: Long? = null
+
+    /** Another one may be right where this one was refused. */
+    private var triedKey: String? = null
     private var detailedAt: Long? = null
     private var forecastAt: Long? = null
 
@@ -39,7 +42,7 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
         while (true) {
             forgetOld()
             val pause = if (state.value.problem?.problem in PASSING) minOf(minutes, MINUTES_AFTER_FAILURE) else minutes
-            val left = left(triedAt, pause * MINUTE)
+            val left = leftUntilNext(pause)
             if (left > 0) {
                 // Not longer, so that weather that is too old leaves the map in time.
                 delay(left.coerceAtMost(LONGEST_NAP_MILLIS))
@@ -47,7 +50,7 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
             }
             val here = spot() ?: return
             // A tap may have asked while this waited for it.
-            mutex.withLock { if (left(triedAt, pause * MINUTE) == 0L && !askNow(here)) return }
+            mutex.withLock { if (leftUntilNext(pause) == 0L && !askNow(here)) return }
         }
     }
 
@@ -81,6 +84,7 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
     private suspend fun askNow(spot: Spot): Boolean {
         val key = key() ?: return false.also { mutableState.update { State(isAsking = it.isAsking) } }
         triedAt = clock.epochMillis()
+        triedKey = key.secret
         try {
             val report = client.report(spot.latitude, spot.longitude, key)
             val now = clock.epochMillis()
@@ -107,6 +111,8 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
         if (it.view != null && left(it.view.atMillis, OLDEST_SHOWN_MILLIS) <= 0) it.copy(view = null) else it
     }
 
+    private fun leftUntilNext(minutes: Int): Long = if (key()?.secret == triedKey) left(triedAt, minutes * MINUTE) else 0
+
     /** Of the [span] since [then]. Nothing when the clock was set back in between. */
     private fun left(then: Long?, span: Long): Long {
         val passed = clock.epochMillis() - (then ?: return 0)
@@ -117,7 +123,7 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
         const val USUAL_MINUTES = 15
 
         /** OpenWeather has nothing newer more often than [every 10 minutes](https://old.openweathermap.org/appid). */
-        val MINUTES = 10..30 step 5
+        val MINUTES = 10..30
         private const val MINUTE = 60_000L
         private const val MINUTES_AFTER_FAILURE = 5
         private const val LONGEST_NAP_MILLIS = 5 * MINUTE

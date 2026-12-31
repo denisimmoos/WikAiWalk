@@ -293,7 +293,7 @@ class TourInAppTest {
             !isPrecise && isThere("Listen")
         }
         screen.onNodeWithText("Listen").performTouchInput { longClick() }
-        waitFor("The automatic tour needs your location")
+        waitFor("The automatic tour needs your exact location")
         assertEquals(TourPhase.Off, app.tour.state.value.phase)
         assertEquals(StoryState.Idle, app.storyTeller.state.value)
     }

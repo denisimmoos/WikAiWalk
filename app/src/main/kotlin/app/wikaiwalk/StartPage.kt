@@ -133,6 +133,15 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             }
             else -> map.clearTapped()
         }
+        fun startTour() {
+            if (isAsking) asked = null
+            // The map comes back to the user, whose place is where it begins.
+            if (card == null) {
+                map.clearTapped()
+                map.follow()
+            }
+            stories.startTour(card?.let(map::placeOf))
+        }
         val all by photos.all.collectAsStateWithLifecycle()
         val ownPhoto = photos.page?.takeIf { photos.isOnMap }?.let { page -> all.firstOrNull { it.id == page.id } }
         val photoOnMap = ownPhoto?.whereabouts?.let { PhotoOnMap(it, activity.photoPages::backToPhoto) }
@@ -199,10 +208,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                     onMore = app.tour::extend, onLess = app.tour::reduce),
                                 )
                             } else if (card != null) {
-                                val hold = OnHold(stringResource(R.string.tour_start)) {
-                                    if (isAsking) asked = null
-                                    stories.startTour(map.placeOf(card))
-                                }
+                                val hold = OnHold(stringResource(R.string.tour_start), ::startTour)
                                 // A tour that was just stopped keeps its story for a moment, but only for the undo.
                                 stories.StoryButton(story.takeIf { tour.phase != TourPhase.Stopped }, onTap = { if (isAsking) asked = null }, hold) {
                                     if (card.place.article.facts != null) {
@@ -229,7 +235,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     }
                 },
                 // An automatic tour draws its way by itself.
-                below = { if (!tour.isOn && tour.phase != TourPhase.Stopped) activity.tourPages.FeetButton() },
+                below = { if (!tour.isOn && tour.phase != TourPhase.Stopped) activity.tourPages.FeetButton(::startTour) },
             ),
             isFolded = options.isPanelFolded,
             onFold = {

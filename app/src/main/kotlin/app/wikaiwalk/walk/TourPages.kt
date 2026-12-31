@@ -46,6 +46,7 @@ import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.LocalDistances
+import app.wikaiwalk.ui.OnHold
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.TitledSheet
@@ -57,12 +58,12 @@ import app.wikaiwalk.wiki.PlaceItem
 internal class TourPages(activity: MainActivity) : Pages(activity) {
     private val tours get() = activity.tours
 
-    /** Draws the way, and a second tap asks whether to keep it. */
+    /** Draws the way, and a second tap asks whether to keep it. Holding it starts an automatic tour. */
     @Composable
-    fun FeetButton() {
+    fun FeetButton(onTour: () -> Unit) {
         val way by app.way.state.collectAsStateWithLifecycle()
         val tour = way.tour?.takeUnless { it.isAutomatic }
-        WayButton(tour) {
+        WayButton(tour, OnHold(stringResource(R.string.tour_start), onTour)) {
             when {
                 tour != null -> {
                     tours.isPutAside = false
@@ -271,6 +272,9 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
         var tries by remember { mutableIntStateOf(0) }
         LaunchedEffect(wish, tries) { tours.draw(activity) { view, width, height, density -> map.picture(activity, view, width, height, density) } }
         val photos = photosOf(wish.tour)
-        TourCardScreen(wish, tours.card, tours.hasFailed, tours.isReady, photos, tours::change, { tours.tick(it, photos.all) }, { tours.send(activity) }, { tries++ }, tours::closeCard)
+        TourCardScreen(wish, tours.card, tours.hasFailed, tours.isReady, photos, tours::change, { tours.tick(it, photos.all) }, { tours.send(activity) }, {
+            tours.forgetFailure()
+            tries++
+        }, tours::closeCard)
     }
 }

@@ -252,6 +252,25 @@ class PlacePostcardInAppTest {
     }
 
     @Test
+    fun `after hearing it, the user sends it with the voice, also at the second try on a full phone`() {
+        open()
+        wasHeard()
+        startSharing()
+        tap("Without a picture")
+        tap("Listen to it")
+        waitUntil("its length") { isThere("0:01. The same words you have heard") }
+        app.photoFiles.hasSpaceForPostcards = false
+        share()
+        waitFor("Try again")
+        app.photoFiles.hasSpaceForPostcards = true
+        tap("Try again")
+        waitUntil("no message") { !isThere("Try again") }
+        share()
+        assertEquals("video/mp4", sent().type)
+        assertEquals(2, app.phoneVoice.spoken.size)
+    }
+
+    @Test
     fun `after another profile is chosen, its own story and voice go onto the postcard`() {
         open()
         wasHeard()

@@ -60,7 +60,11 @@ class MoreArticles(
     }
 
     private suspend fun mention(settings: Settings, found: Article, name: String, town: String): Mention? {
-        val text = client.text(settings, found.language, found.id)
+        val text = try {
+            client.text(settings, found.language, found.id)
+        } catch (_: WikiException) {
+            return null // The other one may say enough.
+        }
         if (!text.contains(town, ignoreCase = true) && !found.title.contains(town, ignoreCase = true)) return null
         // An article about old towns in general also names this town somewhere, but not at its beginning.
         val isHere = (found.title + " " + text.take(BEGINNING)).contains(town, ignoreCase = true)
@@ -68,7 +72,6 @@ class MoreArticles(
         val fitting = if (isAbout) text else text.lines().filter { it.contains(name, ignoreCase = true) && !it.startsWith("==") }.joinToString("\n")
         return fitting.trim().take(if (isAbout) LONGEST_TEXT else LONGEST_INTRO).ifEmpty { null }?.let { Mention(found.title, found.url, it, isAbout) }
     }
-
 
     override suspend fun search(article: Article, words: String): FoundArticles {
         val settings = settings()
