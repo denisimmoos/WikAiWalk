@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -188,7 +189,18 @@ private fun StopLine(number: Int, stop: YourPlace, degrees: Degrees?, onClick: (
     Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 40.dp).padding(end = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
 ) {
     Number(number)
-    Text(stop.article.name(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    // Beside large letters, the name would have no room.
+    val isBelow = LocalDensity.current.fontScale > 1.3f
+    Column(Modifier.weight(1f).padding(vertical = if (isBelow) 6.dp else 0.dp)) {
+        Text(stop.article.name(), style = MaterialTheme.typography.bodyMedium)
+        if (isBelow) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { WhenHeard(stop, degrees) }
+    }
+    if (!isBelow) WhenHeard(stop, degrees)
+}
+
+/** The weather and the time. */
+@Composable
+private fun WhenHeard(stop: YourPlace, degrees: Degrees?) {
     stop.weather?.let { ShortWeather(it, degrees) }
     stop.heardAtMillis?.let { SmallText(LocalContext.current.clockText(it)) }
 }

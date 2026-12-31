@@ -181,6 +181,9 @@ fun WayButton(drawn: Tour?, onHold: OnHold, onClick: () -> Unit) = Row(verticalA
     RoundButton(R.drawable.ic_stop, stringResource(R.string.way_stop), onClick, color = Brand.Navy, border = 3.dp, isRaised = true, onHold = onHold, iconSize = 20.dp)
 }
 
+/** The number and its °C stay on one line, as there is little room beside the picture. */
+fun noteOf(heard: String, weather: String?) = listOfNotNull(heard, weather?.replace(" °", "\u00A0°")).joinToString(", ")
+
 /** During an automatic tour. */
 @Composable
 fun TourFeetButton(onHold: OnHold, onClick: () -> Unit) =
@@ -298,7 +301,7 @@ private fun Stops(stops: List<TourStop>, placeOf: (Article) -> Place, onSelect: 
             TourVisit.Skipped -> R.string.tour_skipped
             TourVisit.Failed -> R.string.tour_failed
         }
-        PlaceItem(placeOf(stop.article), onSelect, thumbnail, note = listOfNotNull(stringResource(note), weatherOf(stop.article)).joinToString(", "), imageSize = SMALL_PICTURE) {
+        PlaceItem(placeOf(stop.article), onSelect, thumbnail, note = noteOf(stringResource(note), weatherOf(stop.article)), imageSize = SMALL_PICTURE) {
             if (stop.visit == TourVisit.Told) Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(24.dp), tint = Brand.Green)
         }
     }

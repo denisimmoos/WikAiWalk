@@ -279,7 +279,7 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
             onOpen()
             show(stop)
         },
-        map::thumbnail, note = listOfNotNull(stop.heardAtMillis?.let { stringResource(R.string.tour_heard_at, activity.clockText(it)) } ?: stringResource(R.string.tour_told), weatherOf(stop)).joinToString(", "), imageSize = DpSize(76.dp, 56.dp),
+        map::thumbnail, note = noteOf(stop.heardAtMillis?.let { stringResource(R.string.tour_heard_at, activity.clockText(it)) } ?: stringResource(R.string.tour_told), weatherOf(stop)), imageSize = DpSize(76.dp, 56.dp),
     ) { Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(24.dp), tint = Brand.Green) }
 
     @Composable
