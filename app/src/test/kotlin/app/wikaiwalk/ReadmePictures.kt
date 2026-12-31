@@ -350,8 +350,6 @@ class ReadmePictures {
     /** A place as a talking postcard, from the button on its picture to the postcard itself. */
     @Test
     fun drawWeather() {
-        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
-        app.settings.change { copy(global = global.copy(degrees = Degrees.Celsius)) }
         start()
         settle()
         save("weather-map")
@@ -360,7 +358,7 @@ class ReadmePictures {
         save("weather")
         tap("Next days")
         settle()
-        save("weather-whole")
+        save("weather-days")
         app.http.otherwise = { null }
         shadowOf(app.mainLooper).idleFor(Duration.ofMinutes(2))
         icon("Close")
@@ -378,7 +376,6 @@ class ReadmePictures {
 
     @Test
     fun drawPlaceCard() {
-        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.photoFiles.picture = { address -> picture(address).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
         start()
         tap("Kursaal Congress Centre and Auditorium")
@@ -404,7 +401,7 @@ class ReadmePictures {
         save("place-card-question-photo")
         tap("Use this photo")
         repeat(3) { settle() }
-        save("place-card")
+        save("place-postcard")
         savePlaceCard("place-card-photo")
     }
 
@@ -446,6 +443,8 @@ class ReadmePictures {
     private fun start() {
         app.files.answerFor = { url -> if ("openfreemap" in url) load(url) else Download(200, picture(url)) }
         app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.settings.change { copy(global = global.copy(degrees = Degrees.Celsius)) }
         app.storyModel.answer(
             "Look at the two glass cubes by the sea. This is the Kursaal, opened in 1999. " +
                 "The Spanish architect Rafael Moneo designed it. The large hall inside has 1,800 seats. ",
@@ -506,12 +505,15 @@ class ReadmePictures {
     private var hasAllTexts = false
 
     private fun wikipedia(url: String): HttpAnswer = when {
-        "forecast" in url -> HttpAnswer(200, weatherSteps(app.wallClock.epochMillis()))
+        // OpenWeather's steps begin at full hours, every three.
+        "forecast" in url -> HttpAnswer(200, weatherSteps(app.wallClock.epochMillis().let { it - it % 10_800_000 }))
         "air_pollution" in url -> HttpAnswer(200, """{"list":[{"main":{"aqi":1}}]}""")
         "openweathermap" in url -> HttpAnswer(
             200,
             """{"weather":[{"id":801,"icon":"02d"}],"main":{"temp":19.0,"feels_like":18.2,"humidity":64},"wind":{"speed":3.9,"deg":272},"sys":{"sunrise":1798700000,"sunset":1798735000}}""",
         )
+        // The Wikipedia of the country would show each place twice, because the made-up ones have no Wikidata number.
+        "gscoord" in url && "en.wikipedia" !in url -> HttpAnswer(200, """{"query":{"pages":[]}}""")
         "gpssearch" in url -> pages(florence, 100)
         "gscoord=43.77" in url -> pages(florence.drop(1), 101)
         "gscoord" in url -> pages(sights, 1)
