@@ -14,7 +14,7 @@ Prices: [OpenWeather's price list](https://openweathermap.org/price) and [its qu
 
 1. Open [openweathermap.org](https://openweathermap.org/) and create an account with an email address.
 2. Confirm the address with the email you get. The key is in an email too. You also find it on the website: tap your name at the top right, then **My API keys**.
-3. In WikAiWalk, tap the red button on the map for the **Global settings**, then **Places and internet** and **Weather** (**Weather for photos** before version 0.79.0), press **Add key** and paste it. The app tests it at once. The guided start has a step for it too.
+3. In WikAiWalk, tap the red button on the map for the **Global settings**, then **Weather** (before version 0.79.1 it is in **Places and internet**), press **Add key** and paste it. The app tests it at once. The guided start has a step for it too.
 4. **A new key can take up to two hours before it works.** Until then the app says that OpenWeather doesn't accept it. The key is saved all the same, so just press **Test key** later.
 
 We have not walked through these pages ourselves, so a button may have another name.

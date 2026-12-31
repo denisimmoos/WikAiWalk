@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -47,9 +43,10 @@ import app.wikaiwalk.core.weather.PhotoWeather
 import app.wikaiwalk.core.weather.Sky
 import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.settings.Choice
+import app.wikaiwalk.settings.MinutesSlider
 import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.Brand
-import app.wikaiwalk.ui.LimitedFont
+import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.lengthText
 import kotlin.math.roundToInt
 
@@ -89,9 +86,11 @@ fun OpenWeatherLogo() {
 @Composable
 private fun Logo(label: String?) = Image(painterResource(R.drawable.openweather_logo), label, Modifier.padding(6.dp).size(84.dp, 32.dp))
 
+private fun phoneDegrees(): Degrees =
+    if (LocalePreferences.getTemperatureUnit() == LocalePreferences.TemperatureUnit.FAHRENHEIT) Degrees.Fahrenheit else Degrees.Celsius
+
 /** Null means as the phone is set. */
-private val Degrees?.isFahrenheit: Boolean
-    get() = if (this == null) LocalePreferences.getTemperatureUnit() == LocalePreferences.TemperatureUnit.FAHRENHEIT else this == Degrees.Fahrenheit
+private val Degrees?.isFahrenheit: Boolean get() = (this ?: phoneDegrees()) == Degrees.Fahrenheit
 
 private fun numberOf(celsius: Double, degrees: Degrees?): Int = (if (degrees.isFahrenheit) celsius * 9 / 5 + 32 else celsius).roundToInt()
 
@@ -149,7 +148,7 @@ fun symbolOf(weather: Weather): Int? = when (weather.sky) {
     Sky.Squalls, Sky.Tornado -> R.drawable.ic_weather_wind
 }
 
-/** Where the weather is shown, how often the map asks for it, the key, its unit, and why there is none. */
+/** Where the weather is shown, how often the map asks for it, its unit, the key, and why there is none. */
 @Composable
 fun WeatherSetting(keys: KeysViewModel, weather: PhotoWeather, onMap: MapWeather, global: GlobalSettings, onChange: (GlobalSettings) -> Unit) {
     val problem by weather.problem.collectAsStateWithLifecycle()
@@ -158,30 +157,17 @@ fun WeatherSetting(keys: KeysViewModel, weather: PhotoWeather, onMap: MapWeather
         SwitchRow(stringResource(R.string.weather_switch), global.savesWeather) { onChange(global.withWeather(photos = it)) }
         SwitchRow(stringResource(R.string.weather_map_switch), global.showsWeather) { onChange(global.withWeather(map = it)) }
         if (global.showsWeather) {
-            Text(stringResource(R.string.weather_minutes), style = MaterialTheme.typography.bodySmall)
-            // Four side by side have no room for larger words.
-            LimitedFont {
-                Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(8.dp)) {
-                    for (minutes in MapWeather.MINUTES) {
-                        val isChosen = global.weatherMinutes == minutes
-                        Surface(
-                            Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape).selectable(isChosen, role = Role.RadioButton) { onChange(global.copy(weatherMinutes = minutes)) },
-                            shape = CircleShape, color = if (isChosen) Brand.Blue else Brand.BlueSoft, contentColor = if (isChosen) Color.White else Brand.BlueText,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) { Text(stringResource(R.string.weather_every, minutes), style = MaterialTheme.typography.titleMedium) }
-                        }
-                    }
-                }
+            MinutesSlider(R.string.weather_minutes, global.weatherMinutes, MapWeather.MINUTES) { onChange(global.copy(weatherMinutes = it)) }
+        }
+        Text(stringResource(R.string.weather_degrees_title))
+        Column(Modifier.selectableGroup()) {
+            val ofPhone = stringResource(if (phoneDegrees() == Degrees.Fahrenheit) R.string.weather_in_fahrenheit else R.string.weather_in_celsius)
+            for ((unit, name) in listOf(null to stringResource(R.string.weather_as_phone, ofPhone), Degrees.Celsius to stringResource(R.string.weather_in_celsius), Degrees.Fahrenheit to stringResource(R.string.weather_in_fahrenheit))) {
+                Choice(name, global.degrees == unit) { onChange(global.copy(degrees = unit)) }
             }
         }
-        Text(stringResource(R.string.weather_text, lengthText(1_000.0)), style = MaterialTheme.typography.bodySmall)
-        val isOn = global.savesWeather || global.showsWeather
-        if (isOn) KeySetting(keys, profile = null)
-        Column {
-            for ((unit, name) in listOf(null to R.string.weather_as_phone, Degrees.Celsius to R.string.weather_in_celsius, Degrees.Fahrenheit to R.string.weather_in_fahrenheit)) {
-                Choice(stringResource(name), global.degrees == unit) { onChange(global.copy(degrees = unit)) }
-            }
-        }
+        if (global.savesWeather || global.showsWeather) KeySetting(keys, profile = null)
+        SmallText(stringResource(R.string.weather_text, lengthText(1_000.0)))
         problem?.takeIf { global.savesWeather }?.let { Text(stringResource(R.string.weather_problem) + " " + problemText(it.problem, it.detail, keys.service)) }
         map.problem?.takeIf { global.showsWeather }?.let { Text(stringResource(R.string.weather_map_problem) + " " + problemText(it.problem, it.detail, keys.service)) }
     }

@@ -117,7 +117,7 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
         const val USUAL_MINUTES = 15
 
         /** OpenWeather has nothing newer more often than [every 10 minutes](https://old.openweathermap.org/appid). */
-        val MINUTES = listOf(10, USUAL_MINUTES, 20, 30)
+        val MINUTES = 10..30 step 5
         private const val MINUTE = 60_000L
         private const val MINUTES_AFTER_FAILURE = 5
         private const val LONGEST_NAP_MILLIS = 5 * MINUTE

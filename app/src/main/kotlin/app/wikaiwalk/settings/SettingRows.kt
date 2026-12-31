@@ -1,5 +1,6 @@
 package app.wikaiwalk.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -140,6 +141,28 @@ fun SwitchRow(text: String, isOn: Boolean, onSwitch: (Boolean) -> Unit) = Row(
 ) {
     Text(text, Modifier.weight(1f))
     Switch(isOn, onCheckedChange = null)
+}
+
+/** The [title] has a place for the chosen minutes. */
+@Composable
+fun MinutesSlider(@StringRes title: Int, minutes: Int, choice: IntProgression, onChange: (Int) -> Unit) {
+    val text = stringResource(title, stringResource(R.string.tour_minutes, minutes))
+    Text(text)
+    // The saved value counts, so the slider always follows it.
+    val slider = rememberSliderState(
+        value = minutes.toFloat(),
+        steps = (choice.last - choice.first) / choice.step - 1,
+        trackRange = choice.first.toFloat()..choice.last.toFloat(),
+    )
+    SideEffect { slider.value = minutes.toFloat() }
+    Slider(
+        state = slider,
+        onValueChange = {
+            val chosen = (it / choice.step).roundToInt() * choice.step
+            if (chosen != minutes) onChange(chosen)
+        },
+        modifier = Modifier.semantics { contentDescription = text },
+    )
 }
 
 @Composable

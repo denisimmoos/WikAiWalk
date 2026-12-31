@@ -203,7 +203,8 @@
     <string name="topic_story">Stories</string>
     <string name="topic_story_text">AI, listeners, length and instructions</string>
     <string name="topic_places">Places and internet</string>
-    <string name="topic_places_text">Distances, hours, small sights, search, weather, your position</string>
+    <string name="topic_places_text">Distances, hours, small sights, search, your position</string>
+    <string name="topic_weather_text">Map, photos, °C or °F, and the key</string>
     <string name="topic_vibration_text">Short, twice, long or off, and how often</string>
     <string name="topic_sources_text">Addresses of Wikipedia and the map</string>
     <string name="ages_title">Who\'s listening?</string>
@@ -1287,7 +1288,8 @@
     <string name="weather_title">Weather</string>
     <string name="weather_text">The map asks only while it is open. A photo you take with WikAiWalk keeps the weather of its place and time. Each time, OpenWeather gets your position to within about %1$s. Photos from your phone get no weather. For a postcard of a place without a photo, or of a tour, it can get the position of the place, not yours.</string>
     <string name="weather_switch">Save the weather with new photos</string>
-    <string name="weather_as_phone">Degrees as on the phone</string>
+    <string name="weather_degrees_title">Degrees</string>
+    <string name="weather_as_phone">As on the phone: %1$s</string>
     <string name="weather_in_celsius">Celsius, °C</string>
     <string name="weather_in_fahrenheit">Fahrenheit, °F</string>
     <string name="start_weather_text">It stands on the map, and a tap shows the forecast. Each photo you take with the app keeps the weather of its place and time.</string>
@@ -1296,8 +1298,7 @@
     <string name="start_weather_free_text">1,000,000 questions a month with OpenWeather. The map needs one every 15 minutes while it is open, and a photo one. A new key can take up to two hours before it works.</string>
     <string name="start_weather_on">On the map, and with each new photo</string>
     <string name="weather_map_switch">Show the weather on the map</string>
-    <string name="weather_minutes">Ask for new weather every</string>
-    <string name="weather_every">%1$d min</string>
+    <string name="weather_minutes">Ask for new weather every %1$s</string>
     <string name="weather_map_problem">The map got no new weather.</string>
     <string name="map_weather">Weather here: %1$s</string>
     <string name="map_weather_open">show more</string>

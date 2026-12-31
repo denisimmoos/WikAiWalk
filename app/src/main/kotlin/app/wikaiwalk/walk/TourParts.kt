@@ -1,6 +1,5 @@
 package app.wikaiwalk.walk
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -18,13 +17,10 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -69,6 +65,7 @@ import app.wikaiwalk.core.walk.TourState
 import app.wikaiwalk.core.walk.TourStop
 import app.wikaiwalk.core.walk.TourVisit
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.settings.MinutesSlider
 import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
@@ -81,7 +78,6 @@ import app.wikaiwalk.ui.readAloud
 import app.wikaiwalk.ui.softShadow
 import app.wikaiwalk.ui.walkedText
 import app.wikaiwalk.wiki.PlaceItem
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /** Rounded up, so that 0 means that the time is up. */
@@ -308,27 +304,6 @@ fun TourSetting(global: GlobalSettings, hasStepCounter: Boolean, countsSteps: Bo
     SmallText(stringResource(R.string.tour_about_time))
     SmallText(stringResource(R.string.tour_about_costs))
     SmallText(stringResource(R.string.tour_about_battery))
-}
-
-@Composable
-private fun MinutesSlider(@StringRes title: Int, minutes: Int, choice: IntProgression, onChange: (Int) -> Unit) {
-    val text = stringResource(title, stringResource(R.string.tour_minutes, minutes))
-    Text(text)
-    // The saved value counts, so the slider always follows it.
-    val slider = rememberSliderState(
-        value = minutes.toFloat(),
-        steps = (choice.last - choice.first) / choice.step - 1,
-        trackRange = choice.first.toFloat()..choice.last.toFloat(),
-    )
-    SideEffect { slider.value = minutes.toFloat() }
-    Slider(
-        state = slider,
-        onValueChange = {
-            val chosen = (it / choice.step).roundToInt() * choice.step
-            if (chosen != minutes) onChange(chosen)
-        },
-        modifier = Modifier.semantics { contentDescription = text },
-    )
 }
 
 private val SIZE = 72.dp

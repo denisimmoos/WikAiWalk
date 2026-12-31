@@ -450,6 +450,7 @@ fun SettingsScreen(
     }
     topic(Page.TourSettings, R.string.topic_tour, R.string.topic_tour_text) { parts.tour() }
     topic(Page.VibrationSettings, R.string.vibration_title, R.string.topic_vibration_text) { parts.vibration() }
+    topic(Page.WeatherSettings, R.string.weather_title, R.string.topic_weather_text) { parts.weather() }
     topic(Page.PlacesSettings, R.string.topic_places, R.string.topic_places_text) {
         row(SettingsRow.Distances, R.string.distances_title, distancesName(global.distances)) { DistancesSetting(global.distances) { onChange(global.copy(distances = it)) } }
         row(SettingsRow.Position, R.string.location_position, parts.position ?: stringResource(R.string.value_unknown)) { parts.positionDetails() }
@@ -458,7 +459,6 @@ fun SettingsScreen(
             SearchAddressSetting(global.searchAddress) { onChange(global.copy(searchAddress = it)) }
         }
         row(SettingsRow.AiSearch, R.string.search_title, stringResource(if (global.searchesInternet) R.string.value_on else R.string.value_off)) { parts.aiSearch() }
-        row(SettingsRow.Weather, R.string.weather_title, if (AiService.OpenWeather in global.switchedOff) stringResource(R.string.value_off) else parts.keyStatus(AiService.OpenWeather).capital()) { parts.weather() }
     }
     topic(Page.Sources, R.string.sources_title, R.string.topic_sources_text) { parts.sources() }
     LinkCard(icon = null, stringResource(R.string.start_again), stringResource(R.string.start_again_text), onGuidedStart)

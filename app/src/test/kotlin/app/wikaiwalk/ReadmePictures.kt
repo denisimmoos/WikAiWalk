@@ -370,7 +370,8 @@ class ReadmePictures {
         save("weather-no-internet")
         icon("Close")
         settle()
-        screen.openSettings("Places and internet", "Weather")
+        screen.openSettings("Weather")
+        screen.onAllNodes(hasText("Remove key")).onFirst().performScrollTo()
         settle()
         save("weather-setting")
     }
