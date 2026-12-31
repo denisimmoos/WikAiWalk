@@ -652,8 +652,8 @@ class PhotoViewModel(
     fun remove(wanted: List<Photo>, isDeletedFromPhone: Boolean) {
         sheet = null
         viewModelScope.launch {
-            // One that is gone already needs no question.
-            val asked = if (!isDeletedFromPhone) emptyList() else withContext(Dispatchers.IO) { wanted.filter { !it.isOwn && mayDelete(it) && files.isThere(it.address) } }
+            // Also one that can't be opened. It may still be on the phone, and nobody should think that it was deleted.
+            val asked = if (isDeletedFromPhone) wanted.filter { !it.isOwn && mayDelete(it) } else emptyList()
             if (asked.isEmpty()) return@launch finishRemoving(wanted, isDeletedFromPhone)
             val question = withContext(Dispatchers.IO) { files.deleteQuestion(asked.map { it.address }) } ?: return@launch tellNotDeleted(wanted.size)
             // Nothing leaves before the answer, and Android may end the app while it asks.

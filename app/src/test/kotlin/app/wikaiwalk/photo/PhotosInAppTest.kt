@@ -916,6 +916,8 @@ class PhotosInAppTest {
     /** To Android's question, which only then deletes them. The phone of the test can't show it. */
     private fun answerDeletion(isYes: Boolean, meanwhile: () -> Unit = {}) {
         waitUntil("Android's question") {
+            // Otherwise the screen of the test doesn't move.
+            screen.waitForIdle()
             var next: Any? = null
             scenario.onActivity { next = shadowOf(it).lastIntentSenderRequest }
             (next != null && next !== question).also { if (it) question = next }
@@ -962,12 +964,11 @@ class PhotosInAppTest {
         }
         waitFor("Deleted")
         assertEquals(picked(1), photos().single().address)
-        // Somebody has deleted it in the gallery, and Android needn't ask.
-        app.photoFiles.asked.clear()
+        // It can't be opened, but may still be there. So Android asks about this one too.
         app.photoFiles.gallery.clear()
         wish()
+        answerDeletion(isYes = true) { assertEquals(listOf(picked(1)), app.photoFiles.asked.single()) }
         waitUntil("removed") { photos().isEmpty() }
-        assertTrue(app.photoFiles.asked.isEmpty())
     }
 
     @Test
