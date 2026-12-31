@@ -26,10 +26,13 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.WorldApplication
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.TourVisit
+import app.wikaiwalk.core.weather.Degrees
 import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.openSettings
 import app.wikaiwalk.voice.SilentVoice
@@ -374,5 +377,38 @@ class TourInAppTest {
         tapPin("Sight 43300 -1899")
         waitForStory("Sight 43300 -1899")
         assertFalse(app.isAsking.value)
+    }
+
+    @Test
+    fun `the two feet stay during a tour, a tap only says how to stop, and holding them stops it with an undo`() {
+        begin()
+        icon("Your way is being drawn").performClick()
+        waitFor("Hold the two feet to stop the tour")
+        assertEquals(TourPhase.Running, app.tour.state.value.phase)
+        icon("Your way is being drawn").performTouchInput { longClick() }
+        waitFor("Automatic tour stopped")
+        screen.onNodeWithText("Undo").performClick()
+        waitForStory("Sight 43300 -1900")
+        icon("Your way is being drawn").assertIsDisplayed()
+    }
+
+    @Test
+    fun `with a key, each place of the tour shows its weather, during the tour and in the history`() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.settings.change { copy(global = global.copy(degrees = Degrees.Celsius)) }
+        begin()
+        finishStory()
+        waitFor("Walk where you like")
+        waitFor("Heard, Overcast, 11 °C")
+        waitFor("Weather data provided by OpenWeather")
+        app.tour.end()
+        waitFor("That was your tour!")
+        waitUntil("the weather on the last page") { screen.onAllNodes(hasText(", Overcast, 11 °C", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        screen.onAllNodesWithContentDescription("Close").onFirst().performClick()
+        waitFor("Places around you")
+        icon("Your places").performClick()
+        waitUntil("the tabs") { screen.onAllNodes(hasText("Tours", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        screen.onAllNodes(hasText("Tours", substring = true)).onFirst().performClick()
+        waitUntil("the weather in the history") { screen.onAllNodesWithContentDescription("Overcast, 11 °C").fetchSemanticsNodes().isNotEmpty() }
     }
 }

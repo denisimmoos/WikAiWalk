@@ -90,7 +90,7 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
             val now = clock.epochMillis()
             // The map goes on asking only for the weather of now. The forecast of this morning is no news in the evening.
             val hasForecast = left(forecastAt, OLDEST_FORECAST_MILLIS) > 0
-            mutableState.update { it.copy(view = it.view?.takeIf { hasForecast }?.copy(report = report, atMillis = now) ?: WeatherView(report, now), problem = null) }
+            mutableState.update { it.copy(view = it.view?.takeIf { hasForecast }?.copy(report = report, atMillis = now, spot = spot) ?: WeatherView(report, now, spot = spot), problem = null) }
         } catch (e: AiException) {
             mutableState.update { it.copy(problem = e) }
         } catch (e: CancellationException) {

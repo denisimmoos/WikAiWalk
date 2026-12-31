@@ -18,6 +18,7 @@ import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.mapLinkOf
+import app.wikaiwalk.core.photo.metersTo
 import app.wikaiwalk.core.photo.spotOf
 import app.wikaiwalk.core.walk.NamedPlace
 import app.wikaiwalk.core.walk.Tour
@@ -182,13 +183,17 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         hasFailed = true
     }
 
-    /** Of a photo on the way. Otherwise OpenWeather is asked for the first place, as long as the weather is still the same. */
+    /** Of a photo on the way, or of a place. Otherwise OpenWeather is asked for the first place, as long as the weather is still the same. */
     private suspend fun weatherOf(tour: Tour): Weather? {
         (tour.weather ?: tour.photosOf(app.photos.all.value).firstNotNullOfOrNull { it.weather })?.let { return it }
+        // One that was tapped far away has another weather.
+        val start = tour.way.spots.firstOrNull()
+        val near = tour.stops.filter { stop -> val spot = stop.spot; spot != null && (start == null || start.metersTo(spot) <= NEAR_METERS) }
+        near.firstNotNullOfOrNull { it.weather }?.let { return it }
         val kept = app.tours.all.value.firstOrNull { it.id == tour.id } ?: return null
         if (kept.weather != null || hasAskedWeather || app.wallClock.epochMillis() - tour.endedAtMillis !in 0..STILL_THE_SAME_MILLIS) return kept.weather
         hasAskedWeather = true
-        return tour.stops.firstNotNullOfOrNull(::spotOf)?.let { app.weatherAt(it) }
+        return near.firstNotNullOfOrNull(::spotOf)?.let { app.weatherAt(it) }
             ?.also { weather -> withContext(app.background) { app.tours.put(kept.copy(weather = weather)) } }
     }
 
@@ -235,6 +240,8 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     }
 
     companion object {
+        /** From the start of the way. */
+        private const val NEAR_METERS = 5_000
         const val MOST_PHOTOS = 3
         private const val STILL_THE_SAME_MILLIS = 60 * 60_000L
         private const val MOST_PLACES = 5

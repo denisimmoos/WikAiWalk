@@ -87,6 +87,9 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlinx.coroutines.launch
+import app.wikaiwalk.core.weather.Degrees
+import app.wikaiwalk.photo.OpenWeatherSource
+import app.wikaiwalk.photo.ShortWeather
 
 /** The one that the user has given, or one that says what it is and where. */
 fun Resources.tourName(tour: Tour): String = tour.name ?: tour.town?.let { getString(if (tour.isAutomatic) R.string.tour_in else R.string.walk_in, it) }
@@ -120,7 +123,7 @@ class TourActions(
 
 /** All tours and walks. The [chosen] one is on the map at the top, with its places. */
 @Composable
-fun TourHistory(tours: List<Tour>, chosen: Tour?, actions: TourActions, map: @Composable (Tour, Modifier) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+fun TourHistory(tours: List<Tour>, chosen: Tour?, degrees: Degrees?, actions: TourActions, map: @Composable (Tour, Modifier) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     if (chosen == null) {
         Text(stringResource(R.string.tours_none))
         SmallText(stringResource(R.string.tours_private))
@@ -131,7 +134,7 @@ fun TourHistory(tours: List<Tour>, chosen: Tour?, actions: TourActions, map: @Co
     var shown by rememberSaveable { mutableIntStateOf(SHOWN) }
     map(chosen, Modifier.fillMaxWidth().bringIntoViewRequester(top).heightIn(min = MAP_HEIGHT, max = MAP_HEIGHT))
     DayTitle(chosen.day)
-    ChosenTour(chosen, actions)
+    ChosenTour(chosen, degrees, actions)
     val others = tours.filter { it.id != chosen.id }
     var day: LocalDate? = chosen.day.takeIf { chosen.id == tours.first().id }
     for (tour in others.take(shown)) key(tour.id) {
@@ -151,7 +154,7 @@ fun TourHistory(tours: List<Tour>, chosen: Tour?, actions: TourActions, map: @Co
 private fun DayTitle(day: LocalDate) = Text(dayText(day), Modifier.semantics { heading() }, color = Brand.SecondText, style = MaterialTheme.typography.titleSmall)
 
 @Composable
-private fun ChosenTour(tour: Tour, actions: TourActions) = Surface(
+private fun ChosenTour(tour: Tour, degrees: Degrees?, actions: TourActions) = Surface(
     Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Brand.BlueSoft, contentColor = Brand.Text, border = BorderStroke(2.dp, Brand.Blue),
 ) {
     val resources = LocalResources.current
@@ -165,7 +168,8 @@ private fun ChosenTour(tour: Tour, actions: TourActions) = Surface(
             RoundButton(R.drawable.ic_pencil, stringResource(R.string.tour_rename), { actions.onRename(tour) }, color = Color.Transparent, iconColor = Brand.Navy)
             RoundButton(R.drawable.ic_delete, stringResource(R.string.tour_delete, name), { actions.onRemove(tour) }, color = Color.Transparent, iconColor = Brand.Red)
         }
-        tour.stops.forEachIndexed { index, stop -> StopLine(index + 1, stop) { actions.onPlace(stop) } }
+        tour.stops.forEachIndexed { index, stop -> StopLine(index + 1, stop, degrees) { actions.onPlace(stop) } }
+        if (tour.stops.any { it.weather != null }) OpenWeatherSource(Brand.SecondText)
         BigButton(stringResource(R.string.tour_send), { actions.onSend(tour) }, Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), Brand.Yellow, Brand.Navy, icon = R.drawable.ic_share)
     }
 }
@@ -180,11 +184,12 @@ private fun aboutText(tour: Tour): String {
 
 /** The number is that on the map. */
 @Composable
-private fun StopLine(number: Int, stop: YourPlace, onClick: () -> Unit) = Row(
+private fun StopLine(number: Int, stop: YourPlace, degrees: Degrees?, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 40.dp).padding(end = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
 ) {
     Number(number)
     Text(stop.article.name(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    stop.weather?.let { ShortWeather(it, degrees) }
     stop.heardAtMillis?.let { SmallText(LocalContext.current.clockText(it)) }
 }
 
@@ -234,6 +239,7 @@ fun TourPage(
             }
             if (photos.all.isNotEmpty()) PhotoRow(photos.all, photos.thumbnail) { photo, picture -> PhotoButton(photo, picture) { photos.onOpen(photo) } }
             for (stop in tour.stops) key(stop.article.key) { place(stop) }
+            if (tour.stops.any { it.weather != null }) OpenWeatherSource(Brand.SecondText)
         }
     }
     val picture = @Composable { modifier: Modifier ->

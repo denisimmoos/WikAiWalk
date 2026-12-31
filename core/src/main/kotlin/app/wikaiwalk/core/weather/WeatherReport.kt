@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.weather
 
+import app.wikaiwalk.core.photo.Spot
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -54,6 +55,8 @@ data class WeatherView(
     val atMillis: Long,
     val steps: List<WeatherStep> = emptyList(),
     val air: Air? = null,
+    /** Where it is. */
+    val spot: Spot? = null,
 ) {
     fun nextHours(now: Long): List<WeatherStep> = steps.filter { it.atMillis > now }.take(HOURS_SHOWN)
 

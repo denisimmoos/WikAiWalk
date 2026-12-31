@@ -331,8 +331,8 @@ class WayInAppTest {
         tap("Share as a postcard")
         waitFor("Your postcard")
         waitUntil("the picture") { has("Postcard") }
-        // The weather of that day stays with the tour, so a postcard of next week still has it.
-        assertEquals(804, app.tours.all.value.first().weather?.code)
+        // The weather of that day stays with its places, so a postcard of next week still has it.
+        assertEquals(804, app.tours.all.value.first().stops.first().weather?.code)
         waitFor("Links to the places")
         tap("The way I walked")
         // Only the picture that the user sees can be sent.

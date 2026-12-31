@@ -57,6 +57,7 @@ import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.settings.UsualAddressButton
+import app.wikaiwalk.photo.weatherText
 import app.wikaiwalk.share.BackupMessage
 import app.wikaiwalk.storage.StoreMessage
 import app.wikaiwalk.ui.Brand
@@ -248,8 +249,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                         QuestionField(article.key, user.effective(options.phoneLanguage()).language, app.questions::listen, stories::ask)
                     }
                 },
-                // An automatic tour draws its way by itself.
-                below = { if (!tour.isOn && tour.phase != TourPhase.Stopped) activity.tourPages.FeetButton(::startTour) },
+                below = { if (tour.phase != TourPhase.Stopped) activity.tourPages.FeetButton(::startTour, tour.isOn) },
             ),
             isFolded = options.isPanelFolded,
             onFold = {
@@ -276,6 +276,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     way.tour?.takeIf { it.meters > 0 || it.steps != null }?.let { listOfNotNull(walkedText(it.meters), it.steps?.let { steps -> pluralStringResource(R.plurals.steps, steps, steps) }).joinToString(", ") },
                     state.places.filter { !it.article.isBroad && it.article.facts == null && !tour.has(it.article) }.take(PLACES_AROUND),
                     placeOf, map::selectFromList, map::thumbnail, app.tour::extend, app.tour::decline,
+                    { place -> way.tour?.stops?.firstOrNull { it.article.key == place.key }?.weather?.let { weatherText(activity, it, user.global.degrees) } },
                 )
                 isTourShown -> TourOver(tour, placeOf, map::selectFromList, map::thumbnail, app.tour::close) { activity.tourPages.WalkOnButton(step) }
                 else -> PanelTitle(

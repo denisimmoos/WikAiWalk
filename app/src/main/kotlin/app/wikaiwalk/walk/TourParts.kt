@@ -65,6 +65,7 @@ import app.wikaiwalk.core.walk.TourState
 import app.wikaiwalk.core.walk.TourStop
 import app.wikaiwalk.core.walk.TourVisit
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.photo.OpenWeatherSource
 import app.wikaiwalk.settings.MinutesSlider
 import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.BigButton
@@ -180,6 +181,11 @@ fun WayButton(drawn: Tour?, onHold: OnHold, onClick: () -> Unit) = Row(verticalA
     RoundButton(R.drawable.ic_stop, stringResource(R.string.way_stop), onClick, color = Brand.Navy, border = 3.dp, isRaised = true, onHold = onHold, iconSize = 20.dp)
 }
 
+/** During an automatic tour. */
+@Composable
+fun TourFeetButton(onHold: OnHold, onClick: () -> Unit) =
+    RoundButton(R.drawable.ic_feet, stringResource(R.string.tour_feet), onClick, color = Brand.Blue, border = 3.dp, isRaised = true, onHold = onHold, iconSize = 26.dp)
+
 /** [left] goes from 1 to 0. */
 private fun DrawScope.drawClock(left: Float, isPaused: Boolean) {
     val face = size.minDimension / 2 - 4.dp.toPx()
@@ -213,6 +219,8 @@ fun TourWalk(
     thumbnail: suspend (Article) -> ImageBitmap?,
     onMore: () -> Unit,
     onNoMore: () -> Unit,
+    /** In words, for example "Cloudy, 12 °C". */
+    weatherOf: (Article) -> String?,
     // The small buttons below the clock reach into the panel.
 ) = Column(Modifier.padding(horizontal = 20.dp).padding(top = if (tour.canAdd) 52.dp else 0.dp), Arrangement.spacedBy(12.dp)) {
     tour.says?.let { line ->
@@ -247,7 +255,8 @@ fun TourWalk(
             walked?.let { SmallText(it, Modifier.alignByBaseline()) }
         }
         // The last one is what the user has just heard.
-        Stops(tour.stops.asReversed(), placeOf, onSelect, thumbnail)
+        Stops(tour.stops.asReversed(), placeOf, onSelect, thumbnail, weatherOf)
+        if (tour.stops.any { weatherOf(it.article) != null }) OpenWeatherSource(Brand.SecondText)
     }
 }
 
@@ -281,7 +290,7 @@ fun TourOver(tour: TourState, placeOf: (Article) -> Place, onSelect: (Place) -> 
     }
 
 @Composable
-private fun Stops(stops: List<TourStop>, placeOf: (Article) -> Place, onSelect: (Place) -> Unit, thumbnail: suspend (Article) -> ImageBitmap?) {
+private fun Stops(stops: List<TourStop>, placeOf: (Article) -> Place, onSelect: (Place) -> Unit, thumbnail: suspend (Article) -> ImageBitmap?, weatherOf: (Article) -> String? = { null }) {
     for (stop in stops) key(stop.article.key) {
         val note = when (stop.visit) {
             TourVisit.Now, TourVisit.Told -> R.string.tour_told
@@ -289,7 +298,7 @@ private fun Stops(stops: List<TourStop>, placeOf: (Article) -> Place, onSelect: 
             TourVisit.Skipped -> R.string.tour_skipped
             TourVisit.Failed -> R.string.tour_failed
         }
-        PlaceItem(placeOf(stop.article), onSelect, thumbnail, note = stringResource(note), imageSize = SMALL_PICTURE) {
+        PlaceItem(placeOf(stop.article), onSelect, thumbnail, note = listOfNotNull(stringResource(note), weatherOf(stop.article)).joinToString(", "), imageSize = SMALL_PICTURE) {
             if (stop.visit == TourVisit.Told) Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(24.dp), tint = Brand.Green)
         }
     }

@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.core.text.util.LocalePreferences
@@ -59,6 +61,16 @@ fun WeatherLine(weather: Weather, degrees: Degrees?, modifier: Modifier = Modifi
             Text(weatherText(LocalContext.current, weather, degrees), color = color, style = MaterialTheme.typography.titleSmall)
         }
         OpenWeatherSource(sourceColor)
+    }
+}
+
+/** For example a cloud with "12°", at the end of a line. */
+@Composable
+fun ShortWeather(weather: Weather, degrees: Degrees?) {
+    val words = weatherText(LocalContext.current, weather, degrees)
+    Row(Modifier.clearAndSetSemantics { contentDescription = words }, Arrangement.spacedBy(3.dp), Alignment.CenterVertically) {
+        symbolOf(weather)?.let { Icon(painterResource(it), contentDescription = null, Modifier.size(16.dp), tint = Brand.SecondText) }
+        SmallText(shortDegrees(weather.celsius, degrees))
     }
 }
 
