@@ -220,6 +220,13 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                             app.tour.skip()
                                         }
                                     },
+                                    onEndVisit = if (told == null || !tour.isChosen(told)) null else {
+                                        {
+                                            if (isAsking) asked = null
+                                            app.questions.stop()
+                                            app.tour.endVisit()
+                                        }
+                                    },
                                     onMore = app.tour::extend, onLess = app.tour::reduce),
                                 )
                             } else if (card != null) {

@@ -3,22 +3,28 @@ package app.wikaiwalk.walk
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +42,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -101,7 +109,16 @@ private fun rememberNow(tour: TourState, clock: Clock): Long {
     return now
 }
 
-class TourButtonActions(val onTap: () -> Unit, val onStop: () -> Unit, /** Null while nothing is told. */ val onSkip: (() -> Unit)?, val onMore: () -> Unit, val onLess: () -> Unit)
+class TourButtonActions(
+    val onTap: () -> Unit,
+    val onStop: () -> Unit,
+    /** Null while nothing is told. */
+    val onSkip: (() -> Unit)?,
+    /** Null unless a place is told that the user has tapped. */
+    val onEndVisit: (() -> Unit)?,
+    val onMore: () -> Unit,
+    val onLess: () -> Unit,
+)
 
 /**
  * In place of "Listen" while a tour is on: a clock whose hand goes round once in the time of the tour. What is
@@ -139,6 +156,9 @@ fun TourButton(tour: TourState, clock: Clock, step: Int, actions: TourButtonActi
         Row(
             Modifier.align(if (hasThree) Alignment.BottomEnd else Alignment.BottomCenter).offset(y = SKIP_BELOW).wrapContentWidth(if (hasThree) Alignment.End else Alignment.CenterHorizontally, unbounded = true),
         ) {
+            // On a very narrow screen, four would cover the button at the left. "Skip" does nearly the same then.
+            val isGuideThere = actions.onEndVisit != null && !(hasThree && LocalConfiguration.current.screenWidthDp < 360)
+            if (isGuideThere) actions.onEndVisit?.let { EndVisitButton(it) }
             actions.onSkip?.let { RoundButton(R.drawable.ic_skip, stringResource(R.string.tour_skip), it, iconColor = Brand.Navy, size = 40.dp, isRaised = true, iconSize = 20.dp) }
             if (tour.canAdd) {
                 val canReduce = tour.addedMinutes > 0
@@ -149,6 +169,27 @@ fun TourButton(tour: TourState, clock: Clock, step: Int, actions: TourButtonActi
                 )
                 RoundButton(R.drawable.ic_plus, stringResource(R.string.tour_more, step), actions.onMore, color = Brand.Yellow, iconColor = Brand.Navy, size = 40.dp, isRaised = true, iconSize = 20.dp)
             }
+            // As wide as the guide, so that the others stay where they are when it comes and goes.
+            if (isGuideThere && !hasThree) Spacer(Modifier.width(LocalMinimumInteractiveComponentSize.current))
+        }
+    }
+}
+
+/** The guide with a stop sign: enough of the place that the user has tapped. */
+@Composable
+private fun EndVisitButton(onClick: () -> Unit) {
+    val label = stringResource(R.string.tour_end_visit)
+    Box(Modifier.minimumInteractiveComponentSize().clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick).semantics { contentDescription = label }) {
+        Box(Modifier.size(40.dp).softShadow().background(Color.White, CircleShape).padding(2.dp).clip(CircleShape).background(Brand.Yellow)) {
+            // Only the head, as there is no room for more.
+            Image(painterResource(R.drawable.guide_calm), contentDescription = null, Modifier.fillMaxSize().graphicsLayer {
+                scaleX = HEAD_SCALE
+                scaleY = HEAD_SCALE
+                translationY = size.height * 0.13f
+            })
+        }
+        Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp).size(16.dp).background(Color.White, CircleShape).padding(2.dp).background(Brand.Red, CircleShape), Alignment.Center) {
+            Box(Modifier.size(5.dp).background(Color.White))
         }
     }
 }
@@ -327,4 +368,7 @@ private val SMALL_PICTURE = DpSize(76.dp, 56.dp)
 
 /** Round enough for a finger, and clear of the clock. */
 internal val SKIP_BELOW = 50.dp
+
+/** The guide without the shoulders. */
+private const val HEAD_SCALE = 1.36f
 private const val STEP_MILLIS = 1_000L

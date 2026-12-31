@@ -719,6 +719,31 @@ class AutoTourTest {
     }
 
     @Test
+    fun `enough of a chosen place ends only that one, and it stays on the tour`() = runTest {
+        val tour = tour()
+        begin(tour)
+        tour.endVisit() // The tour's own story isn't meant.
+        runCurrent()
+        assertFalse(tour.state.value.isChosen(kursaal))
+        assertIs<StoryState.Speaking>(teller.state.value)
+        tour.visit(church)
+        runCurrent()
+        assertTrue(tour.state.value.isChosen(church))
+        tour.endVisit()
+        breathe()
+        assertEquals(listOf("Kursaal", "Church", "Kursaal"), played())
+        assertEquals(listOf("Kursaal" to TourVisit.Now, "Church" to TourVisit.Told), tour.visits())
+        assertEquals(listOf("Church"), told)
+        // Before its first words nothing was heard, and nothing went wrong.
+        tour.visit(square)
+        tour.endVisit()
+        breathe()
+        assertEquals(TourVisit.Skipped, tour.visits().toMap()["Square"])
+        assertEquals(listOf("Church"), told)
+        assertEquals("Kursaal", played().last())
+    }
+
+    @Test
     fun `chosen places can interrupt each other, and one that waits goes on when it is chosen again`() = runTest {
         val tour = tour()
         begin(tour)

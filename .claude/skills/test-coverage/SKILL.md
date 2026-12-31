@@ -19,6 +19,7 @@ When you read code for a task and see a decision without a test, add one if it i
 - **A made-up answer only proves what you assumed.** All tests were green while saving an area failed on the phone, because nobody knew the error that Wikipedia sends with status 200. Try each new request once by hand with the real service, save that answer, and also an answer of its error. If that isn't possible, say so in the pull request and in the test plan.
 - Let fakes fail as the world does: in the middle, twice in a row, with half an answer, only in one language, slowly, and after a stop.
 - No fixed pauses. Wait for what must appear.
+- Compose rules come from `androidx.compose.ui.test.junit4.v2`. The old ones run parts of the screen on background threads, which fails now and then with "called during measure layout".
 - A test with the real clock can fail when the computer is busy. Run it alone before looking for a bug, and name it in the report. `without the map and Wikipedia, a place can still be heard from its card` is one.
 - Never switch off, skip or loosen a test to get it green. When the app has changed on purpose, the test changes with it, and the commit says why.
 
