@@ -936,6 +936,21 @@ class AutoTourTest {
     }
 
     @Test
+    fun `after a pause at the start, the guide only says what still counts`() = runTest {
+        startHints = { if (currentTime < 60_000) listOf(SkyHint(GuideLine.Kind.RainLater, 50), SkyHint(GuideLine.Kind.Hot, 0)) else listOf(SkyHint(GuideLine.Kind.Cloudy, 0)) }
+        val tour = tour()
+        begin(tour)
+        wait(1_000)
+        tour.pause()
+        wait(60_000)
+        tour.resume()
+        wait(guide.millis + AutoTour.BREATH_MILLIS)
+        assertEquals(listOf(GuideLine.Kind.RainLater, GuideLine.Kind.Cloudy), kinds())
+        wait(guide.millis + AutoTour.BREATH_MILLIS)
+        assertEquals(listOf("Kursaal"), played())
+    }
+
+    @Test
     fun `a pause, another place and a stop at the start lose nothing`() = runTest {
         startHints = { listOf(SkyHint(GuideLine.Kind.Hot, 0)) }
         val tour = tour()

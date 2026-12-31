@@ -131,7 +131,7 @@ class AreaSaver(
             areas.setContent(id, content)
             areas.change(id) { copy(language = language, stories = stories + alsoTold) }
             // Where the user has searched for no town, the nearest one gives the name.
-            val name = (content.articles.firstOrNull { it.isBroad } ?: content.articles.firstOrNull())?.title
+            val name = (content.articles.firstOrNull { it.isTown } ?: content.articles.firstOrNull { it.isBroad && it.placeType != "event" } ?: content.articles.firstOrNull())?.title
             if (area.name.isEmpty() && name != null) areas.change(id) { copy(name = name) }
         }
 

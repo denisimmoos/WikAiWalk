@@ -34,9 +34,11 @@ class GuideWordsTest {
     private var audience = Audience()
     private val skyAnswer = GuideWords.Part.Sky.sentences.joinToString("\n") { "${it.name}: ${it.name} ${it.mark.orEmpty()} eins\n${it.name}: ${it.name} {falsch}" }
 
+    private val startAnswer = GuideWords.Part.Start.sentences.joinToString("\n") { "${it.name}: ${it.name} drei" }
+
     private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }) {
         asked++
-        if ("RainSoon" in it.material) sky else write()
+        if ("RainSoon" in it.material) sky else if ("RainStays" in it.material) startAnswer else write()
     }
 
     @Test
@@ -59,8 +61,8 @@ class GuideWordsTest {
         words().prepare()
         val words = words()
         words.prepare()
-        // The end of the tour, and the sky.
-        assertEquals(2, asked)
+        // The end of the tour, the sky and the start.
+        assertEquals(3, asked)
         val said = words.wordsFor(GuideLine(Kind.Ask, 5, 15))
         assertEquals("Noch fünf Minuten. Tippe auf das Plus für 15 Minuten mehr.", said.text)
         assertEquals("de", said.language)
@@ -77,7 +79,7 @@ class GuideWordsTest {
         val said = words.wordsFor(GuideLine(Kind.Nice))
         assertFalse(said.canBeSaid)
         assertEquals("en", said.language)
-        assertEquals(3, asked)
+        assertEquals(4, asked)
     }
 
     @Test
@@ -86,7 +88,7 @@ class GuideWordsTest {
             val prompt = GuideWords.promptFor("it", part, Audience(Ages.Kids, GroupSize.Group))
             assertTrue("Italian" in prompt.rules)
             for (sentence in part.sentences) assertTrue("${sentence.name}: " in prompt.material)
-            assertEquals(part == Part.Sky, "children" in prompt.rules && "group" in prompt.rules)
+            assertEquals(part != Part.End, "children" in prompt.rules && "group" in prompt.rules)
         }
         assertEquals(GuideWords.Sentence.entries, Part.entries.flatMap { it.sentences })
     }
@@ -94,10 +96,12 @@ class GuideWordsTest {
     @Test
     fun `whoever has the sentences of an older version only gets the new ones`() = runTest {
         words(sky = "Snow: Es schneit.").prepare()
-        assertEquals(2, asked)
+        assertEquals(3, asked)
         val words = words { error("It knows these already.") }
         words.prepare()
-        assertEquals(3, asked)
+        assertEquals(4, asked)
+        // Of the same listeners, and neither has replaced the other.
+        assertEquals("Cloudy drei", words.wordsFor(GuideLine(Kind.Cloudy)).text)
         assertEquals("Danke fürs Mitgehen!", words.wordsFor(GuideLine(Kind.Bye)).text)
         val said = words.wordsFor(GuideLine(Kind.Snow, inMinutes = 13))
         assertEquals("SnowSoon 13 eins", said.text)
@@ -115,7 +119,7 @@ class GuideWordsTest {
         assertFalse(words.wordsFor(GuideLine(Kind.Hot)).canBeSaid)
         words.prepare()
         // Not again the end of the tour.
-        assertEquals(3, asked)
+        assertEquals(5, asked)
         assertTrue(words.wordsFor(GuideLine(Kind.Hot)).canBeSaid)
         audience = Audience()
         assertTrue(words.isReady)

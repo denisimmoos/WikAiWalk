@@ -34,6 +34,7 @@ import app.wikaiwalk.core.walk.FakeVibrator
 import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.map.FakeLanguageMaps
 import app.wikaiwalk.openSettings
+import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.photo.FakePhotoFiles
 import app.wikaiwalk.voice.SilentVoice
 import java.time.Duration
@@ -249,13 +250,22 @@ class WayInAppTest {
         app.tour.end()
     }
 
-    private fun startTour() {
+    /** [withWeather]: the guide speaks of it first. */
+    private fun startTour(withWeather: Boolean = false) {
         app.settings.change { copy(global = global.copy(tourMinutes = 15)) }
         open()
         tap("Sight 43300 -1900")
         waitFor("Hold Listen for an automatic tour.")
         assertTrue(has("Draw my way"))
+        // The guide has only one sentence.
+        if (withWeather) app.phoneVoice.millisPerPart = 5_000
         screen.onNodeWithText("Listen").performTouchInput { longClick() }
+        if (withWeather) {
+            // The card of the place is still open, so the screen doesn't show it.
+            waitUntil("the guide") { app.tour.state.value.isSpeaking }
+            waitUntil("the end of its words") { !app.tour.state.value.isSpeaking }
+            app.phoneVoice.millisPerPart = SilentVoice.LONG
+        }
         waitUntil("the story") { app.storyTeller.state.value is StoryState.Speaking }
         assertFalse(has("Draw my way"))
     }
@@ -323,17 +333,22 @@ class WayInAppTest {
     @Test
     fun `the postcard of a tour goes to other apps with its links`() {
         app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
-        startTour()
+        startTour(withWeather = true)
         finishStory()
         walkAlong()
         app.tour.end()
         waitFor("That was your tour!")
+        val tour = app.tours.all.value.first()
+        app.photos.add(listOf(NewPhoto("content://media/1.jpg", tour.startedAtMillis + 1, isOwn = true)), null)
+        assertEquals(1, tour.photosOf(app.photos.all.value).size)
         tap("Share as a postcard")
         waitFor("Your postcard")
         waitUntil("the picture") { has("Postcard") }
         // The weather of that day stays with its places, so a postcard of next week still has it.
         assertEquals(804, app.tours.all.value.first().stops.first().weather?.code)
         waitFor("Links to the places")
+        // Only the postcard of a walk has some.
+        assertFalse(isThere("My photos"))
         tap("The way I walked")
         // Only the picture that the user sees can be sent.
         waitFor("Send")

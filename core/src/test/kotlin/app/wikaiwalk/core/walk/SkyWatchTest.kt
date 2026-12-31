@@ -34,6 +34,10 @@ class SkyWatchTest {
     private var now = 804
     private var celsius = 9.0
     private var feels = 9.0
+
+    /** Of now. */
+    private var measured = 9.0
+    private var wind = 1.0
     private var icon = "10d"
     private var times = SkyTimes()
 
@@ -46,7 +50,7 @@ class SkyWatchTest {
             if ("forecast" in url) {
                 val steps = forecast.map { (hour, it) -> """{"dt":${Instant.parse("2026-12-31T00:00:00Z").epochSecond + hour * 3600},"weather":[{"id":${it.second},"icon":"$icon"}],"main":{"temp":$celsius,"feels_like":$feels},"pop":${it.first}}""" }
                 HttpAnswer(200, """{"list":$steps}""")
-            } else HttpAnswer(200, """{"weather":[{"id":$now,"icon":"$icon"}],"main":{"temp":9.0}}""")
+            } else HttpAnswer(200, """{"weather":[{"id":$now,"icon":"$icon"}],"main":{"temp":$measured},"wind":{"speed":$wind}}""")
         }
         return SkyWatch(OpenWeatherClient(http, WeatherMeter(MemoryTextStore(), clock), FakeAllowance(WeatherMeter.LIMIT)), clock, backgroundScope, { times }, { key != null }) { key }
     }
@@ -164,27 +168,105 @@ class SkyWatchTest {
 
     @Test
     fun `at the start, only what falls into the time of the tour counts`() {
-        assertEquals(emptyList(), startAt("10:00", minutes = 60))
+        assertEquals(listOf(Kind.Cloudy), startAt("10:00", minutes = 60))
         assertEquals(listOf(Kind.RainLater), startAt("10:00", minutes = 150))
         // Then it is the same hint as on the way.
         assertEquals(listOf(Kind.Rain), startAt("11:50"))
         assertEquals(listOf(Kind.Rain), startAt("13:00"))
+    }
+
+    @Test
+    fun `at the start, hours that are nearly over say nothing, and the ones that come do`() {
+        assertEquals(listOf(Kind.Cloudy), startAt("14:10"))
+        forecast = forecast + (18 to (0.0 to 800))
+        assertEquals(listOf(Kind.Sunny), startAt("14:10", minutes = 120))
+        // The tour is over before they begin, so only the weather of now is left.
+        assertEquals(listOf(Kind.Cloudy), startAt("14:10", minutes = 30))
+    }
+
+    @Test
+    fun `while it falls, the start says whether it goes on, and what is worse`() {
         now = 501
-        assertEquals(emptyList(), startAt("13:00"))
+        assertEquals(listOf(Kind.RainStays), startAt("13:00"))
+        assertEquals(listOf(Kind.RainEnds), startAt("10:00"))
+        assertEquals(listOf(Kind.RainEnds), startAt("14:10"))
+        forecast = forecast + (18 to (0.6 to 211))
+        assertEquals(listOf(Kind.ThunderstormLater), startAt("13:00", minutes = 150))
+        now = 211
+        assertEquals(listOf(Kind.ThunderstormNear), startAt("13:00", minutes = 150))
+        now = 601
+        feels = -2.0
+        assertEquals(listOf(Kind.SnowFalls), startAt("10:00"))
+    }
+
+    @Test
+    fun `a dry tour has a word about the sky that fits the light`() {
+        fun startWith(code: Int, time: String = "12:30", before: Int = code): List<Kind> {
+            now = before
+            forecast = mapOf(9 to (0.0 to code), 12 to (0.0 to code), 15 to (0.0 to code), 18 to (0.0 to code), 21 to (0.0 to code))
+            return startAt(time)
+        }
+        assertEquals(listOf(Kind.Sunny), startWith(800))
+        assertEquals(listOf(Kind.Sunny), startWith(802))
+        // The sun sets at 16:41 and rises at 7:40.
+        assertEquals(listOf(Kind.ClearSky), startWith(800, "16:00"))
+        assertEquals(listOf(Kind.StarryNight), startWith(800, "18:30"))
+        assertEquals(listOf(Kind.ClearSky), startWith(800, "07:00"))
+        assertEquals(listOf(Kind.Cloudy), startWith(803))
+        // Not likely enough to speak of rain.
+        assertEquals(listOf(Kind.Cloudy), startWith(500, before = 804))
+        assertEquals(listOf(Kind.Foggy), startWith(741))
+        assertEquals(listOf(Kind.BadAir), startWith(711))
+        assertEquals(listOf(Kind.Windy), startWith(771))
+        wind = 12.0
+        assertEquals(listOf(Kind.Windy), startWith(800))
+    }
+
+    @Test
+    fun `the cold comes after the sky, if it lasts`() {
+        forecast = mapOf(12 to (0.0 to 804), 15 to (0.0 to 804))
+        feels = 5.4
+        measured = 5.0
+        assertEquals(listOf(Kind.Cloudy, Kind.Cold), startAt("10:00"))
+        feels = 6.0
+        assertEquals(listOf(Kind.Cloudy), startAt("10:00"))
+    }
+
+    @Test
+    fun `the start waits for the newest weather and forgets what was before`() = runTest {
+        start = "2026-12-31T10:00:00Z"
+        now = 501
+        val watch = watch()
+        watch.hintsForStart(spot, 60 * 60_000L)
+        runCurrent()
+        assertEquals(listOf(Kind.RainEnds), watch.hintsForStart(spot, 60 * 60_000L)!!.map { it.kind })
+        now = 804
+        advanceTimeBy(40 * 60_000L)
+        assertEquals(null, watch.hintsForStart(spot, 60 * 60_000L))
+        runCurrent()
+        assertEquals(listOf(Kind.Cloudy), watch.hintsForStart(spot, 60 * 60_000L)!!.map { it.kind })
     }
 
     @Test
     fun `it is hot from 27 degrees on, measured or felt, but not in the dark`() {
         forecast = mapOf(12 to (0.0 to 800))
         celsius = 26.4
-        assertEquals(emptyList(), startAt("10:00"))
+        assertEquals(listOf(Kind.Sunny), startAt("10:00"))
         celsius = 26.5
         assertEquals(listOf(Kind.Hot), startAt("10:00"))
         celsius = 25.0
         feels = 28.0
         assertEquals(listOf(Kind.Hot), startAt("10:00"))
         icon = "10n"
-        assertEquals(emptyList(), startAt("10:00"))
+        assertEquals(listOf(Kind.Sunny), startAt("10:00"))
+        // The heat of a day that is nearly over needs no sun cream.
+        icon = "10d"
+        feels = 20.0
+        celsius = 20.0
+        measured = 30.0
+        forecast = mapOf(18 to (0.0 to 800))
+        assertEquals(listOf(Kind.Hot), startAt("15:30"))
+        assertEquals(listOf(Kind.ClearSky), startAt("16:00"))
     }
 
     @Test

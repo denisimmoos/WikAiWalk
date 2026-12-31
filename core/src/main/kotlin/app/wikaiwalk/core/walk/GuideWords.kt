@@ -68,7 +68,7 @@ class GuideWords(
             }
             val sentences = read(answer).filterKeys { found -> part.sentences.any { it.name == found } }
             if (sentences.size < part.sentences.size) continue
-            known = known + (name to sentences)
+            known = known + (name to known[name].orEmpty() + sentences)
             store.writeSoon(FILE) { Json.encodeToString(known) }
         }
     }
@@ -92,6 +92,18 @@ class GuideWords(
             Kind.SnowLater -> Sentence.SnowLater
             Kind.ThunderstormLater -> Sentence.StormLater
             Kind.Hot -> Sentence.Hot
+            Kind.RainStays -> Sentence.RainStays
+            Kind.RainEnds -> Sentence.RainEnds
+            Kind.SnowFalls -> Sentence.SnowFalls
+            Kind.ThunderstormNear -> Sentence.StormNear
+            Kind.Sunny -> Sentence.Sunny
+            Kind.StarryNight -> Sentence.Starry
+            Kind.ClearSky -> Sentence.ClearSky
+            Kind.Cloudy -> Sentence.Cloudy
+            Kind.Foggy -> Sentence.Foggy
+            Kind.BadAir -> Sentence.BadAir
+            Kind.Windy -> Sentence.Windy
+            Kind.Cold -> Sentence.Cold
         }
         val audience = audience()
         val own = known[Part.entries.first { sentence in it.sentences }.keyOf(language, audience)]?.get(sentence.name)
@@ -129,6 +141,18 @@ class GuideWords(
         SnowLater("the tour begins, and snow is likely later on the way", mark = null),
         StormLater("the tour begins, a thunderstorm is likely later on the way, and you want us to be safe", mark = null),
         Hot("the tour begins, it is a hot day, and you remind the listeners of sun cream and of drinking enough, both in every version, but name no temperature", mark = null),
+        RainStays("the tour begins, and it rains now, and will probably go on for some time", mark = null),
+        RainEnds("the tour begins, and it rains now, but will probably stop on the way", mark = null),
+        SnowFalls("the tour begins, and it snows now", mark = null),
+        StormNear("the tour begins, and a thunderstorm is here or very near, and you want us to be safe inside until it is over", mark = null),
+        Sunny("the tour begins, and it is day, it probably stays dry, and there are hardly any clouds", mark = null),
+        Starry("the tour begins, and it is dark, it probably stays dry, and there are hardly any clouds", mark = null),
+        ClearSky("the tour begins, and the sky is nearly clear and it probably stays dry, but don't speak of sunshine or stars", mark = null),
+        Cloudy("the tour begins, and there are clouds, but it probably stays dry, and nobody knows whether it is day or night", mark = null),
+        Foggy("the tour begins, and it is misty or hazy, and the view may not reach far", mark = null),
+        BadAir("the tour begins, and there may be smoke or dust in the air, and we take it slowly and go inside when it troubles us", mark = null),
+        Windy("the tour begins, and a strong wind is likely, and you want us to be safe", mark = null),
+        Cold("the tour begins, and it is cold on the whole way, and you think of warm clothes or a warm drink, but name no temperature", mark = null),
     }
 
     /** What the AI writes at once. */
@@ -149,6 +173,18 @@ class GuideWords(
                 "A forecast is never certain, so call it likely or say that it may come. For the sun, one only says when it is, one thinks of photos, " +
                 "one of a place with a wide view, and one of the evening or the day that begins. Every number of minutes from 2 to 60 must fit into your words.",
         ),
+
+        /** A part of its own, so that whoever has the others keeps them. */
+        Start(
+            listOf(
+                Sentence.RainStays, Sentence.RainEnds, Sentence.SnowFalls, Sentence.StormNear, Sentence.Sunny, Sentence.Starry,
+                Sentence.ClearSky, Sentence.Cloudy, Sentence.Foggy, Sentence.BadAir, Sentence.Windy, Sentence.Cold,
+            ),
+            3,
+            "Each says what the weather will be like, and adds a remark that fits it, for example about clothes, photos, a break or the mood of the streets. " +
+                "Those of one moment differ clearly in the remark and in how they begin. A forecast is never certain, so call it likely. " +
+                "Name no time of the day, no season and no temperature.",
+        ),
     }
 
     companion object {
@@ -164,7 +200,7 @@ class GuideWords(
                 rules = "You are a warm, friendly walking guide. You write what you say aloud between two stories, in $name ($language). " +
                     "Each sentence is short, natural and spoken. No names of places, no emojis, no quotation marks." +
                     // Those about the end are kept for everybody.
-                    if (part == Part.Sky) " ${audience.agesText} ${audience.sizeText}" else "",
+                    if (part != Part.End) " ${audience.agesText} ${audience.sizeText}" else "",
                 material = part.sentences.joinToString("\n", prefix = "The moments:\n") {
                     "${it.name}: ${it.task}." + it.mark?.let { mark -> " Write $mark exactly like that, once, as it stands for a number." }.orEmpty()
                 },
@@ -314,6 +350,70 @@ class GuideWords(
                 "Before we start: do you have sun cream and a bottle of water? It is hot today.",
                 "The sun is strong today. Sun cream, a hat and enough to drink, and we are ready.",
                 "Let's take it slowly in this heat. Look for the shade, use sun cream, and drink before you get thirsty.",
+            ),
+            Sentence.RainStays to listOf(
+                "It is raining, and it will probably go on for a while. Raincoats on, and let's enjoy the shine on the streets.",
+                "The rain stays with us for now. An umbrella and dry shoes, and we are ready.",
+                "Rain is our companion today. If it gets too much, a café is a good place for a story.",
+                "It will probably stay wet for some time. The good thing is that we have many places nearly for ourselves.",
+            ),
+            Sentence.RainEnds to listOf(
+                "It is still raining, but it will probably get dry on our way. Maybe we even see a rainbow.",
+                "The rain should leave us soon. Keep your umbrella until then.",
+                "A little patience: it is wet now, but dry hours are likely after it.",
+                "It is raining now, but it looks better for later. Let's begin under a roof if we find one.",
+            ),
+            Sentence.SnowFalls to listOf(
+                "It is snowing! Dress warmly, and mind your step, it can get slippery.",
+                "Snow is falling on our tour. Everything sounds softer now. Walk carefully.",
+                "Look at the snowflakes! Gloves on, and small steps where it is smooth.",
+            ),
+            Sentence.StormNear to listOf(
+                "There is a thunderstorm near us. Please go inside, and we walk on when it is over.",
+                "Thunder and lightning are close. Stay away from open fields and single trees, and wait in a building.",
+                "A thunderstorm is here. Let's find a safe place inside first. The stories can wait.",
+            ),
+            Sentence.Sunny to listOf(
+                "We are lucky: sunshine is likely on our way. Sunglasses on, and off we go!",
+                "It looks like a bright tour with hardly any clouds. A good day for photos.",
+                "The sky is on our side. It will probably stay sunny and dry, so let's take our time.",
+                "Sunshine is likely for our walk. Maybe we find a bench in the sun on the way.",
+            ),
+            Sentence.Starry to listOf(
+                "The night will probably stay clear. Look up now and then, maybe we see some stars.",
+                "Hardly any clouds tonight, and it should stay dry. A lovely night for a walk.",
+                "The sky looks clear for our walk in the dark. Mind your step, and enjoy the lights.",
+            ),
+            Sentence.ClearSky to listOf(
+                "The sky will probably stay clear on our way, and dry too. Nice weather for a walk.",
+                "Hardly any clouds are expected. The light changes now, so keep your camera ready.",
+                "It looks dry, with a nearly clear sky. We have chosen a good moment.",
+            ),
+            Sentence.Cloudy to listOf(
+                "Clouds come with us, but it will probably stay dry. Good weather for a walk.",
+                "We will see some clouds on our way. Rain is not likely, so let's take our time.",
+                "A cloudy sky, but probably a dry one. A light jacket is a good idea.",
+                "It looks cloudy, and rain is not likely. We can look at the houses instead of the sky.",
+            ),
+            Sentence.Foggy to listOf(
+                "It may be misty on our way. Old walls look full of secrets then.",
+                "The view may not reach far today. Let's look at the small things close to us.",
+                "It looks hazy. Take care when you cross a street, and stay where others can see you.",
+            ),
+            Sentence.BadAir to listOf(
+                "There may be smoke or dust in the air. Let's walk slowly, and go inside if it troubles you.",
+                "The air may not be good on our way. Take breaks, and drink something now and then.",
+                "A word about the air: it may be dusty or smoky. If you have to cough, let's stop and go inside.",
+            ),
+            Sentence.Windy to listOf(
+                "A strong wind is likely on our way. Hold on to your hat, and stay away from old trees.",
+                "It may get stormy. Close your jacket, and go inside if the wind becomes too strong.",
+                "The wind may be strong today. Leave the umbrella closed, and take care near trees and scaffolding.",
+            ),
+            Sentence.Cold to listOf(
+                "It stays cold on our way. Do you have a scarf and gloves?",
+                "It is cold outside. A hot drink on the way would do us good.",
+                "Dress warmly, it is a cold walk. The best against it is to keep moving, so let's go!",
             ),
         )
     }

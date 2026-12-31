@@ -125,7 +125,7 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
 
     fun openCard(tour: Tour, photos: List<Photo>) {
         closeCard()
-        wish = CardWish(tour, photosForCard(photos))
+        wish = CardWish(tour, if (tour.isAutomatic) emptyList() else photosForCard(photos))
     }
 
     fun closeCard() {

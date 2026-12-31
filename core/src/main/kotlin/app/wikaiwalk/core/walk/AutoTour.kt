@@ -158,9 +158,8 @@ class AutoTour(
     private var firstArticle: Article? = null
     private var firstUntil = 0L
 
-    /** The sky was looked at for the start. What is left of it to say is in [opening]. */
+    /** All that is to say about the sky at the start was said. */
     private var hasOpened = false
-    private var opening = emptyList<SkyHint>()
 
     /** The time is up, but the user can still answer. */
     private var waitsUntil = 0L
@@ -233,14 +232,13 @@ class AutoTour(
     private fun open(left: Long): Boolean {
         if (!hasOpened) {
             val hints = if (guide.isReady) (begins ?: last?.position)?.let { sky.hintsForStart(it, left) } else null
-            if (hints != null) {
-                hasOpened = true
-                opening = hints
-            } else if (clock.nowMillis() < firstUntil) return true
-        }
-        opening.firstOrNull { it.id !in saidHints }?.let {
-            say(it)
-            return true
+            // Looked at again for each hint, because a pause can lie in between, and then some of it is over.
+            val hint = hints?.firstOrNull { it.id !in saidHints }
+            if (hint != null) {
+                say(hint)
+                return true
+            }
+            if (hints != null) hasOpened = true else if (clock.nowMillis() < firstUntil) return true
         }
         val tell = first ?: return false
         val isStillNew = firstArticle?.let { !state.value.has(it) } != false
@@ -455,7 +453,6 @@ class AutoTour(
         firstArticle = null
         firstUntil = 0
         hasOpened = false
-        opening = emptyList()
         current = null
         isSpoken = false
         hasAsked = false

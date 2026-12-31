@@ -114,13 +114,22 @@ class TourInAppTest {
         waitUntil("the end") { spoken() == null || spoken() != finished }
     }
 
-    private fun begin() {
+    /** [withWeather]: the guide speaks of it first. */
+    private fun begin(withWeather: Boolean = false) {
         open()
         walkTo(-1.9)
         waitFor("Sight 43300 -1900")
         screen.onNodeWithText("Sight 43300 -1900").performScrollTo().performClick()
         waitFor("Hold Listen for an automatic tour.")
+        // The guide has only one sentence.
+        if (withWeather) app.phoneVoice.millisPerPart = 5_000
         screen.onNodeWithText("Listen").performTouchInput { longClick() }
+        if (withWeather) {
+            // The card of the place is still open, so the screen doesn't show it.
+            waitUntil("the guide") { app.tour.state.value.isSpeaking }
+            waitUntil("the end of its words") { !app.tour.state.value.isSpeaking }
+            app.phoneVoice.millisPerPart = SilentVoice.LONG
+        }
         waitForStory("Sight 43300 -1900")
         // With a key, it begins a moment later. The card only closes after a story that the screen has shown.
         waitUntil("the button to skip it") { screen.onAllNodesWithContentDescription("Skip this story").fetchSemanticsNodes().isNotEmpty() }
@@ -414,7 +423,7 @@ class TourInAppTest {
     fun `with a key, each place of the tour shows its weather, during the tour and in the history`() {
         app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.settings.change { copy(global = global.copy(degrees = Degrees.Celsius)) }
-        begin()
+        begin(withWeather = true)
         finishStory()
         waitFor("Walk where you like")
         waitFor("Heard, Overcast, 11\u00A0°C")
@@ -446,6 +455,21 @@ class TourInAppTest {
         waitFor(said)
         assertEquals(StoryState.Idle, app.storyTeller.state.value)
         screen.onNodeWithText("Weather data provided by OpenWeather").performScrollTo().assertIsDisplayed()
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        waitForStory("Sight 43300 -1900")
+    }
+
+    @Test
+    fun `with a key and dry weather, the guide says at the start what is coming`() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        open()
+        app.phoneVoice.millisPerPart = 5_000
+        walkTo(-1.9)
+        waitFor("Sight 43300 -1900")
+        icon("Draw my way").performTouchInput { longClick() }
+        waitFor("The guide says")
+        waitFor(app.guide.text.value)
+        assertEquals(StoryState.Idle, app.storyTeller.state.value)
         app.phoneVoice.millisPerPart = SilentVoice.LONG
         waitForStory("Sight 43300 -1900")
     }

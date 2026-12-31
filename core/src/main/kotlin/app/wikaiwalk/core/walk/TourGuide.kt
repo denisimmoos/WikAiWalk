@@ -37,6 +37,24 @@ data class GuideLine(val kind: Kind, val leftMinutes: Int = 0, val moreMinutes: 
 
         /** At the start: it is or gets hot. */
         Hot,
+
+        /** At the start: it falls already, and goes on or probably ends on the way. */
+        RainStays,
+        RainEnds,
+        SnowFalls,
+        ThunderstormNear,
+
+        /** At the start, and dry. By day, in the dark, and while the sun rises or sets. */
+        Sunny,
+        StarryNight,
+        ClearSky,
+        Cloudy,
+        Foggy,
+
+        /** Smoke, dust or ash. */
+        BadAir,
+        Windy,
+        Cold,
         ;
 
         /** A remark about the sky, see [SkyWatch]. */

@@ -340,7 +340,8 @@ fun TourCardScreen(
         else if (!hasFailed) SmallText(stringResource(R.string.tour_card_drawing))
     }
     if (wish.tour.stops.isNotEmpty()) CheckCard(stringResource(R.string.tour_card_links), pluralStringResource(R.plurals.tour_card_links_text, wish.tour.stops.size, wish.tour.stops.size), wish.hasLinks) { onChange { copy(hasLinks = it) } }
-    if (photos.all.isNotEmpty()) {
+    // The postcard of a tour has none (Denis).
+    if (!wish.tour.isAutomatic && photos.all.isNotEmpty()) {
         CheckCard(stringResource(R.string.tour_card_photos), stringResource(R.string.tour_card_photos_text, TourViewModel.MOST_PHOTOS), wish.hasPhotos && wish.photos.isNotEmpty()) {
             if (wish.photos.isEmpty()) onTick(photos.all.first()) else onChange { copy(hasPhotos = it) }
         }
