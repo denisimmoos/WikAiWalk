@@ -42,7 +42,7 @@ Tap a feature to open it.
 |---|---|---|
 | [Map and places](#map-and-places) | See what is around you, and the weather. | [OpenWeather](docs/guides/openweather-key.md) |
 | [Stories](#stories) | An AI retells the article, a voice reads it. | [Keys for the AI](docs/guides/README.md) |
-| [Automatic tour](#-automatic-tour) | Hold **Listen**, walk, and the next story starts by itself. | |
+| [Automatic tour](#-automatic-tour) | Hold **Listen** or the two feet on the map, walk, and the next story starts by itself. | |
 | [Your way and your tours](#-your-way-and-your-tours) | See where you walked, and send it as a postcard. | |
 | [Your guide](#your-guide) | Facts, history or a bunny for children. | |
 | [Questions](#questions) | Interrupt the guide and ask. | |
@@ -419,7 +419,7 @@ For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md),
 
 ## 🚶 Automatic tour
 
-Hold **Listen** at a place, put the phone away and walk. The next story starts by itself when you are within 50 m of a new place, but never while another one is running.
+Hold **Listen** at a place, or the **two feet** on the map, put the phone away and walk. The next story starts by itself when you are within 50 m of a new place, but never while another one is running.
 
 <img src="docs/screenshots/tour.jpg" width="240" alt="A story on an automatic tour: Listen has become a clock with 48 minutes left, with the small skip button below it" /> <img src="docs/screenshots/tour-walk.jpg" width="240" alt="Between two stories: the way walked on the map, places around, and the places already on this tour" /> <img src="docs/screenshots/tour-last-minutes.jpg" width="240" alt="The last five minutes: a yellow + beside the skip button, below the clock" />
 
