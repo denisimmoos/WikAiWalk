@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MadeUpWorld
@@ -120,11 +122,31 @@ class WeatherInAppTest {
         waitFor("Overcast, 11 °C")
         waitFor("Good")
         assertTrue(isThere("Next hours"))
+        // Half of the screen has no days yet, but the way to them.
+        assertTrue(!has("Saturday:"))
+        screen.onNodeWithText("Overcast, 11 °C").performTouchInput { swipe(center, center.copy(y = center.y - 400f), 300) }
+        waitUntil("the days") { has("Saturday:") }
         assertEquals(listOf("weather", "air_pollution", "forecast"), app.asked.drop(1).let { it.take(1) + it.drop(1).sorted() })
         screen.onNodeWithText("Weather data provided by OpenWeather").performScrollTo().performClick()
         assertEquals("https://openweathermap.org", shadowOf(app).nextStartedActivity.dataString)
         screen.onNodeWithContentDescription("Close").performClick()
-        waitUntil("closed") { !isThere("Next days") }
+        waitUntil("closed") { !isThere("Next hours") }
+    }
+
+    @Test
+    fun `a swipe down goes back to half of the window and then closes it`() {
+        open()
+        waitUntil("the weather") { has("Weather here") }
+        tapWeather()
+        waitFor("Next days")
+        screen.onNodeWithText("Next days").performScrollTo().performClick()
+        waitUntil("the days") { has("Saturday:") }
+        fun swipeDown() = screen.onNodeWithText("Overcast, 11 °C").performTouchInput { swipe(center, center.copy(y = center.y + 400f), 300) }
+        swipeDown()
+        waitUntil("half") { !has("Saturday:") }
+        assertTrue(isThere("Next hours"))
+        swipeDown()
+        waitUntil("closed") { !isThere("Next hours") }
     }
 
     @Test

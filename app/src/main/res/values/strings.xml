@@ -1313,6 +1313,7 @@
     <string name="weather_hours">Next hours</string>
     <string name="weather_chance" formatted="false">% is the chance of rain</string>
     <string name="weather_days">Next days</string>
+    <string name="weather_today">Rest of today</string>
     <!-- A time or a day, its weather, and a number with % -->
     <string name="weather_at">%1$s: %2$s, chance of rain %3$s</string>
     <string name="weather_range">%1$s to %2$s</string>

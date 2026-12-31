@@ -2,10 +2,12 @@ package app.wikaiwalk.weather
 
 import android.icu.text.NumberFormat
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +26,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +64,7 @@ import app.wikaiwalk.core.weather.WeatherView
 import app.wikaiwalk.core.weather.Wet
 import app.wikaiwalk.core.weather.WindDirection
 import app.wikaiwalk.map.clockText
+import app.wikaiwalk.photo.OpenWeatherLogo
 import app.wikaiwalk.photo.OpenWeatherSource
 import app.wikaiwalk.photo.degreesText
 import app.wikaiwalk.photo.shortDegrees
@@ -65,21 +72,23 @@ import app.wikaiwalk.photo.symbolOf
 import app.wikaiwalk.photo.weatherText
 import app.wikaiwalk.ui.BottomSheet
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.FloatingPill
 import app.wikaiwalk.ui.LimitedFont
 import app.wikaiwalk.ui.LocalDistances
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.softShadow
 import java.time.ZoneId
 import java.time.format.TextStyle
 import kotlin.math.roundToInt
 
-/** Small and half transparent, so that the map can be seen below it. The finger may also hit a little beside it. */
+/** Small, and white like the other buttons on the map. The finger may also hit a little beside it. */
 @Composable
 fun WeatherChip(weather: Weather, degrees: Degrees?, onClick: () -> Unit) = LimitedFont {
     val label = stringResource(R.string.map_weather, weatherText(LocalContext.current, weather, degrees))
     Row(
-        Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.5f))
+        Modifier.softShadow().clip(CircleShape).background(Color.White)
             .clickable(onClickLabel = stringResource(R.string.map_weather_open), role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
             .heightIn(min = 28.dp).padding(start = 7.dp, end = 9.dp),
@@ -91,8 +100,19 @@ fun WeatherChip(weather: Weather, degrees: Degrees?, onClick: () -> Unit) = Limi
     }
 }
 
+/** Half of the screen at first. A swipe up shows the next days too, and one down goes back or closes it. */
 @Composable
-fun WeatherSheet(view: WeatherView, state: MapWeather.State, now: Long, degrees: Degrees?, onRefresh: () -> Unit, onClose: () -> Unit) = BottomSheet(onClose) {
+fun WeatherSheet(view: WeatherView, state: MapWeather.State, now: Long, degrees: Degrees?, onRefresh: () -> Unit, onClose: () -> Unit) {
+    var isWhole by rememberSaveable { mutableStateOf(false) }
+    BottomSheet(onClose, onSwipe = { isUp -> if (isUp) isWhole = true else if (isWhole) isWhole = false else onClose() }) {
+        Content(view, state, now, degrees, onRefresh, onClose, isWhole) { isWhole = true }
+    }
+}
+
+@Composable
+private fun ColumnScope.Content(
+    view: WeatherView, state: MapWeather.State, now: Long, degrees: Degrees?, onRefresh: () -> Unit, onClose: () -> Unit, isWhole: Boolean, onWhole: () -> Unit,
+) {
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
     val time = context.clockText(view.atMillis)
@@ -127,14 +147,18 @@ fun WeatherSheet(view: WeatherView, state: MapWeather.State, now: Long, degrees:
     if (hours.isNotEmpty()) Hours(hours, degrees) else if (state.isAsking) HoursToCome()
     Facts(view, degrees)
     val days = view.nextDays(now, zone)
-    if (days.isNotEmpty()) Days(days, degrees)
+    AnimatedVisibility(isWhole && days.isNotEmpty()) { Days(days, degrees) }
     if (hours.isEmpty() && days.isEmpty() && !state.isAsking && problem == null) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             SmallText(stringResource(R.string.weather_no_forecast), Modifier.weight(1f))
             Pill(stringResource(R.string.ai_again), onRefresh)
         }
     }
-    OpenWeatherSource(Brand.SecondText)
+    if (isWhole || days.isEmpty()) return OpenWeatherSource(Brand.SecondText)
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        OpenWeatherLogo()
+        FloatingPill(R.drawable.ic_up, stringResource(R.string.weather_days), onWhole)
+    }
 }
 
 @Composable
@@ -228,7 +252,7 @@ private fun Days(days: List<WeatherDay>, degrees: Degrees?) = Column {
     Text(stringResource(R.string.weather_days), Modifier.padding(bottom = 6.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     val locale = LocalConfiguration.current.locales[0]
     for (day in days) {
-        val name = day.date.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, locale)
+        val name = if (day.isToday) stringResource(R.string.weather_today) else day.date.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, locale)
         val range = stringResource(R.string.weather_range, shortDegrees(day.coldest, degrees), shortDegrees(day.warmest, degrees))
         val sky = weatherText(LocalContext.current, day.weather, degrees).substringBeforeLast(", ")
         val label = stringResource(R.string.weather_at, name, "$sky, $range", percent(day.chance))

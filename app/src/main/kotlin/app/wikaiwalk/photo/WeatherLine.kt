@@ -74,12 +74,20 @@ fun OpenWeatherSource(color: Color) {
         Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
     ) {
         // Its letters are black, so it needs white behind it on a dark page. The words beside it name it for TalkBack.
-        Surface(shape = MaterialTheme.shapes.small, color = Color.White) {
-            Image(painterResource(R.drawable.openweather_logo), contentDescription = null, Modifier.padding(6.dp).size(84.dp, 32.dp))
-        }
+        Surface(shape = MaterialTheme.shapes.small, color = Color.White) { Logo(null) }
         Text(stringResource(R.string.weather_source), color = color, textDecoration = TextDecoration.Underline, style = MaterialTheme.typography.bodySmall)
     }
 }
+
+/** A link too, for where there is no room for the words. */
+@Composable
+fun OpenWeatherLogo() {
+    val browser = LocalUriHandler.current
+    Box(Modifier.clickable(role = Role.Button) { browser.openUri(OpenWeatherClient.SITE) }.heightIn(min = 48.dp), Alignment.Center) { Logo(stringResource(R.string.weather_source)) }
+}
+
+@Composable
+private fun Logo(label: String?) = Image(painterResource(R.drawable.openweather_logo), label, Modifier.padding(6.dp).size(84.dp, 32.dp))
 
 /** Null means as the phone is set. */
 private val Degrees?.isFahrenheit: Boolean

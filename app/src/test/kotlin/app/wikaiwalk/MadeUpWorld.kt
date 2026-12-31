@@ -55,7 +55,7 @@ open class WorldApplication : WikAiWalkApplication() {
         if (readings.incrementAndGet() % 2 == 0) emptyList() else listOf(ReadWord("Other", Point(picture.width / 2.0, picture.height / 2.0), 100.0, 30.0))
     }
 
-    private companion object {
+    companion object {
         const val START = 1_798_200_000_000 // 25 December 2026
     }
 }
@@ -133,7 +133,7 @@ class MadeUpWorld : HttpClient {
             },
         )
         "frankfurter" in url -> """[{"date":"2026-12-24","base":"USD","quote":"EUR","rate":0.9}]"""
-        "openweathermap" in url && "forecast" in url -> weatherSteps(System.currentTimeMillis())
+        "openweathermap" in url && "forecast" in url -> weatherSteps(WorldApplication.START)
         "openweathermap" in url && "air_pollution" in url -> """{"list":[{"main":{"aqi":1}}]}"""
         "openweathermap" in url -> """{"weather":[{"id":804,"icon":"04n"}],"main":{"temp":11.2}}"""
         else -> "{}"

@@ -14,6 +14,7 @@ import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -194,6 +195,32 @@ class MapWeatherTest {
     }
 
     @Test
+    fun `a forecast of this morning is gone in the evening`() = runTest {
+        http.otherwise = ::answer
+        val weather = weather()
+        val open = launch { weather.keepFresh(30) { spot } }
+        weather.refresh(spot!!)
+        wait(150)
+        assertEquals(40, weather.view().steps.size)
+        wait(60)
+        assertEquals(emptyList(), weather.view().steps)
+        open.cancel()
+    }
+
+    @Test
+    fun `a tap and the open map don't ask twice at the same moment`() = runTest {
+        http.otherwise = ::answer
+        http.waitFor = { delay(1000) }
+        val weather = weather()
+        val tap = launch { weather.refresh(spot!!) }
+        val open = launch { weather.keepFresh(30) { spot } }
+        wait(1)
+        assertEquals(3, http.requests.size)
+        tap.cancel()
+        open.cancel()
+    }
+
+    @Test
     fun `without the forecast or the air, the rest is there`() = runTest {
         val weather = weather()
         http.otherwise = { url -> if ("/weather?" in url) answer(url) else HttpAnswer(503, "") }
@@ -223,10 +250,13 @@ class MapWeatherTest {
 
         // It begins at 8 in the morning in UTC.
         val days = view.nextDays(START, ZoneOffset.UTC)
-        assertEquals((1L..4L).map { LocalDate.of(2026, 12, 31).plusDays(it) }, days.map { it.date })
-        assertEquals(WeatherDay(LocalDate.of(2027, 1, 1), Weather(600, 10.0), coldest = 5.0, warmest = 12.0, chance = 0.7), days.first())
-        assertEquals(800 to 0.1, days[1].run { weather.code to chance })
-        assertTrue(days.none { it.weather.isNight })
+        assertEquals((0L..4L).map { LocalDate.of(2026, 12, 31).plusDays(it) }, days.map { it.date })
+        assertEquals(WeatherDay(LocalDate.of(2027, 1, 1), Weather(600, 10.0), coldest = 5.0, warmest = 12.0, chance = 0.7), days[1])
+        assertEquals(WeatherDay(LocalDate.of(2026, 12, 31), Weather(600, 2.0), coldest = 0.0, warmest = 4.0, chance = 0.7, isToday = true), days.first())
+        // Late in the evening nothing is left of today.
+        assertEquals(LocalDate.of(2027, 1, 1), view.nextDays(START + 15 * HOUR, ZoneOffset.UTC).first().date)
+        assertEquals(800 to 0.1, days[2].run { weather.code to chance })
+        assertTrue(days.drop(1).none { it.weather.isNight })
         assertEquals(emptyList(), WeatherView(WeatherReport(Weather(800, 1.0)), START).nextDays(START, ZoneOffset.UTC))
     }
 

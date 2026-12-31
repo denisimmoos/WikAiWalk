@@ -32,6 +32,7 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
     private val mutex = Mutex()
     private var triedAt: Long? = null
     private var detailedAt: Long? = null
+    private var forecastAt: Long? = null
 
     /** Goes on as long as the map is open. [spot] is where the user is then. */
     suspend fun keepFresh(minutes: Int, spot: () -> Spot?) {
@@ -45,7 +46,8 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
                 continue
             }
             val here = spot() ?: return
-            mutex.withLock { if (!askNow(here)) return }
+            // A tap may have asked while this waited for it.
+            mutex.withLock { if (left(triedAt, pause * MINUTE) == 0L && !askNow(here)) return }
         }
     }
 
@@ -65,6 +67,7 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
                     val newSteps = steps.await()
                     val newAir = air.await()
                     // What didn't come is asked again with the next tap.
+                    if (newSteps != null) forecastAt = clock.epochMillis()
                     detailedAt = if (newSteps != null && newAir != null) clock.epochMillis() else null
                     mutableState.update { state -> state.copy(view = state.view?.run { copy(steps = newSteps ?: this.steps, air = newAir) }) }
                 }
@@ -81,7 +84,9 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
         try {
             val report = client.report(spot.latitude, spot.longitude, key)
             val now = clock.epochMillis()
-            mutableState.update { it.copy(view = it.view?.copy(report = report, atMillis = now) ?: WeatherView(report, now), problem = null) }
+            // The map goes on asking only for the weather of now. The forecast of this morning is no news in the evening.
+            val hasForecast = left(forecastAt, OLDEST_FORECAST_MILLIS) > 0
+            mutableState.update { it.copy(view = it.view?.takeIf { hasForecast }?.copy(report = report, atMillis = now) ?: WeatherView(report, now), problem = null) }
         } catch (e: AiException) {
             mutableState.update { it.copy(problem = e) }
         } catch (e: CancellationException) {
@@ -118,6 +123,7 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
         private const val LONGEST_NAP_MILLIS = 5 * MINUTE
         private const val AGAIN_AFTER_TAP_MILLIS = MINUTE
         private const val OLDEST_SHOWN_MILLIS = 120 * MINUTE
+        private const val OLDEST_FORECAST_MILLIS = 180 * MINUTE
         private val PASSING = setOf(AiProblem.NoConnection, AiProblem.TooSlow, AiProblem.ServiceDown, AiProblem.TooManyRequests)
     }
 }

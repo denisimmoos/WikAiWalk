@@ -358,6 +358,9 @@ class ReadmePictures {
         icon("Weather here: A few clouds, 19 °C")
         settle()
         save("weather")
+        tap("Next days")
+        settle()
+        save("weather-whole")
         app.http.otherwise = { null }
         shadowOf(app.mainLooper).idleFor(Duration.ofMinutes(2))
         icon("Close")

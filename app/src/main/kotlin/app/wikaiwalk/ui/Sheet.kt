@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
@@ -32,11 +33,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -44,12 +51,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import app.wikaiwalk.R
+import kotlin.math.abs
 
 /** Android doesn't turn the screen off by itself while this is shown. */
 @Composable
@@ -69,6 +78,8 @@ fun BottomSheet(
     isBusy: Boolean = false,
     /** Stands on the edge of the sheet. */
     above: @Composable ColumnScope.() -> Unit = {},
+    /** After a swipe where there is nothing more to scroll. The sheet then has a grip. */
+    onSwipe: ((isUp: Boolean) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) = Dialog(
     onDismissRequest = { if (!isBusy) onClose() },
@@ -91,19 +102,49 @@ fun BottomSheet(
             .statusBarsPadding().imePadding(),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Column(Modifier.widthIn(max = 560.dp).pointerInput(Unit) { detectTapGestures {} }) {
+        val swipe = with(LocalDensity.current) { SWIPE.toPx() }
+        val swiped by rememberUpdatedState(onSwipe)
+        val swipes = remember(swipe) { Swipes(swipe) { swiped?.invoke(it) } }
+        Column(Modifier.widthIn(max = 560.dp).pointerInput(Unit) { detectTapGestures {} }.then(if (onSwipe == null) Modifier else Modifier.nestedScroll(swipes))) {
             above()
             Surface(shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = Color.White) {
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
-                        .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp),
+                        .padding(start = 24.dp, end = 24.dp, top = if (onSwipe == null) 24.dp else 10.dp, bottom = 20.dp),
                     Arrangement.spacedBy(10.dp),
-                    content = content,
-                )
+                ) {
+                    if (onSwipe != null) Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 5.dp).background(Brand.Grip, CircleShape))
+                    content()
+                }
             }
         }
     }
 }
+
+/** One for each time the finger goes over the sheet, however far it goes. */
+private class Swipes(private val least: Float, private val onSwipe: (isUp: Boolean) -> Unit) : NestedScrollConnection {
+    private var moved = 0f
+    private var isDone = false
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput || isDone) return Offset.Zero
+        // Scrolling back to the top is not yet a swipe.
+        moved = if (consumed.y != 0f) 0f else moved + available.y
+        if (abs(moved) >= least) {
+            isDone = true
+            onSwipe(moved < 0)
+        }
+        return Offset.Zero
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        moved = 0f
+        isDone = false
+        return Velocity.Zero
+    }
+}
+
+private val SWIPE = 40.dp
 
 /** With its name and a round button to close it. */
 @Composable

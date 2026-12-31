@@ -1,6 +1,6 @@
 # A free key for the weather
 
-With a key of your own from **OpenWeather**, the weather stands on the map, and a tap on it shows the next hours and days. Each photo that you take with WikAiWalk keeps the weather of its place and time, for example "Light rain, 12 °C". Without a key, the map and photos work as before. The weather on the map is there from version 0.79.0.
+With a key of your own from **OpenWeather**, the weather stands on the map, and a tap on it shows the next hours, and a swipe up the next days. Each photo that you take with WikAiWalk keeps the weather of its place and time, for example "Light rain, 12 °C". Without a key, the map and photos work as before. The weather on the map is there from version 0.79.0.
 
 ## What it costs
 

@@ -70,7 +70,7 @@ Shows the places where you look. The small round button at the left, **Back to m
 The magnifying glass at the upper left. Type "Florence", and the map goes there and lists its places. A sight opens at once. It finds what has a Wikipedia article, so no street addresses.
 
 **Weather**\
-Above the magnifying glass, with a [free key from OpenWeather](docs/guides/openweather-key.md). A tap asks again and shows the next hours and days. How often it asks by itself is in the **Global settings** under **Places and internet**, **Weather**.
+Above the magnifying glass, with a [free key from OpenWeather](docs/guides/openweather-key.md). A tap asks again and shows the next hours. Swipe up for the next days. How often it asks by itself is in the **Global settings** under **Places and internet**, **Weather**.
 
 **Arrow or N**\
 The map turns the way you walk. A tap on the arrow puts north at the top, a tap on the **N** lets it turn again.

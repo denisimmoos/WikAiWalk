@@ -179,6 +179,8 @@ class PlacePostcardInAppTest {
     @Test
     fun `without listening, it goes out as a picture, and the app says to listen first`() {
         app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        // The map asks for the weather of the user. Here only the postcard counts.
+        app.settings.change { copy(global = global.withWeather(map = false)) }
         open()
         startSharing()
         waitFor("You have no photo of this place yet. The map comes on the right.")
@@ -354,6 +356,8 @@ class PlacePostcardInAppTest {
     @Test
     fun `a place with only a name shows neither map nor weather, because the user may stand there`() {
         app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        // The map asks for the weather of the user. Here only the postcard counts.
+        app.settings.change { copy(global = global.withWeather(map = false)) }
         open()
         val street = placeWithOnlyName("Calle Mayor", 43.30111, -1.90222, "Town")
         scenario!!.onActivity { it.placeCards.open(YourPlace(street.article, street.sight, isTappedPoint = true)) }

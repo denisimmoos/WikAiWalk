@@ -34,8 +34,8 @@ enum class Air { Good, Fair, Moderate, Poor, VeryPoor }
 /** The weather at one time of the forecast. The [chance] of rain or snow is from 0 to 1, for the 3 hours before. */
 data class WeatherStep(val atMillis: Long, val weather: Weather, val chance: Double)
 
-/** One day of the forecast, with the weather that matters most. */
-data class WeatherDay(val date: LocalDate, val weather: Weather, val coldest: Double, val warmest: Double, val chance: Double)
+/** One day of the forecast, with the weather that matters most. Of today, only what is still to come. */
+data class WeatherDay(val date: LocalDate, val weather: Weather, val coldest: Double, val warmest: Double, val chance: Double, val isToday: Boolean = false)
 
 enum class Wet { Rain, Snow, Thunderstorm }
 
@@ -57,14 +57,14 @@ data class WeatherView(
 ) {
     fun nextHours(now: Long): List<WeatherStep> = steps.filter { it.atMillis > now }.take(HOURS_SHOWN)
 
-    /** Only whole days after today. The forecast ends in the middle of one. */
+    /** The rest of today and the whole days after it. The forecast ends in the middle of one, which is left out. */
     fun nextDays(now: Long, zone: ZoneId): List<WeatherDay> {
         val today = dateOf(now, zone)
-        return steps.groupBy { dateOf(it.atMillis, zone) }.filterKeys { it > today }.toSortedMap().entries.take(DAYS_SHOWN).map { (date, ofDay) ->
+        return steps.filter { it.atMillis > now }.groupBy { dateOf(it.atMillis, zone) }.filterKeys { it <= today.plusDays(WHOLE_DAYS) }.toSortedMap().map { (date, ofDay) ->
             val wettest = ofDay.maxBy { it.chance }
             val noon = date.atTime(NOON, 0).atZone(zone).toInstant().toEpochMilli()
             val shown = if (wettest.chance >= LIKELY) wettest else ofDay.minBy { abs(it.atMillis - noon) }
-            WeatherDay(date, shown.weather.copy(isNight = false), ofDay.minOf { it.weather.celsius }, ofDay.maxOf { it.weather.celsius }, wettest.chance)
+            WeatherDay(date, if (date == today) shown.weather else shown.weather.copy(isNight = false), ofDay.minOf { it.weather.celsius }, ofDay.maxOf { it.weather.celsius }, wettest.chance, date == today)
         }
     }
 
@@ -77,7 +77,7 @@ data class WeatherView(
 
     companion object {
         private const val HOURS_SHOWN = 5
-        private const val DAYS_SHOWN = 4
+        private const val WHOLE_DAYS = 4L
         private const val NOON = 13
 
         /** The chance from which the app speaks of it. */
