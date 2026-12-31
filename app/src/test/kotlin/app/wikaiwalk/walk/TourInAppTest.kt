@@ -399,11 +399,11 @@ class TourInAppTest {
         begin()
         finishStory()
         waitFor("Walk where you like")
-        waitFor("Heard, Overcast, 11 °C")
+        waitFor("Heard, Overcast, 11\u00A0°C")
         waitFor("Weather data provided by OpenWeather")
         app.tour.end()
         waitFor("That was your tour!")
-        waitUntil("the weather on the last page") { screen.onAllNodes(hasText(", Overcast, 11 °C", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil("the weather on the last page") { screen.onAllNodes(hasText(", Overcast, 11\u00A0°C", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         screen.onAllNodesWithContentDescription("Close").onFirst().performClick()
         waitFor("Places around you")
         icon("Your places").performClick()
