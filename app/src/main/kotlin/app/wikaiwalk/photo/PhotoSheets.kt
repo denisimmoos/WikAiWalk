@@ -92,6 +92,7 @@ private fun PhotoSheet(model: PhotoViewModel, sounds: SoundViewModel, onCamera: 
     is PhotoSheet.Postcards -> PostcardSheet(sheet, model, sounds)
     is PhotoSheet.Name -> nameSheet(sheet)
     is PhotoSheet.OwnName -> OwnNameSheet(sheet.photo, { model.giveName(sheet.photo, it) }, model::closeSheet)
+    is PhotoSheet.Date -> PhotoDateSheet(sheet.photo, { model.giveDate(sheet.photo, it) }, model::closeSheet)
     is PhotoSheet.Problem -> TitledSheet(stringResource(sheet.title), model::closeSheet) {
         Message(stringResource(sheet.title), stringResource(sheet.text))
         BigButton(stringResource(R.string.understood), model::closeSheet, Modifier.fillMaxWidth().padding(top = 6.dp), Brand.Yellow, Brand.Navy)

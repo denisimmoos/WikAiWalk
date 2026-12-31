@@ -2,9 +2,11 @@ package app.wikaiwalk.core.photo
 
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.Article
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class PhotosTest {
@@ -53,6 +55,36 @@ class PhotosTest {
     fun `a photo without a date is kept as one, so that no postcard shows a wrong day`() {
         photos.add(listOf(photo(1).copy(isUndated = true), photo(2)), hill)
         assertEquals(listOf(photo(1).address), Photos(store).all.value.filter { it.isUndated }.map { it.address })
+    }
+
+    @Test
+    fun `the user can give a photo another date, and it moves to its new place in the list`() {
+        val old = photos.add(listOf(photo(1).copy(isUndated = true), photo(2)), hill).first()
+        photos.giveDate(old.id, 5_000)
+        photos.giveDate(old.id, 4_000)
+        val moved = Photos(store).all.value.first()
+        assertEquals(listOf(old.id, 4_000L, 1_000L), listOf(moved.id, moved.takenAtMillis, moved.firstMillis))
+        assertFalse(moved.isUndated)
+        // Choosing the same photo once more changes nothing.
+        assertEquals(4_000L, photos.add(listOf(photo(1).copy(takenAtMillis = 9_000)), null).single().takenAtMillis)
+    }
+
+    @Test
+    fun `a photo whose place or weather the app has noted keeps its date, and one with another date gets no weather`() {
+        val weather = Weather(800, 12.0)
+        val (seen, other) = photos.add(listOf(photo(1).copy(takenAt = Spot(43.3, -1.9)), photo(2)), null)
+        photos.giveDate(seen.id, 9_000)
+        photos.giveDate(other.id, 500)
+        photos.giveWeather(other.address, weather)
+        assertEquals(listOf(1_000L, 500L), photos.all.value.map { it.takenAtMillis })
+        assertNull(photos.all.value.last().weather)
+    }
+
+    @Test
+    fun `a photo without a date gets one when it is added again and its file has one now`() {
+        photos.add(listOf(photo(3).copy(isUndated = true)), null)
+        val again = photos.add(listOf(photo(3).copy(takenAtMillis = 1_500)), null).single()
+        assertEquals(1_500L to false, again.takenAtMillis to again.isUndated)
     }
 
     @Test

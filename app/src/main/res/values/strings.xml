@@ -1039,6 +1039,13 @@
     <string name="object_no_name">No name yet</string>
     <string name="photo_name_give">Give it a name</string>
     <string name="photo_name_field">Name of this photo</string>
+    <string name="photo_no_date">No date yet</string>
+    <string name="photo_date_change">Change the date</string>
+    <string name="photo_date_title">When was it taken?</string>
+    <string name="photo_date_day">Day</string>
+    <string name="photo_date_time">Time</string>
+    <string name="photo_date_later">This is later than now. Choose an earlier time.</string>
+    <string name="photo_date_text">It changes only in WikAiWalk. The photo in the gallery of your phone keeps its date.</string>
     <string name="objects">Objects</string>
     <string name="object_open">Read about it</string>
     <string name="object_find">Find out</string>

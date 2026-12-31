@@ -287,7 +287,11 @@ private fun PhotoGrid(
 internal fun Photo.title() = thing?.let { it.name.ifEmpty { stringResource(R.string.object_no_name) } } ?: place?.article?.name() ?: stringResource(R.string.photo_no_place)
 
 @Composable
-private fun Photo.label() = stringResource(R.string.photo_label, title(), momentText(takenAtMillis))
+private fun Photo.label() = stringResource(R.string.photo_label, title(), dateText())
+
+/** When it was taken, or that nobody knows it. */
+@Composable
+internal fun Photo.dateText() = if (isUndated) stringResource(R.string.photo_no_date) else momentText(takenAtMillis)
 
 /** A small photo. Only what is on the screen is loaded. What a tap does is in the [modifier]. */
 @Composable
@@ -356,6 +360,8 @@ class PhotoActions(
     val onName: (Article, String) -> Unit,
     /** Opens the sheet for the name of a photo that nobody else knows. */
     val onNameByHand: (Photo) -> Unit,
+    /** Opens the sheet for its date. */
+    val onChangeDate: (Photo) -> Unit,
     val onClose: () -> Unit,
 )
 
@@ -432,7 +438,7 @@ fun PhotoScreen(
             current.isUnknown -> { { actions.onNameByHand(current) } }
             else -> null
         }
-        PhotoFacts(current, degrees, onPencil, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
+        PhotoFacts(current, degrees, onPencil, { actions.onChangeDate(current) }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
         if (article != null && newName != null) NewNameHint(article.title, newName, { actions.onName(article, it) }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
         current.sound?.let { SoundBar(it, playing, { actions.onPlay(current) }, { actions.onRemoveSound(current) }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) }
         FlowRow(
@@ -478,7 +484,7 @@ fun PhotoScreen(
 
 /** What is known about the photo. The rest is left out. */
 @Composable
-private fun PhotoFacts(photo: Photo, degrees: Degrees?, /** Null for what the AI has named. */ onChangeName: (() -> Unit)?, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(3.dp)) {
+private fun PhotoFacts(photo: Photo, degrees: Degrees?, /** Null for what the AI has named. */ onChangeName: (() -> Unit)?, onChangeDate: () -> Unit, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(3.dp)) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             photo.title(), Modifier.weight(1f, fill = false).semantics { heading() },
@@ -492,7 +498,10 @@ private fun PhotoFacts(photo: Photo, degrees: Degrees?, /** Null for what the AI
     // The title is the thing, or else the place itself.
     val where = if (photo.thing != null) photo.place?.article?.name() else photo.place?.sight?.let { listOfNotNull(it.address, it.town).joinToString(", ").ifEmpty { null } }
     if (where != null) Text(where, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-    Text(momentText(photo.takenAtMillis), color = Brand.DarkText, style = MaterialTheme.typography.bodyMedium)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(photo.dateText(), Modifier.weight(1f, fill = false), color = Brand.DarkText, style = MaterialTheme.typography.bodyMedium)
+        if (photo.mayChangeDate) RoundButton(R.drawable.ic_calendar, stringResource(R.string.photo_date_change), onChangeDate, color = Brand.DarkButton, size = 40.dp)
+    }
     photo.weather?.let { WeatherLine(it, degrees, Modifier.padding(top = 3.dp), color = Color.White, sourceColor = Brand.DarkText) }
 }
 

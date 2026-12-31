@@ -128,6 +128,8 @@ sealed interface PhotoSheet {
     data class Name(val article: Article, val found: String?) : PhotoSheet
     /** The user names a photo that nobody else knows. */
     data class OwnName(val photo: Photo) : PhotoSheet
+    /** The user says when it was taken. */
+    data class Date(val photo: Photo) : PhotoSheet
     data class Problem(@param:StringRes val title: Int, @param:StringRes val text: Int) : PhotoSheet
 }
 
@@ -529,6 +531,12 @@ class PhotoViewModel(
     /** It is saved on the phone, so it works without internet. */
     fun giveName(photo: Photo, name: String) {
         photos.nameByHand(photo.id, name)
+        closeSheet()
+    }
+
+    fun giveDate(photo: Photo, millis: Long) {
+        // The list is sorted by date, and the photo must stay open when it moves there.
+        photos.giveDate(photo.id, millis)
         closeSheet()
     }
 

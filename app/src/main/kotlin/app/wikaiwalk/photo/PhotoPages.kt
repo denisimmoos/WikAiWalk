@@ -44,7 +44,6 @@ import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FullPicture
 import app.wikaiwalk.ui.LocalNames
-import app.wikaiwalk.ui.momentText
 import app.wikaiwalk.voice.QuestionField
 import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StoryBar
@@ -143,10 +142,11 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                     onChangeName = { photos.openSheet(PhotoSheet.Name(it, newName)) },
                     onName = photos::giveName,
                     onNameByHand = { photos.openSheet(PhotoSheet.OwnName(it)) },
+                    onChangeDate = { photos.openSheet(PhotoSheet.Date(it)) },
                     onClose = photos::close,
                 ),
             )
-            photos.full?.takeIf { it.id == photo.id }?.let { FullPicture(it.picture, photo.title(), momentText(photo.takenAtMillis), { photos.sharpPicture(photo) }, photos::closeFull) }
+            photos.full?.takeIf { it.id == photo.id }?.let { FullPicture(it.picture, photo.title(), photo.dateText(), { photos.sharpPicture(photo) }, photos::closeFull) }
             return
         }
         fun back() = photos.leaveQuestion(photo)

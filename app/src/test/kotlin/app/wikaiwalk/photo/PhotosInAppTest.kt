@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -59,6 +60,9 @@ import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import java.io.IOException
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -734,6 +738,54 @@ class PhotosInAppTest {
         waitUntil("1 of 2") { screen.onAllNodes(hasText("1 of 2", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         repeat(20) { screen.waitForIdle() }
         scenario.onActivity { assertEquals(second.id, ViewModelProvider(it, PhotoViewModel.Factory)[PhotoViewModel::class.java].page?.id) }
+    }
+
+    @Test
+    fun `a photo gets another day and time from the user, stays open, and moves in the list`() {
+        openGallery()
+        val zone = ZoneId.systemDefault()
+
+        val (newest, _, oldest) = photos().filter { it.place != null }.sortedByDescending { it.takenAtMillis }
+        tiles("Old mill")[2].performClick()
+        waitForText("3 of 3")
+        waitForButton("Change the date").performClick()
+        waitFor("When was it taken?")
+        screen.onNodeWithText("Day").performClick()
+        waitFor("Cancel")
+        // The calendar is open at the month of the photo.
+        screen.onNode(hasText("January 20, 1970", substring = true) and hasClickAction()).performClick()
+        screen.onNodeWithText("OK").performClick()
+        waitFor("Jan 20, 1970")
+        screen.onNodeWithText("Time").performClick()
+        waitFor("Cancel")
+        screen.onNodeWithText("Cancel").performClick()
+        tap("Save")
+        waitForText("1 of 3")
+        repeat(20) { screen.waitForIdle() }
+        val changed = photos().first { it.id == oldest.id }
+        assertEquals(LocalDate.of(1970, 1, 20), Instant.ofEpochMilli(changed.takenAtMillis).atZone(zone).toLocalDate())
+        assertEquals(Instant.ofEpochMilli(oldest.takenAtMillis).atZone(zone).toLocalTime(), Instant.ofEpochMilli(changed.takenAtMillis).atZone(zone).toLocalTime())
+        scenario.onActivity { assertEquals(oldest.id, ViewModelProvider(it, PhotoViewModel.Factory)[PhotoViewModel::class.java].page?.id) }
+        assertTrue(changed.takenAtMillis > newest.takenAtMillis && !changed.isUndated)
+    }
+
+    private fun waitForText(part: String) = waitUntil(part) { screen.onAllNodes(hasText(part, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test
+    fun `a photo without a date says so, and one from the camera with its position can't get another`() {
+        val mill = YourPlace(Article(9, "en", "Old mill", 43.3172, -1.9821, "https://x/9", 1))
+        app.photoFiles.gallery += listOf("content://phone/1", "content://phone/2")
+        app.photos.add(listOf(NewPhoto("content://phone/1", 2_000, isOwn = false, isUndated = true), NewPhoto("content://phone/2", 1_000, isOwn = true, takenAt = Spot(43.3, -1.9))), mill)
+        open()
+        waitForButton("Your places").performClick()
+        screen.onNodeWithText("Photos").performClick()
+        waitUntil("the photos") { tiles("Old mill").fetchSemanticsNodes().size == 2 }
+        tiles("Old mill")[0].performClick()
+        waitFor("No date yet")
+        waitForButton("Change the date").assertExists()
+        screen.onNodeWithContentDescription("Next photo").performClick()
+        waitForText("2 of 2")
+        screen.onNodeWithContentDescription("Change the date").assertDoesNotExist()
     }
 
     /** What the share menu of the phone got. */

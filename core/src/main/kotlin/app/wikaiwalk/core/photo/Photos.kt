@@ -47,7 +47,18 @@ data class Photo(
     val sound: Sound? = null,
     /** The phone doesn't know when it was taken, so [takenAtMillis] is only when it came into the app. */
     val isUndated: Boolean = false,
+    /** What [takenAtMillis] was before the user has chosen another date. Null while it is still that one. */
+    val foundAtMillis: Long? = null,
 ) {
+    /** The same in every backup, whatever date the user has chosen since. */
+    val firstMillis: Long get() = foundAtMillis ?: takenAtMillis
+
+    /** Not when the app was there and has noted the place or the weather of that moment, which would then be wrong. */
+    val mayChangeDate: Boolean get() = weather == null && takenAt == null
+
+    /** As the user, or a better look at the file, says. */
+    fun datedAt(millis: Long) = copy(takenAtMillis = millis, isUndated = false, foundAtMillis = firstMillis)
+
     fun isOf(other: YourPlace) = thing == null && place?.isAbout(other.article) == true
 
     /** They stand together in the gallery: all objects, all without a place, or all of the same place. */
@@ -83,7 +94,7 @@ class Photos(private val store: TextStore) {
         val before = all.value
         var next = (before.maxOfOrNull { it.id } ?: 0) + 1
         val added = new.distinctBy { it.address }.map { photo ->
-            before.firstOrNull { it.address == photo.address }?.let { it.copy(place = place?.withoutTimes() ?: it.place, thing = it.thing.takeIf { place == null }, spot = photo.spot ?: it.spot) }
+            before.firstOrNull { it.address == photo.address }?.let { it.copy(place = place?.withoutTimes() ?: it.place, thing = it.thing.takeIf { place == null }, spot = photo.spot ?: it.spot).let { old -> if (old.isUndated && !photo.isUndated) old.datedAt(photo.takenAtMillis) else old } }
                 ?: Photo(next++, photo.address, photo.takenAtMillis, place?.withoutTimes(), photo.isOwn, photo.spot, takenAt = photo.takenAt, isUndated = photo.isUndated)
         }
         save(added + before.filter { old -> added.none { it.id == old.id } })
@@ -104,9 +115,13 @@ class Photos(private val store: TextStore) {
         save(all.value.map { if (it.id == id && it.isUnknown) it.copy(thing = (it.thing ?: Thing()).copy(name = usable)) else it })
     }
 
+    /** The user knows better when it was taken. The file on the phone stays as it is. */
+    @Synchronized
+    fun giveDate(id: Long, millis: Long) = save(all.value.map { if (it.id == id && it.mayChangeDate) it.datedAt(millis) else it })
+
     /** It comes some time after the photo, which may have moved or be gone by then. A number could belong to another one now. */
     @Synchronized
-    fun giveWeather(address: String, weather: Weather) = save(all.value.map { if (it.address == address) it.copy(weather = weather) else it })
+    fun giveWeather(address: String, weather: Weather) = save(all.value.map { if (it.address == address && it.foundAtMillis == null) it.copy(weather = weather) else it })
 
     /** Null takes it away. The files belong to [Sounds]. */
     @Synchronized
