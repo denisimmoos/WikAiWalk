@@ -391,6 +391,7 @@ This one is off until the user switches it on.
 | Failure | What the user gets |
 |---|---|
 | A story of an automatic tour fails | The usual message for its cause. The place is not tried again on this tour, and the tour goes on with the next one |
+| The guide has no sentences in the language of the profile, because there is no AI or no internet | The phone vibrates shortly, and the panel shows the English words. The tour goes on and ends as always |
 | The guide can't say its sentence at the end of a tour | The phone vibrates shortly, and the panel shows the words and the buttons |
 | No forecast on an automatic tour | The guide says nothing about the weather, and the tour goes on. Sunrise and sunset need no internet |
 | The guide can't say its sentence about the sky | The phone vibrates shortly, and the panel shows the words for a minute |

@@ -9,6 +9,7 @@ import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -401,6 +402,8 @@ class AutoTour(
         val id = state.value.savedId
         hush()
         clear()
+        // What the weather will be like was said at the start.
+        hasOpened = true
         val more = addsMinutes() * 60_000L
         mutableState.value = state.value.let {
             it.copy(leftMillis = more, extraMillis = it.extraMillis + it.leftMillis.let { left -> more - left }, savedId = null, says = null, isEnding = false)
@@ -486,7 +489,8 @@ class AutoTour(
         val line = GuideLine(kind, ((leftMillis + 59_999) / 60_000).toInt(), addsMinutes(), inMinutes)
         mutableState.value = state.value.copy(says = line, isSpeaking = true)
         if (kind == GuideLine.Kind.AskLast) waitsUntil = clock.nowMillis() + WAITING_MILLIS
-        speaking = scope.launch {
+        // Known before it begins, because a guide that has the words only for the screen is ready at once.
+        val saying = scope.launch(start = CoroutineStart.LAZY) {
             withTimeoutOrNull(SPEAKING_MILLIS) { guide.say(line) }
             speaking = null
             onSaid()
@@ -497,6 +501,8 @@ class AutoTour(
             delay(if (kind.isHint) READING_HINT_MILLIS else READING_MILLIS)
             if (state.value.says == line) mutableState.value = state.value.copy(says = null)
         }
+        speaking = saying
+        saying.start()
     }
 
     private fun onStory(story: StoryState) {
@@ -615,15 +621,18 @@ class AutoTour(
         val now = clock.nowMillis()
         rest()
         mutableState.value = state.value.copy(phase = TourPhase.Running, sinceMillis = now)
-        watching = scope.launch {
+        log.onRun()
+        startTimer()
+        // The first position can be there at once, and end the tour or its time.
+        val walking = scope.launch(start = CoroutineStart.LAZY) {
             walk.collect {
                 last = it
                 lastMillis = clock.nowMillis()
                 look()
             }
         }
-        startTimer()
-        log.onRun()
+        watching = walking
+        walking.start()
     }
 
     private fun startTimer() {

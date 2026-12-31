@@ -234,6 +234,18 @@ class TourInAppTest {
     }
 
     @Test
+    fun `a guide without words in the language of the profile writes them, and the tour still ends`() {
+        app.settings.change { copy(global = global.copy(tourMinutes = 15)) }
+        begin()
+        // Nobody can write its sentences, because there is no AI.
+        app.settings.change { copy(profiles = profiles.map { it.copy(language = "de") }) }
+        finishStory()
+        waitFor("Walk where you like")
+        shadowOf(app.mainLooper).idleFor(Duration.ofMinutes(30))
+        waitFor("That was your tour!")
+    }
+
+    @Test
     fun `a new tour tells a place again that was heard before`() {
         begin()
         finishStory()

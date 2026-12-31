@@ -27,11 +27,13 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
@@ -75,7 +77,8 @@ class AutoTourTest {
         override suspend fun say(line: GuideLine) {
             said += line
             try {
-                delay(millis)
+                // With words only for the screen, it comes back without waiting at all.
+                if (millis > 0) delay(millis)
             } catch (e: CancellationException) {
                 cut++
                 throw e
@@ -1046,5 +1049,75 @@ class AutoTourTest {
         wait(10_000)
         assertEquals(listOf(GuideLine.Kind.Sunset, GuideLine.Kind.Ask), kinds())
         assertEquals(0, guide.knocks)
+    }
+
+    /** As in the app, where work begins at once and not a moment later. */
+    private fun TestScope.tourAtOnce(minutes: Int = 60): AutoTour {
+        tour(minutes)
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        return AutoTour(teller, walk, { currentTime }, scope, isBusy, { minutes }, { adds }, guide, log, sky) { told += it.title }
+    }
+
+    @Test
+    fun `a guide that has only words for the screen doesn't hold up the tour`() = runTest {
+        guide.millis = 0
+        startHints = { listOf(SkyHint(GuideLine.Kind.Sunny, 0)) }
+        val tour = tourAtOnce()
+        tour.start(kursaal)
+        runCurrent()
+        breathe()
+        assertEquals(listOf(GuideLine.Kind.Sunny), kinds())
+        assertEquals(listOf("Kursaal"), played())
+    }
+
+    @Test
+    fun `without an answer to a question that was only written, the tour still ends`() = runTest {
+        guide.millis = 0
+        val tour = tourAtOnce(minutes = 15)
+        tour.start(kursaal)
+        runCurrent()
+        finishStory()
+        wait(20 * 60_000L)
+        assertEquals(TourPhase.Over, tour.state.value.phase)
+    }
+
+    @Test
+    fun `a tour that ends as soon as it goes on needs no position any more`() = runTest {
+        guide.millis = 0
+        val tour = tourAtOnce(minutes = 15)
+        tour.start(kursaal)
+        runCurrent()
+        walkTo(town)
+        wait(15 * 60_000L)
+        // The story took all the time, and the user has said no.
+        finishStory()
+        assertEquals(GuideLine.Kind.AskLast, kinds().last())
+        tour.pause()
+        wait(10 * 60_000L)
+        walkTo(town)
+        tour.resume()
+        breathe()
+        assertEquals(TourPhase.Over, tour.state.value.phase)
+        assertEquals(0, walk.subscriptionCount.value)
+        assertEquals("end", log.events.last())
+    }
+
+    @Test
+    fun `whoever walks on hears nothing about the start again`() = runTest {
+        log.id = 7
+        startHints = { listOf(SkyHint(GuideLine.Kind.RainLater, 90)) }
+        val tour = tour(minutes = 15)
+        tour.start(kursaal)
+        runCurrent()
+        breathe()
+        wait(6_000)
+        finishStory()
+        wait(20 * 60_000L)
+        assertEquals(TourPhase.Over, tour.state.value.phase)
+        startHints = { listOf(SkyHint(GuideLine.Kind.Sunny, 0, "start")) }
+        walkTo(town)
+        tour.extend()
+        wait(20_000)
+        assertFalse(GuideLine.Kind.Sunny in kinds())
     }
 }

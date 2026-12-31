@@ -58,7 +58,7 @@
         <item>Usage and costs</item>
         <item>When you open this page and have a key for DeepSeek or Tavily, the app asks them how much credit you have left or how many searches you have used. They get only this key.</item>
         <item>OpenWeather</item>
-        <item>Only with your key. OpenWeather gets your position to within about 1 kilometre when you take a photo with the app, and every 10 to 30 minutes while the map is open and shows the weather. For a postcard of a place or a tour, it gets the point of a place, not yours. It never gets a photo. You can switch off both in the global settings, under Weather.</item>
+        <item>Only with your key. OpenWeather gets your position to within about 1 kilometre when you take a photo with the app, and every 10 to 30 minutes while the map is open and shows the weather. During an automatic tour, it gets it about every 15 minutes, also while the screen is off, so that the guide can speak of rain and heat. The point of each place on a tour goes there for the weather you see with it. For a postcard of a place or a tour, it gets the point of a place, not yours. It never gets a photo. You can switch off the weather on the map and with your photos in the global settings, under Weather. Without both, OpenWeather gets nothing.</item>
         <item>Website, web search and Google Maps</item>
         <item>These buttons open your browser or Google Maps, with the name of the place, its town, or its point on the map. Nothing is sent before you tap one.</item>
         <item>Exchange rates</item>
@@ -106,7 +106,7 @@
 
     <string-array name="location_notice">
         <item>What for</item>
-        <item>WikAiWalk uses your location to show places around you, to vibrate near a sight and to draw your way. When you take a photo, it remembers where. With a key for OpenWeather, it asks for the weather there and where you are on the map.</item>
+        <item>WikAiWalk uses your location to show places around you, to vibrate near a sight and to draw your way. When you take a photo, it remembers where. With a key for OpenWeather, it asks for the weather there, where you are on the map, and on the way of an automatic tour.</item>
         <item>With the screen off</item>
         <item>The vibration, an automatic tour and the drawing of your way also use your location in the background, while the screen is off or you use another app. A notification shows this and has a button to stop it.</item>
         <item>Switch it off</item>
