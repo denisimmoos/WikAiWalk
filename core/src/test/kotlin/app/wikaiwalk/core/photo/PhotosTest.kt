@@ -97,6 +97,22 @@ class PhotosTest {
     }
 
     @Test
+    fun `the user can name what nobody knows, and find it out later`() {
+        val (jug, new, statue, church) = photos.add(listOf(photo(1), photo(2), photo(3), photo(4)), null).sortedBy { it.id }
+        photos.name(jug.id, Thing(about = "Something red"))
+        photos.name(statue.id, Thing("Statue", article = objectWithoutArticle("Statue", "Sculpture", "", "", "en", null)))
+        photos.move(church.id, hill)
+        fun now(id: Long) = Photos(store).all.value.first { it.id == id }
+        for (photo in listOf(jug, new, statue, church)) photos.nameByHand(photo.id, " Our jug ")
+        photos.nameByHand(jug.id, "  ")
+        assertEquals(Thing("Our jug", about = "Something red"), now(jug.id).thing)
+        assertEquals("Our jug" to true, now(new.id).let { it.thing?.name to it.isUnknown })
+        // These have their name from somebody who knows them.
+        assertEquals("Statue" to false, now(statue.id).let { it.thing?.name to it.isUnknown })
+        assertEquals(null to false, now(church.id).let { it.thing to it.isUnknown })
+    }
+
+    @Test
     fun `a broken file is kept, and the list starts empty`() {
         store.write(Photos.FILE, "{broken")
         assertEquals(emptyList(), Photos(store).all.value)

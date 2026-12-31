@@ -354,6 +354,8 @@ class PhotoActions(
     /** Opens the sheet for the name of its place. */
     val onChangeName: (Article) -> Unit,
     val onName: (Article, String) -> Unit,
+    /** Opens the sheet for the name of a photo that nobody else knows. */
+    val onNameByHand: (Photo) -> Unit,
     val onClose: () -> Unit,
 )
 
@@ -425,7 +427,12 @@ fun PhotoScreen(
     @Composable
     fun below() = Column(Modifier.fillMaxWidth()) {
         val article = current.place?.article?.takeIf { current.thing == null }
-        PhotoFacts(current, degrees, article?.let { { actions.onChangeName(it) } }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
+        val onPencil: (() -> Unit)? = when {
+            article != null -> { { actions.onChangeName(article) } }
+            current.isUnknown -> { { actions.onNameByHand(current) } }
+            else -> null
+        }
+        PhotoFacts(current, degrees, onPencil, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
         if (article != null && newName != null) NewNameHint(article.title, newName, { actions.onName(article, it) }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
         current.sound?.let { SoundBar(it, playing, { actions.onPlay(current) }, { actions.onRemoveSound(current) }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) }
         FlowRow(
@@ -441,7 +448,7 @@ fun PhotoScreen(
             val place = current.place
             DarkButton(R.drawable.ic_share, stringResource(if (isPreparing) R.string.photos_preparing else R.string.share), Modifier.weight(1f)) { actions.onShare(current) }
             val thing = current.thing
-            if (current.isOpen || thing?.name == "") {
+            if (current.isUnknown) {
                 DarkButton(R.drawable.ic_search, stringResource(R.string.object_find), Modifier.weight(1f)) { actions.onFindPlace(current) }
             } else if (thing != null) {
                 DarkButton(R.drawable.ic_guide_book, stringResource(R.string.object_open), Modifier.weight(1f)) { actions.onOpenObject(current) }
@@ -471,13 +478,13 @@ fun PhotoScreen(
 
 /** What is known about the photo. The rest is left out. */
 @Composable
-private fun PhotoFacts(photo: Photo, degrees: Degrees?, /** Null for what isn't a place. */ onChangeName: (() -> Unit)?, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(3.dp)) {
+private fun PhotoFacts(photo: Photo, degrees: Degrees?, /** Null for what the AI has named. */ onChangeName: (() -> Unit)?, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(3.dp)) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             photo.title(), Modifier.weight(1f, fill = false).semantics { heading() },
             color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall,
         )
-        if (onChangeName != null) RoundButton(R.drawable.ic_pencil, stringResource(R.string.name_change), onChangeName, color = Brand.DarkButton, size = 40.dp)
+        if (onChangeName != null) RoundButton(R.drawable.ic_pencil, stringResource(if (photo.isUnknown) photo.nameAction else R.string.name_change), onChangeName, color = Brand.DarkButton, size = 40.dp)
     }
     // So that nobody wonders why the article has another title.
     val title = photo.place?.article?.takeIf { photo.thing == null && it.facts == null }?.title

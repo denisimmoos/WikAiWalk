@@ -142,6 +142,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                     onShowOnMap = ::showOnMap,
                     onChangeName = { photos.openSheet(PhotoSheet.Name(it, newName)) },
                     onName = photos::giveName,
+                    onNameByHand = { photos.openSheet(PhotoSheet.OwnName(it)) },
                     onClose = photos::close,
                 ),
             )
@@ -177,7 +178,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 photo.isOwn -> PhotoSpot.NotNeeded
                 else -> PhotoSpot.Unknown
             },
-            photos.service, hasKey(photos.service), photo.weather, user.global.degrees, map::thumbnail,
+            photos.service, hasKey(photos.service), photo.ownName, photo.weather, user.global.degrees, map::thumbnail,
             WhichPlaceActions(
                 onAsk = { photos.askAi(photo, places, activity.foundPosition()) },
                 onChooseYourself = photos::chooseYourself,

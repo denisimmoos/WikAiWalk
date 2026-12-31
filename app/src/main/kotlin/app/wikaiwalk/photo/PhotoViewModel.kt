@@ -95,6 +95,9 @@ class FullPhoto(val id: Long, val picture: ImageBitmap)
 /** The sights around the spot where a photo was taken, the nearest first. */
 data class AroundPhoto(val places: List<Place> = emptyList(), val isSearching: Boolean = true, val isFailed: Boolean = false)
 
+/** From the user. Null while it has none. */
+internal val Photo.ownName get() = thing?.takeIf { isUnknown }?.name?.ifEmpty { null }
+
 /** What the AI says about the name of a place. */
 sealed interface NameHelp {
     data object NotAsked : NameHelp
@@ -123,6 +126,8 @@ sealed interface PhotoSheet {
     ) : PhotoSheet
     /** The [found] name is that of OpenStreetMap, if it has another one. */
     data class Name(val article: Article, val found: String?) : PhotoSheet
+    /** The user names a photo that nobody else knows. */
+    data class OwnName(val photo: Photo) : PhotoSheet
     data class Problem(@param:StringRes val title: Int, @param:StringRes val text: Int) : PhotoSheet
 }
 
@@ -521,6 +526,12 @@ class PhotoViewModel(
         closeSheet()
     }
 
+    /** It is saved on the phone, so it works without internet. */
+    fun giveName(photo: Photo, name: String) {
+        photos.nameByHand(photo.id, name)
+        closeSheet()
+    }
+
     /** For the sheet with the name, what Wikidata knows. */
     var otherNames by mutableStateOf(emptyList<String>())
         private set
@@ -601,9 +612,9 @@ class PhotoViewModel(
         show(PhotoPage(photo.id, PhotoPart.Object))
     }
 
-    /** Among the objects, with [what] the AI has seen. */
+    /** Among the objects, with [what] the AI has seen. A name from the user stays. */
     fun keepWithoutName(photo: Photo, what: String) {
-        photos.name(photo.id, Thing(about = what))
+        photos.name(photo.id, Thing(photo.ownName.orEmpty(), about = what))
         keep()
     }
 

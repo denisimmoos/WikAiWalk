@@ -115,6 +115,8 @@ fun WhichPlaceScreen(
     spot: PhotoSpot,
     service: AiService,
     hasKey: Boolean,
+    /** From the user. Null while the photo has none. */
+    ownName: String?,
     /** It comes a moment after the photo. */
     weather: Weather?,
     degrees: Degrees?,
@@ -165,7 +167,7 @@ fun WhichPlaceScreen(
                         FarAway(look.guess, actions)
                         Choice(stringResource(if (known != null) R.string.photo_spot_places else R.string.photo_or_choose), places, known, thumbnail, actions)
                     } else {
-                        Answer(look.guess, known != null, actions)
+                        Answer(look.guess, known != null, ownName, actions)
                     }
                 }
             }
@@ -285,7 +287,7 @@ private fun FarAway(guess: Guess.Found, actions: WhichPlaceActions) {
 }
 
 @Composable
-private fun ColumnScope.Answer(guess: Guess, hasSpot: Boolean, actions: WhichPlaceActions) {
+private fun ColumnScope.Answer(guess: Guess, hasSpot: Boolean, ownName: String?, actions: WhichPlaceActions) {
     when (guess) {
         is Guess.Found -> {
             SmallText(stringResource(R.string.photo_looks_like))
@@ -331,7 +333,7 @@ private fun ColumnScope.Answer(guess: Guess, hasSpot: Boolean, actions: WhichPla
                     },
                 )
                 Yellow(stringResource(R.string.photo_with_sign), actions.onTakeAnother)
-                Quiet(stringResource(R.string.photo_keep_object)) { actions.onKeepObject(guess.why) }
+                Quiet(if (ownName == null) stringResource(R.string.photo_keep_object) else stringResource(R.string.name_keep, ownName)) { actions.onKeepObject(guess.why) }
                 Pill(stringResource(R.string.photo_is_place), actions.onChooseYourself)
             } else {
                 val street = guess.street

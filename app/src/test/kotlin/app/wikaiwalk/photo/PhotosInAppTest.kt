@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.IntentCompat
 import androidx.core.graphics.createBitmap
@@ -55,6 +57,7 @@ import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
+import java.io.IOException
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -378,6 +381,12 @@ class PhotosInAppTest {
         assertNull(photos().single().place)
     }
 
+    private fun ask(answer: String, first: String) {
+        waitFor(first)
+        screen.onNodeWithText(first).performClick()
+        ask(answer)
+    }
+
     private fun ask(answer: String) {
         waitFor("Ask the AI")
         app.storyModel.answer(answer)
@@ -477,6 +486,42 @@ class PhotosInAppTest {
         screen.onNodeWithText("Find out").performClick()
         waitFor("Ask the AI")
         screen.onNodeWithText("Keep it without a place").assertDoesNotExist()
+        // The user can name it, and the name stays when the AI still doesn't know it.
+        back()
+        nameIt("Give it a name", "Grandma's jug")
+        ask("""{"kind": "object", "name": "", "why": "I see a jug."}""", "Find out")
+        waitFor("I see a jug.")
+        tap("Keep Grandma's jug")
+        waitFor("Kept in Photos")
+        assertEquals("Grandma's jug", photos().single().thing?.name)
+    }
+
+    private fun nameIt(pencil: String, name: String) {
+        waitForButton(pencil).performClick()
+        waitFor("Save")
+        screen.onAllNodes(hasSetTextAction()).onLast().performTextReplacement(name)
+        screen.onNodeWithText("Save").performScrollTo().performClick()
+        waitFor(name)
+    }
+
+    @Test
+    fun `without internet and without a key, a new photo gets a name from the user, and another one later`() {
+        open(hasKey = false)
+        app.http.otherwise = { throw IOException("no internet") }
+        takePhoto()
+        waitFor("What is this?")
+        back()
+        waitFor("Kept in Photos")
+        waitForButton("Your places").performClick()
+        screen.onNodeWithText("Photos").performClick()
+        waitUntil("the photo") { tiles("No place yet").fetchSemanticsNodes().isNotEmpty() }
+        tiles("No place yet")[0].performClick()
+        waitFor("Find out")
+        nameIt("Give it a name", "Bottle day")
+        nameIt("Change the name", "Bottles")
+        assertEquals("Bottles", photos().single().thing?.name)
+        screen.onNodeWithText("Find out").assertExists()
+        screen.onNodeWithText("Share postcard").assertExists()
     }
 
     @Test

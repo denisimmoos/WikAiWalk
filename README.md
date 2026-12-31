@@ -204,7 +204,7 @@ Take the photo while the place is open, and tap **Save it to** with its name. **
 Shows all your photos by place, with a camera for another one. **Add a photo** takes one or chooses one from your phone. Things have their own row, **Objects**. Swipe through the photos, change their place or remove them. To remove several, tap **Select** or hold a photo, tick them and tap the red button: only from the app, or from the phone too.
 
 **Another name for a place**\
-Open a photo and tap the pencil next to the name. The new name then stands on all photos of this place, on the map and on postcards. Choose from the names in the list, type your own, or tap **Ask the AI** for the name of today. If OpenStreetMap already has a newer name than Wikipedia, the app offers it. This needs a [free key from Geoapify](docs/guides/geoapify-key.md), the pencil doesn't.
+Open a photo and tap the pencil next to the name. The new name then stands on all photos of this place, on the map and on postcards. Choose from the names in the list, type your own, or tap **Ask the AI** for the name of today. If OpenStreetMap already has a newer name than Wikipedia, the app offers it. This needs a [free key from Geoapify](docs/guides/geoapify-key.md), the pencil doesn't. A photo with **No name yet** or **No place yet** has the pencil too. Type a name, also without internet. **Find out** stays there for later.
 
 **On the full screen**\
 Hold an open photo. Two fingers enlarge it, and a wide one turns with the phone. The **X** leads back.

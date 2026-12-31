@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.photo
 
 import app.wikaiwalk.core.location.Position
+import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.savedByUser
@@ -58,6 +59,9 @@ data class Photo(
 
     /** Still without place and without object. */
     val isOpen: Boolean get() = place == null && thing == null
+
+    /** Nobody has found out what it shows. The user can name it, and still find it out later. */
+    val isUnknown: Boolean get() = if (thing == null) place == null else thing.article == null
 }
 
 /** A photo that is not in the list yet. */
@@ -92,6 +96,13 @@ class Photos(private val store: TextStore) {
     /** It shows an object. */
     @Synchronized
     fun name(id: Long, thing: Thing) = save(all.value.map { if (it.id == id) it.copy(thing = thing) else it })
+
+    /** What the user calls a photo that [Photo.isUnknown]. Needs no internet. From then on it stands among the objects. */
+    @Synchronized
+    fun nameByHand(id: Long, name: String) {
+        val usable = name.trim().take(OwnNames.LONGEST).ifEmpty { return }
+        save(all.value.map { if (it.id == id && it.isUnknown) it.copy(thing = (it.thing ?: Thing()).copy(name = usable)) else it })
+    }
 
     /** It comes some time after the photo, which may have moved or be gone by then. A number could belong to another one now. */
     @Synchronized

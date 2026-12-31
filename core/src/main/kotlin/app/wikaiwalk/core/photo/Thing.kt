@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 /** A statue, a painting, a museum piece, a sign or a chair on a photo. */
 @Serializable
 data class Thing(
-    /** Empty while nobody knows what it is. */
+    /** Empty while nobody knows what it is, and the user hasn't given it one. */
     val name: String = "",
     /** What it is, for example "Sculpture by Eduardo Chillida, 1976". */
     val line: String = "",
@@ -14,7 +14,7 @@ data class Thing(
     val isNamedOnSign: Boolean = false,
     /** What the AI has seen, read and known about it. */
     val about: String = "",
-    /** From Wikipedia, or without an article made of what is known. Null without a [name]. */
+    /** From Wikipedia, or without an article made of what is known. Null without a [name], or with one from the user. */
     val article: Article? = null,
     /** The AI that said this, for a report. */
     val writer: String = "",

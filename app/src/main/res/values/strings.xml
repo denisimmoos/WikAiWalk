@@ -1037,6 +1037,8 @@
     <string name="photo_keep_object">Keep it without a name</string>
     <string name="photo_is_place">It is a place</string>
     <string name="object_no_name">No name yet</string>
+    <string name="photo_name_give">Give it a name</string>
+    <string name="photo_name_field">Name of this photo</string>
     <string name="objects">Objects</string>
     <string name="object_open">Read about it</string>
     <string name="object_find">Find out</string>

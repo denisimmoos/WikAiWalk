@@ -30,7 +30,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.photo.Photo
+import app.wikaiwalk.core.places.OwnNames
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.settings.NamedField
 import app.wikaiwalk.sound.RecordingSheet
 import app.wikaiwalk.sound.SoundChoice
 import app.wikaiwalk.sound.SoundMark
@@ -89,11 +91,25 @@ private fun PhotoSheet(model: PhotoViewModel, sounds: SoundViewModel, onCamera: 
     }
     is PhotoSheet.Postcards -> PostcardSheet(sheet, model, sounds)
     is PhotoSheet.Name -> nameSheet(sheet)
+    is PhotoSheet.OwnName -> OwnNameSheet(sheet.photo, { model.giveName(sheet.photo, it) }, model::closeSheet)
     is PhotoSheet.Problem -> TitledSheet(stringResource(sheet.title), model::closeSheet) {
         Message(stringResource(sheet.title), stringResource(sheet.text))
         BigButton(stringResource(R.string.understood), model::closeSheet, Modifier.fillMaxWidth().padding(top = 6.dp), Brand.Yellow, Brand.Navy)
     }
 }
+
+/** Nothing here needs the internet. */
+@Composable
+private fun OwnNameSheet(photo: Photo, onSave: (String) -> Unit, onClose: () -> Unit) {
+    var name by rememberSaveable(photo.id) { mutableStateOf(photo.ownName.orEmpty()) }
+    TitledSheet(stringResource(photo.nameAction), onClose) {
+        NamedField(stringResource(R.string.photo_name_field), name, { name = it.take(OwnNames.LONGEST) })
+        BigButton(stringResource(R.string.name_save), { onSave(name) }, Modifier.fillMaxWidth(), Brand.Yellow, Brand.Navy, enabled = name.isNotBlank())
+    }
+}
+
+/** What the pencil does to a photo that nobody else knows. */
+internal val Photo.nameAction get() = if (ownName == null) R.string.photo_name_give else R.string.name_change
 
 /** Shows what will be sent, before the share menu of the phone opens. */
 @Composable

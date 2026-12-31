@@ -218,6 +218,7 @@ The unit tests don't see what R8 removes. After a new library or a change to tha
 - `NameHelper` helps in the sheet behind the pencil. `others` gets all names from Wikidata, free, and puts those in the languages of the user and the place first. `ask` runs only after a tap: a search with the title and the town if the user has switched it on, then the cheaper AI with title, names, first sentences and pages, never with the position. A page is linked only if the name really stands in it. After a failed search the AI answers without pages, and the sheet says so. Answers are kept while the app is open, so a second tap costs nothing.
 - The app never changes a name by itself (Denis). "Keep" saves the title as the user's choice, and so the question never comes again.
 - Without a key, internet or an answer there is no hint and no message, because the photo is complete without it. The pencil always works.
+- A photo without a known place or object gets its name from the user alone. `Photos.nameByHand` keeps it in the photo itself, as an object without an article, so it needs no internet and is in a backup.
 - Geoapify's search for places has no category for some things, such as a dance hall. So `namesAt` uses its reverse search with `type=amenity`. This was never tried with a real key.
 
 ## How photos work
