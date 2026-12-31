@@ -426,7 +426,7 @@ Hold **Listen** at a place, or the **two feet** on the map, put the phone away a
 - **Tap the clock** for a pause. The time waits too.
 - **Hold the clock** or the **two feet** to stop. **Undo** brings the tour back.
 - **The small button below it** skips a story.
-- **Tap any place on the map** to hear it at once, also a far one. It belongs to your tour then. Afterwards the map comes back to you, and the story before goes on.
+- **Tap any place on the map** to hear it at once, also a far one. It belongs to your tour then. Afterwards the map comes back to you, and the story before goes on. Heard enough of it? Tap the little guide beside the skip button.
 - **Each place keeps its weather** from the moment you heard it, if you have a key for OpenWeather.
 - **The length** is in the **Global settings** under **Tours**: from 15 minutes to 3 hours, 60 minutes at first.
 

@@ -685,6 +685,7 @@
     <string name="tour_pause">Automatic tour, %1$s left. Pause</string>
     <string name="tour_resume">Automatic tour, paused, %1$s left. Go on</string>
     <string name="tour_skip">Skip this story</string>
+    <string name="tour_end_visit">Stop telling about this place</string>
     <string name="tour_skip_short">Skip</string>
     <string name="tour_paused">Paused. The clock waits too.</string>
     <string name="tour_paused_left">Paused, %1$d min left</string>

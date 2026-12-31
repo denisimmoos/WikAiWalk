@@ -42,7 +42,12 @@ enum class TourVisit {
     Failed,
 }
 
-data class TourStop(val article: Article, val visit: TourVisit = TourVisit.Now)
+data class TourStop(
+    val article: Article,
+    val visit: TourVisit = TourVisit.Now,
+    /** By a tap of the user, see [AutoTour.visit]. */
+    val isChosen: Boolean = false,
+)
 
 data class TourState(
     val phase: TourPhase = TourPhase.Off,
@@ -85,6 +90,9 @@ data class TourState(
         stops.none { it.article.name == article.name && (it.visit == TourVisit.Now || it.visit == TourVisit.Told) }
 
     fun has(article: Article) = stops.any { it.article.name == article.name }
+
+    /** Whether the user has tapped it on this tour. */
+    fun isChosen(article: Article) = stops.any { it.isChosen && it.article.name == article.name }
 }
 
 /** The same in every language, so that another profile doesn't tell a place again. */
@@ -221,6 +229,7 @@ class AutoTour(
             tell()
             onStory(teller.state.value)
         }
+        mutableState.value = state.value.let { tour -> tour.copy(stops = tour.stops.map { if (it.article.key == article.key) it.copy(isChosen = true) else it }) }
         return true
     }
 
@@ -239,6 +248,14 @@ class AutoTour(
     fun skip() {
         val article = current?.takeIf { state.value.isOn } ?: return
         mark(article, TourVisit.Skipped)
+        teller.stop()
+    }
+
+    /** Enough of a place that the user has chosen by [visit]. It stays on the tour, and what was told before goes on. */
+    fun endVisit() {
+        val article = current?.takeIf { state.value.isOn && state.value.isChosen(it) } ?: return
+        // Nothing was heard yet, but nothing went wrong either.
+        if (!isSpoken) mark(article, TourVisit.Skipped)
         teller.stop()
     }
 

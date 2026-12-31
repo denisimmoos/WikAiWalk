@@ -104,6 +104,7 @@ class TourInAppTest {
     private fun waitFor(text: String) = waitUntil(text) { isThere(text) }
     private fun isThere(text: String) = screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
     private fun waitForStory(title: String) = waitUntil("story $title") { (app.storyTeller.state.value as? StoryState.Speaking)?.article?.title == title }
+    private fun has(label: String) = screen.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
     private fun icon(label: String) = screen.onNodeWithContentDescription(label, substring = true)
     private fun finishStory() {
         fun spoken() = (app.storyTeller.state.value as? StoryState.Speaking)?.article?.key
@@ -353,6 +354,21 @@ class TourInAppTest {
         screen.onAllNodesWithContentDescription("Back").onFirst().performClick()
         waitUntil("the own position") { isFollowing() }
         waitFor("Walk where you like")
+    }
+
+    @Test
+    fun `the guide beside skip is only there for a tapped place, and a tap on it ends that one`() {
+        begin()
+        val guide = "Stop telling about this place"
+        assertFalse(has(guide))
+        tapPin("Sight 43300 -1899")
+        waitForStory("Sight 43300 -1899")
+        waitUntil("the guide") { has(guide) }
+        icon(guide).performClick()
+        waitForStory("Sight 43300 -1900")
+        waitUntil("no guide") { !has(guide) }
+        waitUntil("the own position") { isFollowing() }
+        assertEquals(listOf(TourVisit.Now, TourVisit.Told), app.tour.state.value.stops.map { it.visit })
     }
 
     @Test
