@@ -224,6 +224,18 @@ class PlayerNarratorTest {
     }
 
     @Test
+    fun `a story that was interrupted begins in its middle, and a repeat begins at its start`() {
+        voice.millisPerPart = SilentVoice.LONG
+        narrator.play(story(4), from = 2)
+        assertEquals(2, narrator.part.value)
+        waitFor<NarratorState.Speaking>()
+        assertEquals(2, narrator.part.value)
+        assertEquals("2", narrator.player.currentMediaItem?.mediaId)
+        narrator.repeat()
+        waitUntil("the start") { narrator.state.value is NarratorState.Speaking && narrator.part.value == 0 }
+    }
+
+    @Test
     fun `removed headphones pause the story`() {
         voice.millisPerPart = SilentVoice.LONG
         narrator.play(story(1))

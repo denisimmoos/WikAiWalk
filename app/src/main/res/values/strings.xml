@@ -673,7 +673,7 @@
     <string name="distances_example">For example %1$s and %2$s</string>
     <string name="tour_longest">Longest tour: %1$s</string>
     <string name="tour_minutes">%1$d min</string>
-    <string name="tour_about">Hold \"Listen\" at a place, or the two feet on the map, to start a tour. Then walk: the next story starts by itself when you are within %1$s of a new place. Tap the clock for a pause, and hold it to stop. The small button below it skips a story.</string>
+    <string name="tour_about">Hold \"Listen\" at a place, or the two feet on the map, to start a tour. Then walk: the next story starts by itself when you are within %1$s of a new place. Tap the clock for a pause, and hold it to stop. The small button below it skips a story. Tap any place on the map to hear it at once. It belongs to your tour then, and the story before goes on after it.</string>
     <string name="tour_about_time">Five minutes before the end, the guide asks if you want to walk on. When the time is up, the story you hear is still told to its end. No place comes twice on the same tour.</string>
     <string name="tour_about_costs">Every place on the way costs as much as a story that you start yourself.</string>
     <string name="tour_about_battery">It goes on with the screen off and uses your position then, so it needs more battery.</string>
@@ -688,10 +688,13 @@
     <string name="tour_paused_left">Paused, %1$d min left</string>
     <string name="tour_next">Next: %1$s, when this story is over.</string>
     <string name="tour_walk">Walk where you like</string>
-    <string name="tour_walk_text">The next story starts by itself when you come near a new place.</string>
+    <string name="tour_walk_text">The next story starts by itself when you come near a new place. Tap any other place on the map to hear it at once.</string>
     <string name="tour_no_place">No new place is near yet.</string>
     <string name="tour_stops">Already on this tour</string>
     <string name="tour_told">Heard</string>
+    <string name="tour_waiting">Goes on later</string>
+    <string name="tour_visit_failed">The story about %1$s didn\'t work. Your tour goes on.</string>
+    <string name="tour_paused_here">Paused. Tap the clock to hear this place.</string>
     <string name="tour_skipped">Skipped</string>
     <string name="tour_failed">This story didn\'t work</string>
     <string name="tour_over">That was your tour!</string>

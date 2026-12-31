@@ -3,6 +3,7 @@ package app.wikaiwalk.core.walk
 import app.wikaiwalk.core.Clock
 import app.wikaiwalk.core.places.Walk
 import app.wikaiwalk.core.places.nearestFirst
+import app.wikaiwalk.core.voice.StoryAside
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
 import app.wikaiwalk.core.wiki.Article
@@ -31,7 +32,15 @@ enum class TourPhase {
 }
 
 /** What became of a place on the tour. */
-enum class TourVisit { Now, Told, Skipped, Failed }
+enum class TourVisit {
+    Now,
+
+    /** Another place that the user has chosen came in between. It goes on afterwards. */
+    Waiting,
+    Told,
+    Skipped,
+    Failed,
+}
 
 data class TourStop(val article: Article, val visit: TourVisit = TourVisit.Now)
 
@@ -71,6 +80,10 @@ data class TourState(
     fun leftAt(nowMillis: Long): Long =
         if (phase == TourPhase.Running) (leftMillis - (nowMillis - sinceMillis)).coerceAtLeast(0) else leftMillis
 
+    /** Whether a tap on this place tells it. One that was heard isn't told again on the same tour. */
+    fun canVisit(article: Article) = isOn && !article.isObject &&
+        stops.none { it.article.name == article.name && (it.visit == TourVisit.Now || it.visit == TourVisit.Told) }
+
     fun has(article: Article) = stops.any { it.article.name == article.name }
 }
 
@@ -79,7 +92,8 @@ private val Article.name get() = wikidataId ?: key
 
 /**
  * Tells one place after the other while the user walks, until the time is up. It never starts a story while
- * another one is running or the user asks something, and no place comes twice. The time stands still during a
+ * another one is running or the user asks something, and no place comes twice. Only a place that the user chooses
+ * interrupts a story, which goes on afterwards. The time stands still during a
  * pause, and a story that has begun is told to its end. Some minutes before the end, the [TourGuide] asks once
  * whether the user wants more time. Use it on the main thread only.
  */
@@ -130,6 +144,11 @@ class AutoTour(
     private var current: Article? = null
     private var isSpoken = false
 
+    private class Waiting(val story: StoryAside, val isSpoken: Boolean)
+
+    /** The stories that a [visit] has interrupted. The last one goes on first. */
+    private val waiting = ArrayDeque<Waiting>()
+
     /** Before [stop], for [undo]. */
     private var wasPaused = false
 
@@ -176,6 +195,44 @@ class AutoTour(
         if (teller.state.value is StoryState.Paused) return teller.resume()
         run()
         look()
+    }
+
+    /**
+     * The user has chosen this place, which can be far away. It is told at once and belongs to the tour. What is told
+     * now goes on after it. Also during a pause, which is over then. False when it isn't told, see [TourState.canVisit].
+     */
+    fun visit(article: Article, tell: () -> Unit = { teller.tell(article) }): Boolean {
+        if (!state.value.canVisit(article)) return false
+        hush()
+        val chosen = waiting.firstOrNull { it.story.article.key == article.key }?.also(waiting::remove)
+        val before = current
+        teller.setAside()?.let { story ->
+            val isStop = story.article.key == before?.key
+            waiting += Waiting(story, isStop && isSpoken)
+            if (isStop) {
+                mark(story.article, TourVisit.Waiting)
+                current = null
+                isSpoken = false
+            }
+        }
+        // It has just ended, and nobody has noted that yet.
+        current?.let { leave(it, hasFailed = false) }
+        if (chosen != null) goOn(chosen) else {
+            tell()
+            onStory(teller.state.value)
+        }
+        return true
+    }
+
+    private fun goOn(story: Waiting) {
+        val article = story.story.article
+        if (!article.isObject) {
+            current = article
+            isSpoken = story.isSpoken
+            mark(article, TourVisit.Now)
+        }
+        teller.goOn(story.story)
+        onStory(teller.state.value)
     }
 
     /** Leaves out the rest of the story that is told now. */
@@ -302,6 +359,7 @@ class AutoTour(
         rest()
         undoTime?.cancel()
         hush()
+        waiting.filter { it.isSpoken }.forEach { noteTold(it.story.article) }
         if (isSpoken) current?.let(::noteTold)
         clear()
         val id = if (wasOn) log.onEnd() else null
@@ -311,6 +369,7 @@ class AutoTour(
 
     private fun clear() {
         adding?.cancel()
+        waiting.clear()
         current = null
         isSpoken = false
         hasAsked = false
@@ -324,7 +383,7 @@ class AutoTour(
         log.onTold(article)
     }
 
-    private fun finished(stops: List<TourStop>) = stops.map { if (it.visit == TourVisit.Now) it.copy(visit = TourVisit.Told) else it }
+    private fun finished(stops: List<TourStop>) = stops.map { if (it.visit == TourVisit.Now || it.visit == TourVisit.Waiting) it.copy(visit = TourVisit.Told) else it }
 
     /** The guide is silent at once. What it said can still be read. */
     private fun hush() {
@@ -417,6 +476,8 @@ class AutoTour(
             mustThank = false
             if (!isFree) guide.knock()
         }
+        // Before anything else, also when the time is up: a story that has begun is told to its end.
+        if (isFree) waiting.removeLastOrNull()?.let { return goOn(it) }
         if (isFree && mustAsk) {
             mustAsk = false
             return say(if (left == 0L) GuideLine.Kind.AskLast else if (isNothingNear()) GuideLine.Kind.AskNothingNear else GuideLine.Kind.Ask, left)

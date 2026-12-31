@@ -282,7 +282,9 @@ class WayRecorder(
 
     private fun add(article: Article) = change {
         val place = YourPlace(article, isTappedPoint = article.facts != null, heardAtMillis = begun[article.key] ?: wallClock.epochMillis())
-        if (stops.any { it.isAbout(article) }) this else copy(stops = stops + place)
+        if (stops.any { it.isAbout(article) }) this
+        // One that was interrupted by another ends after it, but came first.
+        else copy(stops = (stops + place).sortedBy { it.heardAtMillis ?: 0 })
     }
 
     private fun change(how: Tour.() -> Tour) = mutableState.update { it.copy(tour = it.tour?.how()) }

@@ -4,7 +4,7 @@ description: Rules for playing a story, covering GPS, background work, audio, he
 ---
 # Story playback
 
-The app speaks only after a tap on a place. The one exception is the automatic tour, which the user starts by holding "Listen" and which Denis brought back on 30 December 2026. `AutoTour` decides it, and it never starts a story while another one is running.
+The app speaks only after a tap on a place. The one exception is the automatic tour, which the user starts by holding "Listen" and which Denis brought back on 30 December 2026. `AutoTour` decides it, and it never starts a story by itself while another one is running. Only a place that the user taps on a tour interrupts one, which goes on afterwards.
 
 ## Android rules
 

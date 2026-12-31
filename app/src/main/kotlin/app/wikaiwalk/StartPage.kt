@@ -115,6 +115,12 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             asked = null
             app.questions.cancel()
         }
+        LaunchedEffect(map.picked) {
+            val place = map.picked ?: return@LaunchedEffect
+            map.forgetPicked()
+            // A pause is a wish for silence. The clock tells the open place when it goes on. A question makes a pause too.
+            if ((tour.phase == TourPhase.Running || asked != null) && stories.visit(place)) asked = null
+        }
         // Another place was tapped in the meantime.
         LaunchedEffect(article?.key) { if (asked != null && asked != article?.key) closeQuestion() }
         val told = followTour(tour, playing, isAsking)
@@ -133,6 +139,14 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             }
             else -> map.clearTapped()
         }
+        fun closeAndReturn() {
+            // On a tour, the map belongs to the walk.
+            if (!isAsking && tour.isOn) {
+                map.visited = null
+                map.follow()
+            }
+            close()
+        }
         fun startTour() {
             if (isAsking) asked = null
             // The map comes back to the user, whose place is where it begins.
@@ -147,7 +161,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val photoOnMap = ownPhoto?.whereabouts?.let { PhotoOnMap(it, activity.photoPages::backToPhoto) }
         // The card of its own place came with the photo, so it isn't a step of its own.
         BackHandler(enabled = photoOnMap != null, onBack = activity.photoPages::backToPhoto)
-        BackHandler(enabled = (card != null && (photoOnMap == null || ownPhoto.place?.article?.key != article?.key)) || map.tapped != null, onBack = ::close)
+        BackHandler(enabled = (card != null && (photoOnMap == null || ownPhoto.place?.article?.key != article?.key)) || map.tapped != null, onBack = ::closeAndReturn)
         Warnings(state, playing)
         val picture = card?.image
         if (picture != null && card.isPictureOpen) {
@@ -192,7 +206,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                     TourButtonActions(onTap = {
                                         if (isAsking) asked = null
                                         app.questions.stop()
-                                        if (tour.phase == TourPhase.Paused) app.tour.resume() else app.tour.pause()
+                                        if (tour.phase != TourPhase.Paused) app.tour.pause() else if (card == null || !stories.visit(map.placeOf(card))) app.tour.resume()
                                     },
                                     onStop = {
                                         app.questions.stop()
@@ -252,9 +266,9 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             val isTourShown = card == null && map.tapped == null && map.looked == null && (tour.phase == TourPhase.Over || tour.isOn && told == null)
             val placeOf = { stop: Article -> map.placeOf(YourPlace(stop)) }
             when {
-                card != null -> Card(card, story, tour, isAsking, ::close, fold, ::unfold)
+                card != null -> Card(card, story, tour, isAsking, ::closeAndReturn, fold, ::unfold)
                 map.tapped != null -> map.tapped?.let {
-                    TappedSection(it, map::choose, apps::openMaps, { options.open(SettingsRow.Sights) }, map::clearTapped, fold, ::unfold)
+                    TappedSection(it, map::choose, apps::openMaps, { options.open(SettingsRow.Sights) }, ::closeAndReturn, fold, ::unfold)
                 }
                 fold.isFolded -> FoldedList(state, playing, user.chosen)
                 isTourShown && tour.isOn -> TourWalk(
@@ -330,9 +344,11 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
      */
     @Composable
     private fun followTour(tour: TourState, playing: StoryState, isAsking: Boolean): Article? {
-        val told = tour.stops.lastOrNull()?.takeIf { tour.isOn && it.visit == TourVisit.Now && (playing as? StoryState.About)?.article?.key == it.article.key }?.article
+        val told = tour.stops.lastOrNull { tour.isOn && it.visit == TourVisit.Now && (playing as? StoryState.About)?.article?.key == it.article.key }?.article
         var shown by rememberSaveable { mutableStateOf<String?>(null) }
-        LaunchedEffect(told?.key, tour.phase, isAsking) {
+        // Whether the story of the place that the user has chosen is over.
+        val chosen = tour.stops.lastOrNull { it.article.key == map.visited }?.takeIf { it.visit != TourVisit.Now && it.visit != TourVisit.Waiting }
+        LaunchedEffect(told?.key, tour.phase, isAsking, chosen) {
             // Until the time for an undo is over, nobody knows whether the tour goes on.
             if (isAsking || tour.phase == TourPhase.Stopped) return@LaunchedEffect
             val key = map.card?.place?.article?.key
@@ -342,6 +358,12 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 map.closeCard()
             }
             shown = told?.key
+            if (chosen == null) return@LaunchedEffect
+            map.visited = null
+            // The tour goes on, so the message on its card would be gone too soon.
+            if (chosen.visit == TourVisit.Failed) options.toast = Toast(R.string.tour_visit_failed, chosen.article.title)
+            // Unless the user has opened something else meanwhile.
+            if (map.tapped == null && (map.card == null || map.card?.place?.article?.key == told?.key)) map.follow()
         }
         return told
     }
@@ -442,7 +464,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             fold = fold,
             onUnfold = onUnfold,
             hint = when {
-                tour.phase == TourPhase.Paused -> stringResource(R.string.tour_paused)
+                tour.phase == TourPhase.Paused -> stringResource(if (tour.canVisit(article)) R.string.tour_paused_here else R.string.tour_paused)
                 tour.canAdd && story != null -> lastMinutesText(tour, app.clock, user.global.tourAddsMinutes)
                 tour.isOn && story != null -> tour.next?.let { stringResource(R.string.tour_next, it.name()) }
                 tour.isOn || tour.phase == TourPhase.Stopped || story != null || article.facts != null -> null

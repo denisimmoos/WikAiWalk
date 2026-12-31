@@ -426,6 +426,7 @@ Hold **Listen** at a place, or the **two feet** on the map, put the phone away a
 - **Tap the clock** for a pause. The time waits too.
 - **Hold the clock** to stop. **Undo** brings the tour back.
 - **The small button below it** skips a story.
+- **Tap any place on the map** to hear it at once, also a far one. It belongs to your tour then. Afterwards the map comes back to you, and the story before goes on.
 - **The length** is in the **Global settings** under **Tours**: from 15 minutes to 3 hours, 60 minutes at first.
 
 Five minutes before the end, a **+** appears below the clock, and the guide asks if you want to walk on. The guide never interrupts a story for that. Each tap on **+** adds 10 minutes, and **−** takes them away again. In the settings, a tap can give up to 30.

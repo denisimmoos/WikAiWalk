@@ -105,7 +105,7 @@ class PlayerNarrator(
         })
     }
 
-    override fun play(story: Story) {
+    override fun play(story: Story, from: Int) {
         end()
         this.story = story
         val texts = MutableStateFlow(Texts())
@@ -114,7 +114,7 @@ class PlayerNarrator(
             story.parts.collect { part -> texts.update { it.copy(parts = it.parts + part) } }
             texts.update { it.copy(isComplete = true) }
         }
-        speakFrom(story, 0)
+        speakFrom(story, from)
         pictureWork = scope.launch {
             pictureBytes = picture(story.article) ?: return@launch
             // The same sound with other details, so the player goes on without a break.

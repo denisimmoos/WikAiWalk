@@ -60,6 +60,7 @@ The list shows `Place`, which so far wraps one Wikipedia article. Another source
 
 - `AutoTour` in `core` decides, and uses the same `StoryTeller` as a tap. Started with the two feet and without an open place, it takes over the story that is running, or waits for the first place near enough. It looks at each new position, at the end of each story and when a question is over. A place counts within 50 m, as for the vibration, and not with a position that is less exact or older than 30 seconds. Towns don't count.
 - While another story runs, or the user asks something, the nearest new place only waits. It is told afterwards if the user is still there.
+- A place that the user chooses interrupts: `AutoTour.visit` sets the story aside and `look` takes it up again, before anything else. `StoryTeller` keeps its text and goes on with the sentence that was cut, which it guesses from the time. A story that wasn't fully written yet begins again. Stories can wait for each other. The screen reports the choice through `MapViewModel.picked`, and `visited` brings the map back afterwards.
 - The clock follows the voice: a pause by the headphones, a call or a question stops it too. During a pause, GPS is off.
 - `StoryService` starts with the tap that holds "Listen" and stays until the end of the tour, also between two stories, because Android would give a later one neither sound nor the position. It has the types `mediaPlayback` and `location` then. The tour has a plain notification of its own, with a clock that Android counts down. While a story runs, the one with the media controls comes on top. They can't share one: on an emulator, Android 14 threw it away as soon as it lost the media controls.
 - The media controls of Android 13 and newer show "Stop" only because `StoryService` connects a controller of its own to its session, marked as the one for the notification.
@@ -398,6 +399,7 @@ This one is off until the user switches it on.
 | No weather for a postcard | The line has only the date and the time |
 | The date of a photo is unknown | The postcard has none |
 | Android ends the app while the camera is open for a postcard | The question comes back, and the photo goes onto the postcard |
+| The story of a place that was tapped on an automatic tour fails | A short line names the place, and the story before goes on. A later tap tries it again |
 | No position on an automatic tour | The clock goes on, and the panel says what is wrong with the position. The next story starts when it is back |
 | An automatic tour without the permission for the exact position | A line says that the tour needs it, and Android asks for it |
 | The phone lost the key for decrypting | The settings ask for the AI key again. The rest goes on. |

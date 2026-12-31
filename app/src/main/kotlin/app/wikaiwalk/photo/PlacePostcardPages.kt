@@ -82,6 +82,8 @@ internal class PlacePostcardPages(activity: MainActivity) : Pages(activity) {
         placeCards.close()
         app.questions.stop()
         if (map.card?.place?.article?.key != place.article.key) map.show(place)
+        map.forgetPicked()
+        if (stories.visit(map.placeOf(place))) return
         if (place.article.facts == null) stories.tell(place.article) else stories.askGuide(map.placeOf(place))
     }
 }

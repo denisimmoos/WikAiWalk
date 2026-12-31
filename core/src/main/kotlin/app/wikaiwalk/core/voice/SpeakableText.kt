@@ -89,6 +89,21 @@ object SpeakableText {
 
     private fun headingText(line: String): String? = HEADING.matchEntire(line.trim())?.groupValues?.get(1)
 
+    /**
+     * Divides a [part] of which this much was spoken, from 0 to 1. The sentence that was cut belongs to what is left.
+     * It is a guess from the number of letters, so it rather repeats a sentence than leaves one out.
+     */
+    internal fun heard(part: String, progress: Float): Pair<String, String> {
+        val sentences = sentences(part)
+        val letters = sentences.sumOf { it.length } * (progress - GUESS_ERROR)
+        var end = 0
+        val heard = sentences.dropLast(1).takeWhile {
+            end += it.length
+            end <= letters
+        }
+        return heard.joinToString(" ") to sentences.drop(heard.size).joinToString(" ")
+    }
+
     internal fun sentences(paragraph: String): List<String> {
         val sentences = mutableListOf<String>()
         var start = 0
@@ -210,4 +225,5 @@ object SpeakableText {
         RegexOption.IGNORE_CASE,
     )
     private const val LONGEST_ENTRY = 120
+    private const val GUESS_ERROR = 0.05f
 }

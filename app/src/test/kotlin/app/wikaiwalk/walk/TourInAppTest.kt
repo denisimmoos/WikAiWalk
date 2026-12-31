@@ -30,6 +30,7 @@ import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.TourVisit
+import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.openSettings
 import app.wikaiwalk.voice.SilentVoice
 import java.time.Duration
@@ -307,5 +308,71 @@ class TourInAppTest {
         icon("Longest tour: 60 min").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(90f) }
         waitFor("Longest tour: 90 min")
         assertEquals(90, app.settings.user.value.global.tourMinutes)
+    }
+
+    private fun map(block: (MapViewModel) -> Unit) = scenario!!.onActivity { block(it.map) }
+
+    private fun isFollowing(): Boolean {
+        var isFollowing = false
+        map { isFollowing = it.isFollowing }
+        return isFollowing
+    }
+
+    /** As with a finger: the map is moved, and then a pin is tapped. */
+    private fun tapPin(title: String) {
+        map { it.look() }
+        waitUntil("the pin $title") {
+            var isThere = false
+            map { isThere = it.places.any { place -> place.article.title == title } }
+            isThere
+        }
+        map { model -> model.select(model.places.first { it.article.title == title }) }
+    }
+
+    @Test
+    fun `a tapped place is told at once, then the map comes back and the story before goes on`() {
+        begin()
+        tapPin("Sight 43300 -1899")
+        waitForStory("Sight 43300 -1899")
+        assertFalse(isFollowing())
+        assertEquals(listOf(TourVisit.Waiting, TourVisit.Now), app.tour.state.value.stops.map { it.visit })
+        finishStory()
+        waitForStory("Sight 43300 -1900")
+        waitUntil("the own position") { isFollowing() }
+        waitUntil("its card") { isThere("Sight 43300 -1900") && !isThere("Sight 43300 -1899") }
+        finishStory()
+        waitFor("Walk where you like")
+        waitUntil("both on the tour") { app.way.state.value.tour?.stops?.map { it.article.title } == listOf("Sight 43300 -1900", "Sight 43300 -1899") }
+        // It was heard, so another tap only opens it. Closing it brings the map back too.
+        tapPin("Sight 43300 -1899")
+        waitUntil("its card") { !isThere("Walk where you like") && isThere("Sight 43300 -1899") }
+        assertFalse(app.storyTeller.state.value is StoryState.Speaking)
+        screen.onAllNodesWithContentDescription("Back").onFirst().performClick()
+        waitUntil("the own position") { isFollowing() }
+        waitFor("Walk where you like")
+    }
+
+    @Test
+    fun `during a pause a tapped place only opens, and the clock tells it`() {
+        begin()
+        icon("left. Pause").performClick()
+        waitFor("Paused. The clock waits too.")
+        tapPin("Sight 43300 -1899")
+        waitFor("Paused. Tap the clock to hear this place.")
+        assertTrue(app.storyTeller.state.value is StoryState.Paused)
+        icon("Automatic tour, paused").performClick()
+        waitForStory("Sight 43300 -1899")
+        finishStory()
+        waitForStory("Sight 43300 -1900")
+    }
+
+    @Test
+    fun `a tapped place comes also before a question that is still being written`() {
+        begin()
+        screen.onNodeWithText("Ask").performClick()
+        waitUntil("the clock waits") { app.tour.state.value.phase == TourPhase.Paused }
+        tapPin("Sight 43300 -1899")
+        waitForStory("Sight 43300 -1899")
+        assertFalse(app.isAsking.value)
     }
 }

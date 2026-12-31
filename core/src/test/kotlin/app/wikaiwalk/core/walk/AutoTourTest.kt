@@ -693,4 +693,126 @@ class AutoTourTest {
         assertEquals(StoryState.Idle, teller.state.value)
         assertEquals(listOf("told Kursaal", "end"), log.events.takeLast(2))
     }
+
+    @Test
+    fun `a place that the user chooses is told at once, and the story before goes on after it`() = runTest {
+        val tour = tour()
+        begin(tour)
+        narrator.part.value = 2
+        assertTrue(tour.visit(church))
+        assertEquals(listOf("Kursaal" to TourVisit.Waiting, "Church" to TourVisit.Now), tour.visits())
+        runCurrent()
+        assertEquals(listOf("Kursaal", "Church"), played())
+        assertEquals(TourPhase.Running, tour.state.value.phase)
+        finishStory()
+        assertEquals(listOf("Kursaal", "Church", "Kursaal"), played())
+        assertEquals(2, narrator.part.value)
+        assertEquals(listOf("Kursaal" to TourVisit.Now, "Church" to TourVisit.Told), tour.visits())
+        finishStory()
+        assertEquals(listOf("Church", "Kursaal"), told)
+        // Each has begun and was heard once, although one of them came in two pieces.
+        assertEquals(listOf("story Kursaal", "story Church", "told Church", "told Kursaal"), log.events.filter { it.startsWith("story") || it.startsWith("told") })
+        walkTo(church)
+        assertEquals("Square", played().last())
+    }
+
+    @Test
+    fun `chosen places can interrupt each other, and one that waits goes on when it is chosen again`() = runTest {
+        val tour = tour()
+        begin(tour)
+        tour.visit(square)
+        runCurrent()
+        tour.visit(church)
+        runCurrent()
+        tour.visit(kursaal)
+        runCurrent()
+        assertEquals(listOf("Kursaal", "Square", "Church", "Kursaal"), played())
+        finishStory()
+        finishStory()
+        finishStory()
+        assertEquals(listOf("Kursaal", "Square", "Church", "Kursaal", "Church", "Square"), played())
+        assertEquals(listOf("Kursaal", "Church", "Square"), told)
+        assertIs<StoryState.Finished>(teller.state.value)
+    }
+
+    @Test
+    fun `a place that was heard or is told now isn't told again by a tap, but a skipped one is`() = runTest {
+        val tour = tour()
+        assertFalse(tour.visit(kursaal)) // No tour.
+        begin(tour)
+        assertFalse(tour.visit(kursaal))
+        tour.visit(square)
+        runCurrent()
+        tour.skip()
+        breathe()
+        assertEquals(listOf("Kursaal" to TourVisit.Now, "Square" to TourVisit.Skipped), tour.visits())
+        finishStory()
+        assertFalse(tour.visit(kursaal))
+        assertTrue(tour.visit(square))
+        runCurrent()
+        assertEquals("Square", played().last())
+        assertEquals(listOf("Kursaal"), told)
+    }
+
+    @Test
+    fun `when a chosen place fails, the story before goes on`() = runTest {
+        val tour = tour()
+        begin(tour)
+        tour.visit(church)
+        runCurrent()
+        narrator.fail(VoiceResult.Failed)
+        breathe()
+        assertEquals("Kursaal", played().last())
+        assertEquals(TourVisit.Now, tour.state.value.stops.first().visit)
+    }
+
+    @Test
+    fun `a chosen place ends a pause, and stopping the tour counts what was interrupted`() = runTest {
+        val tour = tour()
+        begin(tour)
+        tour.pause()
+        runCurrent()
+        tour.visit(church)
+        runCurrent()
+        assertEquals(TourPhase.Running, tour.state.value.phase)
+        tour.stop()
+        runCurrent()
+        tour.undo()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+        log.id = 7
+        tour.end()
+        runCurrent()
+        assertEquals(listOf("Kursaal", "Church"), told)
+        assertEquals(listOf(TourVisit.Told, TourVisit.Told), tour.state.value.stops.map { it.visit })
+        breathe()
+        assertEquals(listOf("Kursaal", "Church"), played())
+    }
+
+    @Test
+    fun `an interrupted story is told to its end, also when the time is up`() = runTest {
+        val tour = tour(minutes = 15)
+        begin(tour)
+        tour.visit(church)
+        runCurrent()
+        wait(16 * 60_000L)
+        finishStory()
+        assertEquals("Kursaal", played().last())
+        assertTrue(guide.said.isEmpty())
+        finishStory()
+        assertEquals(listOf(GuideLine.Kind.AskLast), kinds())
+    }
+
+    @Test
+    fun `a chosen place between two stories silences the guide`() = runTest {
+        val tour = tour(minutes = 15)
+        begin(tour)
+        finishStory()
+        wait(10 * 60_000L + 1_000)
+        assertTrue(tour.state.value.isSpeaking)
+        tour.visit(church)
+        runCurrent()
+        assertEquals(1, guide.cut)
+        assertEquals("Church", played().last())
+    }
 }

@@ -141,6 +141,17 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         speak { model.teller.tell(place.article) { app.placeGuide.about(place, neighbours) } }
     }
 
+    /** On an automatic tour, a place that the user has chosen comes in between. False when it isn't told. */
+    fun visit(place: Place): Boolean {
+        val article = place.article
+        if (!app.tour.state.value.canVisit(article)) return false
+        app.questions.stop()
+        val neighbours = map.neighboursOf(place)
+        speak { app.tour.visit(article) { model.teller.tell(article, if (article.facts == null) null else { { app.placeGuide.about(place, neighbours) } }) } }
+        map.visited = article.key
+        return true
+    }
+
     /** No story of an automatic tour begins while the user writes a question. */
     @Composable
     fun Asking(isAsking: Boolean) = DisposableEffect(isAsking) {

@@ -285,6 +285,7 @@ private fun Stops(stops: List<TourStop>, placeOf: (Article) -> Place, onSelect: 
     for (stop in stops) key(stop.article.key) {
         val note = when (stop.visit) {
             TourVisit.Now, TourVisit.Told -> R.string.tour_told
+            TourVisit.Waiting -> R.string.tour_waiting
             TourVisit.Skipped -> R.string.tour_skipped
             TourVisit.Failed -> R.string.tour_failed
         }
