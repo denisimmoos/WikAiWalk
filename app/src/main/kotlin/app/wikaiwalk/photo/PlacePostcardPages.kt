@@ -25,8 +25,10 @@ internal class PlacePostcardPages(activity: MainActivity) : Pages(activity) {
             val places by app.yourPlaces.places.collectAsStateWithLifecycle()
             // Whoever takes a place out of "Heard" has no story of it any more, and neither has a tour that skipped it.
             val isHeard = places.any { it.heardAtMillis != null && it.isAbout(wish.place.article) }
-            val story = if (isHeard) stories.about(wish.place.article) else null
-            LaunchedEffect(all, story, wish.place) { placeCards.onNews(all, story) }
+            val user by app.settings.user.collectAsStateWithLifecycle()
+            val story = if (isHeard) stories.about(wish.place.article, user.chosen.id) else null
+            val isFromOther = isHeard && story == null && stories.any { it.isAbout(wish.place.article) }
+            LaunchedEffect(all, story, isFromOther, wish.place) { placeCards.onNews(all, story, isFromOther) }
             // The question comes back when the user leaves the camera without a photo.
             if (placeCards.isAsking) PictureSheet(
                 wish, remember(all, wish.place) { all.filter { it.isOf(wish.place) } }, photos::thumbnail,

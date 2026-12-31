@@ -144,6 +144,7 @@ import app.wikaiwalk.voice.AndroidVoice
 import app.wikaiwalk.voice.PlayerNarrator
 import app.wikaiwalk.voice.VoiceSamples
 import app.wikaiwalk.voice.soundOf
+import app.wikaiwalk.voice.tuned
 import app.wikaiwalk.walk.AndroidStepSource
 import app.wikaiwalk.walk.AndroidVibrator
 import app.wikaiwalk.walk.SpokenGuide
@@ -450,6 +451,7 @@ open class WikAiWalkApplication : Application() {
             search = webFacts::search,
             ready = webFacts::story,
             translation = { translations.of(it.language) },
+            profile = { settings.user.value.chosen.id },
         ).also { teller ->
             scope.launch {
                 teller.ai.distinctUntilChangedBy { it.problem to it.isNews }.collect { ai ->
@@ -481,7 +483,7 @@ open class WikAiWalkApplication : Application() {
     val toldStories: ToldStories by lazy { ToldStories(safeStore) }
 
     /** For a postcard, with the voice of the user. */
-    val storySound: StorySound by lazy { StorySound(voice, ::voiceFor, ::soundOf, File(cacheDir, "postcard/parts"), Dispatchers.IO) }
+    val storySound: StorySound by lazy { StorySound(voice, ::voiceFor, { soundOf(it)?.tuned(settings.effective.value.sound) }, File(cacheDir, "postcard/parts"), Dispatchers.IO) }
 
     private suspend fun noteHeard(article: Article) = withContext(background) {
         heard.add(article)

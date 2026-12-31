@@ -94,7 +94,7 @@ fun PictureSheet(wish: PlaceWish, photos: List<Photo>, thumbnail: suspend (Photo
 
 /** A voice needs a while, so the user sees how far it is and can stop it. */
 @Composable
-fun MakingSheet(making: Making, onCancel: () -> Unit) = TitledSheet(stringResource(R.string.place_card_making), onCancel) {
+fun MakingSheet(making: Making, onCancel: () -> Unit) = TitledSheet(stringResource(R.string.place_card_making), onCancel, isBusy = true) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(painterResource(GuideFace.Calm.picture), contentDescription = null, Modifier.size(64.dp))
         Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
@@ -175,7 +175,7 @@ fun PlaceCardScreen(wish: PlaceWish, name: String, state: PlaceCardState, action
                 Image(painterResource(GuideFace.Calm.picture), contentDescription = null, Modifier.size(44.dp))
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.place_card_first), style = MaterialTheme.typography.titleSmall)
-                    SmallText(stringResource(R.string.place_card_first_text))
+                    SmallText(stringResource(if (wish.isFromOther) R.string.place_card_first_other else R.string.place_card_first_text))
                 }
             }
             actions.onListenNow?.let { Pill(stringResource(R.string.place_card_listen_now), it, color = Brand.BlueSoft) }

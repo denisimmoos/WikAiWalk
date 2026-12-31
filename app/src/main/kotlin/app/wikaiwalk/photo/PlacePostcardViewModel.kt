@@ -49,6 +49,8 @@ data class PlaceWish(
     val hasStory: Boolean = true,
     /** What the guide tells. Null until the user has listened to the place. */
     val story: ToldStory? = null,
+    /** There is no [story], but another profile has told one. */
+    val isFromOther: Boolean = false,
 ) {
     val told: ToldStory? get() = story?.takeIf { hasStory }
 }
@@ -176,14 +178,14 @@ class PlacePostcardViewModel(private val app: WikAiWalkApplication, private val 
     }
 
     /** Both can come later: the weather of a photo of just now, and the story after listening. */
-    fun onNews(all: List<Photo>, story: ToldStory?) {
+    fun onNews(all: List<Photo>, story: ToldStory?, isFromOther: Boolean) {
         val before = wish ?: return
         val photo = before.photo?.let { old -> all.firstOrNull { it.id == old.id } }
         if (story != before.story && spoken != null && spoken != story) {
             stopPlaying()
             forgetSound()
         }
-        wish = before.copy(photo = photo, story = story)
+        wish = before.copy(photo = photo, story = story, isFromOther = isFromOther)
     }
 
     fun tickStory(isWanted: Boolean) {

@@ -30,6 +30,8 @@ data class ToldStory(
     val parts: List<String>,
     val origin: StoryOrigin,
     val isTranslated: Boolean = false,
+    /** The number of the profile that has told it. Each one tells it in its own way. */
+    val profile: Long? = null,
 ) {
     /** Also in another language, because the user may change the profile. */
     fun isAbout(article: Article) = key == article.key || wikidataId != null && wikidataId == article.wikidataId
@@ -46,8 +48,8 @@ data class ToldStory(
         /** Takes about three minutes to speak. */
         const val MOST_LETTERS = 2_500
 
-        fun of(article: Article, language: String, parts: List<String>, origin: StoryOrigin, isTranslated: Boolean = false) =
-            ToldStory(article.key, article.wikidataId, language, parts, origin, isTranslated)
+        fun of(article: Article, language: String, parts: List<String>, origin: StoryOrigin, isTranslated: Boolean = false, profile: Long? = null) =
+            ToldStory(article.key, article.wikidataId, language, parts, origin, isTranslated, profile)
     }
 }
 
@@ -65,7 +67,7 @@ class ToldStories(private val store: TextStore) {
     fun keep(story: ToldStory) {
         val short = story.shortened()
         if (all.value.firstOrNull() == short) return
-        val kept = (listOf(short) + all.value.filter { it.key != short.key }).take(MOST)
+        val kept = (listOf(short) + all.value.filter { it.key != short.key || it.profile != short.profile }).take(MOST)
         mutableAll.value = kept
         store.writeSoon(FILE) { Json.encodeToString(kept) }
     }
@@ -76,5 +78,6 @@ class ToldStories(private val store: TextStore) {
     }
 }
 
-/** The one in the language of the place comes first. */
-fun List<ToldStory>.about(article: Article): ToldStory? = firstOrNull { it.key == article.key } ?: firstOrNull { it.isAbout(article) }
+/** As this [profile] has told it, and never another one. The one in the language of the place comes first. */
+fun List<ToldStory>.about(article: Article, profile: Long): ToldStory? =
+    filter { it.profile == profile && it.isAbout(article) }.let { told -> told.firstOrNull { it.key == article.key } ?: told.firstOrNull() }

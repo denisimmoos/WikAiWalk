@@ -163,7 +163,7 @@ Tap the small share button on the picture of a place. Your photo comes on the le
 Choose one of your photos of this place, take one now or choose one from your phone. A new photo is kept with the place, as always. **Without a picture**, the guide waves.
 
 **The guide tells the story**\
-In the same words that you have heard. **Listen to it** plays it first. Untick it to send only a picture. A sound that you recorded with the photo doesn't go along.
+In the same words that you have heard, by the profile you have chosen. After a change of the profile, listen to the place once more. **Listen to it** plays it first. Untick it to send only a picture. A sound that you recorded with the photo doesn't go along.
 
 **Links**\
 The message with the postcard has links to the place on the map, to Wikipedia and to WikAiWalk.

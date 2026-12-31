@@ -79,7 +79,7 @@ private fun PhotoSheet(model: PhotoViewModel, sounds: SoundViewModel, onCamera: 
         },
         onNo = model::closeSheet,
     )
-    is PhotoSheet.Sounds -> TitledSheet(pluralStringResource(R.plurals.photos_share, sheet.photos.size, sheet.photos.size), model::closeSheet) {
+    is PhotoSheet.Sounds -> TitledSheet(pluralStringResource(R.plurals.photos_share, sheet.photos.size, sheet.photos.size), model::closeSheet, model.isPreparing) {
         val count = sheet.withSound.size
         SmallText(if (sheet.photos.size == 1) stringResource(R.string.sounds_one) else pluralStringResource(R.plurals.sounds_choose, count, count))
         SoundChoices(model, sounds, sheet.withSound)
@@ -99,7 +99,7 @@ private fun PhotoSheet(model: PhotoViewModel, sounds: SoundViewModel, onCamera: 
 @Composable
 private fun PostcardSheet(sheet: PhotoSheet.Postcards, model: PhotoViewModel, sounds: SoundViewModel) {
     val count = sheet.cards.size
-    TitledSheet(pluralStringResource(R.plurals.postcards, count, count), model::closeSheet) {
+    TitledSheet(pluralStringResource(R.plurals.postcards, count, count), model::closeSheet, model.isPreparing) {
         SmallText(stringResource(if (sheet.photos.isEmpty()) R.string.postcard_text else R.string.postcards_text))
         Box(Modifier.fillMaxWidth().background(Brand.Bubble, MaterialTheme.shapes.medium), Alignment.Center) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(12.dp), Arrangement.spacedBy(12.dp)) {

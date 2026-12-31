@@ -30,6 +30,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -50,14 +51,31 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import app.wikaiwalk.R
 
+/** Android doesn't turn the screen off by itself while this is shown. */
+@Composable
+fun KeepScreenOn() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
 /** White, at the lower edge of the screen and above the keyboard. A tap next to it closes it. */
 @Composable
 fun BottomSheet(
     onClose: () -> Unit,
+    /** Something is being made that the user waits for. Only a button ends it, no tap by mistake, and the screen stays on. */
+    isBusy: Boolean = false,
     /** Stands on the edge of the sheet. */
     above: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
-) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+) = Dialog(
+    onDismissRequest = { if (!isBusy) onClose() },
+    // The shade below does it. On some phones, Android takes a tap at the lower edge of the sheet for one beside it.
+    DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+) {
+    if (isBusy) KeepScreenOn()
     val view = LocalView.current
     (view.parent as? DialogWindowProvider)?.window?.let {
         // The sheet has its own shade. Android's would lie on top of it and make it almost black.
@@ -65,7 +83,7 @@ fun BottomSheet(
         // The buttons of the phone lie on the white sheet. Android draws them white above a shade.
         WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = true
     }
-    val close by rememberUpdatedState(onClose)
+    val close by rememberUpdatedState { if (!isBusy) onClose() }
     Box(
         Modifier.fillMaxSize().background(Brand.Shade)
             // No clickable, or TalkBack would read the whole sheet as one button. It has a button for it.
@@ -89,7 +107,7 @@ fun BottomSheet(
 
 /** With its name and a round button to close it. */
 @Composable
-fun TitledSheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = BottomSheet(onClose) {
+fun TitledSheet(title: String, onClose: () -> Unit, isBusy: Boolean = false, content: @Composable ColumnScope.() -> Unit) = BottomSheet(onClose, isBusy) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
         RoundButton(R.drawable.ic_close, stringResource(R.string.close), onClose, color = Brand.Close, iconColor = Brand.Navy)

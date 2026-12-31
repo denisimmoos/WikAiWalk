@@ -108,6 +108,8 @@ class StoryTeller(
     private val ready: suspend (Article) -> Flow<StoryPiece>? = { null },
     /** For an article in another language than the user's. Null when it is read as it is. */
     private val translation: suspend (Article) -> ArticleTranslation? = { null },
+    /** The number of the one who is chosen now. */
+    private val profile: () -> Long? = { null },
 ) {
     private val mutableState = MutableStateFlow<StoryState>(StoryState.Idle)
     val state: StateFlow<StoryState> = mutableState
@@ -119,6 +121,9 @@ class StoryTeller(
     private val told = mutableSetOf<AiProblem>()
     private var work: Job? = null
     private var guide: (() -> Flow<StoryPiece>)? = null
+
+    /** Tells the current story, also when the user chooses another one meanwhile. */
+    private var teller: Long? = null
 
     /** Before the first words are there, the narrator knows nothing that it could pause. */
     private var isGiven = false
@@ -162,6 +167,7 @@ class StoryTeller(
         // Straight to the new story, without a moment of Idle in which the service would end.
         silence()
         this.guide = guide
+        teller = profile()
         mutableAi.value = AiState(isGuide = guide != null)
         mutableState.value = StoryState.Preparing(article)
         val tapped = clock.nowMillis()
@@ -217,7 +223,7 @@ class StoryTeller(
                         if (text.value.isEmpty()) throw AiException(AiProblem.NoAnswer)
                         told.clear()
                         mutableAi.update { it.copy(usage = piece.usage) }
-                        mutableWhole.value = ToldStory.of(article, language, text.value, if (guide == null) StoryOrigin.Retold else StoryOrigin.Guide)
+                        mutableWhole.value = ToldStory.of(article, language, text.value, if (guide == null) StoryOrigin.Retold else StoryOrigin.Guide, profile = teller)
                     }
                 }
             }
@@ -261,13 +267,13 @@ class StoryTeller(
         }
         parts.close()
         isWritten = true
-        mutableWhole.value = ToldStory.of(article, translation.to, mutableParts.value, StoryOrigin.Plain, isTranslated = true)
+        mutableWhole.value = ToldStory.of(article, translation.to, mutableParts.value, StoryOrigin.Plain, isTranslated = true, profile = teller)
     }
 
     private suspend fun play(article: Article, language: String, parts: List<String>, tapped: Long) {
         mutableParts.value = parts
         isWritten = true
-        mutableWhole.value = ToldStory.of(article, language, parts, StoryOrigin.Plain)
+        mutableWhole.value = ToldStory.of(article, language, parts, StoryOrigin.Plain, profile = teller)
         give(Story(article, language, parts.asFlow()))
         follow(article, language, mutableParts, tapped)
     }

@@ -109,17 +109,31 @@ class StorySoundTest {
         val store = MemoryTextStore()
         val stories = ToldStories(store)
         val port = Article(1, "en", "Port", 1.0, 1.0, "https://x/1", 1, wikidataId = "Q1")
-        stories.keep(ToldStory.of(port, "de", listOf("Alt."), StoryOrigin.Retold))
-        stories.keep(ToldStory.of(port, "de", listOf("Neu."), StoryOrigin.Retold))
-        for (id in 2L..100) stories.keep(ToldStory.of(port.copy(id = id, wikidataId = "Q$id"), "de", listOf("$id"), StoryOrigin.Retold))
+        stories.keep(ToldStory.of(port, "de", listOf("Alt."), StoryOrigin.Retold, profile = 1))
+        stories.keep(ToldStory.of(port, "de", listOf("Neu."), StoryOrigin.Retold, profile = 1))
+        for (id in 2L..100) stories.keep(ToldStory.of(port.copy(id = id, wikidataId = "Q$id"), "de", listOf("$id"), StoryOrigin.Retold, profile = 1))
         val saved = ToldStories(store).all.value
         assertEquals(100, saved.size)
-        assertEquals(listOf("Neu."), saved.about(port.copy(id = 700, language = "es"))?.parts)
-        assertNull(saved.about(port.copy(id = 700, wikidataId = null)))
-        stories.keep(ToldStory.of(port.copy(id = 101, wikidataId = null), "de", listOf("101"), StoryOrigin.Retold))
-        assertNull(stories.all.value.about(port))
+        assertEquals(listOf("Neu."), saved.about(port.copy(id = 700, language = "es"), 1)?.parts)
+        assertNull(saved.about(port.copy(id = 700, wikidataId = null), 1))
+        stories.keep(ToldStory.of(port.copy(id = 101, wikidataId = null), "de", listOf("101"), StoryOrigin.Retold, profile = 1))
+        assertNull(stories.all.value.about(port, 1))
         store.texts[ToldStories.FILE] = "broken"
         assertTrue(ToldStories(store).all.value.isEmpty())
+    }
+
+    @Test
+    fun `each profile has its own story of a place`() {
+        val stories = ToldStories(MemoryTextStore())
+        val port = Article(1, "en", "Port", 1.0, 1.0, "https://x/1", 1, wikidataId = "Q1")
+        stories.keep(ToldStory.of(port, "en", listOf("One."), StoryOrigin.Retold, profile = 1))
+        assertNull(stories.all.value.about(port, 2))
+        // The same place in another language, which has another key.
+        stories.keep(ToldStory.of(port.copy(id = 5, language = "de"), "de", listOf("Zwei."), StoryOrigin.Retold, profile = 2))
+        assertEquals(listOf("Zwei."), stories.all.value.about(port, 2)?.parts)
+        assertEquals(listOf("One."), stories.all.value.about(port, 1)?.parts)
+        stories.keep(ToldStory.of(port, "en", listOf("Old, from 0.78.0."), StoryOrigin.Retold))
+        assertEquals(listOf("One."), stories.all.value.about(port, 1)?.parts)
     }
 
     @Test

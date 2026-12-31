@@ -8,6 +8,15 @@ import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentDialog
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.core.view.children
+import org.robolectric.shadows.ShadowDialog
 import android.provider.MediaStore
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -158,7 +167,7 @@ class PlacePostcardInAppTest {
     }
 
     private fun wasHeard() {
-        app.toldStories.keep(ToldStory.of(article(), "en", listOf("Look at this.", "It is old."), StoryOrigin.Retold))
+        app.toldStories.keep(ToldStory.of(article(), "en", listOf("Look at this.", "It is old."), StoryOrigin.Retold, profile = app.settings.user.value.chosen.id))
         app.yourPlaces.onHeard(article())
     }
 
@@ -239,6 +248,50 @@ class PlacePostcardInAppTest {
         // It was spoken once, and never again.
         assertEquals(2, app.phoneVoice.spoken.size)
     }
+
+    @Test
+    fun `after another profile is chosen, its own story and voice go onto the postcard`() {
+        open()
+        wasHeard()
+        startSharing()
+        tap("Without a picture")
+        tap("Listen to it")
+        waitUntil("its length") { isThere("0:01. The same words you have heard") }
+        val other = app.settings.user.value.profiles.first { it.id != app.settings.user.value.chosen.id }
+        app.settings.change { copy(chosenId = other.id) }
+        waitFor("You have heard it with another profile. Listen with this one, and its guide tells the story on your postcard.")
+        app.toldStories.keep(ToldStory.of(article(), "en", listOf("Hop, hop."), StoryOrigin.Retold, profile = other.id))
+        waitFor("The guide tells the story")
+        share()
+        assertEquals("video/mp4", sent().type)
+        assertEquals(listOf("Look at this.", "It is old.", "Hop, hop."), app.phoneVoice.spoken)
+    }
+
+    @Test
+    fun `while it is made, only its buttons stop it, and the screen stays on`() {
+        app.soundWorkshop.isSlow = true
+        open()
+        wasHeard()
+        startSharing()
+        tap("Without a picture")
+        waitFor("The guide tells the story")
+        share()
+        waitFor("50 %")
+        val sheet = ShadowDialog.getLatestDialog() as ComponentDialog
+        assertTrue(sheet.window!!.decorView.staysOn())
+        screen.onAllNodes(isRoot()).onLast().performTouchInput { click(Offset(20f, 60f)) }
+        screen.onAllNodes(isRoot()).onLast().performTouchInput { click(Offset(20f, height - 2f)) }
+        scenario!!.onActivity { sheet.onBackPressedDispatcher.onBackPressed() }
+        screen.waitForIdle()
+        assertTrue(isThere("50 %") && sheet.isShowing)
+        tap("Cancel")
+        waitUntil("it is gone") { !isThere("Making your postcard") }
+        assertTrue(isThere("The guide tells the story"))
+        // The voice is still there for the next time.
+        assertEquals(2, app.phoneVoice.spoken.size)
+    }
+
+    private fun View.staysOn(): Boolean = keepScreenOn || this is ViewGroup && children.any { it.staysOn() }
 
     @Test
     fun `when the voice or the video fails, the user reads it and can send the picture`() {
