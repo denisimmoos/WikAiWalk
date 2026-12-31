@@ -267,6 +267,7 @@ class PhotosInAppTest {
     @Test
     fun `with a key, the weather comes to a new photo and stays with it`() {
         app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-5678")!!)
+        app.settings.change { copy(global = global.withWeather(map = false)) }
         open()
         app.http.otherwise = { url ->
             if ("openweathermap" in url) HttpAnswer(200, """{"weather":[{"id":802,"icon":"03d"}],"main":{"temp":11.6}}""") else HttpAnswer(404, "")
@@ -290,6 +291,7 @@ class PhotosInAppTest {
     @Test
     fun `without the weather, a photo is as before, and one from the phone never asks for it`() {
         app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-5678")!!)
+        app.settings.change { copy(global = global.withWeather(map = false)) }
         open()
         takePhoto()
         waitFor("What is this?")

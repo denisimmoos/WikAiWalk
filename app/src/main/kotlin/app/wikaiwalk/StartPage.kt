@@ -78,6 +78,7 @@ import app.wikaiwalk.walk.TourButtonActions
 import app.wikaiwalk.walk.TourOver
 import app.wikaiwalk.walk.TourWalk
 import app.wikaiwalk.walk.lastMinutesText
+import app.wikaiwalk.weather.WeatherPages
 import app.wikaiwalk.wiki.NearbySection
 import app.wikaiwalk.wiki.PlaceItem
 import app.wikaiwalk.wiki.whereabouts
@@ -87,6 +88,7 @@ import kotlinx.coroutines.withContext
 /** The map with the panel below it: the places around the user, or the card of one of them. */
 internal class StartPage(activity: MainActivity) : Pages(activity) {
     private val areaPages = AreaPages(activity)
+    private val weather = WeatherPages(activity)
 
     @Composable
     fun Page(isOpening: Boolean) {
@@ -163,6 +165,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                         isCovered = isOpening,
                         photo = photoOnMap,
                         way = way.tour?.way,
+                        weather = { weather.OnMap(user.global) },
                     )
                 }
             },

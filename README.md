@@ -40,7 +40,7 @@ Tap a feature to open it.
 
 | Feature | In one line | More |
 |---|---|---|
-| [Map and places](#map-and-places) | See what is around you. | |
+| [Map and places](#map-and-places) | See what is around you, and the weather. | [OpenWeather](docs/guides/openweather-key.md) |
 | [Stories](#stories) | An AI retells the article, a voice reads it. | [Keys for the AI](docs/guides/README.md) |
 | [Automatic tour](#-automatic-tour) | Hold **Listen**, walk, and the next story starts by itself. | |
 | [Your way and your tours](#-your-way-and-your-tours) | See where you walked, and send it as a postcard. | |
@@ -58,7 +58,7 @@ Tap a feature to open it.
 The upper half is the map. Pull the white panel down to see more of it. You are the blue dot, and its beam shows where you look. The sights are blue pins.
 
 <details>
-<summary><code>Look around, turn the map, tap a name, vibrate near a sight</code></summary>
+<summary><code>Look around, weather, turn the map, tap a name, vibrate near a sight</code></summary>
 
 **A pin or a row in the list**\
 Shows the place with a picture and a short text. It also says if the place is ahead or on your left. Hold the picture to see it on the full screen. Nothing speaks before you tap **Listen**.
@@ -68,6 +68,9 @@ Shows the places where you look. The small round button at the left, **Back to m
 
 **Search a place or a town**\
 The magnifying glass at the upper left. Type "Florence", and the map goes there and lists its places. A sight opens at once. It finds what has a Wikipedia article, so no street addresses.
+
+**Weather**\
+Above the magnifying glass, with a [free key from OpenWeather](docs/guides/openweather-key.md). A tap asks again and shows the next hours and days. How often it asks by itself is in the **Global settings** under **Places and internet**, **Weather**.
 
 **Arrow or N**\
 The map turns the way you walk. A tap on the arrow puts north at the top, a tap on the **N** lets it turn again.
@@ -340,7 +343,7 @@ There is no account, no advertising and no server of ours. Profiles, places, tou
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. When you ask it for the name of a place, the names and the first sentences about it. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
 | Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m. When you save an area with opening hours, where it is |
-| OpenWeather | Only with a key: your position when you take a photo with the app, to within about 1 km. The position of a place, not yours, for a postcard of it or of a tour |
+| OpenWeather | Only with a key: your position to within about 1 km, when you take a photo with the app, and every 10 to 30 minutes while the map is open and shows the weather. The position of a place, not yours, for a postcard of it or of a tour |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |
 

@@ -90,8 +90,8 @@ class KeySettingTest {
     }
 
     @Test
-    fun `the weather for photos has a switch, a key and its own degrees`() {
-        screen.openSettings("Places and internet", "Weather for photos")
+    fun `the weather has two switches, its minutes, a key and its own degrees`() {
+        screen.openSettings("Places and internet", "Weather")
         tap("Add key")
         app.http.add(HttpAnswer(401, """{"cod":401,"message":"Invalid API key"}"""))
         app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", " $key\n"))
@@ -101,10 +101,15 @@ class KeySettingTest {
         screen.onNodeWithText("OpenWeather key: ends in 1234").assertExists()
         app.http.add(HttpAnswer(200, """{"weather":[{"id":800,"icon":"01d"}],"main":{"temp":20.0}}"""))
         tap("Test key")
-        waitFor("The key works. The next photo you take keeps its weather.")
+        waitFor("The key works. The weather now stands on the map")
         tap("Celsius, °C")
         assertEquals(Degrees.Celsius, app.settings.user.value.global.degrees)
+        tap("20 min")
+        assertEquals(20, app.settings.user.value.global.weatherMinutes)
         tap("Save the weather with new photos")
+        assertEquals(emptySet(), app.settings.user.value.global.switchedOff)
+        tap("Show the weather on the map")
+        screen.onNodeWithText("20 min").assertDoesNotExist()
         assertEquals(setOf(AiService.OpenWeather), app.settings.user.value.global.switchedOff)
         screen.onNodeWithText("Test key").assertDoesNotExist()
     }

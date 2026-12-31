@@ -20,5 +20,5 @@ description: Which branch work goes to in WikAiWalk, how a version reaches main,
 
 - Each version that Denis gets has its own number: `versionName` goes up by 0.1 for something new and by 0.0.1 for a fix, `versionCode` always goes up. Both are in `app/build.gradle.kts`.
 - Android refuses an app with a lower `versionCode` than the installed one. When several sessions build at the same time, look at all open pull requests, take a number above the highest and tell the others.
-- Denis gets WikAiWalk-test in the chat, with a test plan, and the normal app only on request. See the skill `test-plans`. GitHub offers no APK, neither as a release nor as a file of the checks.
+- Denis gets WikAiWalk-test in the chat, with a test plan, and the normal app once that version has been tested thoroughly. See the skill `test-plans`. GitHub offers no APK, neither as a release nor as a file of the checks.
 - An APK must have the same key as the version on the phone. With another key, Android refuses the update, and removing the old app loses profiles and keys. The key of the test app is kept outside the repository, see `android-build`. The key of the normal app on Denis's phone may be another one: never promise that a normal APK installs over it.

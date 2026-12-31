@@ -44,6 +44,7 @@ import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.translate.FakeTranslator
 import app.wikaiwalk.core.walk.FakeSteps
 import app.wikaiwalk.core.walk.FakeVibrator
+import app.wikaiwalk.core.weather.Degrees
 import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.FakeCountrySource
 import app.wikaiwalk.core.wiki.FakeHttpClient
@@ -348,6 +349,30 @@ class ReadmePictures {
 
     /** A place as a talking postcard, from the button on its picture to the postcard itself. */
     @Test
+    fun drawWeather() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.settings.change { copy(global = global.copy(degrees = Degrees.Celsius)) }
+        start()
+        settle()
+        save("weather-map")
+        icon("Weather here: A few clouds, 19 °C")
+        settle()
+        save("weather")
+        app.http.otherwise = { null }
+        shadowOf(app.mainLooper).idleFor(Duration.ofMinutes(2))
+        icon("Close")
+        settle()
+        icon("Weather here: A few clouds, 19 °C")
+        settle()
+        save("weather-no-internet")
+        icon("Close")
+        settle()
+        screen.openSettings("Places and internet", "Weather")
+        settle()
+        save("weather-setting")
+    }
+
+    @Test
     fun drawPlaceCard() {
         app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.photoFiles.picture = { address -> picture(address).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
@@ -477,7 +502,12 @@ class ReadmePictures {
     private var hasAllTexts = false
 
     private fun wikipedia(url: String): HttpAnswer = when {
-        "openweathermap" in url -> HttpAnswer(200, """{"weather":[{"id":801,"icon":"02d"}],"main":{"temp":19.0}}""")
+        "forecast" in url -> HttpAnswer(200, weatherSteps(app.wallClock.epochMillis()))
+        "air_pollution" in url -> HttpAnswer(200, """{"list":[{"main":{"aqi":1}}]}""")
+        "openweathermap" in url -> HttpAnswer(
+            200,
+            """{"weather":[{"id":801,"icon":"02d"}],"main":{"temp":19.0,"feels_like":18.2,"humidity":64},"wind":{"speed":3.9,"deg":272},"sys":{"sunrise":1798700000,"sunset":1798735000}}""",
+        )
         "gpssearch" in url -> pages(florence, 100)
         "gscoord=43.77" in url -> pages(florence.drop(1), 101)
         "gscoord" in url -> pages(sights, 1)

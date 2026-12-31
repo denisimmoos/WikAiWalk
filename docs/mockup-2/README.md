@@ -118,7 +118,7 @@ Drawn on 30 December 2026 for [issue 135](https://github.com/denisimmoos/WikAiWa
 
 ## The weather on the map
 
-Drawn on 31 December 2026. The weather, the times and the places are made up.
+Drawn on 31 December 2026 for [issue 164](https://github.com/denisimmoos/WikAiWalk/issues/164). Built in version 0.79.0, with 10, 15, 20 and 30 minutes. The weather, the times and the places are made up.
 
 | | | | |
 |---|---|---|---|

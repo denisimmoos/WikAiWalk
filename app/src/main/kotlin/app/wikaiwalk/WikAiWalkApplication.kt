@@ -105,6 +105,7 @@ import app.wikaiwalk.core.walk.Tours
 import app.wikaiwalk.core.walk.Vibrator
 import app.wikaiwalk.core.walk.WayRecorder
 import app.wikaiwalk.core.walk.townNear
+import app.wikaiwalk.core.weather.MapWeather
 import app.wikaiwalk.core.weather.OpenWeatherClient
 import app.wikaiwalk.core.weather.PhotoWeather
 import app.wikaiwalk.core.weather.Weather
@@ -328,7 +329,8 @@ open class WikAiWalkApplication : Application() {
     }
 
     val openWeather: OpenWeatherClient by lazy { OpenWeatherClient(http, usage.weather, usage.allowance(AiService.OpenWeather)) }
-    val photoWeather: PhotoWeather by lazy { PhotoWeather(openWeather, photos, wallClock) { keys.key(AiService.OpenWeather.name, null) } }
+    val photoWeather: PhotoWeather by lazy { PhotoWeather(openWeather, photos, wallClock) { keys.key(AiService.OpenWeather.name, null)?.takeIf { settings.user.value.global.savesWeather } } }
+    val mapWeather: MapWeather by lazy { MapWeather(openWeather, wallClock) { keys.key(AiService.OpenWeather.name, null) } }
     fun noteWeather(photo: Photo, spot: Spot?) {
         scope.launch(background) { photoWeather.note(photo, spot) }
     }

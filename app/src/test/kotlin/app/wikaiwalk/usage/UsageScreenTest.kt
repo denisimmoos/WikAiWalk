@@ -133,7 +133,7 @@ class UsageScreenTest {
         addKey(AiService.OpenWeather)
         open()
         waitFor("Questions this month: 0 of")
-        screen.onNodeWithContentDescription("Change budget: OpenWeather (weather for photos)").performScrollTo().performClick()
+        screen.onNodeWithContentDescription("Change budget: OpenWeather (weather)").performScrollTo().performClick()
         screen.onNode(hasSetTextAction()).performTextReplacement("50")
         screen.onNodeWithText("Save budget").performClick()
         waitFor("Questions this month: 0 of 50. No costs.")

@@ -139,7 +139,7 @@ import kotlinx.coroutines.flow.map
  * sees it yet. After a tap on a [photo], its spot has a sign.
  */
 @Composable
-fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onSearch: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier, isCovered: Boolean = false, photo: PhotoOnMap? = null, /** Drawn just now. */ way: Way? = null) {
+fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onSearch: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier, isCovered: Boolean = false, photo: PhotoOnMap? = null, /** Drawn just now. */ way: Way? = null, /** Above the search. */ weather: @Composable () -> Unit = {}) {
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val screen = with(density) { MapScreen(size.width.toDouble(), size.height.toDouble(), TILE.toPx().toDouble()) }
@@ -155,6 +155,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
             val height = with(density) { size.height.toDp() } - bottom
             // In a very low window, not even one has room above the others. Then it stands next to them.
             val start = if (height > HEIGHT_OF_ONE) 10.dp else 62.dp
+            Box(Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(start = start + 2.dp, top = 4.dp)) { weather() }
             Column(Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(start = start, top = 34.dp, bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
                 if (photo != null) FloatingPill(R.drawable.ic_back, stringResource(R.string.map_back_to_photo), photo.onBack)
                 val search = @Composable { RoundButton(R.drawable.ic_search, stringResource(R.string.place_search), onSearch, iconColor = Brand.Navy, isRaised = true) }

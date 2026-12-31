@@ -24,7 +24,7 @@ enum class AiService(
     /** Not an AI either: it searches the internet. */
     Tavily("Tavily", "app.tavily.com"),
 
-    /** The weather for photos. */
+    /** The weather, for the map and for photos. */
     OpenWeather("OpenWeather", "openweathermap.org"),
     ;
 

@@ -108,7 +108,7 @@ internal class SettingsPages(activity: MainActivity) : Pages(activity) {
                 vibration = { VibrationSetting(global, app.vibrator, { apps.open(Intent(Settings.ACTION_SOUND_SETTINGS)) }, options::changeGlobal) },
                 sights = { SightsSetting(keysOf(AiService.Geoapify), global, options::changeGlobal) },
                 aiSearch = { SearchSetting(keysOf(global.searchService), global, options::changeGlobal) },
-                weather = { WeatherSetting(keysOf(AiService.OpenWeather), app.photoWeather, global, options::changeGlobal) },
+                weather = { WeatherSetting(keysOf(AiService.OpenWeather), app.photoWeather, app.mapWeather, global, options::changeGlobal) },
                 sources = { SourcesSetting(options.addresses, options::typeAddress, options::saveAddress, options::resetAddress) },
             ),
         )
