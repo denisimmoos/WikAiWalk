@@ -256,8 +256,9 @@ fun TourWalk(
         }
         // The last one is what the user has just heard.
         Stops(tour.stops.asReversed(), placeOf, onSelect, thumbnail, weatherOf)
-        if (tour.stops.any { weatherOf(it.article) != null }) OpenWeatherSource(Brand.SecondText)
     }
+    // Once for all of it.
+    if (tour.says?.kind?.usesWeather == true || tour.stops.any { weatherOf(it.article) != null }) OpenWeatherSource(Brand.SecondText)
 }
 
 @Composable
@@ -312,6 +313,7 @@ fun TourSetting(global: GlobalSettings, hasStepCounter: Boolean, countsSteps: Bo
     SmallText(stringResource(if (hasStepCounter) R.string.steps_count_text else R.string.steps_missing))
     SmallText(stringResource(R.string.tour_about, lengthText(NearSights.NEAR_METERS)))
     SmallText(stringResource(R.string.tour_about_time))
+    SmallText(stringResource(R.string.tour_about_sky))
     SmallText(stringResource(R.string.tour_about_costs))
     SmallText(stringResource(R.string.tour_about_battery))
 }

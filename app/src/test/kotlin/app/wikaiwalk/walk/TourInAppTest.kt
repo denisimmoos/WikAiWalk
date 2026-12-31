@@ -411,4 +411,34 @@ class TourInAppTest {
         screen.onAllNodes(hasText("Tours", substring = true)).onFirst().performClick()
         waitUntil("the weather in the history") { screen.onAllNodesWithContentDescription("Overcast, 11 °C").fetchSemanticsNodes().isNotEmpty() }
     }
+
+    @Test
+    fun `with a key, the guide warns of rain after the story, and says where that comes from`() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.world.firstRain = 1
+        begin()
+        walkTo(-1.8993)
+        // The guide has only one sentence.
+        app.phoneVoice.millisPerPart = 2_000
+        finishStory()
+        waitFor("The guide says")
+        val said = app.guide.text.value
+        assertTrue("3 hours" in said && "ain" in said, said)
+        waitFor(said)
+        screen.onNodeWithText("Weather data provided by OpenWeather").performScrollTo().assertIsDisplayed()
+        // The rest of the tour goes on as always.
+        walkTo(-1.899)
+        waitForStory("Sight 43300 -1899")
+    }
+
+    @Test
+    fun `without a key, there is no word about rain`() {
+        app.world.firstRain = 1
+        begin()
+        finishStory()
+        waitFor("Walk where you like")
+        walkTo(-1.8993)
+        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(5))
+        assertFalse(isThere("The guide says"))
+    }
 }

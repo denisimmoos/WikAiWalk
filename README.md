@@ -348,7 +348,7 @@ There is no account, no advertising and no server of ours. Profiles, places, tou
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. When you ask it for the name of a place, the names and the first sentences about it. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
 | Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m. When you save an area with opening hours, where it is |
-| OpenWeather | Only with a key: your position to within about 1 km, when you take a photo with the app, and every 10 to 30 minutes while the map is open and shows the weather. The position of a place, not yours, for a postcard of it or of a tour, and when you hear it on a tour |
+| OpenWeather | Only with a key: your position to within about 1 km, when you take a photo with the app, and every 10 to 30 minutes while the map is open and shows the weather. On an automatic tour every 15 minutes, also with the screen off. The position of a place, not yours, for a postcard of it or of a tour, and when you hear it on a tour |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |
 
@@ -428,6 +428,7 @@ Hold **Listen** at a place, or the **two feet** on the map, put the phone away a
 - **The small button below it** skips a story.
 - **Tap any place on the map** to hear it at once, also a far one. It belongs to your tour then. Afterwards the map comes back to you, and the story before goes on.
 - **Each place keeps its weather** from the moment you heard it, if you have a key for OpenWeather.
+- **The guide looks at the sky.** Between two stories, it tells you when the sun sets soon and, with a key for OpenWeather, when rain, snow or a thunderstorm is likely in the next hours. Each time in other words.
 - **The length** is in the **Global settings** under **Tours**: from 15 minutes to 3 hours, 60 minutes at first.
 
 Five minutes before the end, a **+** appears below the clock, and the guide asks if you want to walk on. The guide never interrupts a story for that. Each tap on **+** adds 10 minutes, and **−** takes them away again. In the settings, a tap can give up to 30.

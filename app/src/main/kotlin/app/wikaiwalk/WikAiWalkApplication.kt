@@ -98,6 +98,7 @@ import app.wikaiwalk.core.voice.ToldStories
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.walk.AutoTour
+import app.wikaiwalk.core.walk.SkyWatch
 import app.wikaiwalk.core.walk.GuideWords
 import app.wikaiwalk.core.walk.NearSights
 import app.wikaiwalk.core.walk.StepSource
@@ -336,6 +337,10 @@ open class WikAiWalkApplication : Application() {
     private val placeWeather: PlaceWeather by lazy {
         PlaceWeather(wallClock, { mapWeather.state.value.view }) { spot -> settings.user.value.global.run { showsWeather || savesWeather }.let { isWanted -> if (isWanted) weatherAt(spot) else null } }
     }
+    /** For the hints of the guide on an automatic tour. */
+    private val skyWatch: SkyWatch by lazy {
+        SkyWatch(openWeather, wallClock, scope) { if (isOn(AiService.OpenWeather)) withContext(background) { keys.key(AiService.OpenWeather.name, null) } else null }
+    }
     fun noteWeather(photo: Photo, spot: Spot?) {
         scope.launch(background) { photoWeather.note(photo, spot) }
     }
@@ -541,6 +546,7 @@ open class WikAiWalkApplication : Application() {
             longestMinutes = { settings.user.value.global.tourMinutes },
             addsMinutes = { settings.user.value.global.tourAddsMinutes },
             guide, way,
+            sky = { position -> Spot.of(position.latitude, position.longitude)?.let(skyWatch::hintsAt).orEmpty() },
         ) { article -> scope.launch { noteHeard(article) } }.also { tour ->
             // Long before the guide needs them.
             scope.launch { tour.state.map { it.isOn }.distinctUntilChanged().collect { if (it) guide.prepare() } }

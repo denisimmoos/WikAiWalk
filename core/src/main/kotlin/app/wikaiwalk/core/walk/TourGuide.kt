@@ -3,7 +3,7 @@ package app.wikaiwalk.core.walk
 import app.wikaiwalk.core.wiki.Article
 
 /** What the guide says between the stories of an automatic tour. */
-data class GuideLine(val kind: Kind, val leftMinutes: Int = 0, val moreMinutes: Int = 0) {
+data class GuideLine(val kind: Kind, val leftMinutes: Int = 0, val moreMinutes: Int = 0, /** Of a [Kind.isHint]. */ val inMinutes: Int = 0) {
     enum class Kind {
         /** The tour is nearly over. Does the user want more time? */
         Ask,
@@ -17,6 +17,24 @@ data class GuideLine(val kind: Kind, val leftMinutes: Int = 0, val moreMinutes: 
         /** The user has added time. */
         Nice,
         Bye,
+
+        /** Likely within the next hours. */
+        Rain,
+        Snow,
+        Thunderstorm,
+
+        /** The sun sets soon. */
+        Sunset,
+
+        /** The same, and there are hardly any clouds. */
+        SunsetClear,
+        ;
+
+        /** A remark about the sky, see [SkyWatch]. */
+        val isHint: Boolean get() = this in setOf(Rain, Snow, Thunderstorm, Sunset, SunsetClear)
+
+        /** Known from OpenWeather. */
+        val usesWeather: Boolean get() = isHint && this != Sunset
     }
 
     val isQuestion: Boolean get() = kind == Kind.Ask || kind == Kind.AskNothingNear || kind == Kind.AskLast

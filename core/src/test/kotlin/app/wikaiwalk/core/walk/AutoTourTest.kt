@@ -56,6 +56,8 @@ class AutoTourTest {
     private var adds = 10
     private val guide = FakeGuide()
     private val log = FakeLog()
+    private var hints = emptyList<SkyHint>()
+    private var skyAsked = 0
 
     private class FakeGuide : TourGuide {
         val said = mutableListOf<GuideLine>()
@@ -109,7 +111,7 @@ class AutoTourTest {
             AiStories({ FakeStoryModel() }, KeyKeeper(store, KeyCipher(MemoryKeySource())), store, settings),
             narrator, { currentTime }, backgroundScope,
         )
-        return AutoTour(teller, walk, { currentTime }, backgroundScope, isBusy, { minutes }, { adds }, guide, log) { told += it.title }.also { runCurrent() }
+        return AutoTour(teller, walk, { currentTime }, backgroundScope, isBusy, { minutes }, { adds }, guide, log, { skyAsked++; hints }) { told += it.title }.also { runCurrent() }
     }
 
     private suspend fun TestScope.walkTo(place: Article, accuracy: Double = 5.0, articles: List<Article> = all) = walkTo(place.latitude, accuracy, articles)
@@ -814,5 +816,105 @@ class AutoTourTest {
         runCurrent()
         assertEquals(1, guide.cut)
         assertEquals("Church", played().last())
+    }
+
+    @Test
+    fun `the guide speaks of the sky after the story, once, and before the next one`() = runTest {
+        val tour = tour()
+        begin(tour)
+        hints = listOf(SkyHint(GuideLine.Kind.Rain, 90), SkyHint(GuideLine.Kind.Sunset, 30))
+        walkTo(square)
+        assertEquals(emptyList(), kinds())
+        assertEquals(0, guide.knocks)
+        finishStory()
+        assertEquals(listOf(GuideLine.Kind.Rain), kinds())
+        assertEquals(90, guide.said.single().inMinutes)
+        assertEquals(GuideLine.Kind.Rain, tour.state.value.says?.kind)
+        wait(guide.millis + AutoTour.BREATH_MILLIS)
+        assertEquals(listOf(GuideLine.Kind.Rain, GuideLine.Kind.Sunset), kinds())
+        assertEquals(1, played().size)
+        wait(guide.millis + AutoTour.BREATH_MILLIS)
+        assertEquals(listOf("Kursaal", "Square"), played())
+        hints = listOf(SkyHint(GuideLine.Kind.Rain, 70), SkyHint(GuideLine.Kind.SunsetClear, 25))
+        finishStory()
+        walkTo(square)
+        assertEquals(2, guide.said.size)
+    }
+
+    @Test
+    fun `a thunderstorm is said after rain, but not the other way round`() = runTest {
+        val tour = tour()
+        begin(tour)
+        finishStory()
+        for (kind in listOf(GuideLine.Kind.Rain, GuideLine.Kind.Thunderstorm, GuideLine.Kind.Snow)) {
+            hints = listOf(SkyHint(kind, 90))
+            walkTo(0.005)
+            wait(10_000)
+        }
+        assertEquals(listOf(GuideLine.Kind.Rain, GuideLine.Kind.Thunderstorm), kinds())
+        // A new tour is another walk.
+        tour.end()
+        begin(tour)
+        finishStory()
+        assertEquals(3, guide.said.size)
+    }
+
+    @Test
+    fun `a hint that was cut is tried once more`() = runTest {
+        val tour = tour()
+        begin(tour)
+        finishStory()
+        hints = listOf(SkyHint(GuideLine.Kind.Rain, 90))
+        walkTo(0.005)
+        repeat(3) {
+            isBusy.value = true
+            breathe()
+            isBusy.value = false
+            breathe()
+            walkTo(0.005)
+        }
+        assertEquals(2, guide.said.size)
+        assertEquals(2, guide.cut)
+    }
+
+    @Test
+    fun `no hint replaces the question at the end, and none comes in a pause or after the time`() = runTest {
+        val tour = tour(minutes = 15)
+        begin(tour)
+        finishStory()
+        wait(10 * 60_000L)
+        assertEquals(listOf(GuideLine.Kind.Ask), kinds())
+        wait(10_000)
+        hints = listOf(SkyHint(GuideLine.Kind.Rain, 90))
+        walkTo(0.005)
+        assertEquals(listOf(GuideLine.Kind.Ask), kinds())
+        tour.pause()
+        walkTo(0.005)
+        assertEquals(1, guide.said.size)
+        tour.resume()
+        runCurrent()
+        tour.decline()
+        breathe()
+        assertEquals(listOf(GuideLine.Kind.Ask, GuideLine.Kind.Rain), kinds())
+        wait(5 * 60_000L)
+        assertEquals(GuideLine.Kind.Bye, kinds().last())
+        val asked = skyAsked
+        walkTo(0.005)
+        assertEquals(asked, skyAsked)
+        assertEquals(3, guide.said.size)
+    }
+
+    @Test
+    fun `the end is not knocked for while the guide only speaks of the sky`() = runTest {
+        val tour = tour(minutes = 15)
+        begin(tour)
+        finishStory()
+        wait(10 * 60_000L - currentTime - 2_000)
+        hints = listOf(SkyHint(GuideLine.Kind.Sunset, 30))
+        walkTo(0.005)
+        assertEquals(listOf(GuideLine.Kind.Sunset), kinds())
+        wait(10_000)
+        assertEquals(listOf(GuideLine.Kind.Sunset, GuideLine.Kind.Ask), kinds())
+        assertEquals(0, guide.knocks)
     }
 }

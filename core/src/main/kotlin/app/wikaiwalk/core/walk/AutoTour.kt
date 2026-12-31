@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.walk
 
 import app.wikaiwalk.core.Clock
+import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.places.Walk
 import app.wikaiwalk.core.places.nearestFirst
 import app.wikaiwalk.core.voice.StoryAside
@@ -94,7 +95,8 @@ private val Article.name get() = wikidataId ?: key
  * Tells one place after the other while the user walks, until the time is up. It never starts a story while
  * another one is running or the user asks something, and no place comes twice. Only a place that the user chooses
  * interrupts a story, which goes on afterwards. The time stands still during a
- * pause, and a story that has begun is told to its end. Some minutes before the end, the [TourGuide] asks once
+ * pause, and a story that has begun is told to its end. Between two stories, the guide says once when rain is likely
+ * or the sun sets soon. Some minutes before the end, the [TourGuide] asks once
  * whether the user wants more time. Use it on the main thread only.
  */
 class AutoTour(
@@ -110,6 +112,8 @@ class AutoTour(
     private val addsMinutes: () -> Int = { LEAST_ADDED_MINUTES },
     private val guide: TourGuide = TourGuide.Silent,
     private val log: TourLog = NoLog,
+    /** What there is to say about the sky at this position, the most urgent first. Asked again and again while the tour runs. */
+    private val sky: (Position) -> List<SkyHint> = { emptyList() },
     /** A place was told and not skipped. */
     private val onTold: (Article) -> Unit = {},
 ) {
@@ -134,6 +138,10 @@ class AutoTour(
     /** Waits until nobody else speaks. */
     private var mustAsk = false
     private var mustThank = false
+
+    /** The hints that were begun on this tour, and those that need no second try. */
+    private val begunHints = mutableSetOf<GuideLine.Kind>()
+    private val saidHints = mutableSetOf<GuideLine.Kind>()
 
     /** The time is up, but the user can still answer. */
     private var waitsUntil = 0L
@@ -172,6 +180,8 @@ class AutoTour(
     private fun begin(belongs: (Article) -> Boolean, tell: () -> Unit) {
         val story = teller.state.value
         forget()
+        begunHints.clear()
+        saidHints.clear()
         val whole = longestMinutes() * 60_000L
         mutableState.value = TourState(TourPhase.Running, whole, whole, clock.nowMillis())
         log.onStart()
@@ -392,19 +402,32 @@ class AutoTour(
         if (state.value.isSpeaking) mutableState.value = state.value.copy(isSpeaking = false)
     }
 
-    private fun say(kind: GuideLine.Kind, leftMillis: Long = 0) {
+    /** Once on each tour. When something cuts it, for example a question, it is tried one more time. */
+    private fun say(hint: SkyHint) {
+        if (!begunHints.add(hint.kind)) saidHints += hint.kind
+        say(hint.kind, inMinutes = hint.minutes)
+    }
+
+    private fun isNew(hint: SkyHint) = when (hint.kind) {
+        GuideLine.Kind.Sunset, GuideLine.Kind.SunsetClear -> GuideLine.Kind.Sunset !in saidHints && GuideLine.Kind.SunsetClear !in saidHints
+        // Whoever knows of a thunderstorm needs no word about rain.
+        else -> hint.kind !in saidHints && GuideLine.Kind.Thunderstorm !in saidHints
+    }
+
+    private fun say(kind: GuideLine.Kind, leftMillis: Long = 0, inMinutes: Int = 0) {
         hush()
-        val line = GuideLine(kind, ((leftMillis + 59_999) / 60_000).toInt(), addsMinutes())
+        val line = GuideLine(kind, ((leftMillis + 59_999) / 60_000).toInt(), addsMinutes(), inMinutes)
         mutableState.value = state.value.copy(says = line, isSpeaking = true)
         if (kind == GuideLine.Kind.AskLast) waitsUntil = clock.nowMillis() + WAITING_MILLIS
         speaking = scope.launch {
             withTimeoutOrNull(SPEAKING_MILLIS) { guide.say(line) }
             speaking = null
+            if (kind.isHint) saidHints += kind
             mutableState.value = state.value.copy(isSpeaking = false)
             if (kind == GuideLine.Kind.AskLast) waitsUntil = clock.nowMillis() + WAITING_MILLIS
             lookSoon()
             if (line.isQuestion) return@launch
-            delay(READING_MILLIS)
+            delay(if (kind.isHint) READING_HINT_MILLIS else READING_MILLIS)
             if (state.value.says == line) mutableState.value = state.value.copy(says = null)
         }
     }
@@ -474,7 +497,8 @@ class AutoTour(
             hasAsked = true
             mustAsk = true
             mustThank = false
-            if (!isFree) guide.knock()
+            // Its own remark is over in a moment.
+            if (isTelling || isBusy) guide.knock()
         }
         // Before anything else, also when the time is up: a story that has begun is told to its end.
         if (isFree) waiting.removeLastOrNull()?.let { return goOn(it) }
@@ -487,6 +511,9 @@ class AutoTour(
             return say(GuideLine.Kind.Nice)
         }
         val isTimeUp = left == 0L
+        val hint = if (isTimeUp) null else last?.let { sky(it.position) }?.firstOrNull(::isNew)
+        // A question on the screen stays there until it is answered.
+        if (hint != null && isFree && !state.value.isAdding && state.value.says?.isQuestion != true) return say(hint)
         if (isTimeUp && isFree && !state.value.isAdding && now >= waitsUntil) return finish()
         val near = if (isTimeUp) null else near(state.value)
         if (near != null && isFree) return teller.tell(near)
@@ -584,6 +611,9 @@ class AutoTour(
         /** A voice that hangs doesn't stop the tour. */
         const val SPEAKING_MILLIS = 40_000L
         private const val READING_MILLIS = 8_000L
+
+        /** Time to take the phone out of the pocket. */
+        const val READING_HINT_MILLIS = 60_000L
         const val BREATH_MILLIS = 800L
 
         /** The screen offers the undo for a shorter time and then calls [end]. This is for a screen that is gone. */

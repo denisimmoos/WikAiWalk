@@ -675,6 +675,7 @@
     <string name="tour_minutes">%1$d min</string>
     <string name="tour_about">Hold \"Listen\" at a place, or the two feet on the map, to start a tour. Then walk: the next story starts by itself when you are within %1$s of a new place. Tap the clock for a pause, and hold it or the two feet to stop. The small button below it skips a story. Tap any place on the map to hear it at once. It belongs to your tour then, and the story before goes on after it.</string>
     <string name="tour_about_time">Five minutes before the end, the guide asks if you want to walk on. When the time is up, the story you hear is still told to its end. No place comes twice on the same tour.</string>
+    <string name="tour_about_sky">Between two stories, the guide tells you once when the sun sets soon, and with a key for OpenWeather, when rain, snow or a thunderstorm is likely in the next hours.</string>
     <string name="tour_about_costs">Every place on the way costs as much as a story that you start yourself.</string>
     <string name="tour_about_battery">It goes on with the screen off and uses your position then, so it needs more battery.</string>
     <string name="tour_hint">Hold Listen for an automatic tour.</string>
@@ -1291,7 +1292,7 @@
 
     <!-- Weather with a photo -->
     <string name="weather_title">Weather</string>
-    <string name="weather_text">The map asks only while it is open. A photo you take with WikAiWalk keeps the weather of its place and time. Each time, OpenWeather gets your position to within about %1$s. Photos from your phone get no weather. For a postcard of a place without a photo, or of a tour, and for each place you hear on a tour, it can get the position of the place, not yours.</string>
+    <string name="weather_text">The map asks only while it is open. An automatic tour asks every 15 minutes, also with the screen off, so that the guide can warn you of rain. A photo you take with WikAiWalk keeps the weather of its place and time. Each time, OpenWeather gets your position to within about %1$s. Photos from your phone get no weather. For a postcard of a place without a photo, or of a tour, and for each place you hear on a tour, it can get the position of the place, not yours.</string>
     <string name="weather_switch">Save the weather with new photos</string>
     <string name="weather_degrees_title">Degrees</string>
     <string name="weather_as_phone">As on the phone: %1$s</string>
@@ -1359,7 +1360,7 @@
     <string name="usage_weather">OpenWeather (weather)</string>
     <string name="usage_weather_month">Questions this month: %1$,d of %2$,d. No costs.</string>
     <string name="usage_short_weather">%1$s, questions: %2$,d of %3$,d</string>
-    <string name="price_weather">Price: free up to 1,000,000 questions a month, and then it stops. The map needs 1 each time, a tap on its weather 3, and a photo 1.</string>
+    <string name="price_weather">Price: free up to 1,000,000 questions a month, and then it stops. The map needs 1 each time, a tap on its weather 3, a photo 1, and an automatic tour 2 every 15 minutes.</string>
     <string name="budget_weather">Budget, in questions a month: %1$,d</string>
     <string name="budget_label_weather">Questions a month</string>
     <string name="alert_budget_weather">There is no new weather until next month.</string>
