@@ -4,8 +4,8 @@ description: How to work on a WikAiWalk issue from start to finish. Use when ask
 ---
 # Implement an issue
 
-1. **Pick.** Take the issue named by Denis, otherwise the first by the order in `github-issues`, then the lowest open step in `docs/PLAN.md` whose dependencies are closed. Check for open bugs labelled `stability` first.
-2. **Read.** The issue with its comments, the requirements it names, and the skill for its area: `wikipedia-api`, `story-playback`, `ai-stories` or `app-screens`.
+1. **Pick.** Take what Denis has asked for, otherwise the first open issue by the order in `github-issues`. An issue that says "Only filed" waits for Denis's word. Check for open bugs labelled `stability` first. `docs/PLAN.md` is the plan of the first version and no longer gives the order.
+2. **Read.** The issue with its comments, the requirements it names, and the skill for its area: `wikipedia-api`, `story-playback`, `tour-and-weather`, `photos-and-postcards`, `ai-stories` or `app-screens`.
 3. **Branch.** `step-<number>-<short-name>` from an up-to-date `development`. When newer versions wait for Denis, start from the newest, see `branches`. Pull requests go to `development`.
 4. **Mockup.** A new screen, button or gesture is drawn first, see `app-screens`. Build it after Denis's OK, and build what the mockup shows.
 5. **Test first.** Turn each line under "Done when" into a test where a machine can check it. Put the logic in `core`.

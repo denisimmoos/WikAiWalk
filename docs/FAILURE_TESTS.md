@@ -107,4 +107,4 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 - **A walk of 4 hours:** 160 stories, one after the other. Memory, saved data, files and threads must stop growing.
 - **Random taps:** 1,000 steps on each of the oldest and the newest Android version. A third of all answers fail in one of eight ways, the voice fails too, the phone is turned, the location goes off, and strange texts are typed. The app must not crash, must not keep closed screens in memory, and must tell a story afterwards.
 
-The simulated phone doesn't show battery use, real sound or real networks. The skill `field-test` says how to check those on a walk.
+The simulated phone doesn't show battery use, real sound or real networks. The skill `test-plans` says how to check those on a walk.

@@ -8,7 +8,7 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 - Think about what makes the user's life easier, in every change. Denis wants to hear good ideas: the skill `easier-for-users`.
 - Fix bugs right away, without asking. Ask only when it is a choice about how the app should behave.
 - Stable before more. Don't start an issue while a bug labelled `stability` is open, unless Denis says so.
-- Work on one issue at a time, in the order of `docs/PLAN.md`. Use the skill `implement-issue`.
+- Work on one issue at a time. What Denis asks for comes first, then the open issues in the order of the skill `github-issues`. Use the skill `implement-issue`.
 - All decisions that can run without Android belong in the `core` module, with unit tests.
 - Every outside service (GPS, Wikipedia, AI, voice, clock) sits behind an interface and has a fake for tests.
 - A new request is tried once with the real service. Tests with made-up answers don't show what it really sends: the skill `test-coverage`.
@@ -26,7 +26,7 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 |---|---|
 | Always | `token-budget`, `privacy`, `easier-for-users` |
 | Working on an issue | `implement-issue`, `github-issues`, `branches` |
-| Code | `story-playback`, `wikipedia-api`, `ai-stories`, `app-screens` |
+| Code | `story-playback`, `tour-and-weather`, `photos-and-postcards`, `wikipedia-api`, `ai-stories`, `app-screens` |
 | Checking | `android-build`, `android-review`, `test-coverage`, `duplicate-code`, `battery`, `emulator-testing` |
-| For Denis | `test-plans`, `field-test` |
+| For Denis | `test-plans` |
 | Texts | `docs-style`, `readme-pictures` |

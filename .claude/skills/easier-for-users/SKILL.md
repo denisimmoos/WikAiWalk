@@ -18,7 +18,7 @@ Go through the changed screen as this user, from opening the app to hearing the 
 - **No dead end.** Does every message say what to do next, with a button that does it?
 - **No waiting.** Does something useful show within a second?
 - **Nothing lost.** Can a wrong tap be undone? Does the place in a list stay after going back?
-- **No surprise.** Nothing speaks, costs money or uses mobile data without a tap.
+- **No surprise.** Nothing speaks, costs money or uses mobile data without a tap. On an automatic tour the stories begin by themselves, because the user has started it.
 - **For everyone.** Large font, TalkBack, one hand, children, older people.
 
 ## What to do with it
@@ -32,4 +32,4 @@ Go through the changed screen as this user, from opening the app to hearing the 
 - At most three at a time, the most useful first, together with a finished version. None is fine too.
 - One or two sentences each: what bothers the user now, and what would happen instead. No list of options.
 - Not again what Denis has already turned down. The answers belong in the project's memory, and an accepted idea becomes an issue.
-- Never suggest what Denis has decided against: the app speaking by itself, changing to another AI by itself, Wikipedia for current facts, paid services without a yes.
+- Never suggest what Denis has decided against: the app speaking by itself outside an automatic tour, a next place to walk to, changing to another AI by itself, Wikipedia for current facts, paid services without a yes.

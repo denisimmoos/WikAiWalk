@@ -1,6 +1,6 @@
 ---
 name: test-plans
-description: How to hand a version of WikAiWalk to Denis, as WikAiWalk-test with a short test plan, and when the normal app is sent. Use whenever a version is sent, or when asked what to test.
+description: How to hand a version of WikAiWalk to Denis, as WikAiWalk-test with a short test plan, when the normal app is sent, and what to try on a real walk. Use whenever a version is sent, when asked what to test, before a test walk and when judging stability.
 ---
 # A version to try
 
@@ -24,6 +24,22 @@ Both are shrunk. Nothing in one app may depend on the other, so names that Andro
 - What is new comes first. Name what needs a walk, a key or time.
 - No steps for what the automatic tests already show.
 - When Denis reported a problem, the first step checks that it is gone.
+
+## A real walk
+
+For a big change to stories, tours, GPS or sound, and before a main release. At least 30 minutes with 5 stories or more. Pick from these for the plan:
+
+1. Look at the list in different streets. Is the place in front of you near the top? Is one missing or in the wrong spot?
+2. Tap a place, lock the phone and listen to the end.
+3. Hold "Listen" for an automatic tour, and walk on with the screen off. Does the next story begin by itself, and does the guide speak only between two stories?
+4. On the tour: pause, skip, tap another place, add time, then stop. Is the way right afterwards, and is the notification gone?
+5. Pause, go on and repeat with the headphone buttons, then remove the headphones during a story.
+6. Take a phone call during a story, and open the camera during another.
+7. Switch on flight mode for 5 minutes, then off again.
+
+Ask for the phone, the Android version, the app version and the battery before and after. For each story: right place, voice understood, played to the end.
+
+A problem found on a walk becomes a bug with a test that fails before the fix, labelled `stability` if a story stopped, went silent or the app crashed. A real position never goes into this public repository: use another town with the same problem.
 
 ## The message
 
