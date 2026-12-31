@@ -360,9 +360,11 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             // Until the time for an undo is over, nobody knows whether the tour goes on.
             if (isAsking || tour.phase == TourPhase.Stopped) return@LaunchedEffect
             val key = map.card?.place?.article?.key
+            // Its story can be over before the screen has shown it, for example without internet.
+            val isChosenOpen = chosen != null && key == chosen.article.key
             if (told != null) {
-                if (shown != told.key && key != told.key) map.show(told)
-            } else if (shown != null && shown == key && (tour.isOn || tour.phase == TourPhase.Over)) {
+                if ((shown != told.key || isChosenOpen) && key != told.key) map.show(told)
+            } else if (key != null && (shown == key || isChosenOpen) && (tour.isOn || tour.phase == TourPhase.Over)) {
                 map.closeCard()
             }
             shown = told?.key

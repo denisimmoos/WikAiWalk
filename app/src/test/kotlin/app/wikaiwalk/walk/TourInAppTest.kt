@@ -122,6 +122,8 @@ class TourInAppTest {
         waitFor("Hold Listen for an automatic tour.")
         screen.onNodeWithText("Listen").performTouchInput { longClick() }
         waitForStory("Sight 43300 -1900")
+        // With a key, it begins a moment later. The card only closes after a story that the screen has shown.
+        waitUntil("the button to skip it") { screen.onAllNodesWithContentDescription("Skip this story").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
