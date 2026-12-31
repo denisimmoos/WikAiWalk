@@ -25,6 +25,8 @@ import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.usage.FakeAllowance
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
+import app.wikaiwalk.core.wiki.Mention
+import app.wikaiwalk.core.wiki.PlaceMentions
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.flow.toList
@@ -51,11 +53,20 @@ class PlaceGuideTest {
         http.otherwise = { searched }
     }
 
+    private var mentions = emptyList<Mention>()
+    private val townsAsked = mutableListOf<String>()
+    private val wikipedia = object : PlaceMentions {
+        override suspend fun mentions(article: Article, town: String): List<Mention> {
+            townsAsked += town
+            return mentions
+        }
+    }
+
     private fun TestScope.guide(): PlaceGuide {
         val clock = WallClock { 1_798_200_000_000 + currentTime } // 25 December 2026
         val stories = AiStories({ model }, keys, store, settings)
         val client = TavilyClient(http, SearchMeter(store, clock), FakeAllowance(SearchMeter.LIMIT))
-        return PlaceGuide(WebFacts({ client }, PlaceNames(http), stories, keys, store, settings, clock), stories) { ZoneOffset.UTC }
+        return PlaceGuide(WebFacts({ client }, PlaceNames(http), stories, keys, store, settings, clock, wikipedia = wikipedia), stories) { ZoneOffset.UTC }
     }
 
     private fun addKey(service: AiService) = keys.save(service.name, null, ApiKey.of("not-a-real-key-1234")!!)
@@ -104,6 +115,47 @@ class PlaceGuideTest {
         addKey(AiService.Tavily)
         searched = null
         assertEquals(AiProblem.NoConnection, guide().about(place(), emptyList()).toList().sources().problem)
+    }
+
+    @Test
+    fun `Wikipedia is asked first, and the internet not at all when an article is about the place`() = runTest {
+        addKey(AiService.Claude)
+        addKey(AiService.Tavily)
+        mentions = listOf(Mention("Golden Fork", "https://de.wikipedia.org/wiki/Golden_Fork", "An inn since 1702.", isAbout = true))
+        model.answer("Since 1702.")
+        val guide = guide()
+        val told = guide.about(place(), emptyList()).toList()
+        assertEquals(listOf("https://de.wikipedia.org/wiki/Golden_Fork"), told.sources().urls)
+        assertEquals(null, told.sources().problem)
+        assertTrue("An inn since 1702." in model.prompts.single().material)
+        assertTrue(http.bodies.isEmpty())
+        assertTrue((guide.about(place(), emptyList()).toList().first() as StoryPiece.Start).isSaved)
+        assertEquals(listOf("Example Town"), townsAsked, "it is kept like other pages")
+    }
+
+    @Test
+    fun `what Wikipedia only mentions comes before the pages of the internet, and stays without them`() = runTest {
+        addKey(AiService.Claude)
+        mentions = listOf(Mention("Example Town", "https://de.wikipedia.org/wiki/Example_Town", "The Golden Fork is red.", isAbout = false))
+        model.answer("Red.")
+        val alone = guide().about(place(), emptyList()).toList().sources()
+        assertEquals(AiProblem.NoKey to listOf("https://de.wikipedia.org/wiki/Example_Town"), alone.problem to alone.urls)
+
+        addKey(AiService.Tavily)
+        model.answer("Red, since 1890.")
+        assertEquals(
+            listOf("https://de.wikipedia.org/wiki/Example_Town", "https://fork.example/"),
+            guide().about(place(), emptyList()).toList().sources().urls,
+        )
+        val material = model.prompts.last().material
+        assertTrue(material.indexOf("The Golden Fork is red.") in 0 until material.indexOf("Since 1890"))
+    }
+
+    @Test
+    fun `opening hours never come from Wikipedia`() {
+        val pages = listOf(WebPage("Fork", "https://de.wikipedia.org/wiki/Fork", "Open from 8."), WebPage("Fork", "https://fork.example/", "Open from 9."))
+        val facts = FactsPrompt.read("SUMMARY [1] An inn.\nHOURS [1] From 8.\nHOURS [2] From 9.", pages)
+        assertEquals("An inn." to listOf("From 9."), facts.summary to facts.facts.map { it.text })
     }
 
     @Test

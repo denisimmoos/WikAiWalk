@@ -16,7 +16,7 @@ WikAiWalk shows the places around you that have a Wikipedia article. Tap one, an
 > [!NOTE]
 > **About this project:** this app is entirely vibe coded: it was written with AI. It is still being tested on real walks, so expect rough edges.
 
-<img src="docs/screenshots/map.jpg" width="240" alt="Map with a blue dot for you and a blue pin for a sight, and the list of places below" /> <img src="docs/screenshots/place.jpg" width="240" alt="A place with its picture, a short text, Listen and Ask" />
+<img src="docs/screenshots/map.jpg" width="240" alt="Map with a blue dot for you, a blue pin for a sight and the two feet on the right, and the list of places below" /> <img src="docs/screenshots/place.jpg" width="240" alt="A place with its picture, a short text, Listen and Ask" />
 
 <sub>Maps in the pictures: OpenFreeMap © OpenMapTiles, data from OpenStreetMap</sub>
 
@@ -31,14 +31,19 @@ It works without an account and without a key. Your phone's voice then reads the
 
 <img src="docs/screenshots/start.jpg" width="240" alt="First screen of the guided start, with import, language and guide" /> <img src="docs/screenshots/start-key.jpg" width="240" alt="Guided start, the step for the key of an AI" />
 
+> [!TIP]
+> **Hold it!** Some things in WikAiWalk are behind a long press: on **Listen**, on a picture, on the camera, on a profile. Be curious and try it. Holding **Listen** starts an [automatic tour](#-automatic-tour).
+
 ## Contents
 
 Tap a feature to open it.
 
 | Feature | In one line | More |
 |---|---|---|
-| [Map and places](#map-and-places) | See what is around you. | |
+| [Map and places](#map-and-places) | See what is around you, and the weather. | [OpenWeather](docs/guides/openweather-key.md) |
 | [Stories](#stories) | An AI retells the article, a voice reads it. | [Keys for the AI](docs/guides/README.md) |
+| [Automatic tour](#-automatic-tour) | Hold **Listen**, walk, and the next story starts by itself. | |
+| [Your way and your tours](#-your-way-and-your-tours) | See where you walked, and send it as a postcard. | |
 | [Your guide](#your-guide) | Facts, history or a bunny for children. | |
 | [Questions](#questions) | Interrupt the guide and ask. | |
 | [Your places](#your-places) | Star a place and find it again. | |
@@ -53,7 +58,7 @@ Tap a feature to open it.
 The upper half is the map. Pull the white panel down to see more of it. You are the blue dot, and its beam shows where you look. The sights are blue pins.
 
 <details>
-<summary><code>Look around, turn the map, tap a name, vibrate near a sight</code></summary>
+<summary><code>Look around, weather, turn the map, tap a name, vibrate near a sight</code></summary>
 
 **A pin or a row in the list**\
 Shows the place with a picture and a short text. It also says if the place is ahead or on your left. Hold the picture to see it on the full screen. Nothing speaks before you tap **Listen**.
@@ -63,6 +68,9 @@ Shows the places where you look. The small round button at the left, **Back to m
 
 **Search a place or a town**\
 The magnifying glass at the upper left. Type "Florence", and the map goes there and lists its places. A sight opens at once. It finds what has a Wikipedia article, so no street addresses.
+
+**Weather**\
+Above the magnifying glass, with a [free key from OpenWeather](docs/guides/openweather-key.md). A tap asks again and shows the next hours. Swipe up for the next days. How often it asks by itself is in the **Global settings** under **Weather**, and so is the choice between °C and °F.
 
 **Arrow or N**\
 The map turns the way you walk. A tap on the arrow puts north at the top, a tap on the **N** lets it turn again.
@@ -109,7 +117,7 @@ Three profiles come with the app. Change them, or describe your own guide in you
 <details>
 <summary><code>Profiles, listeners and the whole prompt</code></summary>
 
-**Blue button**\
+**Green button**\
 Lists the profiles. Tap one to choose it. **Edit** opens it.
 
 **Describe your guide in your own words**\
@@ -131,7 +139,7 @@ Tap a `.wikaiw` file, or **Import a file** below the profiles. On a new phone, *
 </details>
 
 ### Questions
-**Ask** stops the story. You speak or type, get a short answer, and the guide picks up the story at the sentence you interrupted. When Wikipedia doesn't have the answer, the app searches the internet and shows the pages. That needs a [free key from Tavily](docs/guides/tavily-key.md), or DeepSeek.
+**Ask** stops the story. You speak or type, get a short answer, or a longer one if you ask for it, and the guide picks up the story at the sentence you interrupted. When the article of the place doesn't have the answer, the app reads other Wikipedia articles, for example the one about the architect, and links them. Only when they don't help either, or when you ask about prices or events, your AI searches the internet and shows the pages. That needs a [free key from Tavily](docs/guides/tavily-key.md), or DeepSeek.
 
 <details>
 <summary><code>Picture</code></summary>
@@ -146,6 +154,25 @@ The star next to a name saves a place. The yellow button on the map opens all of
 <summary><code>Picture</code></summary>
 
 <img src="docs/screenshots/your-places.jpg" width="240" alt="Your places with three stars" />
+</details>
+
+### A place as a postcard
+Tap the small share button on the picture of a place. Your photo comes on the left, the map on the right, with the country, the day, the time and the weather. Once you have listened to the place, the guide tells its story on the postcard, and it goes out as a video. Before that, or if you like, it is a picture.
+
+<details>
+<summary><code>The picture, the story, places without Wikipedia</code></summary>
+
+**A picture for the left?**\
+Choose one of your photos of this place, take one now or choose one from your phone. A new photo is kept with the place, as always. **Without a picture**, the guide waves.
+
+**The guide tells the story**\
+In the same words that you have heard, by the profile you have chosen. After a change of the profile, listen to the place once more. **Listen to it** plays it first. Untick it to send only a picture. A sound that you recorded with the photo doesn't go along.
+
+**Links**\
+The message with the postcard has links to the place on the map, to Wikipedia and to WikAiWalk.
+
+**A place without a Wikipedia article**\
+Can be a postcard too, also with what the guide says about it. A place of which the app knows only the name has no map on it, because you may be standing there.
 </details>
 
 ### Photos
@@ -184,7 +211,7 @@ In the same list. Photos taken within about 150 m of each other stand together, 
 Share one photo from its page. Or tap **Select** or hold a photo, tick several and share them at once. The copies you send don't say where and when you took them.
 
 **Share postcard**\
-On an open photo, or after **Select**. For each place, one of the photos becomes a postcard, with the name, a few sentences and the weather below it. It goes out with your photos. A single photo goes out as its postcard, with a link to the place on the map.
+On an open photo, or after **Select**. For each place, one of the photos becomes a postcard. Below it stand the name, the country, the day, the time, the weather and a few sentences. It goes out with your photos. A single photo goes out as its postcard, with a link to the place on the map.
 
 **Add sound**\
 Open a photo and tap it to record what is around you: waves, seagulls, bells. Up to 5 minutes. Then play it below the photo, or remove it with the bin. To remove several, tap **Select**, tick the photos, tap the red button and choose **Only the sounds**.
@@ -254,7 +281,7 @@ On every place. If it has no website, your browser searches for it. Both need no
 From OpenStreetMap, with the date. They need a [free key from Geoapify](docs/guides/geoapify-key.md).
 
 **Guide**\
-On a place without an article. The AI looks for more about it and tells you. It can be wrong, and the app says so.
+On a place without an article. The AI looks for more about it, first in Wikipedia and then on the internet, and tells you. It can be wrong, and the app says so.
 
 **Internet search**\
 Off at first. Adds current facts to a story, with a [free key from Tavily](docs/guides/tavily-key.md) or with DeepSeek.
@@ -296,6 +323,9 @@ Goes into the folder that you choose. The latest 7 are kept, or as many as you s
 **Include photos**\
 Off at first. **Smaller** looks good on a phone, **Original** keeps every detail, and the page shows how much space each needs. The photos lie beside the backups in the folder **WikAiWalk photos**, each only once and locked. The sounds of the photos are saved there too. Keep this folder together with the backups. If your folder is on the internet, photos go there only over Wi-Fi.
 
+**Include tours**\
+Off at first. They say where you walked and when.
+
 **Import**\
 Replaces everything, or only adds what is missing. Also the way to a new phone. For the photos, the app then asks you for the folder with your backups. Then they come back into the album **WikAiWalk**, each with its place.
 
@@ -304,16 +334,16 @@ Replaces everything, or only adds what is missing. Also the way to a new phone. 
 
 ## 🔒 Privacy and permissions
 
-There is no account, no advertising and no server of ours. Profiles, places, photos, sounds and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password. Photos leave it only when you share them, ask the AI about one or include them in the backup. Sounds leave it only when you share them or include the photos in the backup.
+There is no account, no advertising and no server of ours. Profiles, places, tours, photos, sounds and settings stay on your phone. Keys are encrypted there. They leave it only to their own service, or in a backup, which is always locked with a password. Photos leave it only when you share them, ask the AI about one or include them in the backup. Sounds leave it only when you share them or include the photos in the backup. The stories you have heard are kept there for your postcards. The way of a tour leaves it only on a postcard that you send, or when you include the tours in the backup.
 
 | Who | Gets what |
 |---|---|
-| Wikipedia | Your position, or the middle of the map when you look around. While the vibration is on, also with the screen off. The position in a photo, if you choose one that has it, and the name of what the AI sees in a photo. The words you type to search a place. When you save an area, where it is |
+| Wikipedia | Your position, or the middle of the map when you look around. While the vibration is on or an automatic tour runs, also with the screen off. The position in a photo, if you choose one that has it, and the name of what the AI sees in a photo. The words you type to search a place. For a question that the article of a place can't answer, search words made from it. When you save an area, where it is |
 | OpenFreeMap | The part of the map you see, also around a photo, and the areas you save |
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. When you ask it for the name of a place, the names and the first sentences about it. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
 | Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m. When you save an area with opening hours, where it is |
-| OpenWeather | Only with a key: your position when you take a photo with the app, to within about 1 km |
+| OpenWeather | Only with a key: your position to within about 1 km, when you take a photo with the app, and every 10 to 30 minutes while the map is open and shows the weather. The position of a place, not yours, for a postcard of it or of a tour |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |
 
@@ -330,11 +360,12 @@ The app has the full text in the **Global settings** under **Legal**, with the t
 
 | Permission | For |
 |---|---|
-| Location, precise or rough | To find places around you |
+| Location, precise or rough | To find places around you, the next one on an automatic tour, and to draw your way |
 | Internet and network state | To load articles, pictures, the map and stories |
 | Service in the foreground, wake lock | To go on with the screen off |
 | Notifications | To pause a story from the lock screen. The app also works without it |
 | Vibration | To tell you that a sight is near |
+| Physical activity | Only to count your steps, if you want that. The app also works without it |
 | Start after switching on the phone | To go on with the daily backup, also with its photos |
 | Microphone | Only to record a sound for a photo. The phone asks you the first time. The app also works without it |
 
@@ -380,6 +411,45 @@ For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md),
 - [OpenStreetMap](https://www.openstreetmap.org/copyright) and its contributors, [OpenMapTiles](https://www.openmaptiles.org) and [OpenFreeMap](https://openfreemap.org), for the map
 - [Natural Earth](https://www.naturalearthdata.com), for the borders of the countries.
 - [Figtree](https://github.com/erikdkennedy/figtree) by Erik Kennedy, for the font.
+
+## 🚶 Automatic tour
+
+Hold **Listen** at a place, put the phone away and walk. The next story starts by itself when you are within 50 m of a new place, but never while another one is running.
+
+<img src="docs/screenshots/tour.jpg" width="240" alt="A story on an automatic tour: Listen has become a clock with 48 minutes left, with the small skip button below it" /> <img src="docs/screenshots/tour-walk.jpg" width="240" alt="Between two stories: the way walked on the map, places around, and the places already on this tour" /> <img src="docs/screenshots/tour-last-minutes.jpg" width="240" alt="The last five minutes: a yellow + beside the skip button, below the clock" />
+
+- **Tap the clock** for a pause. The time waits too.
+- **Hold the clock** to stop. **Undo** brings the tour back.
+- **The small button below it** skips a story.
+- **The length** is in the **Global settings** under **Tours**: from 15 minutes to 3 hours, 60 minutes at first.
+
+Five minutes before the end, a **+** appears below the clock, and the guide asks if you want to walk on. The guide never interrupts a story for that. Each tap on **+** adds 10 minutes, and **−** takes them away again. In the settings, a tap can give up to 30.
+
+No place comes twice on the same tour. A new tour tells it again. When the time is up, the last story is told to its end.
+
+## 👣 Your way and your tours
+
+An automatic tour draws your way on the map and saves it by itself. On any other walk, tap the **two feet** on the map. A second tap asks if you want to keep the way.
+
+<img src="docs/screenshots/way.jpg" width="240" alt="The way as a blue line on the map, with 0.5 km and 486 steps beside the stop button" /> <img src="docs/screenshots/tours.jpg" width="240" alt="The Tours tab: a map with the way and three numbered places, and below it the tour with its times" /> <img src="docs/screenshots/tour-postcard.jpg" width="240" alt="The postcard of a tour with map, photos and places, and what to leave out" />
+
+<details>
+<summary><code>Kilometres and steps, the history, a postcard of your tour</code></summary>
+
+**How far**\
+You see the distance while you walk. With **Count my steps**, also the steps. Your phone asks you once if the app may count them.
+
+**Your places, Tours**\
+All your tours, the newest first. The map shows the way and the places, each with the time when its story began. Tap a place to open it again.
+
+**Send this tour**\
+A postcard with the map, up to three photos and the places. It says in which country, on which day and at what time you began, and how the weather was. The text below it has a link to each place. You can leave out the photos, the links or the way. The single places have no times.
+
+**Kilometres or miles**\
+In the **Global settings** under **Places and internet**, for the whole app.
+
+Your tours stay on your phone. **Include tours** puts them into the backup too, and is off at first.
+</details>
 
 ## 💌 Greetings from Paris
 

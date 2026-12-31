@@ -3,6 +3,7 @@ package app.wikaiwalk
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.FakeNetworkSource
 import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.location.Distances
 import app.wikaiwalk.core.map.Download
 import app.wikaiwalk.core.map.FakeFileSource
 import app.wikaiwalk.core.map.FileSource
@@ -10,6 +11,7 @@ import app.wikaiwalk.core.map.Point
 import app.wikaiwalk.core.map.ReadWord
 import app.wikaiwalk.core.settings.GuidedStart
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.walk.FakeSteps
 import app.wikaiwalk.core.wiki.FakeCountrySource
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
@@ -22,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
 /** The real app with all its services, in a world with a sight every 110 metres. */
-class WorldApplication : WikAiWalkApplication() {
+open class WorldApplication : WikAiWalkApplication() {
     override val showsOpening = false
     val world = MadeUpWorld()
 
@@ -31,7 +33,7 @@ class WorldApplication : WikAiWalkApplication() {
         consent.give()
     }
 
-    override val http get() = world
+    override val http: HttpClient get() = world
     override val files = object : FileSource {
         override suspend fun get(url: String, etag: String?): Download = world.picture()
     }
@@ -43,6 +45,8 @@ class WorldApplication : WikAiWalkApplication() {
 
     /** Goes with the simulated clock of the phone. */
     override val wallClock = WallClock { START + clock.nowMillis() }
+    override val stepSource = FakeSteps()
+    override val usualDistances = Distances.Kilometres
     override fun phoneLanguage() = "en"
 
     /** Every second tap hits a name. */
@@ -51,9 +55,15 @@ class WorldApplication : WikAiWalkApplication() {
         if (readings.incrementAndGet() % 2 == 0) emptyList() else listOf(ReadWord("Other", Point(picture.width / 2.0, picture.height / 2.0), 100.0, 30.0))
     }
 
-    private companion object {
+    companion object {
         const val START = 1_798_200_000_000 // 25 December 2026
     }
+}
+
+/** The forecast of OpenWeather: 40 steps of 3 hours, and rain from the third on for 6 hours. */
+fun weatherSteps(from: Long): String = (1..40).joinToString(",", """{"list":[""", "]}") {
+    val (code, chance) = if (it in 3..4) 500 to 0.7 else if (it % 8 < 4) 801 to 0.2 else 803 to 0.0
+    """{"dt":${from / 1000 + it * 10_800},"weather":[{"id":$code,"icon":"10d"}],"main":{"temp":${12 + it % 8}},"pop":$chance}"""
 }
 
 /** Every service the app asks, in the format of its documentation. It can be used from many threads. */
@@ -123,6 +133,9 @@ class MadeUpWorld : HttpClient {
             },
         )
         "frankfurter" in url -> """[{"date":"2026-12-24","base":"USD","quote":"EUR","rate":0.9}]"""
+        "openweathermap" in url && "forecast" in url -> weatherSteps(WorldApplication.START)
+        "openweathermap" in url && "air_pollution" in url -> """{"list":[{"main":{"aqi":1}}]}"""
+        "openweathermap" in url -> """{"weather":[{"id":804,"icon":"04n"}],"main":{"temp":11.2}}"""
         else -> "{}"
     }
 

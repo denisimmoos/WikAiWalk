@@ -5,7 +5,7 @@ With a key of your own from **Tavily**, WikAiWalk looks for what is current at a
 ## What it costs
 
 - **1,000 searches a month are free**, and you need no payment card. So Tavily can't charge you anything.
-- A story needs 2 searches, and a tapped restaurant or shop needs 1. A question needs 1, but only when Wikipedia has no answer. So you can hear at least 500 places a month. A place is searched again after three days at the earliest.
+- A story needs 2 searches, and a tapped restaurant or shop needs 1. A question needs 1, but only when Wikipedia has no answer, or when you ask about prices or events. So you can hear at least 500 places a month. A place is searched again after three days at the earliest.
 - WikAiWalk counts the searches and stops at 1,000 a month.
 - The AI that you use for the stories sums up what was found. The app uses the cheapest model of your AI for this. We expect much less than 1 US cent for each place, but we have not measured it yet. It counts towards your AI budget.
 

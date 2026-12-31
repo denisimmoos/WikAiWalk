@@ -6,11 +6,13 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -35,45 +37,73 @@ import app.wikaiwalk.ai.KeysViewModel
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.weather.Degrees
+import app.wikaiwalk.core.weather.MapWeather
 import app.wikaiwalk.core.weather.OpenWeatherClient
 import app.wikaiwalk.core.weather.PhotoWeather
 import app.wikaiwalk.core.weather.Sky
 import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.settings.Choice
+import app.wikaiwalk.settings.MinutesSlider
 import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.lengthText
 import kotlin.math.roundToInt
 
-/** For example "Light rain, 12 °C". OpenWeather wants its name, its logo and a link where its data is shown. */
+/** For example "Light rain, 12 °C". */
 @Composable
 fun WeatherLine(weather: Weather, degrees: Degrees?, modifier: Modifier = Modifier, color: Color = Brand.Navy, sourceColor: Color = Brand.SecondText) {
-    val browser = LocalUriHandler.current
     Column(modifier, Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             symbolOf(weather)?.let { Icon(painterResource(it), contentDescription = null, Modifier.size(22.dp), tint = color) }
             Text(weatherText(LocalContext.current, weather, degrees), color = color, style = MaterialTheme.typography.titleSmall)
         }
-        Row(
-            Modifier.clickable(role = Role.Button) { browser.openUri(OpenWeatherClient.SITE) }.heightIn(min = 48.dp),
-            Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
-        ) {
-            // Its letters are black, so it needs white behind it on a dark page. The words beside it name it for TalkBack.
-            Surface(shape = MaterialTheme.shapes.small, color = Color.White) {
-                Image(painterResource(R.drawable.openweather_logo), contentDescription = null, Modifier.padding(6.dp).size(84.dp, 32.dp))
-            }
-            Text(stringResource(R.string.weather_source), color = sourceColor, textDecoration = TextDecoration.Underline, style = MaterialTheme.typography.bodySmall)
-        }
+        OpenWeatherSource(sourceColor)
     }
 }
 
-/** Null [degrees] means as the phone is set. */
-fun weatherText(context: Context, weather: Weather, degrees: Degrees?): String {
-    val isFahrenheit = if (degrees == null) LocalePreferences.getTemperatureUnit() == LocalePreferences.TemperatureUnit.FAHRENHEIT else degrees == Degrees.Fahrenheit
-    val temperature = if (isFahrenheit) {
-        context.getString(R.string.weather_fahrenheit, (weather.celsius * 9 / 5 + 32).roundToInt())
-    } else {
-        context.getString(R.string.weather_celsius, weather.celsius.roundToInt())
+/** OpenWeather wants its name, its logo and a link where its data is shown. */
+@Composable
+fun OpenWeatherSource(color: Color) {
+    val browser = LocalUriHandler.current
+    Row(
+        Modifier.clickable(role = Role.Button) { browser.openUri(OpenWeatherClient.SITE) }.heightIn(min = 48.dp),
+        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+    ) {
+        // Its letters are black, so it needs white behind it on a dark page. The words beside it name it for TalkBack.
+        Surface(shape = MaterialTheme.shapes.small, color = Color.White) { Logo(null) }
+        Text(stringResource(R.string.weather_source), color = color, textDecoration = TextDecoration.Underline, style = MaterialTheme.typography.bodySmall)
     }
+}
+
+/** A link too, for where there is no room for the words. */
+@Composable
+fun OpenWeatherLogo() {
+    val browser = LocalUriHandler.current
+    Box(Modifier.clickable(role = Role.Button) { browser.openUri(OpenWeatherClient.SITE) }.heightIn(min = 48.dp), Alignment.Center) { Logo(stringResource(R.string.weather_source)) }
+}
+
+@Composable
+private fun Logo(label: String?) = Image(painterResource(R.drawable.openweather_logo), label, Modifier.padding(6.dp).size(84.dp, 32.dp))
+
+private fun phoneDegrees(): Degrees =
+    if (LocalePreferences.getTemperatureUnit() == LocalePreferences.TemperatureUnit.FAHRENHEIT) Degrees.Fahrenheit else Degrees.Celsius
+
+/** Null means as the phone is set. */
+private val Degrees?.isFahrenheit: Boolean get() = (this ?: phoneDegrees()) == Degrees.Fahrenheit
+
+private fun numberOf(celsius: Double, degrees: Degrees?): Int = (if (degrees.isFahrenheit) celsius * 9 / 5 + 32 else celsius).roundToInt()
+
+/** For example "12 °C". */
+fun degreesText(context: Context, celsius: Double, degrees: Degrees?): String =
+    context.getString(if (degrees.isFahrenheit) R.string.weather_fahrenheit else R.string.weather_celsius, numberOf(celsius, degrees))
+
+/** For example "12°", where there is little room. */
+@Composable
+fun shortDegrees(celsius: Double, degrees: Degrees?): String = stringResource(R.string.weather_degrees, numberOf(celsius, degrees))
+
+fun weatherText(context: Context, weather: Weather, degrees: Degrees?): String {
+    val temperature = degreesText(context, weather.celsius, degrees)
     val sky = weather.sky ?: return temperature
     return context.getString(R.string.weather_line, context.getString(nameOf(sky)), temperature)
 }
@@ -118,21 +148,27 @@ fun symbolOf(weather: Weather): Int? = when (weather.sky) {
     Sky.Squalls, Sky.Tornado -> R.drawable.ic_weather_wind
 }
 
-/** The switch and the key for the weather, its unit, and why the last photo has none. */
+/** Where the weather is shown, how often the map asks for it, its unit, the key, and why there is none. */
 @Composable
-fun WeatherSetting(keys: KeysViewModel, weather: PhotoWeather, global: GlobalSettings, onChange: (GlobalSettings) -> Unit) {
+fun WeatherSetting(keys: KeysViewModel, weather: PhotoWeather, onMap: MapWeather, global: GlobalSettings, onChange: (GlobalSettings) -> Unit) {
     val problem by weather.problem.collectAsStateWithLifecycle()
+    val map by onMap.state.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // The same switch as on the page about usage and costs.
-        val isOn = keys.service !in global.switchedOff
-        SwitchRow(stringResource(R.string.weather_switch), isOn) { onChange(global.withService(keys.service, it)) }
-        Text(stringResource(R.string.weather_text), style = MaterialTheme.typography.bodySmall)
-        if (isOn) KeySetting(keys, profile = null)
-        Column {
-            for ((unit, name) in listOf(null to R.string.weather_as_phone, Degrees.Celsius to R.string.weather_in_celsius, Degrees.Fahrenheit to R.string.weather_in_fahrenheit)) {
-                Choice(stringResource(name), global.degrees == unit) { onChange(global.copy(degrees = unit)) }
+        SwitchRow(stringResource(R.string.weather_switch), global.savesWeather) { onChange(global.withWeather(photos = it)) }
+        SwitchRow(stringResource(R.string.weather_map_switch), global.showsWeather) { onChange(global.withWeather(map = it)) }
+        if (global.showsWeather) {
+            MinutesSlider(R.string.weather_minutes, global.weatherMinutes, MapWeather.MINUTES) { onChange(global.copy(weatherMinutes = it)) }
+        }
+        Text(stringResource(R.string.weather_degrees_title))
+        Column(Modifier.selectableGroup()) {
+            val ofPhone = stringResource(if (phoneDegrees() == Degrees.Fahrenheit) R.string.weather_in_fahrenheit else R.string.weather_in_celsius)
+            for ((unit, name) in listOf(null to stringResource(R.string.weather_as_phone, ofPhone), Degrees.Celsius to stringResource(R.string.weather_in_celsius), Degrees.Fahrenheit to stringResource(R.string.weather_in_fahrenheit))) {
+                Choice(name, global.degrees == unit) { onChange(global.copy(degrees = unit)) }
             }
         }
-        problem?.takeIf { isOn }?.let { Text(stringResource(R.string.weather_problem) + " " + problemText(it.problem, it.detail, keys.service)) }
+        if (global.savesWeather || global.showsWeather) KeySetting(keys, profile = null)
+        SmallText(stringResource(R.string.weather_text, lengthText(1_000.0)))
+        problem?.takeIf { global.savesWeather }?.let { Text(stringResource(R.string.weather_problem) + " " + problemText(it.problem, it.detail, keys.service)) }
+        map.problem?.takeIf { global.showsWeather }?.let { Text(stringResource(R.string.weather_map_problem) + " " + problemText(it.problem, it.detail, keys.service)) }
     }
 }

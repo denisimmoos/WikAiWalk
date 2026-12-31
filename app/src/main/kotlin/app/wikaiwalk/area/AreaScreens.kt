@@ -58,6 +58,7 @@ import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.dateText
+import app.wikaiwalk.ui.lengthText
 
 /** What the AI could write for the places with a star, and for how much. */
 class StoryOffer(val count: Int, val costs: String, val profile: String, val model: String, val hasKey: Boolean, val service: String, /** Without a star. */ val bestKnown: Int = AreaSaver.BEST_KNOWN)
@@ -83,6 +84,7 @@ fun NewAreaScreen(
     val isTooLarge = bounds?.isSmallEnough == false
     val found = (counted as? Counted.Found)?.takeUnless { isTooLarge }
     val size = if (found == null || bounds == null) null else AreaSize.of(bounds, found.places.spotted.size, hasMap, found.toLoad.size)
+    val tooLarge = stringResource(R.string.area_too_large, lengthText(Bounds.LONGEST_METERS))
     val free = size?.let { freeIfTooLittle(it.all) }
     SubScreen(
         stringResource(R.string.area_new), onClose, R.drawable.ic_place,
@@ -93,9 +95,8 @@ fun NewAreaScreen(
                     onSave, Modifier.fillMaxWidth(), Brand.Yellow, Brand.Navy, enabled = size != null && free == null,
                 )
                 if (free != null || counted !is Counted.Failed) SmallText(
-                    if (free != null) stringResource(R.string.area_no_room_for_it, megabytes(free)) else stringResource(
+                    if (free != null) stringResource(R.string.area_no_room_for_it, megabytes(free)) else if (isTooLarge) tooLarge else stringResource(
                         when {
-                            isTooLarge -> R.string.area_too_large
                             !isOnMobileData -> R.string.area_on_wifi
                             wishes.mobileData -> R.string.area_with_mobile_data
                             else -> R.string.area_waits_for_wifi
@@ -110,7 +111,7 @@ fun NewAreaScreen(
         map(Modifier.fillMaxWidth().height(270.dp))
         Heading(stringResource(R.string.area_always))
         when {
-            isTooLarge -> Text(stringResource(R.string.area_too_large))
+            isTooLarge -> Text(tooLarge)
             counted is Counted.Failed -> {
                 Text(stringResource(if (counted.isBusy) R.string.area_busy else R.string.area_not_counted))
                 Pill(stringResource(R.string.area_try_again), onAgain)

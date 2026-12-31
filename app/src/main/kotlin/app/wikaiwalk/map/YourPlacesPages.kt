@@ -30,6 +30,7 @@ internal class YourPlacesPages(activity: MainActivity) : Pages(activity) {
             removed = heard.removed,
             onAddPhoto = { photos.openSheet(PhotoSheet.Add(null)) },
             gallery = photos.all.collectAsStateWithLifecycle().value.takeIf { it.isNotEmpty() }?.let { all -> { activity.photoPages.Photos(all) } },
+            tours = { activity.tourPages.History() },
         )
     }
 

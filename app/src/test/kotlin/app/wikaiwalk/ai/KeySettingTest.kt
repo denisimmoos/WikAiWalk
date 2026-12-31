@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.pm.ApplicationInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -90,8 +91,8 @@ class KeySettingTest {
     }
 
     @Test
-    fun `the weather for photos has a switch, a key and its own degrees`() {
-        screen.openSettings("Places and internet", "Weather for photos")
+    fun `the weather has two switches, its minutes, a key and its own degrees`() {
+        screen.openSettings("Weather")
         tap("Add key")
         app.http.add(HttpAnswer(401, """{"cod":401,"message":"Invalid API key"}"""))
         app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", " $key\n"))
@@ -101,10 +102,17 @@ class KeySettingTest {
         screen.onNodeWithText("OpenWeather key: ends in 1234").assertExists()
         app.http.add(HttpAnswer(200, """{"weather":[{"id":800,"icon":"01d"}],"main":{"temp":20.0}}"""))
         tap("Test key")
-        waitFor("The key works. The next photo you take keeps its weather.")
+        waitFor("The key works. The weather now stands on the map")
+        // The phone of the test is American.
+        screen.onNodeWithText("As on the phone: Fahrenheit, °F").assertIsSelected()
         tap("Celsius, °C")
         assertEquals(Degrees.Celsius, app.settings.user.value.global.degrees)
+        screen.onNodeWithContentDescription("Ask for new weather every 15 min").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(26f)) }
+        assertEquals(25, app.settings.user.value.global.weatherMinutes)
         tap("Save the weather with new photos")
+        assertEquals(emptySet(), app.settings.user.value.global.switchedOff)
+        tap("Show the weather on the map")
+        screen.onNodeWithText("Ask for new weather every 25 min").assertDoesNotExist()
         assertEquals(setOf(AiService.OpenWeather), app.settings.user.value.global.switchedOff)
         screen.onNodeWithText("Test key").assertDoesNotExist()
     }

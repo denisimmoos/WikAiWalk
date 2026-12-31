@@ -37,11 +37,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.ai.Exchange
+import app.wikaiwalk.core.ai.ReadArticle
 import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.QuestionState
 import app.wikaiwalk.core.wiki.androidLanguageOf
@@ -80,6 +84,12 @@ fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit
                 color = Brand.Navy,
             )
             if (exchange.answer.isNotBlank()) Text(exchange.answer.trim())
+            if (exchange.articles.isNotEmpty()) {
+                Column {
+                    SmallText(stringResource(R.string.question_articles))
+                    for (article in exchange.articles) ArticleLink(article)
+                }
+            }
             if (exchange.pages.isNotEmpty()) {
                 Column {
                     SmallText(stringResource(R.string.question_pages))
@@ -88,10 +98,11 @@ fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit
             }
         }
         if (state.isSearching) {
-            SmallText(stringResource(R.string.search_running))
+            SmallText(stringResource(if (state.isInWikipedia) R.string.question_in_wikipedia else R.string.search_running))
         } else if (state.phase == AnswerPhase.Thinking) {
             SmallText(stringResource(R.string.question_thinking))
         }
+        if (state.isWikipediaFailed) SmallText(stringResource(R.string.question_wikipedia_failed))
         state.searchFailure?.let {
             SmallText(stringResource(R.string.search_failed) + " " + problemText(it.problem, it.detail, it.service))
         }
@@ -110,6 +121,13 @@ fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit
         }
     }
 }
+
+@Composable
+private fun ArticleLink(article: ReadArticle) = Text(
+    buildAnnotatedString { withLink(LinkAnnotation.Url(article.url)) { append(article.title) } },
+    color = MaterialTheme.colorScheme.primary,
+    style = MaterialTheme.typography.bodySmall,
+)
 
 private const val MORE_THAN_A_SCREEN = 10_000f
 

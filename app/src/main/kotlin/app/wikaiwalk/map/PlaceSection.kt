@@ -101,17 +101,22 @@ private fun PlaceHeader(
     fold: PanelFold,
     onUnfold: () -> Unit,
     onHoldImage: () -> Unit = {},
+    /** Null while nobody knows which place it is. */
+    onShare: (() -> Unit)? = null,
     /** Next to the way back, while the name with its star is folded away. */
     star: (@Composable () -> Unit)? = null,
 ) = Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
     var wantsWhole by rememberSaveable(name, isLow) { mutableStateOf(false) }
     val isWhole = wantsWhole && !fold.isFolded
     val links: @Composable (Modifier) -> Unit = { modifier ->
-        FlowRow(modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            // Google knows hours, photos and reviews. It works at once, also when nobody knows what is there.
-            FloatingPill(R.drawable.ic_google_maps, stringResource(R.string.link_google_maps), onOpenMaps)
-            link?.let {
-                FloatingPill(R.drawable.ic_website, stringResource(if (it.isWebsite) R.string.link_website else R.string.link_search), { onOpenLink(it.url) })
+        Row(modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 6.dp), Arrangement.spacedBy(4.dp), Alignment.Bottom) {
+            onShare?.let { RoundButton(R.drawable.ic_share, stringResource(R.string.place_share, name.orEmpty()), it, iconColor = Brand.Navy, isRaised = true, size = 42.dp) }
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
+                // Google knows hours, photos and reviews. It works at once, also when nobody knows what is there.
+                FloatingPill(R.drawable.ic_google_maps, stringResource(R.string.link_google_maps), onOpenMaps)
+                link?.let {
+                    FloatingPill(R.drawable.ic_website, stringResource(if (it.isWebsite) R.string.link_website else R.string.link_search), { onOpenLink(it.url) })
+                }
             }
         }
     }
@@ -230,6 +235,8 @@ class PlaceActions(
     /** Shows it on the full screen. */
     val onHoldImage: () -> Unit,
     val onStar: (Boolean) -> Unit,
+    /** As a postcard. */
+    val onShare: () -> Unit,
     val onOriginal: (Boolean) -> Unit,
     /** The user has asked for it, so it may use mobile data. */
     val onTranslate: () -> Unit,
@@ -264,6 +271,8 @@ fun PlaceSection(
     onUnfold: () -> Unit,
     /** The photos of the user. */
     photos: @Composable () -> Unit = {},
+    /** About the automatic tour. */
+    hint: String? = null,
 ) {
     val article = place.article
     val translation = state.translation
@@ -281,6 +290,7 @@ fun PlaceSection(
         fold = fold,
         onUnfold = onUnfold,
         onHoldImage = actions.onHoldImage,
+        onShare = actions.onShare,
     ) { StarButton(isStarred, article.name(), actions.onStar, Modifier.size(44.dp)) }
     if (fold.isFolded) return
     Texts {
@@ -306,6 +316,7 @@ fun PlaceSection(
                 }
             }
         }
+        hint?.let { Text(it, color = Brand.BlueText, style = MaterialTheme.typography.titleSmall) }
         notices()
         photos()
         Bubbles(article.key, state.hours, facts, actions.onOpenSettings) {
@@ -386,8 +397,16 @@ fun ActionButton(
     modifier: Modifier = Modifier,
     /** In place of the icon, the friendly guide. */
     isGuide: Boolean = false,
+    onHold: OnHold? = null,
 ) = LimitedFont {
-    Surface(onClick, modifier.softShadow(8.dp).size(72.dp), shape = CircleShape, color = color, contentColor = Brand.Navy, border = BorderStroke(4.dp, Color.White)) {
+    Surface(
+        modifier.softShadow(8.dp).size(72.dp).clip(CircleShape)
+            .combinedClickable(role = Role.Button, onLongClickLabel = onHold?.label, onLongClick = onHold?.action, onClick = onClick),
+        shape = CircleShape,
+        color = color,
+        contentColor = Brand.Navy,
+        border = BorderStroke(4.dp, Color.White),
+    ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             when {
                 isGuide -> Image(painterResource(GuideFace.Calm.picture), contentDescription = null, Modifier.size(36.dp))

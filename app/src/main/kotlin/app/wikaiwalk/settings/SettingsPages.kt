@@ -27,6 +27,7 @@ import app.wikaiwalk.sights.SightsSetting
 import app.wikaiwalk.usage.UsageDetails
 import app.wikaiwalk.usage.UsageSummary
 import app.wikaiwalk.voice.shortVoiceName
+import app.wikaiwalk.walk.TourSetting
 import app.wikaiwalk.walk.VibrationSetting
 import kotlinx.coroutines.flow.first
 
@@ -103,10 +104,11 @@ internal class SettingsPages(activity: MainActivity) : Pages(activity) {
                     else -> null
                 }?.let { coordinates(it) },
                 positionDetails = { PositionDetails(state.location) },
+                tour = { TourSetting(global, app.stepSource.isThere, global.countsSteps == true && app.mayCountSteps.collectAsStateWithLifecycle().value, activity::countSteps, options::changeGlobal) },
                 vibration = { VibrationSetting(global, app.vibrator, { apps.open(Intent(Settings.ACTION_SOUND_SETTINGS)) }, options::changeGlobal) },
                 sights = { SightsSetting(keysOf(AiService.Geoapify), global, options::changeGlobal) },
                 aiSearch = { SearchSetting(keysOf(global.searchService), global, options::changeGlobal) },
-                weather = { WeatherSetting(keysOf(AiService.OpenWeather), app.photoWeather, global, options::changeGlobal) },
+                weather = { WeatherSetting(keysOf(AiService.OpenWeather), app.photoWeather, app.mapWeather, global, options::changeGlobal) },
                 sources = { SourcesSetting(options.addresses, options::typeAddress, options::saveAddress, options::resetAddress) },
             ),
         )

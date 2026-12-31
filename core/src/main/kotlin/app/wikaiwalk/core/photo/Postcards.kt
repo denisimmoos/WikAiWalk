@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.photo
 
 import app.wikaiwalk.core.places.Names
+import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.wiki.Article
 import kotlin.math.roundToInt
@@ -16,6 +17,8 @@ data class PostcardPlan(
     val note: String?,
     /** To the place, and never to where the user stood. Null when nobody knows where it is. */
     val mapLink: String?,
+    /** In this country, which stands behind the title. Never the spot of the photo itself. */
+    val country: Spot? = null,
 )
 
 /** One for each place and each named object, in the order in which the user has [picked] the photos. */
@@ -45,16 +48,31 @@ private fun planOf(photos: List<Photo>, names: Names): PostcardPlan {
         note = thing.line.ifBlank { thing.about }.ifBlank { null },
         // Without an article, the position of an object is that of the photo, and that is nobody's business.
         mapLink = mapLinkOf(photo) ?: thing.article?.takeIf { thing.isFromWikipedia }?.let { linkTo(it) },
+        country = photo.place?.let(::spotIn),
     )
     val article = checkNotNull(photo.place).article
-    return PostcardPlan(photos, names.of(article), article, note = null, mapLinkOf(photo))
+    return PostcardPlan(photos, names.of(article), article, note = null, mapLinkOf(photo), spotIn(checkNotNull(photo.place)))
 }
 
-private fun mapLinkOf(photo: Photo): String? = photo.place?.let {
-    val where = listOfNotNull(it.sight?.address, it.sight?.town)
+private fun mapLinkOf(photo: Photo): String? = photo.place?.let(::mapLinkOf)
+
+/** To the place in Google Maps. Null when nobody knows where it is. */
+fun mapLinkOf(place: YourPlace): String? {
+    val where = listOfNotNull(place.sight?.address, place.sight?.town)
     // A place without a pin can have the position of the user, so Google Maps gets only its name.
-    if (it.isTappedPoint) MapsLink.search((listOf(it.article.title) + where).distinct().joinToString(", ")) else linkTo(it.article, where)
+    return if (place.isTappedPoint) MapsLink.search((listOf(place.article.title) + where).distinct().joinToString(", ")) else linkTo(place.article, where)
 }
+
+/** To its article, or to what OpenStreetMap knows about it. Null when that would only show a position, which can be that of the user. */
+fun readLinkOf(place: YourPlace): String? = place.article.url.takeUnless { place.isOnlyName || it.isBlank() }
+
+/** Where the map of a postcard and its weather may be. Null when that could be where the user is, or when nobody knows it. */
+fun spotOf(place: YourPlace): Spot? = if (place.isOnlyName) null else spotIn(place)
+
+private fun spotIn(place: YourPlace) = Spot.of(place.article.latitude, place.article.longitude)
+
+/** For the postcard of a place that was not shared from a photo. */
+fun postcardOf(place: YourPlace, names: Names) = PostcardPlan(emptyList(), names.of(place.article), place.article, note = null, mapLinkOf(place), spotIn(place))
 
 private fun linkTo(article: Article, where: List<String> = emptyList()): String? {
     // Zeros mean that there is no position.

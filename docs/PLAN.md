@@ -24,7 +24,7 @@ The shortest path through the whole app: walk, see the real places around you, t
 3. [Find nearby Wikipedia articles](https://github.com/denisimmoos/WikAiWalk/issues/5)
 4. [Show the real places, nearest first](https://github.com/denisimmoos/WikAiWalk/issues/6)
 5. [Read an article aloud](https://github.com/denisimmoos/WikAiWalk/issues/7)
-6. Dropped: the automatic tour ([decision](https://github.com/denisimmoos/WikAiWalk/issues/8))
+6. Dropped: the automatic tour ([decision](https://github.com/denisimmoos/WikAiWalk/issues/8)). It came back in another form in version 0.74.0, see point 64 of the [requirements](REQUIREMENTS.md)
 7. [Keep a story playing with the screen off](https://github.com/denisimmoos/WikAiWalk/issues/9)
 
 **Changed on 25 December 2026:** Step 13, the map, comes before steps 11 and 12. Step 21, the design, comes before steps 19 and 20, so the real walks test the app as it will look.

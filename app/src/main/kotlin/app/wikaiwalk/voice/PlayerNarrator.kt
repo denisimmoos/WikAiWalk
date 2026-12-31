@@ -266,6 +266,11 @@ class PlayerNarrator(
         mutableState.value = NarratorState.Idle
     }
 
+    override fun spoken(parts: List<String>, language: String): List<File>? {
+        if (story?.language != language || firstPart > 0 || isVoiceOld || player.mediaItemCount < parts.size || texts.value.parts.take(parts.size) != parts) return null
+        return parts.indices.map { player.getMediaItemAt(it).localConfiguration?.uri?.path?.let(::File) ?: return null }
+    }
+
     override fun setSound(sound: VoiceSound) {
         player.playbackParameters = PlaybackParameters(sound.speed, sound.pitchFactor)
     }

@@ -44,6 +44,8 @@ data class Photo(
     val weather: Weather? = null,
     /** What was to be heard there. */
     val sound: Sound? = null,
+    /** The phone doesn't know when it was taken, so [takenAtMillis] is only when it came into the app. */
+    val isUndated: Boolean = false,
 ) {
     fun isOf(other: YourPlace) = thing == null && place?.isAbout(other.article) == true
 
@@ -59,7 +61,7 @@ data class Photo(
 }
 
 /** A photo that is not in the list yet. */
-data class NewPhoto(val address: String, val takenAtMillis: Long, val isOwn: Boolean, val spot: Spot? = null, val takenAt: Spot? = null)
+data class NewPhoto(val address: String, val takenAtMillis: Long, val isOwn: Boolean, val spot: Spot? = null, val takenAt: Spot? = null, val isUndated: Boolean = false)
 
 /** All photos of one place, of none, or of objects. */
 data class Album(val place: YourPlace?, val photos: List<Photo>, val isOfObjects: Boolean = false)
@@ -78,7 +80,7 @@ class Photos(private val store: TextStore) {
         var next = (before.maxOfOrNull { it.id } ?: 0) + 1
         val added = new.distinctBy { it.address }.map { photo ->
             before.firstOrNull { it.address == photo.address }?.let { it.copy(place = place?.withoutTimes() ?: it.place, thing = it.thing.takeIf { place == null }, spot = photo.spot ?: it.spot) }
-                ?: Photo(next++, photo.address, photo.takenAtMillis, place?.withoutTimes(), photo.isOwn, photo.spot, takenAt = photo.takenAt)
+                ?: Photo(next++, photo.address, photo.takenAtMillis, place?.withoutTimes(), photo.isOwn, photo.spot, takenAt = photo.takenAt, isUndated = photo.isUndated)
         }
         save(added + before.filter { old -> added.none { it.id == old.id } })
         return added

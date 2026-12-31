@@ -33,7 +33,7 @@ import app.wikaiwalk.core.places.namesToChoose
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.search.webSearch
 import app.wikaiwalk.core.voice.StoryState
-import app.wikaiwalk.legal.REPOSITORY
+import app.wikaiwalk.legal.README
 import app.wikaiwalk.legal.ReportSheet
 import app.wikaiwalk.map.ActionButton
 import app.wikaiwalk.map.GroupMap
@@ -286,6 +286,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 onShowOnMap = wayToMap(photo),
             ),
             buttons = {
+                stories.Asking(isAsking)
                 stories.StoryButton(story, onTap = { isAsking = false }) {
                     ActionButton(stringResource(R.string.listen), it { stories.tellObject(article) }, R.drawable.ic_listen, Brand.Yellow)
                 }
@@ -340,7 +341,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
     private fun textWith(postcard: ReadyPostcard): String = listOfNotNull(
         postcard.title,
         postcard.mapLink?.let { activity.getString(R.string.postcard_on_map, it) },
-        activity.getString(R.string.postcard_made_with, "$REPOSITORY/blob/development/README.md"),
+        activity.getString(R.string.postcard_made_with, README),
     ).joinToString("\n")
 
     /** The share menu of the phone, once the copies are ready. */

@@ -27,6 +27,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -52,6 +53,9 @@ interface PhotoFiles {
 
     /** The photo as a postcard with [text] below it, in the same folder as the copies. Null when it is gone or there is no space. */
     fun postcard(address: String, text: PostcardText, share: Long, number: Int): Uri?
+
+    /** A [picture] that the app has drawn, for other apps. They show its [name]. */
+    fun share(picture: Bitmap, share: Long, name: String): Uri?
 
     /** A place for a video beside the copies. Null when the phone can't make one. */
     fun forVideo(share: Long, number: Int): NewVideo?
@@ -136,7 +140,7 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
     override fun hold(chosen: List<Uri>): List<NewPhoto> = chosen.mapNotNull { address ->
         attempt("keep a photo of the phone") {
             resolver.takePersistableUriPermission(address, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            NewPhoto(address.toString(), takenAt(address) ?: clock.epochMillis(), isOwn = false, spotIn(address))
+            (takenAt(address) ?: notedAt(address)).let { NewPhoto(address.toString(), it ?: clock.epochMillis(), isOwn = false, spotIn(address), isUndated = it == null) }
         }
     }
 
@@ -156,6 +160,12 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
             ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0).takeIf { taken -> taken > 0 } else null }
     }
 
+    /** As the camera has written it. */
+    private fun notedAt(address: Uri): Long? = attempt("read the date of a photo") {
+        resolver.openInputStream(address)?.use { ExifInterface(it).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) }
+            ?.let { LocalDateTime.parse(it, NOTED).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    }
+
     override fun load(address: String, side: Int): Bitmap? = attempt("open a photo") {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, address.toUri())) { decoder, info, _ ->
             val longest = maxOf(info.size.width, info.size.height)
@@ -167,24 +177,26 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
 
     override fun copy(address: String, share: Long, number: Int): Uri? {
         val picture = load(address, SHARED_SIDE) ?: return null
-        return write(picture, share, "WikAiWalk-$number.jpg")
+        return write(picture, share, "WikAiWalk-$number.jpg").also { picture.recycle() }
     }
 
     override fun postcard(address: String, text: PostcardText, share: Long, number: Int): Uri? {
         val photo = load(address, PostcardDrawing.PHOTO_SIDE) ?: return null
         val card = attempt("draw a postcard") { PostcardDrawing(context).draw(photo, text) }
         photo.recycle()
-        return card?.let { write(it, share, "WikAiWalk-postcard-$number.jpg") }
+        return card?.let { write(it, share, "WikAiWalk-postcard-$number.jpg") }.also { card?.recycle() }
     }
 
-    /** For other apps. The [picture] can't be used after that. */
+    override fun share(picture: Bitmap, share: Long, name: String): Uri? = write(picture, share, "$name.jpg")
+
+    /** For other apps. */
     private fun write(picture: Bitmap, share: Long, name: String): Uri? {
         return attempt("write a picture to share") {
             val copy = newCopy(share, name)
             val isWritten = copy.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }
             if (!isWritten) throw IOException("The photo can't be written")
             FileProvider.getUriForFile(context, "${context.packageName}.files", copy)
-        }.also { picture.recycle() }
+        }
     }
 
     override fun forVideo(share: Long, number: Int): NewVideo? = attempt("make a file for a video") {

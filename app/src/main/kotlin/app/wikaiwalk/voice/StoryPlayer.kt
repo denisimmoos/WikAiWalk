@@ -9,8 +9,8 @@ import com.google.common.util.concurrent.ListenableFuture
 
 /**
  * What headphones, lock screen and notification see. To them a story is one piece, although it
- * is played from several files, and "previous" starts it again. There is no "next", because only a
- * tap on a place starts a story.
+ * is played from several files, and "previous" starts it again. "Next" is only there on an automatic tour,
+ * and leaves out the rest of the story.
  */
 @OptIn(UnstableApi::class)
 class StoryPlayer(
@@ -19,6 +19,8 @@ class StoryPlayer(
     private val onPause: () -> Unit,
     private val onRepeat: () -> Unit,
     private val onStop: () -> Unit,
+    private val canSkip: () -> Boolean = { false },
+    private val onSkip: () -> Unit = {},
 ) : ForwardingSimpleBasePlayer(player) {
 
     override fun getState(): State {
@@ -38,9 +40,13 @@ class StoryPlayer(
                 Player.COMMAND_SEEK_BACK,
                 Player.COMMAND_SEEK_FORWARD,
             )
+            .addIf(Player.COMMAND_SEEK_TO_NEXT, canSkip())
             .build()
         return state.buildUpon().setAvailableCommands(commands).build()
     }
+
+    /** [canSkip] may have a new answer. */
+    fun refresh() = invalidateState()
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         if (playWhenReady) onPlay() else onPause()
@@ -48,7 +54,10 @@ class StoryPlayer(
     }
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
-        if (seekCommand == Player.COMMAND_SEEK_TO_PREVIOUS) onRepeat()
+        when (seekCommand) {
+            Player.COMMAND_SEEK_TO_PREVIOUS -> onRepeat()
+            Player.COMMAND_SEEK_TO_NEXT -> onSkip()
+        }
         return Futures.immediateVoidFuture()
     }
 

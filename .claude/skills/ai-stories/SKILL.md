@@ -24,6 +24,8 @@ A profile's own service, key, voice, speed or length replaces the global one; an
 - Look up the service's current API documentation and model names before writing the client. For Claude, use the `claude-api` skill if it is available.
 - The voice tells only the story from the article. Opening hours, prices, events and closures come from the internet search and OpenStreetMap, never from Wikipedia, and are only on the screen, with source and date. So is the small note that information can be old. Only an answer to a question names them.
 - Keep the prompts short: every extra rule makes the stories of cheap models worse. Never send a text from one story with another.
+- No example sentences in a prompt. An AI says them word for word, in English to a German profile too. Describe the idea and name the language.
+- When an answer needs several calls, each later one gets what the voice has already said.
 - Only facts from the article. If it does not cover a question, the answer says so.
 - Limit 20 seconds. Retry once for a network error, never for a refused key.
 - Tell these apart, because the user needs different help: no key, key refused, spending limit, too many requests, no internet, empty or cut-off answer. After any of them, the fallback from the settings applies.

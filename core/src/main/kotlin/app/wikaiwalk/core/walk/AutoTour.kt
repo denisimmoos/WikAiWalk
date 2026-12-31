@@ -1,0 +1,529 @@
+package app.wikaiwalk.core.walk
+
+import app.wikaiwalk.core.Clock
+import app.wikaiwalk.core.places.Walk
+import app.wikaiwalk.core.places.nearestFirst
+import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.core.voice.StoryTeller
+import app.wikaiwalk.core.wiki.Article
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+enum class TourPhase {
+    Off,
+    Running,
+
+    /** The clock waits too. */
+    Paused,
+
+    /** By the user, who can still take it back. */
+    Stopped,
+
+    /** The time is up. */
+    Over,
+}
+
+/** What became of a place on the tour. */
+enum class TourVisit { Now, Told, Skipped, Failed }
+
+data class TourStop(val article: Article, val visit: TourVisit = TourVisit.Now)
+
+data class TourState(
+    val phase: TourPhase = TourPhase.Off,
+    val wholeMillis: Long = 0,
+    /** What was left at [sinceMillis]. */
+    val leftMillis: Long = 0,
+    val sinceMillis: Long = 0,
+    /** In the order of the walk. None of them is told again. */
+    val stops: List<TourStop> = emptyList(),
+    /** The user is there already, but another story is still running. */
+    val next: Article? = null,
+    /** All that the user has added to [wholeMillis]. */
+    val extraMillis: Long = 0,
+    /** Only the last minutes are left, so the user can add some. */
+    val isEnding: Boolean = false,
+    /** The user is adding time just now. */
+    val isAdding: Boolean = false,
+    /** What the taps give in all until now. Taps add up, and the other button takes them away again. */
+    val addedMinutes: Int = 0,
+    /** The last words of the guide, as long as they matter. */
+    val says: GuideLine? = null,
+    /** They are said just now. */
+    val isSpeaking: Boolean = false,
+    /** When it is over: its number in the [Tours]. Null when nothing was heard. */
+    val savedId: Long? = null,
+) {
+    /** Whether the buttons for more time are there. */
+    val canAdd: Boolean get() = isOn && (isEnding || isAdding)
+
+    /** Without the pauses. */
+    fun walkedAt(nowMillis: Long): Long = (wholeMillis + extraMillis - leftAt(nowMillis)).coerceAtLeast(0)
+
+    val isOn: Boolean get() = phase == TourPhase.Running || phase == TourPhase.Paused
+
+    fun leftAt(nowMillis: Long): Long =
+        if (phase == TourPhase.Running) (leftMillis - (nowMillis - sinceMillis)).coerceAtLeast(0) else leftMillis
+
+    fun has(article: Article) = stops.any { it.article.name == article.name }
+}
+
+/** The same in every language, so that another profile doesn't tell a place again. */
+private val Article.name get() = wikidataId ?: key
+
+/**
+ * Tells one place after the other while the user walks, until the time is up. It never starts a story while
+ * another one is running or the user asks something, and no place comes twice. The time stands still during a
+ * pause, and a story that has begun is told to its end. Some minutes before the end, the [TourGuide] asks once
+ * whether the user wants more time. Use it on the main thread only.
+ */
+class AutoTour(
+    private val teller: StoryTeller,
+    /** Collected only while the tour runs, because it needs GPS. */
+    private val walk: Flow<Walk>,
+    private val clock: Clock,
+    private val scope: CoroutineScope,
+    /** The user asks something, or hears an answer. */
+    isBusy: Flow<Boolean>,
+    private val longestMinutes: () -> Int,
+    /** What one tap on + gives. */
+    private val addsMinutes: () -> Int = { LEAST_ADDED_MINUTES },
+    private val guide: TourGuide = TourGuide.Silent,
+    private val log: TourLog = NoLog,
+    /** A place was told and not skipped. */
+    private val onTold: (Article) -> Unit = {},
+) {
+    private val mutableState = MutableStateFlow(TourState())
+    val state: StateFlow<TourState> = mutableState
+
+    private var watching: Job? = null
+    private var timer: Job? = null
+    private var undoTime: Job? = null
+    private var breath: Job? = null
+    private var isBusy = false
+
+    /** The guide speaks. */
+    private var speaking: Job? = null
+
+    /** The end of the time in which taps on + and − belong together. */
+    private var adding: Job? = null
+
+    /** The guide has asked, or was told not to, for the end that is planned now. */
+    private var hasAsked = false
+
+    /** Waits until nobody else speaks. */
+    private var mustAsk = false
+    private var mustThank = false
+
+    /** The time is up, but the user can still answer. */
+    private var waitsUntil = 0L
+    private var last: Walk? = null
+    private var lastMillis = 0L
+
+    /** The one that is told now, and whether the voice has begun. */
+    private var current: Article? = null
+    private var isSpoken = false
+
+    /** Before [stop], for [undo]. */
+    private var wasPaused = false
+
+    init {
+        scope.launch { teller.state.collect(::onStory) }
+        scope.launch {
+            isBusy.distinctUntilChanged().collect {
+                this@AutoTour.isBusy = it
+                if (it) hush()
+                lookSoon()
+            }
+        }
+    }
+
+    /** At this place. A story about it that is already running belongs to the tour then, otherwise [tell] starts it. */
+    fun start(article: Article, tell: () -> Unit = { teller.tell(article) }) {
+        val story = teller.state.value
+        forget()
+        val whole = longestMinutes() * 60_000L
+        mutableState.value = TourState(TourPhase.Running, whole, whole, clock.nowMillis())
+        log.onStart()
+        val isRunning = story.running?.key == article.key
+        // Before the first position comes, or a nearer place would be told in its place.
+        if (isRunning) onStory(story) else tell()
+        if (state.value.phase == TourPhase.Paused) resume() else run()
+    }
+
+    fun pause() {
+        if (state.value.phase != TourPhase.Running) return
+        hush()
+        if (teller.state.value.running != null) teller.pause()
+        hold()
+    }
+
+    fun resume() {
+        if (state.value.phase != TourPhase.Paused) return
+        // The clock follows the voice, which may not be allowed to go on, for example during a call.
+        if (teller.state.value is StoryState.Paused) return teller.resume()
+        run()
+        look()
+    }
+
+    /** Leaves out the rest of the story that is told now. */
+    fun skip() {
+        val article = current?.takeIf { state.value.isOn } ?: return
+        mark(article, TourVisit.Skipped)
+        teller.stop()
+    }
+
+    /** The story waits for a moment, so that [undo] finds everything as it was. */
+    fun stop() {
+        if (!state.value.isOn) return
+        wasPaused = state.value.phase == TourPhase.Paused
+        hush()
+        hold()
+        mutableState.value = state.value.copy(phase = TourPhase.Stopped, next = null)
+        if (teller.state.value.running != null) teller.pause()
+        undoTime = scope.launch {
+            delay(UNDO_MILLIS)
+            end()
+        }
+    }
+
+    fun undo() {
+        if (state.value.phase != TourPhase.Stopped) return
+        undoTime?.cancel()
+        mutableState.value = state.value.copy(phase = TourPhase.Paused)
+        if (!wasPaused) resume()
+    }
+
+    /** One more step of time. After the end, the tour goes on with it. */
+    fun extend() {
+        val tour = state.value
+        if (tour.phase == TourPhase.Over) return walkOn()
+        if (!tour.canAdd) return
+        add(addsMinutes())
+    }
+
+    /** Takes it away again, but not more than was added. */
+    fun reduce() {
+        val tour = state.value
+        if (!tour.isOn || !tour.isAdding || tour.addedMinutes == 0) return
+        add(-minOf(addsMinutes(), tour.addedMinutes))
+    }
+
+    /** The user has seen the question and wants no more time. */
+    fun decline() {
+        if (state.value.says?.isQuestion != true) return
+        hush()
+        waitsUntil = 0
+        mutableState.value = state.value.copy(says = null)
+        lookSoon()
+    }
+
+    private fun add(minutes: Int) {
+        hush()
+        mustAsk = false
+        mustThank = false
+        val now = clock.nowMillis()
+        val tour = state.value
+        val left = (tour.leftAt(now) + minutes * 60_000L).coerceAtLeast(0)
+        mutableState.value = tour.copy(
+            leftMillis = left, sinceMillis = now, extraMillis = tour.extraMillis + minutes * 60_000L,
+            isAdding = true, addedMinutes = tour.addedMinutes + minutes, says = null,
+        )
+        adding?.cancel()
+        adding = scope.launch {
+            delay(ADDING_MILLIS)
+            endAdding()
+        }
+        if (state.value.phase == TourPhase.Running) startTimer()
+    }
+
+    private fun endAdding() {
+        adding?.cancel()
+        val tour = state.value
+        if (!tour.isAdding) return
+        val hasMore = tour.addedMinutes > 0
+        mutableState.value = tour.copy(isAdding = false, addedMinutes = 0, isEnding = tour.isEnding && !hasMore)
+        if (hasMore) {
+            hasAsked = false
+            mustThank = true
+        }
+        look()
+    }
+
+    private fun walkOn() {
+        val id = state.value.savedId
+        hush()
+        clear()
+        val more = addsMinutes() * 60_000L
+        mutableState.value = state.value.let {
+            it.copy(leftMillis = more, extraMillis = it.extraMillis + it.leftMillis.let { left -> more - left }, savedId = null, says = null, isEnding = false)
+        }
+        if (id == null) log.onStart() else log.onMore(id)
+        mustThank = true
+        run()
+        lookSoon()
+    }
+
+    /** At once and with its story, for the lock screen and when Android ends the app. What was heard is shown afterwards. */
+    fun end() {
+        if (!state.value.isOn && state.value.phase != TourPhase.Stopped) return
+        val tour = state.value
+        val left = tour.leftAt(clock.nowMillis())
+        val id = forget()
+        teller.stop()
+        if (id != null) mutableState.value = tour.copy(
+            phase = TourPhase.Over, leftMillis = left, next = null, savedId = id, stops = finished(tour.stops),
+            isEnding = false, isAdding = false, addedMinutes = 0, says = null, isSpeaking = false,
+        )
+    }
+
+    /** The user has seen that it is over. */
+    fun close() {
+        if (state.value.phase != TourPhase.Over) return
+        hush()
+        mutableState.value = TourState()
+    }
+
+    /** What is known of the story counts, but the story itself is left alone. Gives the number of the saved tour. */
+    private fun forget(): Long? {
+        val wasOn = state.value.isOn || state.value.phase == TourPhase.Stopped
+        rest()
+        undoTime?.cancel()
+        hush()
+        if (isSpoken) current?.let(::noteTold)
+        clear()
+        val id = if (wasOn) log.onEnd() else null
+        mutableState.value = TourState()
+        return id
+    }
+
+    private fun clear() {
+        adding?.cancel()
+        current = null
+        isSpoken = false
+        hasAsked = false
+        mustAsk = false
+        mustThank = false
+        waitsUntil = 0
+    }
+
+    private fun noteTold(article: Article) {
+        onTold(article)
+        log.onTold(article)
+    }
+
+    private fun finished(stops: List<TourStop>) = stops.map { if (it.visit == TourVisit.Now) it.copy(visit = TourVisit.Told) else it }
+
+    /** The guide is silent at once. What it said can still be read. */
+    private fun hush() {
+        speaking?.cancel()
+        speaking = null
+        if (state.value.isSpeaking) mutableState.value = state.value.copy(isSpeaking = false)
+    }
+
+    private fun say(kind: GuideLine.Kind, leftMillis: Long = 0) {
+        hush()
+        val line = GuideLine(kind, ((leftMillis + 59_999) / 60_000).toInt(), addsMinutes())
+        mutableState.value = state.value.copy(says = line, isSpeaking = true)
+        if (kind == GuideLine.Kind.AskLast) waitsUntil = clock.nowMillis() + WAITING_MILLIS
+        speaking = scope.launch {
+            withTimeoutOrNull(SPEAKING_MILLIS) { guide.say(line) }
+            speaking = null
+            mutableState.value = state.value.copy(isSpeaking = false)
+            if (kind == GuideLine.Kind.AskLast) waitsUntil = clock.nowMillis() + WAITING_MILLIS
+            lookSoon()
+            if (line.isQuestion) return@launch
+            delay(READING_MILLIS)
+            if (state.value.says == line) mutableState.value = state.value.copy(says = null)
+        }
+    }
+
+    private fun onStory(story: StoryState) {
+        val running = story.running
+        if (running != null && !(state.value.phase == TourPhase.Stopped || story is StoryState.Paused)) {
+            hush()
+            if (state.value.says != null) mutableState.value = state.value.copy(says = null)
+        }
+        if (state.value.phase == TourPhase.Stopped) {
+            // The user has started something else, or the story has just ended.
+            if (story is StoryState.Preparing || story is StoryState.Speaking) forget()
+            return
+        }
+        if (!state.value.isOn) return
+        val before = current
+        if (before != null && running?.key != before.key) leave(before, hasFailed = story is StoryState.Failed && story.article.key == before.key)
+        if (running == null) {
+            // A pause belongs to the story that is over now.
+            if (before != null && state.value.phase == TourPhase.Paused) run()
+            return lookSoon()
+        }
+        // A thing on a photo is no place on the way.
+        if (!running.isObject && running.key != before?.key) {
+            current = running
+            mutableState.value = state.value.let { tour -> tour.copy(stops = tour.stops.filterNot { it.article.name == running.name } + TourStop(running), next = null) }
+        }
+        if (story is StoryState.Speaking && !running.isObject && !isSpoken) {
+            isSpoken = true
+            log.onStory(running)
+        }
+        // Also when the pause came from the headphones, a call or a question.
+        if (story is StoryState.Paused) hold() else if (state.value.phase == TourPhase.Paused) run()
+    }
+
+    private fun leave(article: Article, hasFailed: Boolean) {
+        val isSkipped = state.value.stops.any { it.article.key == article.key && it.visit == TourVisit.Skipped }
+        if (!isSkipped) mark(article, if (hasFailed || !isSpoken) TourVisit.Failed else TourVisit.Told)
+        if (isSpoken && !isSkipped) noteTold(article)
+        current = null
+        isSpoken = false
+    }
+
+    private fun mark(article: Article, visit: TourVisit) {
+        mutableState.value = state.value.let { tour -> tour.copy(stops = tour.stops.map { if (it.article.key == article.key) it.copy(visit = visit) else it }) }
+    }
+
+    /** After a breath. The story before is only then really over: a new one in the middle of its last step would be ended with it. */
+    private fun lookSoon() {
+        breath?.cancel()
+        breath = scope.launch {
+            delay(BREATH_MILLIS)
+            look()
+        }
+    }
+
+    /** Starts the next story, says which one waits, lets the guide speak, or ends the tour. */
+    private fun look() {
+        if (state.value.phase != TourPhase.Running) return
+        val now = clock.nowMillis()
+        val left = state.value.leftAt(now)
+        val isTelling = teller.state.value.running != null
+        val isFree = !isTelling && !isBusy && speaking == null
+        if (left <= ASKING_MILLIS && !state.value.isEnding && !state.value.isAdding) mutableState.value = state.value.copy(isEnding = true)
+        if (state.value.isEnding && !hasAsked && !state.value.isAdding) {
+            hasAsked = true
+            mustAsk = true
+            mustThank = false
+            if (!isFree) guide.knock()
+        }
+        if (isFree && mustAsk) {
+            mustAsk = false
+            return say(if (left == 0L) GuideLine.Kind.AskLast else if (isNothingNear()) GuideLine.Kind.AskNothingNear else GuideLine.Kind.Ask, left)
+        }
+        if (isFree && mustThank) {
+            mustThank = false
+            return say(GuideLine.Kind.Nice)
+        }
+        val isTimeUp = left == 0L
+        if (isTimeUp && isFree && !state.value.isAdding && now >= waitsUntil) return finish()
+        val near = if (isTimeUp) null else near(state.value)
+        if (near != null && isFree) return teller.tell(near)
+        if (near?.key != state.value.next?.key) mutableState.value = state.value.copy(next = near)
+    }
+
+    /** The time is up. */
+    private fun finish() {
+        rest()
+        clear()
+        val id = log.onEnd()
+        mutableState.value = state.value.copy(phase = TourPhase.Over, leftMillis = 0, next = null, isEnding = false, savedId = id, says = null)
+        say(GuideLine.Kind.Bye)
+    }
+
+    /** Only when it is known. Then the guide says so before the user adds time for nothing. */
+    private fun isNothingNear(): Boolean {
+        val walk = last?.takeIf { clock.nowMillis() - lastMillis <= FRESH_MILLIS } ?: return false
+        return walk.articles.none { !it.isBroad && !state.value.has(it) }
+    }
+
+    /** The nearest new place that the user stands at. */
+    private fun near(tour: TourState): Article? {
+        val walk = last?.takeIf { clock.nowMillis() - lastMillis <= FRESH_MILLIS } ?: return null
+        if (walk.position.accuracyMeters > NearSights.NEAR_METERS) return null // It could be anywhere.
+        return nearestFirst(walk.articles, walk.position.latitude, walk.position.longitude)
+            .firstOrNull { !it.article.isBroad && it.distanceMeters <= NearSights.NEAR_METERS && !tour.has(it.article) }?.article
+    }
+
+    private fun run() {
+        val now = clock.nowMillis()
+        rest()
+        mutableState.value = state.value.copy(phase = TourPhase.Running, sinceMillis = now)
+        watching = scope.launch {
+            walk.collect {
+                last = it
+                lastMillis = clock.nowMillis()
+                look()
+            }
+        }
+        startTimer()
+        log.onRun()
+    }
+
+    private fun startTimer() {
+        timer?.cancel()
+        timer = scope.launch {
+            // While the phone sleeps, this can come late. Every new position looks at the time too.
+            while (true) {
+                val left = state.value.leftAt(clock.nowMillis())
+                delay((if (left > ASKING_MILLIS) left - ASKING_MILLIS else left).coerceAtLeast(LOOK_MILLIS))
+                look()
+            }
+        }
+    }
+
+    private fun hold() {
+        if (state.value.phase != TourPhase.Running) return
+        rest()
+        mutableState.value = state.value.let { it.copy(phase = TourPhase.Paused, leftMillis = it.leftAt(clock.nowMillis())) }
+        log.onRest()
+    }
+
+    /** No GPS and no timer. */
+    private fun rest() {
+        watching?.cancel()
+        timer?.cancel()
+        breath?.cancel()
+    }
+
+    private val StoryState.running: Article?
+        get() = when (this) {
+            is StoryState.Preparing, is StoryState.Speaking, is StoryState.Paused -> article
+            StoryState.Idle, is StoryState.Finished, is StoryState.Failed -> null
+        }
+
+    companion object {
+        const val SHORTEST_MINUTES = 15
+        const val USUAL_MINUTES = 60
+        const val LONGEST_MINUTES = 180
+        const val STEP_MINUTES = 15
+        const val LEAST_ADDED_MINUTES = 10
+        const val MOST_ADDED_MINUTES = 30
+        const val ADDED_STEP_MINUTES = 5
+
+        /** The guide asks this long before the end. */
+        const val ASKING_MILLIS = 5 * 60_000L
+
+        /** After a story that took all the time. */
+        const val WAITING_MILLIS = 60_000L
+
+        /** After the last tap on + or −. */
+        const val ADDING_MILLIS = 10_000L
+
+        /** A voice that hangs doesn't stop the tour. */
+        const val SPEAKING_MILLIS = 40_000L
+        private const val READING_MILLIS = 8_000L
+        const val BREATH_MILLIS = 800L
+
+        /** The screen offers the undo for a shorter time and then calls [end]. This is for a screen that is gone. */
+        const val UNDO_MILLIS = 30_000L
+
+        /** An older position could be of another street. */
+        private const val FRESH_MILLIS = 30_000L
+        private const val LOOK_MILLIS = 1_000L
+    }
+}

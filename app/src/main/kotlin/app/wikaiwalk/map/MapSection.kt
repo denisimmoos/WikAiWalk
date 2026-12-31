@@ -117,6 +117,7 @@ import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.photo.markers
 import app.wikaiwalk.core.photo.view
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.walk.Way
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FloatingPill
 import app.wikaiwalk.ui.LimitedFont
@@ -138,7 +139,7 @@ import kotlinx.coroutines.flow.map
  * sees it yet. After a tap on a [photo], its spot has a sign.
  */
 @Composable
-fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onSearch: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier, isCovered: Boolean = false, photo: PhotoOnMap? = null) {
+fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onSearch: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier, isCovered: Boolean = false, photo: PhotoOnMap? = null, /** Drawn just now. */ way: Way? = null, /** Above the search. */ weather: @Composable () -> Unit = {}) {
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val screen = with(density) { MapScreen(size.width.toDouble(), size.height.toDouble(), TILE.toPx().toDouble()) }
@@ -154,6 +155,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
             val height = with(density) { size.height.toDp() } - bottom
             // In a very low window, not even one has room above the others. Then it stands next to them.
             val start = if (height > HEIGHT_OF_ONE) 10.dp else 62.dp
+            Box(Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(start = start + 2.dp, top = 4.dp)) { weather() }
             Column(Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(start = start, top = 34.dp, bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
                 if (photo != null) FloatingPill(R.drawable.ic_back, stringResource(R.string.map_back_to_photo), photo.onBack)
                 val search = @Composable { RoundButton(R.drawable.ic_search, stringResource(R.string.place_search), onSearch, iconColor = Brand.Navy, isRaised = true) }
@@ -187,7 +189,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
         val lifecycle = LocalLifecycleOwner.current
         LaunchedEffect(lifecycle, model) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.followCompass() } }
         val languageMap = language?.let { languageMap(model, it) }
-        Drawing(model, view, screen, language, languageMap, photo)
+        Drawing(model, view, screen, language, languageMap, photo, way)
         Column(corner, Arrangement.spacedBy(4.dp)) {
             TurnButton(turnsMap, onTurn)
             ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
@@ -303,7 +305,7 @@ private fun ZoomButtons(onCloser: () -> Unit, onFurther: () -> Unit) {
 }
 
 @Composable
-private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, language: String?, languageMap: DrawnMap?, photo: PhotoOnMap?) {
+private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, language: String?, languageMap: DrawnMap?, photo: PhotoOnMap?, way: Way?) {
     // Only the tiles for the end of a turn are loaded. On the way there, the saved ones show.
     val pictures = loadedTiles(model, if (languageMap == null) view.tiles(screen) else emptyList())
     val turn = remember { Animatable(view.turn.toFloat()) }
@@ -385,6 +387,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
         if (languageMap == null) rotate(-shown.turn.toFloat()) {
             for (tile in shown.tiles(screen)) drawTile(tile, pictures[tile.id], model::picture)
         }
+        way?.let { drawWay(it, shown, screen, model.position?.let { here -> shown.onScreen(here.latitude, here.longitude, screen).offset() }) }
         // The chosen one comes last, on top of the others.
         val pins = model.places + listOfNotNull(model.card?.place?.takeIf { it.article.key !in model.places.map { place -> place.article.key } })
         val (last, others) = pins.partition { it.article.key == chosen }
@@ -548,12 +551,14 @@ private const val FRAME_HEIGHT = 0.86
 
 /** Nobody can move it. [content] lies on it. */
 @Composable
-private fun StillMap(
+internal fun StillMap(
     model: MapViewModel,
     language: String?,
     onOpenLicence: (String) -> Unit,
     modifier: Modifier,
     viewOf: (MapScreen) -> MapView,
+    /** Something of the page lies in the other corner. */
+    creditsStart: Dp = 8.dp,
     content: @Composable BoxScope.(MapView, MapScreen) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -575,7 +580,7 @@ private fun StillMap(
         var isSeen by rememberSaveable { mutableStateOf(false) }
         CreditsButton(
             if (languageMap == null) MapCredits.Pictures else MapCredits.Drawn, isSeen, { isSeen = true }, onOpenLicence,
-            Modifier.align(Alignment.TopEnd).padding(start = 8.dp),
+            Modifier.align(Alignment.TopEnd).padding(start = creditsStart),
         )
     }
 }
@@ -588,10 +593,10 @@ private fun DrawScope.drawName(writer: TextMeasurer, name: String, style: TextSt
     drawText(text, Brand.Text, at, drawStyle = Fill) // Without it, the outline stays.
 }
 
-private fun Point.offset() = Offset(x.toFloat(), y.toFloat())
+internal fun Point.offset() = Offset(x.toFloat(), y.toFloat())
 
 /** Until its own picture is there, a tile shows a part of a coarser one, if there is one. */
-private fun DrawScope.drawTile(tile: PlacedTile, own: ImageBitmap?, saved: (TileId) -> ImageBitmap?) {
+internal fun DrawScope.drawTile(tile: PlacedTile, own: ImageBitmap?, saved: (TileId) -> ImageBitmap?) {
     var id = tile.id
     var picture = own ?: saved(id)
     var parts = 1

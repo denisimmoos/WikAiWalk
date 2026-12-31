@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.photo
 
 import java.io.File
+import kotlinx.coroutines.awaitCancellation
 
 /** A microphone that hears [seconds] of silence at once. */
 class FakeSoundRecorder : SoundRecorder {
@@ -49,6 +50,9 @@ class FakeSoundPlayer : SoundPlayer {
 class FakeSoundWorkshop : SoundWorkshop {
     var works = true
 
+    /** Otherwise a video is ready at once. */
+    var isSlow = false
+
     /** How loud each recording was made. */
     val gains = mutableListOf<Float>()
 
@@ -64,6 +68,7 @@ class FakeSoundWorkshop : SoundWorkshop {
     override suspend fun video(address: String, sound: File, seconds: Int, to: File, onProgress: (Int) -> Unit): Boolean {
         check(sound.length() > 0)
         onProgress(50)
+        if (isSlow) awaitCancellation()
         if (works) videos += address
         return works
     }

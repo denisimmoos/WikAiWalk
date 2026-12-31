@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.voice
 
 import app.wikaiwalk.core.wiki.Article
+import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.pow
@@ -66,5 +67,8 @@ interface Narrator {
     /** Starts the current story again. */
     fun repeat()
     fun stop()
+
+    /** The sounds of these [parts] in their order, if all of them were spoken for the current story. The next one deletes them. */
+    fun spoken(parts: List<String>, language: String): List<File>? = null
     fun setSound(sound: VoiceSound)
 }

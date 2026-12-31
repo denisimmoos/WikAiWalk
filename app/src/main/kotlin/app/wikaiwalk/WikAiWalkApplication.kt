@@ -32,6 +32,7 @@ import app.wikaiwalk.core.legal.Provider
 import app.wikaiwalk.core.legal.ReportForm
 import app.wikaiwalk.core.legal.ReportSender
 import app.wikaiwalk.core.location.CompassSource
+import app.wikaiwalk.core.location.Distances
 import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.map.FileSource
@@ -87,21 +88,33 @@ import app.wikaiwalk.core.usage.LiveAccounts
 import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.usage.Usage
 import app.wikaiwalk.core.voice.AllVoices
+import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.GoogleVoice
 import app.wikaiwalk.core.voice.Questions
 import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.core.voice.StorySound
 import app.wikaiwalk.core.voice.StoryTeller
+import app.wikaiwalk.core.voice.ToldStories
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.isGoogleVoice
+import app.wikaiwalk.core.walk.AutoTour
+import app.wikaiwalk.core.walk.GuideWords
 import app.wikaiwalk.core.walk.NearSights
+import app.wikaiwalk.core.walk.StepSource
+import app.wikaiwalk.core.walk.Tours
 import app.wikaiwalk.core.walk.Vibrator
+import app.wikaiwalk.core.walk.WayRecorder
+import app.wikaiwalk.core.walk.townNear
+import app.wikaiwalk.core.weather.MapWeather
 import app.wikaiwalk.core.weather.OpenWeatherClient
 import app.wikaiwalk.core.weather.PhotoWeather
+import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleTexts
 import app.wikaiwalk.core.wiki.Countries
 import app.wikaiwalk.core.wiki.CountrySource
 import app.wikaiwalk.core.wiki.HttpClient
+import app.wikaiwalk.core.wiki.MoreArticles
 import app.wikaiwalk.core.wiki.NearbyArticles
 import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.WikipediaClient
@@ -116,6 +129,7 @@ import app.wikaiwalk.map.MlKitNameReader
 import app.wikaiwalk.map.NameReader
 import app.wikaiwalk.photo.AndroidPhotoFiles
 import app.wikaiwalk.photo.PhotoFiles
+import app.wikaiwalk.photo.PostcardTexts
 import app.wikaiwalk.share.AndroidBackupFolder
 import app.wikaiwalk.share.PhotoJob
 import app.wikaiwalk.share.PhotoWork
@@ -125,11 +139,16 @@ import app.wikaiwalk.sound.AndroidSoundRecorder
 import app.wikaiwalk.sound.Media3Workshop
 import app.wikaiwalk.storage.FileTextStore
 import app.wikaiwalk.translate.MlKitTranslator
+import app.wikaiwalk.ui.phoneDistances
 import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.AndroidVoice
 import app.wikaiwalk.voice.PlayerNarrator
 import app.wikaiwalk.voice.VoiceSamples
+import app.wikaiwalk.voice.soundOf
+import app.wikaiwalk.voice.tuned
+import app.wikaiwalk.walk.AndroidStepSource
 import app.wikaiwalk.walk.AndroidVibrator
+import app.wikaiwalk.walk.SpokenGuide
 import app.wikaiwalk.wiki.AndroidHttpClient
 import java.io.File
 import java.util.Locale
@@ -137,11 +156,16 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Holds the outside services. Tests replace them with fakes. */
 open class WikAiWalkApplication : Application() {
@@ -278,6 +302,7 @@ open class WikAiWalkApplication : Application() {
     /** Before something is recorded. A story can be continued afterwards. */
     fun silence() {
         questions.stop()
+        tour.pause()
         storyTeller.pause()
     }
 
@@ -286,13 +311,31 @@ open class WikAiWalkApplication : Application() {
     val photoWork: PhotoWork by lazy { PhotoWork(this, backups, photoReturn, network, scope, ::backupFolder) }
     val photoFinder: PhotoFinder by lazy { PhotoFinder(stories, wikipedia, settings, geoapify) { keys.key(AiService.Geoapify.name, null) } }
 
+    val postcardTexts: PostcardTexts by lazy { PostcardTexts(wikipedia, settings, translations, ::countryAt) }
+
+    /** Its name in the language of the phone. The borders are in the app, so nobody is asked. */
+    fun countryAt(spot: Spot): String? =
+        country.at(spot.latitude, spot.longitude).firstOrNull()?.let { Locale.Builder().setRegion(it).build().getDisplayCountry(resources.configuration.locales[0]) }?.ifEmpty { null }
+
+    /** The weather of now, for a postcard. Null without a key, and when OpenWeather doesn't answer soon. */
+    suspend fun weatherAt(spot: Spot): Weather? = withTimeoutOrNull(LONGEST_WEATHER_WAIT_MILLIS) {
+        withContext(background) {
+            try {
+                keys.key(AiService.OpenWeather.name, null)?.let { openWeather.now(spot.latitude, spot.longitude, it) }
+            } catch (_: AiException) {
+                null
+            }
+        }
+    }
+
     val openWeather: OpenWeatherClient by lazy { OpenWeatherClient(http, usage.weather, usage.allowance(AiService.OpenWeather)) }
-    val photoWeather: PhotoWeather by lazy { PhotoWeather(openWeather, photos, wallClock) { keys.key(AiService.OpenWeather.name, null) } }
+    val photoWeather: PhotoWeather by lazy { PhotoWeather(openWeather, photos, wallClock) { keys.key(AiService.OpenWeather.name, null)?.takeIf { settings.user.value.global.savesWeather } } }
+    val mapWeather: MapWeather by lazy { MapWeather(openWeather, wallClock) { keys.key(AiService.OpenWeather.name, null) } }
     fun noteWeather(photo: Photo, spot: Spot?) {
         scope.launch(background) { photoWeather.note(photo, spot) }
     }
 
-    val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard, ownNames, areas) }
+    val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard, ownNames, areas, tours) }
     val sharedFiles: SharedFiles by lazy { SharedFiles(this) }
     val backups: Backups by lazy { Backups(safeStore, KeyCipher(keySource), sharing, photoBackup, wallClock, isComplete = { !safeStore.isIncomplete }, folderOf = ::backupFolder) }
     open fun backupFolder(address: String): BackupFolder = AndroidBackupFolder(this, address)
@@ -386,14 +429,16 @@ open class WikAiWalkApplication : Application() {
     private fun webSearch(): WebSearch =
         if (settings.user.value.global.searchService == AiService.DeepSeek) deepSeekSearch else tavily
 
-    val webFacts: WebFacts by lazy { WebFacts(::webSearch, placeNames, stories, keys, safeStore, settings, wallClock, background) }
+    val webFacts: WebFacts by lazy { WebFacts(::webSearch, placeNames, stories, keys, safeStore, settings, wallClock, background, moreArticles) }
+
+    private val moreArticles by lazy { MoreArticles(wikipedia, country) { settings.effective.value } }
 
     val placeGuide: PlaceGuide by lazy { PlaceGuide(webFacts, stories) }
 
     val questions: Questions by lazy {
         val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)
         scope.launch { settings.effective.collect { answers.setSound(it.sound) } }
-        Questions(storyTeller, stories, answers, scope, background, current = { webFacts.lines(it) + placeGuide.lines(it) }, search = webFacts)
+        Questions(storyTeller, stories, answers, scope, background, current = { webFacts.lines(it) + placeGuide.lines(it) }, search = webFacts, more = moreArticles)
     }
 
     val storyTeller: StoryTeller by lazy {
@@ -408,6 +453,7 @@ open class WikAiWalkApplication : Application() {
             search = webFacts::search,
             ready = webFacts::story,
             translation = { translations.of(it.language) },
+            profile = { settings.user.value.chosen.id },
         ).also { teller ->
             scope.launch {
                 teller.ai.distinctUntilChangedBy { it.problem to it.isNews }.collect { ai ->
@@ -415,16 +461,83 @@ open class WikAiWalkApplication : Application() {
                 }
             }
             scope.launch {
+                // Only what the user can hear. It writes a file.
+                combine(teller.whole, teller.state) { story, state -> story.takeIf { state is StoryState.Speaking || state is StoryState.Paused || state is StoryState.Finished } }
+                    .distinctUntilChanged().collect { story -> if (story != null) withContext(background) { toldStories.keep(story) } }
+            }
+            scope.launch {
                 teller.state.collect {
                     if (it is StoryState.Failed) notice.onStoryFailed(it)
+                    // On a saved walk, the time of a place is that of the tap.
+                    if (it is StoryState.Preparing) way.onTap(it.article)
                     if (it !is StoryState.Speaking) return@collect
+                    // The tour says it at the end, because a place that is skipped doesn't count.
+                    if (tour.state.value.isOn && !it.article.isObject) return@collect
+                    way.onHeard(it.article)
                     // Writes hundreds of places into a file, so never on the thread that draws.
-                    withContext(background) {
-                        heard.add(it.article)
-                        yourPlaces.onHeard(it.article)
-                    }
+                    noteHeard(it.article)
                 }
             }
+        }
+    }
+
+    /** So that the guide can tell them once more on a postcard. */
+    val toldStories: ToldStories by lazy { ToldStories(safeStore) }
+
+    /** For a postcard, with the voice of the user. */
+    val storySound: StorySound by lazy { StorySound(voice, ::voiceFor, { soundOf(it)?.tuned(settings.effective.value.sound) }, File(cacheDir, "postcard/parts"), Dispatchers.IO) }
+
+    private suspend fun noteHeard(article: Article) = withContext(background) {
+        heard.add(article)
+        yourPlaces.onHeard(article)
+    }
+
+    /** The field for a question is open. */
+    val isAsking = MutableStateFlow(false)
+
+    open val stepSource: StepSource by lazy { AndroidStepSource(this) }
+
+    /** Android's permission. The activity keeps it up to date. */
+    val mayCountSteps = MutableStateFlow(false)
+    val tours: Tours by lazy { Tours(safeStore) }
+
+    /** Use it on the main thread only, as the [tour]. */
+    val way: WayRecorder by lazy {
+        WayRecorder(
+            surroundings.positions,
+            stepSource,
+            combine(settings.user, mayCountSteps) { user, isAllowed -> isAllowed && user.global.countsSteps == true }.distinctUntilChanged(),
+            safeStore, tours, clock, wallClock, scope,
+            townAt = { townNear(surroundings.lastArticles, it) },
+        )
+    }
+    val distances: Distances get() = settings.user.value.global.distances ?: usualDistances
+
+    /** What people use where the phone is from. */
+    open val usualDistances: Distances get() = phoneDistances()
+
+    val guide: SpokenGuide by lazy {
+        SpokenGuide(
+            GuideWords(safeStore, { settings.effective.value.language }) { stories.sumUp(it) },
+            narrator = { PlayerNarrator(this, voice, File(cacheDir, "guide"), scope, ::voiceFor) },
+            { vibrator }, { settings.effective.value }, getString(R.string.tour_title),
+        )
+    }
+
+    val tour: AutoTour by lazy {
+        AutoTour(
+            storyTeller,
+            surroundings.walk,
+            clock,
+            scope,
+            // Whoever has put the phone away with an open field asks nothing any more.
+            isBusy = combine(questions.state, isAsking, notice.visible) { talk, isAsking, isVisible -> talk.phase != AnswerPhase.None || isAsking && isVisible },
+            longestMinutes = { settings.user.value.global.tourMinutes },
+            addsMinutes = { settings.user.value.global.tourAddsMinutes },
+            guide, way,
+        ) { article -> scope.launch { noteHeard(article) } }.also { tour ->
+            // Long before the guide needs them.
+            scope.launch { tour.state.map { it.isOn }.distinctUntilChanged().collect { if (it) guide.prepare() } }
         }
     }
 
@@ -436,6 +549,8 @@ open class WikAiWalkApplication : Application() {
     val nearSights: NearSights by lazy { NearSights(safeStore, wallClock) { settings.user.value.global.vibratesAgainAfterMinutes } }
 
     companion object {
+        private const val LONGEST_WEATHER_WAIT_MILLIS = 8_000L
+
         /** Wikipedia wants every app to name itself and a contact. */
         const val USER_AGENT = "WikAiWalk/${BuildConfig.VERSION_NAME} (https://github.com/denisimmoos/WikAiWalk)"
     }

@@ -174,7 +174,9 @@ class AllVoices(
     private val phoneCountry: () -> String,
 ) : Voice {
     override suspend fun speakToFile(text: String, language: String, file: File, voice: String?): VoiceResult =
-        if (voice != null && isGoogleVoice(voice)) google.speakToFile(text, file, voice) else phone.speakToFile(text, language, file, voice)
+        ReadAloud.text(text, language).let { spoken ->
+            if (voice != null && isGoogleVoice(voice)) google.speakToFile(spoken, file, voice) else phone.speakToFile(spoken, language, file, voice)
+        }
 
     override suspend fun options(language: String): List<VoiceOption> =
         (if (hasGoogleKey()) googleOptions(language, phoneCountry()) else emptyList()) + phone.options(language)

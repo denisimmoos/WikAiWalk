@@ -6,6 +6,7 @@ import app.wikaiwalk.core.ai.AiModels
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.Audience
 import app.wikaiwalk.core.ai.GroupSize
+import app.wikaiwalk.core.location.Distances
 import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.sights.CreditMeter
@@ -16,9 +17,11 @@ import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.genderOf
 import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.voice.speaks
+import app.wikaiwalk.core.walk.AutoTour
 import app.wikaiwalk.core.walk.NearSights
 import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.weather.Degrees
+import app.wikaiwalk.core.weather.MapWeather
 import app.wikaiwalk.core.weather.WeatherMeter
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -135,10 +138,23 @@ data class GlobalSettings(
     val vibratesAgainAfterMinutes: Int = NearSights.AGAIN_AFTER_MINUTES.first(),
     /** The map has the direction in which the user walks at the top, and otherwise north. */
     val turnsMap: Boolean = true,
+    /** The longest automatic tour, see [AutoTour]. */
+    val tourMinutes: Int = AutoTour.USUAL_MINUTES,
+    /** What one tap on + adds to a tour that is nearly over. */
+    val tourAddsMinutes: Int = AutoTour.LEAST_ADDED_MINUTES,
+    /** With the step counter of the phone. Null as long as the user wasn't asked. */
+    val countsSteps: Boolean? = null,
+    /** Null means as on the phone. */
+    val distances: Distances? = null,
     val ages: Ages = Ages.Adults,
     val groupSize: GroupSize = GroupSize.One,
-    /** For the weather of a photo. Null means as on the phone. */
+    /** For the weather. Null means as on the phone. */
     val degrees: Degrees? = null,
+    /** Both only count while OpenWeather isn't [switchedOff]. See [savesWeather] and [showsWeather]. */
+    val weatherWithPhotos: Boolean = true,
+    val weatherOnMap: Boolean = true,
+    /** After how long the map asks for new weather. One of [MapWeather.MINUTES]. */
+    val weatherMinutes: Int = MapWeather.USUAL_MINUTES,
 ) {
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
         AiService.Claude, AiService.ChatGpt, AiService.Gemini, AiService.DeepSeek -> when (aiLimitDollars) {
@@ -152,7 +168,19 @@ data class GlobalSettings(
         AiService.OpenWeather -> Budget(WeatherMeter.LIMIT)
     }
 
-    fun withService(service: AiService, isOn: Boolean) = copy(switchedOff = if (isOn) switchedOff - service else switchedOff + service)
+    fun withService(service: AiService, isOn: Boolean): GlobalSettings {
+        val changed = copy(switchedOff = if (isOn) switchedOff - service else switchedOff + service)
+        // Whoever switches the weather on wants to see it.
+        return if (service == AiService.OpenWeather && isOn && !weatherWithPhotos && !weatherOnMap) changed.copy(weatherWithPhotos = true, weatherOnMap = true) else changed
+    }
+
+    /** With a photo that is taken in the app. */
+    val savesWeather: Boolean get() = weatherWithPhotos && AiService.OpenWeather !in switchedOff
+    val showsWeather: Boolean get() = weatherOnMap && AiService.OpenWeather !in switchedOff
+
+    /** Without either of them, OpenWeather is switched off. */
+    fun withWeather(photos: Boolean = savesWeather, map: Boolean = showsWeather) =
+        if (photos || map) copy(weatherWithPhotos = photos, weatherOnMap = map).withService(AiService.OpenWeather, isOn = true) else withService(AiService.OpenWeather, isOn = false)
 
     fun model(service: AiService): AiModel = AiModels.find(service, aiModels[service])
 

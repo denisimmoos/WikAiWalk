@@ -14,6 +14,8 @@ import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.core.wiki.Mention
+import app.wikaiwalk.core.wiki.PlaceMentions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -57,6 +59,8 @@ class WebFacts(
     private val settings: SettingsKeeper,
     private val clock: WallClock,
     private val background: CoroutineContext = EmptyCoroutineContext,
+    /** What Wikipedia says about places without an article. The searches of the internet leave it out. */
+    private val wikipedia: PlaceMentions? = null,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
 ) : QuestionSearch {
     private val mutableStates = MutableStateFlow<Map<String, FactsState>>(emptyMap())
@@ -86,7 +90,7 @@ class WebFacts(
             return
         }
         run(place.article) {
-            find(place.article, TAPPED + place.article.key, wantsSummary = true) {
+            find(place.article, TAPPED + place.article.key, wantsSummary = true, known = { mentions(place).map(Mention::page) }) {
                 val name = PlaceName(where, sight.website)
                 name to listOf("${place.article.title} $where")
             }
@@ -119,20 +123,29 @@ class WebFacts(
         val where = listOfNotNull(sight?.address, sight?.town).joinToString(", ")
         // The card may be searching for the same place right now.
         withTimeoutOrNull(LONGEST_WAIT_MILLIS) { states.first { it[place.article.key] !is FactsState.Searching } }
-        saved(key)?.let { return@withContext Pages(it.town, it.pages, it.foundAtMillis) }
+        (saved(key) ?: saved(WIKIPEDIA + key))?.let { return@withContext Pages(it.town, it.pages, it.foundAtMillis) }
         beforeSearch()
         var near = where.ifEmpty { neighbours.joinToString(", ") }
+        val mentions = mentions(place)
+        val known = mentions.map(Mention::page)
+        if (mentions.any { it.isAbout }) {
+            // The internet is only for what Wikipedia doesn't have. The card can still look there for opening hours.
+            val found = Search(WIKIPEDIA + key, near, sight?.website, known, clock.epochMillis()).also(::save)
+            return@withContext Pages(near, known, found.foundAtMillis)
+        }
         try {
-            val found = search(key) {
+            val found = search(key, known = { known }) {
                 val name = if (where.isEmpty()) place.article.wikidataId?.let { names.of(it, settings.effective.value.language) } else null
                 name?.town?.let { near = it }
                 PlaceName(near, sight?.website ?: name?.website) to listOf("${place.article.title} $near".trim())
             }
             Pages(near, found.pages, found.foundAtMillis)
         } catch (e: Failure) {
-            Pages(near, emptyList(), clock.epochMillis(), e.why, e.service)
+            Pages(near, known, clock.epochMillis(), e.why, e.service)
         }
     }
+
+    private suspend fun mentions(place: Place) = wikipedia?.mentions(place.article, place.sight?.town.orEmpty()).orEmpty()
 
     /** The user has asked, and that is the wish to search. So the switch doesn't matter here either. */
     override val isReady: Boolean get() = keys.has(client().service.name, null)
@@ -207,13 +220,14 @@ class WebFacts(
         article: Article,
         key: String,
         wantsSummary: Boolean,
+        known: suspend () -> List<WebPage> = { emptyList() },
         questions: suspend () -> Pair<PlaceName, List<String>>,
     ): FactsState.Found {
         val style = style(hasTone = wantsSummary)
         val saved = saved(key)
         saved?.found(style)?.let { return it }
         // Without the AI, nobody could sum the pages up, and the search would be paid for nothing.
-        val search = saved ?: search(key, beforeSearch = ::requireAi, questions)
+        val search = saved ?: search(key, beforeSearch = ::requireAi, known, questions)
         if (search.pages.isEmpty()) return FactsState.Found(Facts(emptyList()), search.foundAtMillis)
         val prompt = FactsPrompt.of(
             article.title, search.town, search.website, search.pages, style.words, style.language, dayOf(clock.epochMillis()),
@@ -241,8 +255,23 @@ class WebFacts(
         throw Failure(e, stories.service, isSearch = false)
     }
 
-    private suspend fun search(place: String, beforeSearch: () -> Unit = {}, questions: suspend () -> Pair<PlaceName, List<String>>): Search =
-        ask(place, beforeSearch, questions).also(::save)
+    /** [known] are pages that are there without the search. They come first. */
+    private suspend fun search(
+        place: String,
+        beforeSearch: () -> Unit = {},
+        known: suspend () -> List<WebPage> = { emptyList() },
+        questions: suspend () -> Pair<PlaceName, List<String>>,
+    ): Search = coroutineScope {
+        // At the same time, because the user waits.
+        val first = async { known() }
+        val search = try {
+            ask(place, beforeSearch, questions)
+        } catch (e: Failure) {
+            first.cancel()
+            throw e
+        }
+        search.copy(pages = first.await() + search.pages).also(::save)
+    }
 
     private suspend fun ask(place: String, beforeSearch: () -> Unit = {}, questions: suspend () -> Pair<PlaceName, List<String>>): Search {
         val client = client()
@@ -317,6 +346,9 @@ class WebFacts(
 
         /** A place can also be asked for after "Listen", and then other things are searched. */
         private const val TAPPED = "tapped:"
+
+        /** Before the other sign, when Wikipedia was enough and the internet wasn't asked. */
+        private const val WIKIPEDIA = "wikipedia:"
         private const val LONGEST_WAIT_MILLIS = 25_000L
         private const val LONGEST_NAME_WAIT_MILLIS = 3_000L
         private const val MAX_SAVED = 50
@@ -330,3 +362,5 @@ class WebFacts(
         )
     }
 }
+
+private fun Mention.page() = WebPage(title, url, text)

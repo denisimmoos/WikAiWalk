@@ -86,7 +86,7 @@ fun ProfilesScreen(
     onImport: () -> Unit,
     onShareAll: () -> Unit,
     onClose: () -> Unit,
-) = SubScreen(stringResource(R.string.profiles_title), onClose, R.drawable.ic_profiles, Brand.Blue, Brand.BlueSoft) {
+) = SubScreen(stringResource(R.string.profiles_title), onClose, R.drawable.ic_profiles, Brand.Green, Brand.GreenSoft) {
     SmallText(stringResource(R.string.profiles_text))
     for (profile in user.profiles) {
         val isChosen = profile.id == user.chosen.id
@@ -350,6 +350,7 @@ class SettingsParts(
     /** Null while it is not known. */
     val position: String?,
     val positionDetails: @Composable () -> Unit,
+    val tour: @Composable () -> Unit,
     val vibration: @Composable () -> Unit,
     val sights: @Composable () -> Unit,
     val aiSearch: @Composable () -> Unit,
@@ -447,15 +448,17 @@ fun SettingsScreen(
             SmallText(stringResource(R.string.translation_disclaimer))
         }
     }
+    topic(Page.TourSettings, R.string.topic_tour, R.string.topic_tour_text) { parts.tour() }
     topic(Page.VibrationSettings, R.string.vibration_title, R.string.topic_vibration_text) { parts.vibration() }
+    topic(Page.WeatherSettings, R.string.weather_title, R.string.topic_weather_text) { parts.weather() }
     topic(Page.PlacesSettings, R.string.topic_places, R.string.topic_places_text) {
+        row(SettingsRow.Distances, R.string.distances_title, distancesName(global.distances)) { DistancesSetting(global.distances) { onChange(global.copy(distances = it)) } }
         row(SettingsRow.Position, R.string.location_position, parts.position ?: stringResource(R.string.value_unknown)) { parts.positionDetails() }
         row(SettingsRow.Sights, R.string.sights_title, parts.keyStatus(AiService.Geoapify).capital()) { parts.sights() }
         row(SettingsRow.WebSearch, R.string.link_title, hostOf(global.searchAddress)) {
             SearchAddressSetting(global.searchAddress) { onChange(global.copy(searchAddress = it)) }
         }
         row(SettingsRow.AiSearch, R.string.search_title, stringResource(if (global.searchesInternet) R.string.value_on else R.string.value_off)) { parts.aiSearch() }
-        row(SettingsRow.Weather, R.string.weather_title, if (AiService.OpenWeather in global.switchedOff) stringResource(R.string.value_off) else parts.keyStatus(AiService.OpenWeather).capital()) { parts.weather() }
     }
     topic(Page.Sources, R.string.sources_title, R.string.topic_sources_text) { parts.sources() }
     LinkCard(icon = null, stringResource(R.string.start_again), stringResource(R.string.start_again_text), onGuidedStart)

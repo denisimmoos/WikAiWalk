@@ -168,6 +168,46 @@ class StoryTellerTest {
         teller.stop()
     }
 
+    @Test
+    fun `a whole story is known only when nothing of it is missing`() = runTest {
+        addKey()
+        http.otherwise = { FakeHttpClient.saved("text-kursaal-en") }
+        val teller = teller()
+        model.answer {
+            emit(AiPiece.Text("Two cubes of glass. They shine at night."))
+            delay(5_000)
+            emit(AiPiece.Done(Usage(1, 1)))
+        }
+        teller.tell(kursaal)
+        advanceTimeBy(1_000)
+        assertEquals(null, teller.whole.value)
+        advanceTimeBy(5_000)
+        assertEquals(ToldStory.of(kursaal, "en", teller.parts.value, StoryOrigin.Retold), teller.whole.value)
+        model.answer {
+            emit(AiPiece.Text("Two cubes of glass. They sh"))
+            throw AiException(AiProblem.TooSlow)
+        }
+        // The first one is saved, and would come again without a question.
+        teller.tell(other)
+        runCurrent()
+        assertTrue(teller.parts.value.isNotEmpty())
+        assertEquals(null, teller.whole.value)
+        teller.tell(other) { flowOf(StoryPiece.Start("de", false, Profile(2)), StoryPiece.Text("Hallo."), StoryPiece.End(Usage(1, 2))) }
+        runCurrent()
+        assertEquals(ToldStory.of(other, "de", listOf("Hallo."), StoryOrigin.Guide), teller.whole.value)
+        model.answer { throw AiException(AiProblem.TooSlow) }
+        teller.tell(other)
+        runCurrent()
+        assertEquals(ToldStory.of(other, "en", teller.parts.value, StoryOrigin.Plain), teller.whole.value)
+        model.answer { throw AiException(AiProblem.TooSlow) }
+        translation = ArticleTranslation("en", "de", FakeTranslator("de"))
+        teller.tell(other)
+        runCurrent()
+        assertEquals(ToldStory.of(other, "de", teller.parts.value, StoryOrigin.Plain, isTranslated = true), teller.whole.value)
+        teller.stop()
+        assertEquals(null, teller.whole.value)
+    }
+
     private fun addKey() = keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
 
     @Test

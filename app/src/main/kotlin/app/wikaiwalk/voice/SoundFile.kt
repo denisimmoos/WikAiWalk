@@ -4,10 +4,17 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.util.Log
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.SonicAudioProcessor
+import androidx.media3.common.util.UnstableApi
 import app.wikaiwalk.core.voice.Sound
+import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.soundOf
 import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** Reads what a voice has written. The phone's own ones write WAV, Google's come compressed. Null when that fails. */
@@ -80,3 +87,33 @@ private const val WAIT_MICROS = 2_000L
 
 /** The user speaks or types the question meanwhile. A slow phone needs a few seconds. */
 private const val LONGEST_NANOS = 10_000_000_000L
+
+/** With the speed and the pitch of the user, changed in the same way as the player does it. */
+@OptIn(UnstableApi::class)
+fun Sound.tuned(to: VoiceSound): Sound {
+    if (to.speed == 1f && to.pitch == 0) return this
+    val sonic = SonicAudioProcessor().apply {
+        setSpeed(to.speed)
+        setPitch(to.pitchFactor)
+        configure(AudioProcessor.AudioFormat(samplesPerSecond, 1, C.ENCODING_PCM_16BIT))
+        flush(AudioProcessor.StreamMetadata.DEFAULT)
+    }
+    val input = ByteBuffer.allocateDirect(samples.size * 2).order(ByteOrder.nativeOrder())
+    input.asShortBuffer().put(samples)
+    sonic.queueInput(input)
+    sonic.queueEndOfStream()
+    val pieces = mutableListOf<ShortArray>()
+    while (true) {
+        val piece = sonic.output.asShortBuffer()
+        if (!piece.hasRemaining()) break
+        pieces += ShortArray(piece.remaining()).also(piece::get)
+    }
+    sonic.reset()
+    val tuned = ShortArray(pieces.sumOf { it.size })
+    var at = 0
+    for (piece in pieces) {
+        piece.copyInto(tuned, at)
+        at += piece.size
+    }
+    return Sound(tuned, samplesPerSecond)
+}

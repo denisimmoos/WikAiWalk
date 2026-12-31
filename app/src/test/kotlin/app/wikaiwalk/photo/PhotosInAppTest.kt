@@ -267,6 +267,7 @@ class PhotosInAppTest {
     @Test
     fun `with a key, the weather comes to a new photo and stays with it`() {
         app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-5678")!!)
+        app.settings.change { copy(global = global.withWeather(map = false)) }
         open()
         app.http.otherwise = { url ->
             if ("openweathermap" in url) HttpAnswer(200, """{"weather":[{"id":802,"icon":"03d"}],"main":{"temp":11.6}}""") else HttpAnswer(404, "")
@@ -290,6 +291,7 @@ class PhotosInAppTest {
     @Test
     fun `without the weather, a photo is as before, and one from the phone never asks for it`() {
         app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-5678")!!)
+        app.settings.change { copy(global = global.withWeather(map = false)) }
         open()
         takePhoto()
         waitFor("What is this?")
@@ -485,7 +487,7 @@ class PhotosInAppTest {
         screen.onNodeWithText("Close together").performClick()
         waitFor("Photos taken close to each other stand together.")
         waitFor("4 photos, 0 m away")
-        screen.onNodeWithText("1 photo, 1112 m away").assertExists()
+        screen.onNodeWithText("1 photo, 1.1 km away").assertExists()
         screen.onNodeWithText("No location").assertExists()
         screen.onNodeWithText("A place without a name").assertExists()
         waitForButton("4 photos, Old mill").performClick()
@@ -845,7 +847,7 @@ class PhotosInAppTest {
         assertTrue(app.photoFiles.copies.isEmpty())
         val (photo, below) = app.photoFiles.postcards.single()
         assertEquals("content://phone/2", photo)
-        assertEquals(PostcardText("Old mill", "It ground corn for the town.", TextSource.Wikipedia, weather = Weather(code = 800, celsius = 19.2)), below)
+        assertEquals(PostcardText("Old mill, United States", "It ground corn for the town.", TextSource.Wikipedia, moment = Moment(app.photos.all.value.first { it.address == "content://phone/2" }.takenAtMillis, Weather(code = 800, celsius = 19.2))), below)
         waitFor("Select")
     }
 
@@ -901,7 +903,7 @@ class PhotosInAppTest {
         waitFor("5 pictures in all")
         val (photo, below) = app.photoFiles.postcards.single()
         assertTrue(photo != "content://phone/2")
-        assertEquals(PostcardText("Old mill"), below)
+        assertEquals(PostcardText("Old mill, United States", moment = Moment(app.photos.all.value.first { it.address == photo }.takenAtMillis)), below)
         screen.onAllNodes(hasText("Share")).onLast().performScrollTo().performClick()
         assertEquals(4, IntentCompat.getParcelableArrayListExtra(shared(), Intent.EXTRA_STREAM, Uri::class.java)!!.size)
         waitFor("Some photos couldn't be shared")

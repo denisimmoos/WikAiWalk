@@ -229,6 +229,8 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
 
     fun includePhotos(isOn: Boolean) = app.backups.change { copy(includesPhotos = isOn) }
 
+    fun includeTours(isOn: Boolean) = app.backups.change { copy(includesTours = isOn) }
+
     fun chooseSize(isSmaller: Boolean) = app.backups.change { copy(hasSmallerPhotos = isSmaller) }
 
     /** Opens some photos, so only when the user looks at the backups. */

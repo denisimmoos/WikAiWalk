@@ -23,7 +23,7 @@ object PhotoPrompt {
 
             A place: if it fits one in the list, give its number. If it surely shows another place that you know, give the number 0 and its name. That a place is near, or in the list, is not enough.
             An ordinary street, square or house looks like many others. Name it only if you can read its name on the photo or surely recognise something on it that no other place has. Otherwise it is a place that you don't know.
-            An object: give the number 0. If you surely know this very work, name it. Otherwise use the name on a sign next to it. Otherwise say in a few words what kind of thing it is, like "Wooden armchair" or "Information sign".
+            An object: give the number 0. If you surely know this very work, name it. Otherwise use the name on a sign next to it. Otherwise say in a few words in $languageName what kind of thing it is, with its material if you see it.
             If you are not sure which place it is, or if you can't tell what kind of thing it is, leave name, local, town and about empty. Never guess. Do not guess a maker, an age, an origin or a history either.
             Say nothing about people on the photo.
 
@@ -32,9 +32,9 @@ object PhotoPrompt {
             kind: "place" or "object".
             name: the title of its Wikipedia article in $languageName, or else its name in $languageName. local: its name in the language of its country. town: the town it is in.
             how: how you know which one it is. "sign" if you read its name on the photo, "known" if you surely recognise it, "guess" if it only could be this one.
-            why: one short and simple sentence in $languageName that says what you see on the photo. It begins like "I see", or "I read it on the sign" if you do.
+            why: one short and simple sentence in $languageName that says what you see on the photo. It begins with the words for that you see it, or that you read it on the sign if you do.
             Only for an object:
-            line: what it is, in at most eight words in $languageName, like "Sculpture by Eduardo Chillida, 1976". maker: the artist or maker, if you know it.
+            line: what it is, in at most eight words in $languageName: the kind of thing, by whom, and the year. maker: the artist or maker, if you know it.
             famous: true only if this very object surely has a Wikipedia article of its own.
             sign: the text that you can read on the sign, or on the object if it is a sign, as it is written there. named: true if its name comes from a sign next to it.
             about: two or three simple sentences in $languageName about it. For a sign, say what is on it and what it means. For an ordinary thing, say what can be seen of its style and material. Say only what you see, read or surely know.

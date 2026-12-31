@@ -20,18 +20,37 @@ sealed interface WayOn {
     data class Ends(val sentence: String) : WayOn
 }
 
-/** How the guide finds back to the story, so that it doesn't sound the same after every question. */
+/**
+ * How the guide finds back to the story, so that it doesn't sound the same after every question. Without example sentences,
+ * because an AI says those word for word, in English also to a German profile.
+ */
 enum class WayBack(val text: String) {
-    Wonder("wonder aloud where you were, as in \"Let's continue, where was I?\""),
-    Simple("simply say that it goes on, as in \"Right, back to our story.\""),
+    Wonder("wonder aloud where you were"),
+    Simple("simply say that it goes on"),
     Promise("say that you look forward to telling the rest"),
     Check("say that you hope it is clear now, and pick up the thread"),
     Praise("say something kind about the question, and pick up the thread"),
-    Invite("invite me to listen on"),
+    Invite("invite me to go on listening to you"),
     ;
 
     companion object {
         /** Never the same one twice in a row. */
         fun after(last: WayBack?, random: Random = Random): WayBack = (entries - setOfNotNull(last)).random(random)
+    }
+}
+
+/** What the guide says while the app reads other articles, so that it doesn't sound the same every time. No example sentences here either. */
+enum class Moment(val text: String) {
+    Think("ask me to let you think for a moment"),
+    Wait("ask me for a moment"),
+    Question("call it a good question"),
+    Memory("say that you have to search your memory"),
+    Curious("say that you want to know it too"),
+    Sure("say that you want to be sure"),
+    ;
+
+    companion object {
+        /** Never the same one twice in a row. */
+        fun after(last: Moment?, random: Random = Random): Moment = (entries - setOfNotNull(last)).random(random)
     }
 }

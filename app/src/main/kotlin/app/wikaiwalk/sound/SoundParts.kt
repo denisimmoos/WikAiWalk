@@ -22,7 +22,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -34,7 +33,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,6 +48,7 @@ import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.BottomSheet
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.InfoBox
+import app.wikaiwalk.ui.KeepScreenOn
 import app.wikaiwalk.ui.LimitedFont
 import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
@@ -81,12 +80,8 @@ private fun Wave(bars: List<Int>, color: Color, modifier: Modifier, rest: Color 
 /** Lies over every page while the microphone is on. A tap beside it keeps the sound, so that nothing is lost by mistake. */
 @Composable
 fun RecordingSheet(recording: Recording, onKeep: () -> Unit, onThrowAway: () -> Unit) = BottomSheet(onKeep) {
-    val view = LocalView.current
     // With a dark screen, Android would give no more sound.
-    DisposableEffect(view) {
-        view.keepScreenOn = true
-        onDispose { view.keepScreenOn = false }
-    }
+    KeepScreenOn()
     Text(stringResource(R.string.sound_recording), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Box(Modifier.size(14.dp).background(Brand.Red, CircleShape))

@@ -104,6 +104,71 @@ Drawn on 29 December 2026. Nothing of it is built or decided. Places, sizes, cos
 |---|
 | ![](screens/120-weather-logo.png) Below the weather |
 
+## Share a place as a talking postcard
+
+Drawn on 30 December 2026 for [issue 135](https://github.com/denisimmoos/WikAiWalk/issues/135). Built in version 0.78.0, with the country, the day and the weather added. Photos, texts and times are made up.
+
+![](screens/167-place-postcards.png)
+
+| | | | |
+|---|---|---|---|
+| ![](screens/168-place-share.png) Share, on the left of the picture | ![](screens/169-place-picture.png) Choose one of the photos | ![](screens/170-place-no-photo.png) No photo of this place yet | ![](screens/171-place-postcard.png) What will be sent |
+| ![](screens/172-place-making.png) Making it | ![](screens/173-place-received.png) How it arrives | ![](screens/174-place-playing.png) Turned and playing | ![](screens/175-place-listen-first.png) Not listened yet, so without the voice |
+| ![](screens/176-place-no-article.png) A place without Wikipedia | ![](screens/177-place-no-article-received.png) How that one arrives | | |
+
+## The weather on the map
+
+Drawn on 31 December 2026 for [issue 164](https://github.com/denisimmoos/WikAiWalk/issues/164). Built in version 0.79.0, with 10, 15, 20 and 30 minutes, and white instead of transparent. The weather, the times and the places are made up.
+
+| | | | |
+|---|---|---|---|
+| ![](screens/178-weather-map.png) A tap on the weather | ![](screens/179-weather-updating.png) It asks again at once | ![](screens/180-weather-details.png) The detailed weather | ![](screens/181-weather-no-internet.png) Without internet |
+| ![](screens/182-weather-setting.png) The minutes in the settings | | | |
+
+**A goodbye at the end of an automatic tour.** Drawn on 30 December 2026. Not built.
+
+| | | |
+|---|---|---|
+| ![](screens/127-bye-over.png) The time is up | ![](screens/128-bye-places.png) Places and photos | ![](screens/129-bye-postcard.png) The postcard |
+| ![](screens/130-bye-no-way.png) Without the way | ![](screens/131-bye-received.png) How it arrives | ![](screens/132-bye-no-photos.png) Without photos |
+
+**The way walked on the map.** Drawn on 30 December 2026. Not built.
+
+| | | |
+|---|---|---|
+| ![](screens/133-way-tour.png) An automatic tour draws it | ![](screens/134-way-tour-later.png) It grows | ![](screens/135-way-tour-saved.png) It is saved at the end |
+| ![](screens/136-way-button.png) A button for normal walks | ![](screens/137-way-drawing.png) While it draws | ![](screens/138-way-keep.png) Keep it or not |
+| ![](screens/139-way-locked.png) With the screen locked | ![](screens/140-way-list.png) Saved walks are in the tours | ![](screens/141-way-large.png) One of them, large |
+| ![](screens/148-steps-ask.png) Count the steps too? | ![](screens/149-steps-none.png) Without a step counter | ![](screens/150-steps-setting.png) The settings |
+
+**The history of tours.** Drawn on 30 December 2026. Not built.
+
+| | | |
+|---|---|---|
+| ![](screens/142-tours-saved.png) The tour is over, and saved | ![](screens/143-tours-history.png) Map, route and destinations | ![](screens/144-tours-other.png) Another tour |
+| ![](screens/145-tours-postcard.png) Its postcard | ![](screens/146-tours-received.png) It arrives with links | ![](screens/147-tours-undo.png) Undo |
+
+**10 more minutes on an automatic tour.** Drawn on 30 December 2026. The table below it replaces what happens after a tap on +.
+
+| | | |
+|---|---|---|
+| ![](screens/151-more-sign.png) 5 minutes left | ![](screens/152-more-question.png) The guide asks | ![](screens/153-more-thanks.png) 10 minutes more |
+| ![](screens/154-more-walking.png) The + stays | ![](screens/155-more-locked.png) With the screen locked | ![](screens/156-more-over.png) Go on after the end |
+| ![](screens/150-steps-setting.png) How much one + adds | | |
+
+**+ and − add up the minutes.** Drawn on 30 December 2026.
+
+| | | |
+|---|---|---|
+| ![](screens/161-plus-first.png) The first tap | ![](screens/162-plus-second.png) The second tap | ![](screens/163-minus.png) − takes 10 minutes away |
+| ![](screens/164-minus-end.png) Down to the old end | ![](screens/165-plus-thanks.png) The guide is happy | ![](screens/166-plus-locked.png) With the screen locked |
+
+**Kilometres or miles.** Drawn on 30 December 2026. Not built.
+
+| | | |
+|---|---|---|
+| ![](screens/158-units-setting.png) The setting | ![](screens/159-units-walk.png) A tour in miles and feet | ![](screens/160-units-tours.png) The history |
+
 ## In the code
 
 The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
