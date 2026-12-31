@@ -116,6 +116,15 @@ Drawn on 30 December 2026 for [issue 135](https://github.com/denisimmoos/WikAiWa
 | ![](screens/172-place-making.png) Making it | ![](screens/173-place-received.png) How it arrives | ![](screens/174-place-playing.png) Turned and playing | ![](screens/175-place-listen-first.png) Not listened yet, so without the voice |
 | ![](screens/176-place-no-article.png) A place without Wikipedia | ![](screens/177-place-no-article-received.png) How that one arrives | | |
 
+## The weather on the map
+
+Drawn on 31 December 2026. The weather, the times and the places are made up.
+
+| | | | |
+|---|---|---|---|
+| ![](screens/178-weather-map.png) A tap on the weather | ![](screens/179-weather-updating.png) It asks again at once | ![](screens/180-weather-details.png) The detailed weather | ![](screens/181-weather-no-internet.png) Without internet |
+| ![](screens/182-weather-setting.png) The minutes in the settings | | | |
+
 **A goodbye at the end of an automatic tour.** Drawn on 30 December 2026. Not built.
 
 | | | |
