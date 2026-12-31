@@ -1151,6 +1151,8 @@
     <string name="postcard_failed">The photo is no longer on your phone, or your phone has no space left for a postcard. You can still share the photos.</string>
     <string name="toast_postcards_missing">Some postcards couldn\'t be made</string>
     <string name="postcard_on_map">On the map: %1$s</string>
+    <!-- Also in the test app, which has another name itself. -->
+    <string name="postcard_app" translatable="false">WikAiWalk</string>
     <string name="postcard_made_with">Made with WikAiWalk: %1$s</string>
     <string name="postcard_from_wikipedia">Text: Wikipedia, CC BY-SA</string>
     <string name="postcard_from_map">Place: © OpenStreetMap contributors</string>

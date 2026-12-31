@@ -81,7 +81,7 @@ internal class CardParts(private val context: Context) {
             val longest = parts.lines().maxOf { paint(size, Brand.BlueText, isBold = false).measureText(it) }
             val fitting = size * minOf(1f, (room - 2) / longest)
             address = lines(parts, fitting, Brand.BlueText, most = 2, width = room)
-            app = lines(context.getString(R.string.app_name), fitting, Brand.Navy, isBold = true, most = 1, width = room)
+            app = lines(context.getString(R.string.postcard_app), fitting, Brand.Navy, isBold = true, most = 1, width = room)
             height = maxOf(logo, app.height + address.height)
         }
 
