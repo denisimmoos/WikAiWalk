@@ -16,7 +16,7 @@ WikAiWalk shows the places around you that have a Wikipedia article. Tap one, an
 > [!NOTE]
 > **About this project:** this app is entirely vibe coded: it was written with AI. It is still being tested on real walks, so expect rough edges.
 
-<img src="docs/screenshots/map.jpg" width="240" alt="Map with a blue dot for you, a blue pin for a sight and the two feet on the right, and the list of places below" /> <img src="docs/screenshots/place.jpg" width="240" alt="A place with its picture, a short text, Listen and Ask" />
+<img src="docs/screenshots/map.jpg" width="240" alt="Map with the weather at the upper left, a blue dot for you, a blue pin for a sight, the green button of the profiles and the blue one with two feet, and the list of places below" /> <img src="docs/screenshots/place.jpg" width="240" alt="A place with its picture, the small share button on it, a short text, Listen and Ask" />
 
 <sub>Maps in the pictures: OpenFreeMap © OpenMapTiles, data from OpenStreetMap</sub>
 
@@ -47,6 +47,7 @@ Tap a feature to open it.
 | [Your guide](#your-guide) | Facts, history or a bunny for children. | |
 | [Questions](#questions) | Interrupt the guide and ask. | |
 | [Your places](#your-places) | Star a place and find it again. | |
+| [A place as a postcard](#a-place-as-a-postcard) | Send a place with its map, and the guide tells the story. | |
 | [Photos](#photos) | Find out what you see, and keep your photos by place. | [Keys for the AI](docs/guides/README.md), [OpenWeather](docs/guides/openweather-key.md) |
 | [Without internet](#without-internet) | Save an area on Wi-Fi and walk there offline. | |
 | [Languages](#languages) | Articles from other countries in your language. | |
@@ -83,6 +84,8 @@ A restaurant or a shop without a pin can be tapped too. This needs a [free key f
 
 **Vibrate near a sight**\
 Has its own card in the **Global settings**, behind the red button. The phone vibrates within 50 m of a sight, also with the screen off. Choose short, twice, long or off, and how soon the same sight may vibrate again: after 5 minutes at first. While you stay there, it keeps still.
+
+<img src="docs/screenshots/weather.jpg" width="240" alt="The weather over the lower half of the map: rain is likely in the afternoon, the next hours, wind and sunset" /> <img src="docs/screenshots/weather-days.jpg" width="240" alt="After a swipe up: also the rest of today and the next four days" />
 
 <img src="docs/screenshots/map-large.jpg" width="240" alt="The map with the white panel folded down" /> <img src="docs/screenshots/map-japanese.jpg" width="240" alt="The coast around San Sebastián with Japanese names" />
 </details>
@@ -158,6 +161,8 @@ The star next to a name saves a place. The yellow button on the map opens all of
 
 ### A place as a postcard
 Tap the small share button on the picture of a place. Your photo comes on the left, the map on the right, with the country, the day, the time and the weather. Once you have listened to the place, the guide tells its story on the postcard, and it goes out as a video. Before that, or if you like, it is a picture.
+
+<img src="docs/screenshots/place-postcard.jpg" width="240" alt="The postcard of the Kursaal with a photo, the map, the day and the weather, and the guide who tells the story" />
 
 <details>
 <summary><code>The picture, the story, places without Wikipedia</code></summary>
@@ -383,7 +388,7 @@ The microphone is on only while you see **Recording the place**, and the recordi
 | The app doesn't vibrate | Check that vibration is on in the settings of your phone. The same sight vibrates again only when you have left it and the time in **Vibrate near a sight** is over. |
 | It has stopped vibrating | It stops after you swipe the app away, and after 30 minutes in one place. Open the app again. It also stays still while your position is too rough. |
 | No opening hours | They come from OpenStreetMap, where many places have none. **Website** or **Google Maps** often helps. |
-| My photo has no weather | It needs a key from OpenWeather. A new key can take up to two hours before it works. Only photos that you take with the app get the weather. |
+| No weather on the map or on my photo | It needs a key from OpenWeather. A new key can take up to two hours before it works. Check the switches in the **Global settings** under **Weather**. Only photos that you take with the app get the weather. |
 | No voice for my language | Install one in the settings of your phone, under text-to-speech. The app shows a button for it. |
 </details>
 
