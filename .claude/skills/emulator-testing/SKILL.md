@@ -23,6 +23,16 @@ Needed after a new library, a change to `app/shrink.pro`, and for services, noti
 - Screen off: `adb shell input keyevent KEYCODE_SLEEP`. Who vibrates: `adb shell dumpsys vibrator_manager`.
 - An AOSP image has no voice and no Play services. Stop the emulator afterwards, and only the one you started.
 
+In a cloud container, also:
+
+- **Slow:** one emulator at a time, and nothing heavy beside it. If Android restarts itself after the start, set `setprop ro.hw_timeout_multiplier 20` as root right after boot. The notification shade can lag by a minute.
+- **Leave system parts alone:** without `com.android.phone` it crashes in a loop, and without the sensor service the app hangs, waiting for the compass.
+- **Internet:** `cmd wifi connect-network AndroidWifi open`, then `settings put global http_proxy 10.0.2.2:<port of HTTPS_PROXY>`. The certificate of the container's proxy goes into the system store of the emulator as root, from Android 14 also into the one of the conscrypt apex. Never into the app. With the option `-http-proxy`, 10.0.2.2 can't be reached: use `adb reverse` and 127.0.0.1.
+- **Wikipedia:** only the hosts that the session allows answer, often just the Catalan one. Choose that language and a town there. When it answers 429, use a stand-in server with made-up places, and say so in the report.
+- **Voice:** a `google_apis` image with Android 14 has a real one, but needs minutes for a sentence. For the check, raise the app's time limits or add a small made-up voice in a scratch copy, and never commit that.
+- **Tapping:** `uiautomator` can cut off the lowest part of the screen. Tap those buttons by position.
+- **Gallery:** a file removed with `rm` stays in it until `content call --uri content://media/ --method scan_file --arg <path>`. On Android 13 the emulator couldn't open photos from the picker.
+
 ## 3. Phone
 
-Real walks, voices, keys, headphones, calls and battery. Denis does that with a plan, see `test-plans` and `field-test`. Say what stays unknown until then.
+Real walks, voices, keys, headphones, calls and battery. Denis does that with a plan, see `test-plans`. Say what stays unknown until then.

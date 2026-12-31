@@ -11,7 +11,7 @@ What Denis asks for comes first. Then:
 1. Bugs labelled `stability`: a story stops or stays silent, the app crashes, data is lost, money is spent by mistake
 2. What makes later changes safer: missing tests, broken checks
 3. Other bugs, those in the same place together
-4. The steps of `docs/PLAN.md`, then ideas
+4. Ideas that Denis has approved. One that says "Only filed" waits for a word from Denis
 
 Bugs are fixed right away without asking. Ask Denis only when it is a choice about how the app should behave.
 
