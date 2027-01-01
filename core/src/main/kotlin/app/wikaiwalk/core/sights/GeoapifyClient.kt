@@ -59,19 +59,23 @@ class GeoapifyClient(
 
     /**
      * The nearest ones of this [kind], the nearest first. Many have no name, so none is asked for. It costs one credit.
-     * What only its owner may use is left out.
+     * What only its owner may use is left out. With a [country], such as `CH`, only those in it.
      */
     @Throws(AiException::class)
-    suspend fun amenities(kind: AmenityKind, latitude: Double, longitude: Double, radiusMeters: Int, key: ApiKey): AmenitiesFound {
-        val answer = properties(ADDRESS, around(latitude, longitude, PLACES_PER_CREDIT, kind.category, radiusMeters, isExact = false) + listOfNotNull(kind.condition?.let { "conditions" to it }), credits = 1, key)
+    suspend fun amenities(kind: AmenityKind, latitude: Double, longitude: Double, radiusMeters: Int, key: ApiKey, country: String? = null): AmenitiesFound {
+        val around = around(latitude, longitude, PLACES_PER_CREDIT, kind.category, radiusMeters, isExact = false)
+        // Both must be true. Otherwise 20 from across the border could be all that comes.
+        val inCountry = if (country == null) around else around + ("filter" to "${around["filter"]}|countrycode:${country.lowercase()}")
+        val answer = properties(ADDRESS, inCountry + listOfNotNull(kind.condition?.let { "conditions" to it }), credits = 1, key)
         val amenities = answer.mapNotNull { it.toAmenity(kind) }
             // Nobody in a wheelchair may be sent to one of which that isn't known.
             .filter { kind != AmenityKind.AccessibleToilet || it.wheelchair == WheelchairAccess.Yes }
+            .filter { country == null || it.country == null || it.country == country }
             .distinctBy { it.latitude to it.longitude }
             .sortedBy { distanceMeters(latitude, longitude, it.latitude, it.longitude) }
         // A full answer ends with the last one, and behind it there can be more.
         val known = if (answer.size < PLACES_PER_CREDIT) radiusMeters else answer.maxOf { distanceMeters(latitude, longitude, it.lat, it.lon) }.toInt()
-        return AmenitiesFound(amenities, radiusMeters, known)
+        return AmenitiesFound(amenities, radiusMeters, known, country)
     }
 
     /** Each is null when it isn't known. */
@@ -80,6 +84,11 @@ class GeoapifyClient(
     /** The town at this point, or null. It costs one credit. */
     @Throws(AiException::class)
     suspend fun townAt(latitude: Double, longitude: Double, key: ApiKey): String? = addressAt(latitude, longitude, key)?.town
+
+    /** The country of this point, for example `CH`, or null. It costs one credit. */
+    @Throws(AiException::class)
+    suspend fun countryAt(latitude: Double, longitude: Double, key: ApiKey): String? =
+        properties(REVERSE_ADDRESS, mapOf("lat" to rounded(latitude), "lon" to rounded(longitude)), credits = 1, key).firstOrNull()?.country
 
     /** The address next to this point, or null. It costs one credit. */
     @Throws(AiException::class)
@@ -130,6 +139,9 @@ class GeoapifyClient(
         (most + PLACES_PER_CREDIT - 1L) / PLACES_PER_CREDIT,
         key,
     )
+
+    /** About 10 m. */
+    private fun rounded(degrees: Double) = String.format(Locale.ROOT, "%.4f", degrees)
 
     private fun around(latitude: Double, longitude: Double, most: Int, categories: String, radiusMeters: Int, isExact: Boolean): Map<String, String> {
         // Four decimals are about 10 m. More is nobody's business, unless a finger points at something.
@@ -183,11 +195,15 @@ class GeoapifyClient(
         val street: String? = null,
         val housenumber: String? = null,
         val city: String? = null,
+        @SerialName("country_code") val countryCode: String? = null,
         val datasource: Source? = null,
         @SerialName("wiki_and_media") val wiki: Wiki? = null,
     ) {
         /** As somebody has written it into OpenStreetMap. */
         private fun tag(name: String) = (datasource?.raw?.get(name) as? JsonPrimitive)?.content?.trim()?.ifEmpty { null }
+
+        /** In capital letters, as everywhere in the app. */
+        val country get() = countryCode?.trim()?.uppercase()?.takeIf { code -> code.length == 2 && code.all { it in 'A'..'Z' } }
 
         fun toAmenity(kind: AmenityKind): Amenity? {
             val access = tag("access")
@@ -216,6 +232,7 @@ class GeoapifyClient(
                     AmenityKind.CashMachine -> name ?: tag("operator") ?: tag("brand")
                     else -> null
                 }?.trim()?.ifEmpty { null },
+                country = country,
                 hasEmergencyRoom = if (kind != AmenityKind.Hospital) null else when (tag("emergency")) {
                     "yes" -> true
                     "no" -> false

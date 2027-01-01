@@ -402,6 +402,7 @@
     <string name="amenities_opens_tomorrow">Closed, opens tomorrow at %1$s</string>
     <string name="amenities_opens_on">Closed, opens on %1$s at %2$s</string>
     <string name="amenities_hours_unknown">Opening hours not known</string>
+    <string name="amenities_only_country">Only your country is searched: %1$s.</string>
     <string name="amenities_open_pharmacies">Open pharmacies in Google Maps</string>
     <string name="amenities_free">free</string>
     <string name="amenities_paid">costs money</string>

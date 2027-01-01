@@ -9,6 +9,7 @@ import app.wikaiwalk.core.location.distanceMeters
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.usage.FakeAllowance
+import app.wikaiwalk.core.wiki.CountrySource
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import java.time.LocalDateTime
@@ -25,11 +26,14 @@ import kotlin.test.assertTrue
 class AmenitiesTest {
     private val http = FakeHttpClient()
     private val store = MemoryTextStore()
+    private var borders = CountrySource { _, _ -> listOf("ES") }
     private val allowance = FakeAllowance(CreditMeter.LIMIT)
     private var key: ApiKey? = ApiKey.of("not-a-real-key-1234")
 
     private fun TestScope.time() = WallClock { 1_800_000_000_000 + currentTime }
-    private fun TestScope.nearby() = NearbyAmenities(GeoapifyClient(http, CreditMeter(store, time()), allowance, time()), store, time()) { key }
+    private fun TestScope.nearby() = GeoapifyClient(http, CreditMeter(store, time()), allowance, time()).let { NearbyAmenities(it, OwnCountry(it, store, borders), store, time()) { key } }
+    /** Without the question for the country. */
+    private fun asked() = http.requests.filter { "/v2/places" in it }
     private suspend fun NearbyAmenities.here(north: Double = 0.0) = around(LATITUDE + north / 111_195, LONGITUDE)
 
     @Test
@@ -160,8 +164,9 @@ class AmenitiesTest {
         for (kind in listOf(AmenityKind.CashMachine, AmenityKind.Pharmacy, AmenityKind.Police, AmenityKind.Hospital)) {
             state = nearby().around(LATITUDE, LONGITUDE, kinds = listOf(kind), known = state)
         }
-        assertEquals(listOf("service.financial.atm", "healthcare.pharmacy", "service.police", "healthcare.hospital"), http.requests.drop(3).map { it.substringAfter("categories=").substringBefore('&') })
-        assertEquals(7, CreditMeter(store, time()).also { it.refresh() }.used.value)
+        assertEquals(listOf("service.financial.atm", "healthcare.pharmacy", "service.police", "healthcare.hospital"), asked().drop(3).map { it.substringAfter("categories=").substringBefore('&') })
+        // And one for the country, once.
+        assertEquals(8, CreditMeter(store, time()).also { it.refresh() }.used.value)
         fun names(kind: AmenityKind, hour: Int) = state.listed(kind, LATITUDE, LONGITUDE, NOON.withHour(hour)).map { it.name }
         assertEquals(listOf("Corner Pharmacy", "Sample Pharmacy", "Blue Pharmacy", "Garden Pharmacy"), names(AmenityKind.Pharmacy, 12))
         assertEquals(listOf("Sample Pharmacy", "Blue Pharmacy", "Garden Pharmacy", "Corner Pharmacy"), names(AmenityKind.Pharmacy, 18))
@@ -170,11 +175,60 @@ class AmenitiesTest {
         // The hours are those for visitors, and nobody may be sent away by them.
         assertEquals(listOf("Sample Hospital", "Clinic by the Sea"), names(AmenityKind.Hospital, 12))
         assertEquals(listOf(true, null), state.listed(AmenityKind.Hospital, LATITUDE, LONGITUDE, NOON).map { it.hasEmergencyRoom })
-        assertEquals(listOf("1000", "1000", "10000", "10000"), http.requests.drop(3).map { it.substringAfter("circle%3A-1.9821%2C43.3172%2C").substringBefore('&') })
+        assertEquals(listOf("1000", "1000", "10000", "10000"), asked().drop(3).map { it.substringAfter("circle%3A-1.9821%2C43.3172%2C").substringBefore('&').substringBefore("%7C") })
         assertEquals(3, state.listed(null, LATITUDE, LONGITUDE, NOON).size, "\"All\" stays as it was")
         // Saved with their names, also for the next start of the app.
         assertEquals("City Police", nearby().around(LATITUDE, LONGITUDE, kinds = listOf(AmenityKind.Police)).listed(AmenityKind.Police, LATITUDE, LONGITUDE, NOON).last().name)
-        assertEquals(7, http.requests.size)
+        assertEquals(8, http.requests.size)
+    }
+
+    /** Irun in Spain and Hendaye in France, with a river between them. */
+    private fun atTheBorder(url: String): HttpAnswer {
+        fun one(name: String, latitude: Double, country: String) = """{"properties":{"name":"$name","lat":$latitude,"lon":-1.78,"country_code":"$country"}}"""
+        if ("geocode/reverse" in url) return HttpAnswer(200, """{"features":[${one("", 43.3, if (url.substringAfter("lat=").substringBefore('&').toDouble() > RIVER) "fr" else "es")}]}""")
+        val all = listOf(one("Hendaye", 43.357, "fr"), one("Irun", 43.340, "es"))
+        return HttpAnswer(200, """{"features":[${(if ("countrycode%3Aes" in url) all.drop(1) else if ("countrycode%3Afr" in url) all.take(1) else all).joinToString(",")}]}""")
+    }
+
+    @Test
+    fun `police and hospitals are those of the own country, also right after crossing the border`() = runTest {
+        // The borders in the app are too rough here.
+        borders = CountrySource { _, _ -> listOf("FR", "ES") }
+        http.otherwise = ::atTheBorder
+        suspend fun names(latitude: Double, kind: AmenityKind = AmenityKind.Hospital) =
+            nearby().around(latitude, -1.78, kinds = listOf(kind)).run { listed(kind, latitude, -1.78, NOON).map { it.name } to found[kind]?.country }
+        assertEquals(listOf("Irun") to "ES", names(RIVER - 0.0005))
+        assertTrue("%7Ccountrycode%3Aes" in http.requests.last(), http.requests.last())
+        // 110 m further, in the other country. What is saved from before doesn't count.
+        assertEquals(listOf("Hendaye") to "FR", names(RIVER + 0.0005))
+        assertEquals(listOf("Irun") to "ES", names(RIVER - 0.0005))
+        assertEquals(4, http.requests.size, "both answers are still there")
+        // For a pharmacy, the border doesn't matter, and nobody asks for the country.
+        assertEquals(listOf("Hendaye", "Irun") to null, names(RIVER + 0.0005, AmenityKind.Pharmacy))
+        assertEquals(5, http.requests.size)
+    }
+
+    @Test
+    fun `away from the borders, the country is asked for only once`() = runTest {
+        http.otherwise = ::atTheBorder
+        for (latitude in listOf(42.0, 41.0, 40.0)) nearby().around(latitude, -3.0, kinds = listOf(AmenityKind.Police))
+        assertEquals(1, http.requests.count { "geocode/reverse" in it })
+        assertEquals(4, http.requests.size)
+    }
+
+    @Test
+    fun `when nobody knows the own country, all are shown with theirs, until it is known`() = runTest {
+        http.otherwise = { if ("geocode/reverse" in it) HttpAnswer(503, "") else atTheBorder(it) }
+        suspend fun hospitals() = nearby().around(RIVER, -1.78, kinds = listOf(AmenityKind.Hospital))
+        val all = hospitals()
+        assertEquals(listOf("FR", "ES"), all.listed(AmenityKind.Hospital, 43.36, -1.78, NOON).map { it.country })
+        assertNull(all.found.getValue(AmenityKind.Hospital).country)
+        assertNull(all.problem)
+        http.otherwise = ::atTheBorder
+        assertEquals("ES", hospitals().found.getValue(AmenityKind.Hospital).country)
+        // Without internet, what is saved of this country.
+        http.otherwise = { null }
+        assertEquals("ES", hospitals().found.getValue(AmenityKind.Hospital).country)
     }
 
     @Test
@@ -210,6 +264,9 @@ class AmenitiesTest {
     private companion object {
         const val LATITUDE = 43.3172
         const val LONGITUDE = -1.9821
+
+        /** The latitude of the river at the border. */
+        const val RIVER = 43.348
         val NOON: LocalDateTime = LocalDateTime.of(2027, 1, 4, 12, 0)
     }
 }

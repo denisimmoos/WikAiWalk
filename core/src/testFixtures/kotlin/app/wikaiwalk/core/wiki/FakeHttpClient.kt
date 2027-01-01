@@ -70,6 +70,7 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
         fun amenities(url: String): HttpAnswer {
             fun one(north: Double, raw: String = "", name: String? = null) =
                 """{"type":"Feature","properties":{${if (name == null) "" else "\"name\":\"$name\","}"lat":${43.3172 + north / 111_195},"lon":-1.9821,"place_id":"51aa","categories":["amenity"],"datasource":{"sourcename":"openstreetmap","raw":{"osm_id":7,"osm_type":"n"$raw}}}}"""
+            if ("geocode/reverse" in url) return HttpAnswer(200, """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"lat":43.3172,"lon":-1.9821,"country":"Spain","country_code":"es"}}]}""")
             val all = when {
                 // The one without the word can't be trusted.
                 "conditions=wheelchair.yes" in url -> listOf(one(-700.0, ""","wheelchair":"yes" """), one(300.0), one(110.0, ""","fee":"no","wheelchair":"yes" """))

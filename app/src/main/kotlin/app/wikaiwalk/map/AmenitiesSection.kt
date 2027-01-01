@@ -56,6 +56,7 @@ import app.wikaiwalk.core.sights.NearbyAmenities
 import app.wikaiwalk.core.sights.OpenNow
 import app.wikaiwalk.core.sights.WheelchairAccess
 import app.wikaiwalk.core.sights.readableHours
+import app.wikaiwalk.settings.countryName
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.GuideFace
 import app.wikaiwalk.ui.Message
@@ -123,7 +124,7 @@ internal fun AmenitiesSection(page: AmenitiesPage, listed: List<Amenity>, placeO
         val choices = rememberScrollState()
         val asking = if (hasPosition) R.string.amenities_asking else R.string.location_searching
         if (isFolded) {
-            listed.firstOrNull()?.let { Box(Modifier.padding(horizontal = SIDE)) { Line(it, placeOf(it), isChosen = false, now, actions.onOpenMaps) } }
+            listed.firstOrNull()?.let { Box(Modifier.padding(horizontal = SIDE)) { Line(it, placeOf(it), isChosen = false, now, actions.onOpenMaps, isCountryShown = it.kind.isOnlyInOwnCountry && state.found[page.kind]?.country == null) } }
                 ?: SmallText(stringResource(if (state.isAsking) asking else R.string.amenities_title), Modifier.padding(horizontal = SIDE, vertical = 16.dp))
             return@Column
         }
@@ -165,7 +166,8 @@ private fun Choices(chosen: AmenityKind?, scroll: ScrollState, onKind: (AmenityK
 @Composable
 private fun Found(page: AmenitiesPage, listed: List<Amenity>, placeOf: (Amenity) -> Place, actions: AmenitiesActions, hasPosition: Boolean, now: LocalDateTime) {
     val state = page.state
-    for (one in listed) Line(one, placeOf(one), one == page.chosen, now, actions.onOpenMaps)
+    val country = state.found[page.kind]?.country
+    for (one in listed) Line(one, placeOf(one), one == page.chosen, now, actions.onOpenMaps, isCountryShown = one.kind.isOnlyInOwnCountry && country == null)
     // Without a position, the message about it stands below.
     if (state.isAsking && hasPosition) SmallText(stringResource(R.string.amenities_asking), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     val inMaps = (page.kind ?: AmenityKind.Toilet).names
@@ -185,6 +187,7 @@ private fun Found(page: AmenitiesPage, listed: List<Amenity>, placeOf: (Amenity)
         Pill(stringResource(R.string.amenities_open_pharmacies), { actions.onOpenMaps(mapsLink("pharmacy open now")) }, color = Brand.Yellow)
     }
     if (page.kind == null && !state.isAsking) SmallText(stringResource(R.string.amenities_more))
+    if (listed.isNotEmpty() && country != null) SmallText(stringResource(R.string.amenities_only_country, countryName(country)))
     if (listed.isNotEmpty()) SmallText(stringResource(R.string.tapped_source))
 }
 
@@ -199,7 +202,9 @@ private fun Missing(page: AmenitiesPage, isEmpty: Boolean, openMaps: MessageActi
     fun within(kind: AmenityKind) = lengthText(state.found.getValue(kind).radiusMeters.toDouble())
     if (isEmpty && state.problem == null) {
         val text = if (page.kind == null) R.string.amenities_nothing_all else page.kind.names.nothing
-        Message(stringResource(R.string.amenities_nothing), stringResource(text, within(missing.first())), further ?: openMaps, openMaps.takeIf { further != null }, GuideFace.Calm)
+        val country = state.found[page.kind]?.country
+        val words = stringResource(text, within(missing.first()))
+        Message(stringResource(R.string.amenities_nothing), if (country == null) words else words + " " + stringResource(R.string.amenities_only_country, countryName(country)), further ?: openMaps, openMaps.takeIf { further != null }, GuideFace.Calm)
     } else {
         for (kind in missing) SmallText(stringResource(kind.names.nothing, within(kind)))
         further?.let { Pill(it.label, it.onClick) }
@@ -220,7 +225,7 @@ private fun Chip(text: String, @DrawableRes icon: Int?, isChosen: Boolean, modif
 }
 
 @Composable
-private fun Line(amenity: Amenity, place: Place, isChosen: Boolean, now: LocalDateTime, onOpenMaps: (MapsLink) -> Unit) = Row(
+private fun Line(amenity: Amenity, place: Place, isChosen: Boolean, now: LocalDateTime, onOpenMaps: (MapsLink) -> Unit, isCountryShown: Boolean = false) = Row(
     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(if (isChosen) Brand.YellowSoft else Color.White)
         .clickable(onClickLabel = stringResource(R.string.amenities_way), role = Role.Button) { onOpenMaps(MapsLink.walkTo(amenity.latitude, amenity.longitude)) }
         .padding(vertical = if (isChosen) 6.dp else 0.dp),
@@ -238,6 +243,7 @@ private fun Line(amenity: Amenity, place: Place, isChosen: Boolean, now: LocalDa
         val isNamed = amenity.name != null && amenity.kind != AmenityKind.CashMachine
         Text(if (isNamed) amenity.name.orEmpty() else stringResource(amenity.kind.names.one), style = MaterialTheme.typography.titleMedium)
         whereabouts(place).ifEmpty { null }?.let { SmallText(it) }
+        if (isCountryShown) amenity.country?.let { SmallText(countryName(it)) }
         if (amenity.kind.isOpenAtTimes) {
             if (!isNamed) amenity.name?.let { SmallText(it) }
             OpenLine(amenity, now)

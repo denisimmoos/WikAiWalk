@@ -35,6 +35,9 @@ enum class AmenityKind(val category: String, val condition: String? = null, /** 
     Police("service.police", leastMeters = 10_000),
     Hospital("healthcare.hospital", leastMeters = 10_000);
 
+    /** Across a border they hardly help (Denis). */
+    val isOnlyInOwnCountry get() = this == Police || this == Hospital
+
     /** People want to know if these are open. The hours of a hospital are often those for visitors, so they would mislead. */
     val isOpenAtTimes get() = this in listOf(CashMachine, Pharmacy, Police)
 
@@ -63,6 +66,8 @@ data class Amenity(
     val openingHours: String? = null,
     /** Of a cash machine, that of its bank. */
     val name: String? = null,
+    /** Two capital letters, for example `CH`. */
+    val country: String? = null,
     /** Only of a hospital. */
     val hasEmergencyRoom: Boolean? = null,
 ) {
@@ -76,7 +81,7 @@ data class Amenity(
 
 /** What was found of one kind, the nearest first, within [radiusMeters]. Up to [knownMeters] there are no others. */
 @Serializable
-data class AmenitiesFound(val amenities: List<Amenity>, val radiusMeters: Int, val knownMeters: Int)
+data class AmenitiesFound(val amenities: List<Amenity>, val radiusMeters: Int, val knownMeters: Int, /** All are in this one. Null when it doesn't matter or isn't known. */ val country: String? = null)
 
 /** A kind without an answer is not in [found]. Then the [problem] says why. */
 data class AmenitiesState(
@@ -116,6 +121,7 @@ data class AmenitiesState(
  */
 class NearbyAmenities(
     private val client: GeoapifyClient,
+    private val ownCountry: OwnCountry,
     private val store: TextStore,
     private val clock: WallClock,
     private val background: CoroutineContext = EmptyCoroutineContext,
@@ -125,23 +131,30 @@ class NearbyAmenities(
     suspend fun around(latitude: Double, longitude: Double, radiusMeters: Int = NEAR_METERS, kinds: List<AmenityKind> = AmenityKind.FIRST, known: AmenitiesState = AmenitiesState()): AmenitiesState = withContext(background) {
         val now = clock.epochMillis()
         val saved = load()
-        val fresh = saved.filter { it.isEnough(latitude, longitude, maxOf(radiusMeters, it.kind.leastMeters)) && now - it.savedAtMillis in 0 until ASK_AGAIN_MILLIS }
+        // When nobody knows it, all are shown, with the country of each.
+        val country = if (kinds.none { it.isOnlyInOwnCountry }) null else try {
+            ownCountry.at(latitude, longitude) { key() ?: throw AiException(AiProblem.NoKey) }
+        } catch (_: AiException) {
+            null
+        }
+        fun countryFor(kind: AmenityKind) = country.takeIf { kind.isOnlyInOwnCountry }
+        val fresh = saved.filter { it.found.country == countryFor(it.kind) && it.isEnough(latitude, longitude, maxOf(radiusMeters, it.kind.leastMeters)) && now - it.savedAtMillis in 0 until ASK_AGAIN_MILLIS }
         val answers = coroutineScope {
             kinds.map { kind ->
                 async {
                     fresh.firstOrNull { it.kind == kind }?.let { return@async Answer(kind, it.found) }
                     try {
                         val key = key() ?: throw AiException(AiProblem.NoKey)
-                        Answer(kind, client.amenities(kind, latitude, longitude, maxOf(radiusMeters, kind.leastMeters), key), isNew = true)
+                        Answer(kind, client.amenities(kind, latitude, longitude, maxOf(radiusMeters, kind.leastMeters), key, countryFor(kind)), isNew = true)
                     } catch (e: AiException) {
-                        Answer(kind, saved.firstOrNull { it.kind == kind && it.metersTo(latitude, longitude) < NEAR_METERS && it.found.amenities.isNotEmpty() }?.found, e)
+                        Answer(kind, saved.firstOrNull { it.kind == kind && (countryFor(kind) == null || it.found.country == country) && it.metersTo(latitude, longitude) < NEAR_METERS && it.found.amenities.isNotEmpty() }?.found, e)
                     }
                 }
             }.awaitAll()
         }
         val new = answers.filter { it.isNew }.map { Search(it.kind, latitude, longitude, now, checkNotNull(it.found)) }
         if (new.isNotEmpty()) {
-            val others = load().filterNot { old -> new.any { it.kind == old.kind && old.metersTo(latitude, longitude) < SAME_METERS && old.found.radiusMeters <= it.found.radiusMeters } }
+            val others = load().filterNot { old -> new.any { it.kind == old.kind && it.found.country == old.found.country && old.metersTo(latitude, longitude) < SAME_METERS && old.found.radiusMeters <= it.found.radiusMeters } }
             store.write(FILE, Json.encodeToString((new + others).take(MAX_SAVED)))
         }
         // What an old answer has filled in is no reason for a message.

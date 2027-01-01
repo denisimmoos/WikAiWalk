@@ -29,6 +29,7 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.sights.AmenityKind
 import app.wikaiwalk.core.sights.NearbyAmenities
+import app.wikaiwalk.core.sights.OwnCountry
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import java.io.File
@@ -68,12 +69,14 @@ class AmenitiesInAppTest {
     private val button = "Toilets, water, pharmacies and more nearby"
     private var answer: (String) -> HttpAnswer = FakeHttpClient::amenities
     private val asked = mutableListOf<String>()
+    private var isCountryKnown = true
 
     private fun start() {
         app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.http.otherwise = { url ->
             when {
                 "/v2/places" in url -> answer(url).also { asked += url }
+                "geocode/reverse" in url -> if (isCountryKnown) FakeHttpClient.amenities(url) else HttpAnswer(503, "")
                 "gscoord" in url -> HttpAnswer(200, """{"query":{"pages":[{"pageid":9,"title":"Old mill","fullurl":"https://x/9","coordinates":[{"lat":43.3174,"lon":-1.9821}]}]}}""")
                 else -> HttpAnswer(404, "")
             }
@@ -241,6 +244,7 @@ class AmenitiesInAppTest {
         waitFor("Sample Hospital")
         draw("hospitals")
         assertTrue(has("With emergency room") && has("4.2 km") && !has("Closed"))
+        assertTrue(has("Only your country is searched: Spain.") && "countrycode%3Aes" in asked.last())
         choose("Pharmacies")
         waitFor("Sample Pharmacy")
         assertEquals(7, asked.size)
@@ -290,6 +294,23 @@ class AmenitiesInAppTest {
         draw("all-closed")
         tap("Open pharmacies in Google Maps")
         assertEquals("geo:0,0?q=pharmacy+open+now", opened())
+    }
+
+    @Test
+    fun `none in the own country says so, and without knowing it, each has its country`() {
+        answer = { if ("countrycode" in it) HttpAnswer(200, """{"features":[]}""") else if ("hospital" in it) HttpAnswer(200, """{"features":[{"properties":{"name":"Hendaye Hospital","lat":43.318,"lon":-1.9821,"country_code":"fr"}}]}""") else FakeHttpClient.amenities(it) }
+        start()
+        open()
+        choose("Police")
+        waitFor("Nothing found nearby")
+        assertTrue(has("no police station within 10 km") && has("Only your country is searched: Spain."))
+        draw("none-in-country")
+        isCountryKnown = false
+        app.safeStore.write(OwnCountry.FILE, "[]")
+        choose("Hospitals")
+        waitFor("Hendaye Hospital")
+        assertTrue(has("France") && !has("Only your country"))
+        draw("country")
     }
 
     @Test
