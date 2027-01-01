@@ -135,6 +135,9 @@
     <string name="question_label">Your question</string>
     <string name="question_ask">Send</string>
     <string name="question_speak">Speak</string>
+    <string name="question_speak_again">Speak again</string>
+    <string name="question_speak_more">Add to your question</string>
+    <string name="question_speak_hint">Tap the microphone to speak again, hold it to add more.</string>
     <string name="question_stop">Stop the answer</string>
     <string name="question_yours">You: %1$s</string>
     <string name="question_thinking">The AI is thinking…</string>
