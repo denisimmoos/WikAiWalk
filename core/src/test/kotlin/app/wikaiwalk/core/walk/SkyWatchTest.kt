@@ -223,13 +223,54 @@ class SkyWatchTest {
     }
 
     @Test
-    fun `the cold comes after the sky, if it lasts`() {
+    fun `the cold is in the same hint as the sky, if it lasts`() {
         forecast = mapOf(12 to (0.0 to 804), 15 to (0.0 to 804))
         feels = 5.4
         measured = 5.0
-        assertEquals(listOf(Kind.Cloudy, Kind.Cold), startAt("10:00"))
+        assertEquals(listOf(Kind.ColdDry), startAt("10:00"))
         feels = 6.0
         assertEquals(listOf(Kind.Cloudy), startAt("10:00"))
+    }
+
+    @Test
+    fun `rain in a cold night is one hint, and a short tour promises no end of it`() {
+        icon = "10n"
+        feels = 1.0
+        measured = 4.0
+        now = 500
+        forecast = mapOf(3 to (0.2 to 800), 6 to (0.1 to 800))
+        assertEquals(listOf(Kind.ColdRainStays), startAt("00:29", minutes = 30))
+        assertEquals(listOf(Kind.ColdRainEnds), startAt("00:29", minutes = 90))
+        // Dry would be a guess.
+        forecast = mapOf(3 to (0.4 to 804), 6 to (0.1 to 800))
+        assertEquals(listOf(Kind.ColdRainStays), startAt("00:29", minutes = 90))
+        now = 800
+        assertEquals(listOf(Kind.ColdDry), startAt("00:29"))
+        forecast = mapOf(3 to (0.0 to 800), 6 to (0.1 to 800))
+        assertEquals(listOf(Kind.ColdStarry), startAt("00:29"))
+        forecast = mapOf(3 to (0.8 to 500), 6 to (0.1 to 800))
+        assertEquals(listOf(Kind.ColdRain), startAt("00:29"))
+        forecast = mapOf(3 to (0.8 to 601), 6 to (0.1 to 800))
+        assertEquals(listOf(Kind.Snow), startAt("00:29"))
+    }
+
+    @Test
+    fun `heat with rain or a thunderstorm is one hint too`() {
+        celsius = 29.0
+        feels = 29.0
+        measured = 25.0
+        assertEquals(listOf(Kind.HotRain), startAt("10:00", minutes = 150))
+        forecast = forecast + (15 to (0.8 to 211))
+        assertEquals(listOf(Kind.HotStorm), startAt("10:00", minutes = 150))
+        now = 211
+        assertEquals(listOf(Kind.ThunderstormNear), startAt("13:00"))
+    }
+
+    @Test
+    fun `nobody praises the evening light when rain is expected`() {
+        now = 800
+        forecast = mapOf(18 to (0.8 to 500))
+        assertEquals(listOf(Kind.Rain, Kind.Sunset), hintsAt("16:25").map { it.kind })
     }
 
     @Test

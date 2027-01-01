@@ -146,6 +146,9 @@ class AutoTour(
     private val begunHints = mutableSetOf<String>()
     private val saidHints = mutableSetOf<String>()
 
+    /** Null when a story was told since then. */
+    private var hintSaidAt: Long? = null
+
     /** Where the tour begins. Null until the user is at a place. */
     private var begins: Position? = null
 
@@ -196,6 +199,7 @@ class AutoTour(
         forget()
         begunHints.clear()
         saidHints.clear()
+        hintSaidAt = null
         val whole = longestMinutes() * 60_000L
         mutableState.value = TourState(TourPhase.Running, whole, whole, clock.nowMillis())
         log.onStart()
@@ -228,10 +232,10 @@ class AutoTour(
     private fun open(left: Long): Boolean {
         if (!hasOpened) {
             val hints = if (guide.isReady) (begins ?: last?.position)?.let { sky.hintsForStart(it, left) } else null
-            // Looked at again for each hint, because a pause can lie in between, and then some of it is over.
-            val hint = hints?.firstOrNull { it.id !in saidHints }
+            // Only one. When it was cut, it is looked at again, because a pause can lie in between, and then it may be over.
+            val hint = hints?.firstOrNull()?.takeIf { it.id !in saidHints }
             if (hint != null) {
-                say(hint)
+                say(hint, isStart = true) { hasOpened = true }
                 return true
             }
             if (hints != null) hasOpened = true else if (clock.nowMillis() < firstUntil) return true
@@ -474,14 +478,18 @@ class AutoTour(
     }
 
     /** Once on each tour. When something cuts it, for example a question, it is tried one more time. */
-    private fun say(hint: SkyHint) {
+    private fun say(hint: SkyHint, isStart: Boolean = false, onSaid: () -> Unit = {}) {
         if (!begunHints.add(hint.id)) saidHints += hint.id
-        say(hint.kind, inMinutes = hint.minutes) { saidHints += hint.id }
+        say(hint.kind, inMinutes = hint.minutes, isStart = isStart) {
+            saidHints += hint.id
+            hintSaidAt = clock.nowMillis()
+            onSaid()
+        }
     }
 
-    private fun say(kind: GuideLine.Kind, leftMillis: Long = 0, inMinutes: Int = 0, onSaid: () -> Unit = {}) {
+    private fun say(kind: GuideLine.Kind, leftMillis: Long = 0, inMinutes: Int = 0, isStart: Boolean = false, onSaid: () -> Unit = {}) {
         hush()
-        val line = GuideLine(kind, ((leftMillis + 59_999) / 60_000).toInt(), addsMinutes(), inMinutes)
+        val line = GuideLine(kind, ((leftMillis + 59_999) / 60_000).toInt(), addsMinutes(), inMinutes, isStart)
         mutableState.value = state.value.copy(says = line, isSpeaking = true)
         if (kind == GuideLine.Kind.AskLast) waitsUntil = clock.nowMillis() + WAITING_MILLIS
         // Known before it begins, because a guide that has the words only for the screen is ready at once.
@@ -504,6 +512,7 @@ class AutoTour(
         val running = story.running
         if (running != null && !(state.value.phase == TourPhase.Stopped || story is StoryState.Paused)) {
             hush()
+            hintSaidAt = null
             if (state.value.says != null) mutableState.value = state.value.copy(says = null)
         }
         if (state.value.phase == TourPhase.Stopped) {
@@ -582,7 +591,9 @@ class AutoTour(
         val isTimeUp = left == 0L
         val hint = if (isTimeUp) null else last?.let { sky.hintsAt(it.position) }?.firstOrNull { it.id !in saidHints }
         // A question on the screen stays there until it is answered.
-        if (hint != null && isFree && !state.value.isAdding && state.value.says?.isQuestion != true) return say(hint)
+        // Two in a row would be too much, unless the second one is about safety.
+        val isSoonAfterAnother = hint?.kind != GuideLine.Kind.Thunderstorm && hintSaidAt?.let { now - it < BETWEEN_HINTS_MILLIS } == true
+        if (hint != null && !isSoonAfterAnother && isFree && !state.value.isAdding && state.value.says?.isQuestion != true) return say(hint)
         if (isTimeUp && isFree && !state.value.isAdding && now >= waitsUntil) return finish()
         val near = if (isTimeUp) null else near(state.value)
         if (near != null && isFree) return teller.tell(near)
@@ -689,7 +700,10 @@ class AutoTour(
         private const val OPENING_STEP_MILLIS = 200L
 
         /** Time to take the phone out of the pocket. */
-        const val READING_HINT_MILLIS = 60_000L
+        const val READING_HINT_MILLIS = 30_000L
+
+        /** Less than the time in which the sun can be announced at all. */
+        const val BETWEEN_HINTS_MILLIS = 3 * 60_000L
         const val BREATH_MILLIS = 800L
 
         /** The screen offers the undo for a shorter time and then calls [end]. This is for a screen that is gone. */

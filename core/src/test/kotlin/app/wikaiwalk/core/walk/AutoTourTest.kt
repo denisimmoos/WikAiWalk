@@ -861,16 +861,37 @@ class AutoTourTest {
         finishStory()
         assertEquals(listOf(GuideLine.Kind.Rain), kinds())
         assertEquals(90, guide.said.single().inMinutes)
+        assertFalse(guide.said.single().isStart)
         assertEquals(GuideLine.Kind.Rain, tour.state.value.says?.kind)
         wait(guide.millis + AutoTour.BREATH_MILLIS)
-        assertEquals(listOf(GuideLine.Kind.Rain, GuideLine.Kind.Sunset), kinds())
-        assertEquals(1, played().size)
-        wait(guide.millis + AutoTour.BREATH_MILLIS)
+        // Not a second one in a row, but after the next story.
+        assertEquals(listOf(GuideLine.Kind.Rain), kinds())
         assertEquals(listOf("Kursaal", "Square"), played())
-        hints = listOf(SkyHint(GuideLine.Kind.Rain, 70), SkyHint(GuideLine.Kind.SunsetClear, 25, "Set"))
         finishStory()
+        assertEquals(listOf(GuideLine.Kind.Rain, GuideLine.Kind.Sunset), kinds())
+        hints = listOf(SkyHint(GuideLine.Kind.Rain, 70), SkyHint(GuideLine.Kind.SunsetClear, 25, "Set"))
+        wait(AutoTour.BETWEEN_HINTS_MILLIS)
         walkTo(square)
         assertEquals(2, guide.said.size)
+    }
+
+    @Test
+    fun `where nothing is near, the next hint waits, but a thunderstorm doesn't`() = runTest {
+        val tour = tour()
+        begin(tour)
+        hints = listOf(SkyHint(GuideLine.Kind.Rain, 15), SkyHint(GuideLine.Kind.Sunset, 20))
+        finishStory()
+        walkTo(0.005)
+        wait(AutoTour.BETWEEN_HINTS_MILLIS / 2)
+        walkTo(0.005)
+        assertEquals(listOf(GuideLine.Kind.Rain), kinds())
+        wait(AutoTour.BETWEEN_HINTS_MILLIS)
+        walkTo(0.005)
+        assertEquals(listOf(GuideLine.Kind.Rain, GuideLine.Kind.Sunset), kinds())
+        hints = listOf(SkyHint(GuideLine.Kind.Thunderstorm, 10))
+        wait(guide.millis + AutoTour.BREATH_MILLIS)
+        walkTo(0.005)
+        assertEquals(GuideLine.Kind.Thunderstorm, kinds().last())
     }
 
     @Test
@@ -881,7 +902,7 @@ class AutoTourTest {
         for (id in listOf("wet 1", "wet 1", "wet 2")) {
             hints = listOf(SkyHint(GuideLine.Kind.Rain, 15, id))
             walkTo(0.005)
-            wait(10_000)
+            wait(AutoTour.BETWEEN_HINTS_MILLIS + 10_000)
         }
         assertEquals(2, guide.said.size)
         tour.end()
@@ -892,21 +913,21 @@ class AutoTourTest {
 
     @Test
     fun `at the start, the guide says what to expect, and then the first story begins`() = runTest {
-        startHints = { if (currentTime < 1_000) null else listOf(SkyHint(GuideLine.Kind.RainLater, 50), SkyHint(GuideLine.Kind.Hot, 0)) }
+        startHints = { if (currentTime < 1_000) null else listOf(SkyHint(GuideLine.Kind.HotRain, 50)) }
         val tour = tour()
         begin(tour)
         walkTo(square)
         assertEquals(emptyList(), played())
         wait(1_000)
-        assertEquals(listOf(GuideLine.Kind.RainLater), kinds())
-        wait(guide.millis + AutoTour.BREATH_MILLIS)
-        assertEquals(listOf(GuideLine.Kind.RainLater, GuideLine.Kind.Hot), kinds())
-        assertEquals(emptyList(), played())
+        assertEquals(listOf(GuideLine.Kind.HotRain), kinds())
+        assertTrue(guide.said.single().isStart)
+        // The weather changes meanwhile, and it stays the only hint.
+        startHints = { listOf(SkyHint(GuideLine.Kind.Rain, 15, "wet 1")) }
         wait(guide.millis + AutoTour.BREATH_MILLIS)
         assertEquals(listOf("Kursaal"), played())
         finishStory()
         assertEquals(listOf("Kursaal", "Square"), played())
-        assertEquals(2, guide.said.size)
+        assertEquals(1, guide.said.size)
     }
 
     @Test
@@ -939,7 +960,7 @@ class AutoTourTest {
 
     @Test
     fun `after a pause at the start, the guide only says what still counts`() = runTest {
-        startHints = { if (currentTime < 60_000) listOf(SkyHint(GuideLine.Kind.RainLater, 50), SkyHint(GuideLine.Kind.Hot, 0)) else listOf(SkyHint(GuideLine.Kind.Cloudy, 0)) }
+        startHints = { if (currentTime < 60_000) listOf(SkyHint(GuideLine.Kind.RainLater, 50)) else listOf(SkyHint(GuideLine.Kind.Cloudy, 0)) }
         val tour = tour()
         begin(tour)
         wait(1_000)
