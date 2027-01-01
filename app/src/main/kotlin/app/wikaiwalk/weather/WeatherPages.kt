@@ -29,8 +29,10 @@ internal class WeatherPages(activity: MainActivity) : Pages(activity) {
         val weather = app.mapWeather
         val isWanted = global.showsWeather && hasKey(AiService.OpenWeather)
         val lifecycle = LocalLifecycleOwner.current
-        LaunchedEffect(lifecycle, isWanted, map.position != null, global.weatherMinutes) {
-            if (isWanted) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        // Started without a position, it could ask just when the first one comes, and then be started and ask again.
+        val isSomewhere = map.position != null
+        LaunchedEffect(lifecycle, isWanted, isSomewhere, global.weatherMinutes) {
+            if (isWanted && isSomewhere) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 withContext(app.background) { weather.keepFresh(global.weatherMinutes, ::here) }
             }
         }
