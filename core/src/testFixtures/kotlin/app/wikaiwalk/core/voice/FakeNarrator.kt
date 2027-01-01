@@ -21,7 +21,15 @@ class FakeNarrator : Narrator {
         state.value = if (isBlocked) NarratorState.Paused(story) else NarratorState.Speaking(story)
     }
 
-    override fun pause() = change { NarratorState.Paused(it) }
+    override var isHeldByPhone = false
+
+    /** The sound of another app begins. */
+    fun hold() {
+        pause()
+        isHeldByPhone = true
+    }
+
+    override fun pause() = change { NarratorState.Paused(it) }.also { isHeldByPhone = false }
 
     override fun resume() = change { NarratorState.Speaking(it) }
 

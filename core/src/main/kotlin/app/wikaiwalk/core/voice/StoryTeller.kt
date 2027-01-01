@@ -397,10 +397,13 @@ class StoryTeller(
     /** Pauses for a question. Afterwards the story goes on with the beginning of the sentence that is cut now. */
     fun interrupt() {
         // Between two parts, the player may be waiting for the voice.
-        val isHeard = state.value is StoryState.Speaking || isGiven && narrator.part.value > 0
+        val isHeard = state.value is StoryState.Speaking || isHeldByPhone || isGiven && narrator.part.value > 0
         pause()
         cut = if (isHeard) scope.async { narrator.part.value to narrator.backToSentence() } else null
     }
+
+    /** It goes on by itself in a moment, so for a question it is the same as one that speaks. */
+    val isHeldByPhone: Boolean get() = isGiven && narrator.isHeldByPhone
 
     /** Whether the user had heard something of the story before [interrupt]. */
     val wasHeard: Boolean get() = cut != null
