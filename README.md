@@ -418,7 +418,7 @@ There is no version to download yet. To build it yourself, you need JDK 21 and t
 
 The APK is then in `app/build/outputs/apk/release`. It needs Android 12 or newer and a phone with an arm64 processor.
 
-For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md), [architecture](docs/ARCHITECTURE.md), [design](docs/mockup-2/README.md), [test plans](docs/test-plans) and the [skills](.claude/skills) that Claude follows. New work goes to the branch `development`, `main` holds released versions.
+For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md), [architecture](docs/ARCHITECTURE.md), [design](docs/mockup-2/README.md), [reviews and test plans](docs/reviews/README.md) and the [skills](.claude/skills) that Claude follows. New work goes to the branch `development`, `main` holds released versions.
 
 ## 📜 License
 
