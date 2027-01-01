@@ -402,6 +402,18 @@ class StoryTeller(
         cut = if (isHeard) scope.async { narrator.part.value to narrator.backToSentence() } else null
     }
 
+    /** After [interrupt], when nothing was asked: goes on exactly where it was cut. */
+    fun resumeAtCut() {
+        if (isGiven && cut != null) narrator.backToCut()
+        resume()
+    }
+
+    /** The sentence that was cut by [interrupt], and the one before it. */
+    suspend fun lastHeard(): String {
+        val (part, sentence) = cut?.await() ?: return ""
+        return SpeakableText.sentences(parts.value.getOrElse(part) { "" }).take(sentence + 1).takeLast(2).joinToString(" ")
+    }
+
     /** What comes after the answer, once the story was stopped by [interrupt]. */
     suspend fun wayOn(): WayOn {
         val (part, sentence) = cut?.await() ?: return WayOn.Begins

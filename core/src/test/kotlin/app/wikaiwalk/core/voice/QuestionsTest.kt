@@ -24,6 +24,7 @@ import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.walk.GuideWords
+import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.WordsBack
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleSearch
@@ -37,13 +38,17 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class QuestionsTest {
@@ -53,11 +58,18 @@ class QuestionsTest {
     private val kursaal = Article(1, "en", "Kursaal", 0.0, 0.0, "https://x/1", 1)
     private val architect = Article(7, "en", "Rafael Moneo", 0.0, 0.0, "https://x/moneo", 1)
     private val topicNarrator = FakeNarrator()
+    private var link: String? = null
+    private val linked = mutableListOf<Pair<String, String>>()
     private val words = object : WordsBack {
         override suspend fun prepare() = Unit
         override fun back(isOnTour: Boolean) = GuideWords.Words(if (isOnTour) "Back to the tour." else "Where were we?", "en", canBeSaid = true)
+        override fun noQuestion() = GuideWords.Words("Take your time.", "en", canBeSaid = true)
+        override suspend fun link(place: String, heard: String): GuideWords.Words? {
+            linked += place to heard
+            return link?.let { GuideWords.Words(it, "en", canBeSaid = true) }
+        }
     }
-    private var isOnTour = false
+    private var tour = TourPhase.Off
     private val model = FakeStoryModel()
     private val store = MemoryTextStore()
     private val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
@@ -91,12 +103,12 @@ class QuestionsTest {
     private val moneo = FakeArticles(FoundArticles(listOf(FoundArticle("Rafael Moneo", "https://x/moneo", "He was born in Tudela.", architect))))
 
     /** A story about the Kursaal is playing. */
-    private fun TestScope.start(more: ArticleSearch? = null) {
+    private fun TestScope.start(more: ArticleSearch? = null, scope: CoroutineScope = backgroundScope) {
         keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         val stories = AiStories({ model }, keys, store, settings, today = { LocalDate.of(2026, 12, 30) })
-        teller = StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, storyNarrator, { currentTime }, backgroundScope)
-        questions = Questions(teller, stories, narrator, backgroundScope, search = search, more = more, wordsBack = words, isOnTour = { isOnTour }) { story ->
-            StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, topicNarrator, { currentTime }, backgroundScope, ready = story)
+        teller = StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, storyNarrator, { currentTime }, scope)
+        questions = Questions(teller, stories, narrator, scope, search = search, more = more, wordsBack = words, tour = { tour }) { story ->
+            StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, topicNarrator, { currentTime }, scope, ready = story)
         }
         http.add(FakeHttpClient.saved("text-kursaal-en"))
         model.answer("Two cubes of glass stand here.")
@@ -714,8 +726,8 @@ class QuestionsTest {
     }
 
     /** The answer is over, the story of the Kursaal goes on, and the article of its architect can be told. */
-    private fun TestScope.offer(): ReadArticle {
-        start(moneo)
+    private fun TestScope.offer(scope: CoroutineScope = backgroundScope): ReadArticle {
+        start(moneo, scope)
         model.answer("A moment.\nWIKIPEDIA: Rafael Moneo")
         model.answer("He was born in Tudela.")
         questions.ask("Where was the architect born?")
@@ -781,7 +793,7 @@ class QuestionsTest {
         assertEquals(AnswerPhase.Telling to TopicPhase.Speaking, questions.state.value.let { it.phase to it.topicPhase })
         assertIs<StoryState.Paused>(teller.state.value)
         for (rule in listOf("30 words at most", "up to 100 words")) assertTrue(rule in prompt.rules, rule)
-        isOnTour = true
+        tour = TourPhase.Running
         topicNarrator.finish()
         runCurrent()
         assertEquals("Back to the tour.", questions.state.value.says)
@@ -889,7 +901,7 @@ class QuestionsTest {
         val mill = Article(2, "en", "Mill", 0.0, 0.0, "https://x/2", 1)
         http.add(FakeHttpClient.saved("text-kursaal-en"))
         model.answer("This is a mill.")
-        isOnTour = true
+        tour = TourPhase.Running
         teller.tell(mill)
         runCurrent()
         assertEquals(mill, assertIs<StoryState.Speaking>(teller.state.value).article)
@@ -907,5 +919,174 @@ class QuestionsTest {
         assertEquals(mill, assertIs<StoryState.Speaking>(teller.state.value).article)
         questions.open(mill)
         assertEquals(emptyList(), questions.state.value.talk, "the new place has its own talk")
+    }
+
+    /** In the app, every change is seen at once. Here it usually waits until the code around it is over. */
+    @Test
+    fun `the text of an article stays after it was stopped, and the next question knows it`() = runTest {
+        val read = offer(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer("Moneo drew the two cubes.")
+        questions.tell(read)
+        runCurrent()
+        questions.stopTopic()
+        runCurrent()
+        assertEquals("Moneo drew the two cubes.", questions.state.value.talk.last().answer)
+        model.answer("In 1937.")
+        questions.ask("When was he born?")
+        runCurrent()
+        assertTrue("Moneo drew the two cubes." in model.prompts.last().material)
+    }
+
+    @Test
+    fun `after an article, the guide goes back to the tour, but not to one that the user has paused`() = runTest {
+        val read = offer()
+        teller.pause()
+        runCurrent()
+        for ((phase, says) in listOf(TourPhase.Running to "Back to the tour.", TourPhase.Paused to null)) {
+            tour = phase
+            http.add(FakeHttpClient.saved("text-kursaal-en"))
+            model.answer("Moneo drew the two cubes.")
+            questions.tell(read)
+            runCurrent()
+            topicNarrator.finish()
+            runCurrent()
+            assertEquals(says, questions.state.value.says, "$phase")
+            narrator.finish()
+            runCurrent()
+            assertIs<StoryState.Paused>(teller.state.value)
+        }
+    }
+
+    @Test
+    fun `a tour that waits only for the question goes on after an article`() = runTest {
+        val read = offer()
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer("Moneo drew the two cubes.")
+        questions.tell(read)
+        runCurrent()
+        // The story of the tour waits, and its clock with it.
+        tour = TourPhase.Paused
+        topicNarrator.finish()
+        runCurrent()
+        assertEquals("Back to the tour.", questions.state.value.says)
+    }
+
+    @Test
+    fun `without a key for the search, an AI that wants the same article again has to answer`() = runTest {
+        start(FakeArticles(FoundArticles(emptyList())))
+        search.isReady = false
+        model.answer("WIKIPEDIA: Rafael Moneo\nOne moment.")
+        model.answer("WIKIPEDIA: Rafael Moneo\nLet me look again.")
+        model.answer("I could not find it in Wikipedia.\nSEARCH:")
+        questions.ask("What does the architect like to eat?")
+        testScheduler.advanceTimeBy(3000)
+        runCurrent()
+        val state = questions.state.value
+        assertEquals("I could not find it in Wikipedia.", state.talk.single().answer.trim())
+        assertTrue(state.isSearchMissing)
+        assertEquals(null, state.problem)
+        assertTrue("say honestly that you could not find it" in model.prompts.last().rules)
+    }
+
+    @Test
+    fun `without a key for the search, an AI that never answers is a problem, and not a promise to look`() = runTest {
+        start(FakeArticles(FoundArticles(emptyList())))
+        search.isReady = false
+        repeat(3) { model.answer("WIKIPEDIA: Rafael Moneo\nLet me look again.") }
+        questions.ask("What does the architect like to eat?")
+        testScheduler.advanceTimeBy(3000)
+        runCurrent()
+        assertEquals("" to AiProblem.NoAnswer, questions.state.value.let { it.talk.single().answer to it.problem })
+        assertEquals(1 + 3, model.prompts.size, "the story, and then it isn't asked for ever")
+    }
+
+    /** What the guide says, and how it goes on, when nothing is asked. */
+    private fun TestScope.openWithoutQuestion() {
+        questions.open(kursaal)
+        runCurrent()
+        assertEquals(Quiet.Waiting, questions.quiet.value)
+        questions.onSilence()
+        runCurrent()
+        assertEquals("Take your time.", questions.state.value.says)
+        assertFalse(questions.state.value.isGoingBack)
+        // The next silence counts only when it was said.
+        questions.onSilence()
+        assertEquals("Take your time.", questions.state.value.says)
+        narrator.finish()
+        runCurrent()
+        assertNull(questions.state.value.says)
+        assertIs<StoryState.Paused>(teller.state.value)
+    }
+
+    @Test
+    fun `without a question the guide gives more time once, and then the story goes on where it was cut`() = runTest {
+        start()
+        link = "Back to the two cubes."
+        openWithoutQuestion()
+        assertEquals(listOf("Kursaal" to "Two cubes of glass stand here."), linked)
+        questions.onSilence()
+        runCurrent()
+        assertEquals("Back to the two cubes.", questions.state.value.says)
+        assertTrue(questions.state.value.isGoingBack)
+        assertIs<StoryState.Paused>(teller.state.value)
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+        assertTrue(storyNarrator.isAtCut)
+        assertEquals(Quiet.No, questions.quiet.value)
+        assertEquals(1, model.prompts.size)
+    }
+
+    @Test
+    fun `without the AI the way back is a sentence that is there already`() = runTest {
+        start()
+        openWithoutQuestion()
+        questions.onSilence()
+        assertEquals("Where were we?", questions.state.value.says)
+    }
+
+    @Test
+    fun `a question after the reminder is answered, and then the cut sentence comes again`() = runTest {
+        start()
+        openWithoutQuestion()
+        model.answer("A miller.")
+        questions.ask("Who lived here?")
+        runCurrent()
+        assertEquals(Quiet.No, questions.quiet.value)
+        questions.onSilence()
+        assertEquals("A miller.", questions.state.value.talk.last().answer.trim())
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+        assertFalse(storyNarrator.isAtCut)
+    }
+
+    @Test
+    fun `a story that the user has paused stays paused and nobody speaks`() = runTest {
+        start()
+        teller.pause()
+        runCurrent()
+        questions.open(kursaal)
+        assertEquals(Quiet.No, questions.quiet.value)
+        repeat(2) { questions.onSilence() }
+        runCurrent()
+        assertNull(questions.state.value.says)
+        assertIs<StoryState.Paused>(teller.state.value)
+    }
+
+    @Test
+    fun `between two stories of a tour the guide goes back to the tour`() = runTest {
+        start()
+        storyNarrator.finish()
+        runCurrent()
+        tour = TourPhase.Running
+        questions.open(kursaal)
+        questions.onSilence()
+        narrator.finish()
+        runCurrent()
+        questions.onSilence()
+        assertEquals("Back to the tour.", questions.state.value.says)
+        assertTrue(questions.state.value.isGoingBack)
     }
 }

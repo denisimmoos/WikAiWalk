@@ -18,6 +18,8 @@ import app.wikaiwalk.core.search.QuestionSearch
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleSearch
 import app.wikaiwalk.core.wiki.FoundArticle
+import app.wikaiwalk.core.walk.GuideWords
+import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.WordsBack
 import app.wikaiwalk.core.wiki.WikiException
 import app.wikaiwalk.core.wiki.fits
@@ -77,7 +79,21 @@ data class QuestionState(
     val heard: Set<String> = emptySet(),
     /** How the guide goes back to the story, while it is said. */
     val says: String? = null,
+    /** The guide goes back to the story or the tour right now, so the screen does the same (Denis). */
+    val isGoingBack: Boolean = false,
 )
+
+/** What happens while the questions are open and the user says nothing. */
+enum class Quiet {
+    /** Something was asked, or nothing waits for the questions. */
+    No,
+
+    /** The story or the tour waits for a question, and there is none yet. */
+    Waiting,
+
+    /** The guide has given the user more time. It does so only once (Denis). */
+    Reminded,
+}
 
 data class SearchFailure(val problem: AiProblem, val detail: String?, val service: AiService)
 
@@ -101,7 +117,7 @@ class Questions(
     private val more: ArticleSearch? = null,
     /** What the guide says before the story goes on after such an article. */
     private val wordsBack: WordsBack? = null,
-    private val isOnTour: () -> Boolean = { false },
+    private val tour: () -> TourPhase = { TourPhase.Off },
     /** Makes the one who tells such an article, from where its story comes. */
     tellerOfTopics: ((suspend (Article) -> Flow<StoryPiece>?) -> StoryTeller)? = null,
 ) {
@@ -109,7 +125,18 @@ class Questions(
     val state: StateFlow<QuestionState> = mutableState
 
     private var work: Job? = null
-    private var isStoryWaiting = false
+    private val mutableInterrupted = MutableStateFlow(false)
+
+    /** The story has stopped for a question and goes on by itself. Its own state says so a moment later. */
+    val isInterrupted: StateFlow<Boolean> = mutableInterrupted
+    private var isStoryWaiting by mutableInterrupted::value
+
+    private val mutableQuiet = MutableStateFlow(Quiet.No)
+    val quiet: StateFlow<Quiet> = mutableQuiet
+
+    /** A way back to the story that fits it, once the AI has written one. */
+    private var link: GuideWords.Words? = null
+    private var linking: Job? = null
 
     /** It was heard already when it was interrupted. */
     private var hasStoryBegun = false
@@ -167,8 +194,9 @@ class Questions(
         val text = topics.parts.value.joinToString(" ")
         mutableState.update { state ->
             val at = state.talk.indexOfLast { it.topic?.key == topic.key }
+            // A story that is stopped loses its text first. What was told stays on the screen, and the next question can be about it.
             state.copy(
-                talk = state.talk.mapIndexed { index, one -> if (index == at) one.copy(answer = text, writer = topics.ai.value.writer) else one },
+                talk = state.talk.mapIndexed { index, one -> if (index == at && text.isNotEmpty()) one.copy(answer = text, writer = topics.ai.value.writer) else one },
                 topicPhase = phase,
                 heard = if (phase == TopicPhase.Speaking) state.heard + topic.key else state.heard,
             )
@@ -178,21 +206,54 @@ class Questions(
         }
     }
 
-    /** An article is over. The guide says that the story or the tour goes on now. */
-    private fun goBack() {
-        val words = if (isStoryWaiting || isOnTour()) wordsBack?.back(isOnTour()) else null
+    /** The guide says that the story or the tour goes on now, in the words of [link] if there are any. [isAtCut] is for [goOn]. */
+    private fun goBack(link: GuideWords.Words? = null, isAtCut: Boolean = false) {
+        // A tour that the user has paused stays silent. One that waits only for a question goes on with its story.
+        val isOnTour = tour() == TourPhase.Running || tour() == TourPhase.Paused && isStoryWaiting
+        val words = if (isStoryWaiting || isOnTour) link ?: wordsBack?.back(isOnTour) else null
         val place = state.value.article
         if (words == null || place == null) {
             mutableState.update { it.copy(phase = AnswerPhase.None) }
-            return goOn()
+            return goOn(isAtCut)
         }
-        mutableState.update { it.copy(phase = AnswerPhase.Speaking, says = words.text) }
+        say(place, words, isGoingBack = true) { goOn(isAtCut) }
+    }
+
+    private fun say(place: Article, words: GuideWords.Words, isGoingBack: Boolean, then: () -> Unit) {
+        mutableState.update { it.copy(phase = AnswerPhase.Speaking, says = words.text, isGoingBack = isGoingBack) }
         narrator.play(Story(place, words.language, flowOf(words.text)))
         work = scope.launch {
             narrator.state.first { it is NarratorState.Finished || it is NarratorState.Failed || it is NarratorState.Idle }
-            mutableState.update { it.copy(phase = AnswerPhase.None, says = null) }
-            goOn()
+            mutableState.update { it.copy(phase = AnswerPhase.None, says = null, isGoingBack = false) }
+            then()
         }
+    }
+
+    /** The user has opened the questions and then did nothing for some time. The guide says once that there is no hurry, and the next time it goes back to the story (Denis). */
+    fun onSilence() {
+        if (state.value.phase != AnswerPhase.None) return
+        if (quiet.value == Quiet.Reminded) {
+            if (isStoryWaiting) return close()
+            endQuiet()
+            return goBack()
+        }
+        val place = state.value.article
+        if (quiet.value != Quiet.Waiting || place == null) return
+        mutableQuiet.value = Quiet.Reminded
+        // While the user thinks, there is time to write it.
+        val title = (teller.state.value as? StoryState.About)?.article?.title
+        if (title != null && isStoryWaiting && hasStoryBegun) linking = scope.launch {
+            val heard = teller.lastHeard()
+            link = withContext(background) { wordsBack?.link(title, heard) }
+        }
+        wordsBack?.noQuestion()?.let { say(place, it, isGoingBack = false) {} }
+    }
+
+    private fun endQuiet() {
+        mutableQuiet.value = Quiet.No
+        linking?.cancel()
+        linking = null
+        link = null
     }
 
     /** The user wants to hear one of the articles that were read for an answer. Everything else waits. */
@@ -202,6 +263,7 @@ class Questions(
         val now = state.value
         val place = now.article ?: return
         listen()
+        endQuiet()
         isTopicWaiting = false
         // Told again right away, it takes the place of the last time.
         val before = now.talk.filter { it.answer.isNotEmpty() }.let { if (it.lastOrNull()?.topic?.key == article.key) it.dropLast(1) else it }
@@ -253,7 +315,11 @@ class Questions(
         endTopic()
         mutableState.update { it.copy(topic = null) }
         silence()
-        if (isStoryWaiting && hasStoryBegun) goBack() else goOn()
+        // When nothing was asked, nothing of the story is said twice (Denis).
+        val isAtCut = quiet.value != Quiet.No
+        val link = link
+        endQuiet()
+        if (isStoryWaiting && hasStoryBegun) goBack(link, isAtCut) else goOn(isAtCut)
     }
 
     /** The user wants to ask about this place, also when no story is told, or one about another place. */
@@ -265,6 +331,9 @@ class Questions(
             mutableState.value = QuestionState(article)
         }
         listen()
+        endQuiet()
+        // A running tour waits for the questions too, also between two stories.
+        if ((isStoryWaiting || tour() == TourPhase.Running) && !isTopicOpen()) mutableQuiet.value = Quiet.Waiting
         // In another language they are written once, and have to be there when the user leaves.
         if (isStoryWaiting) wordsBack?.let { scope.launch(background) { it.prepare() } }
     }
@@ -275,7 +344,7 @@ class Questions(
         if (now.talk.isEmpty() || shown?.key == now.article?.key) return
         // The guide may still say that the story goes on.
         if (now.phase != AnswerPhase.None && now.says == null || isTopicOpen()) close()
-        mutableState.update { QuestionState(it.article, phase = it.phase, says = it.says) }
+        mutableState.update { QuestionState(it.article, phase = it.phase, says = it.says, isGoingBack = it.isGoingBack) }
     }
 
     /** Before the user speaks. Follow it with [ask] or [cancel]. */
@@ -300,6 +369,7 @@ class Questions(
 
     /** Nothing may go on. */
     fun stop() {
+        endQuiet()
         isStoryWaiting = false
         endTopic()
         silence()
@@ -310,6 +380,7 @@ class Questions(
         val asked = question.trim().take(LONGEST_QUESTION)
         if (asked.isEmpty()) return cancel()
         listen()
+        endQuiet()
         val now = state.value
         val before = now.talk.filter { it.answer.isNotEmpty() || now.topicPhase != null && it.topic?.key == now.topic?.key }
         mutableState.value = QuestionState(
@@ -459,7 +530,15 @@ class Questions(
             var step = steps.after(wish)
             // No search follows, so it was the answer.
             if (step !is AnswerStep.Wikipedia && step !is AnswerStep.Internet) write(wait)
-            while (step is AnswerStep.Wikipedia) {
+            while (step is AnswerStep.Wikipedia || step is AnswerStep.LastTry) {
+                if (step !is AnswerStep.Wikipedia) {
+                    // Nothing more is read, so its sentence that asks the user to wait would be a lie.
+                    wait = ""
+                    wish = tell(steps, articles = read.map { "${it.title}\n${it.text}" })
+                    step = steps.after(wish)
+                    if (wish.article == null) write(wait)
+                    continue
+                }
                 moment = nextMoment
                 nextMoment = Moment.after(moment)
                 startSearch(isInWikipedia = true)
@@ -474,7 +553,7 @@ class Questions(
                 mutableState.update { it.copy(isWikipediaFailed = read.isEmpty() && hits.isFailed) }
                 step = steps.afterReading(new.mapNotNull { it.article }, new.isNotEmpty(), wish) ?: run {
                     wish = tell(steps, articles = read.map { "${it.title}\n${it.text}" })
-                    steps.after(wish).also { if (it !is AnswerStep.Wikipedia && it !is AnswerStep.Internet) write(wait) }
+                    steps.after(wish).also { if (it is AnswerStep.Over || it is AnswerStep.KeyMissing && wish.article == null) write(wait) }
                 }
             }
             if (step is AnswerStep.Internet) {
@@ -490,6 +569,8 @@ class Questions(
                 if (!last.hasText) throw AiException(AiProblem.NoAnswer)
             } else if (step is AnswerStep.KeyMissing) {
                 mutableState.update { it.copy(isSearchMissing = !it.isWikipediaFailed) }
+                // It still wants to read, and nothing was said.
+                if (wish.article != null && state.value.talk.last().answer.isBlank()) throw AiException(AiProblem.NoAnswer)
             }
             // The articles stay, also after a search of the internet, so that the user can tap them.
             if (found.isNotEmpty()) offer(wish.fitting)
@@ -517,13 +598,14 @@ class Questions(
         work?.cancel()
         work = null
         narrator.stop()
-        mutableState.update { it.copy(phase = resting(), isSearching = false, isInWikipedia = false, says = null) }
+        mutableState.update { it.copy(phase = resting(), isSearching = false, isInWikipedia = false, says = null, isGoingBack = false) }
     }
 
     /** When nothing is answered. */
     private fun resting() = if (isTopicOpen()) AnswerPhase.Telling else AnswerPhase.None
 
-    private fun goOn() {
+    /** With [isAtCut], the sentence that was cut isn't said again from its beginning. */
+    private fun goOn(isAtCut: Boolean = false) {
         if (isTopicWaiting) {
             isTopicWaiting = false
             topics?.resume()
@@ -534,7 +616,7 @@ class Questions(
         isStoryWaiting = false
         // From now on, questions are about the place again.
         mutableState.update { it.copy(topic = null) }
-        teller.resume()
+        if (isAtCut) teller.resumeAtCut() else teller.resume()
     }
 
     private companion object {

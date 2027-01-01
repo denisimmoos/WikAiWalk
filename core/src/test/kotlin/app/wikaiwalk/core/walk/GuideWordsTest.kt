@@ -36,11 +36,11 @@ class GuideWordsTest {
     private var audience = Audience()
     private val skyAnswer = GuideWords.Part.Sky.sentences.joinToString("\n") { "${it.name}: ${it.name} ${it.mark.orEmpty()} eins\n${it.name}: ${it.name} {falsch}" }
 
-    private val startAnswer = (Part.Start.sentences + Part.Both.sentences + Part.Walk.sentences + Part.Back.sentences).joinToString("\n") { "${it.name}: ${it.name} drei" }
+    private val startAnswer = (Part.Start.sentences + Part.Both.sentences + Part.Walk.sentences + Part.Back.sentences + Part.Wait.sentences).joinToString("\n") { "${it.name}: ${it.name} drei" }
 
     private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }, Random(1), hour = { hour }) {
         asked++
-        if ("RainSoon" in it.material) sky else if ("RainStays" in it.material || "ColdDry" in it.material || "NightWalk" in it.material || "OnWithTour" in it.material) startAnswer else write()
+        if ("RainSoon" in it.material) sky else if ("RainStays" in it.material || "ColdDry" in it.material || "NightWalk" in it.material || "OnWithTour" in it.material || "NoQuestion" in it.material) startAnswer else write()
     }
 
     @Test
@@ -63,8 +63,8 @@ class GuideWordsTest {
         words().prepareTour()
         val words = words()
         words.prepareTour()
-        // The end of the tour, three parts about the weather, the walk, and the way back to it.
-        assertEquals(6, asked)
+        // The end of the tour, three parts about the weather, the walk, the way back to it, and the patience with a question.
+        assertEquals(7, asked)
         val said = words.wordsFor(GuideLine(Kind.Ask, 5, 15))
         assertEquals("Noch fünf Minuten. Tippe auf das Plus für 15 Minuten mehr.", said.text)
         assertEquals("de", said.language)
@@ -81,7 +81,7 @@ class GuideWordsTest {
         val said = words.wordsFor(GuideLine(Kind.Nice))
         assertFalse(said.canBeSaid)
         assertEquals("en", said.language)
-        assertEquals(7, asked)
+        assertEquals(8, asked)
     }
 
     @Test
@@ -98,10 +98,10 @@ class GuideWordsTest {
     @Test
     fun `whoever has the sentences of an older version only gets the new ones`() = runTest {
         words(sky = "Snow: Es schneit.").prepareTour()
-        assertEquals(6, asked)
+        assertEquals(7, asked)
         val words = words { error("It knows these already.") }
         words.prepareTour()
-        assertEquals(7, asked)
+        assertEquals(8, asked)
         // Of the same listeners, and neither has replaced the other.
         assertEquals("Cloudy drei", words.wordsFor(GuideLine(Kind.Cloudy)).text)
         assertEquals("Danke fürs Mitgehen!", words.wordsFor(GuideLine(Kind.Bye)).text)
@@ -121,7 +121,7 @@ class GuideWordsTest {
         assertFalse(words.wordsFor(GuideLine(Kind.Hot)).canBeSaid)
         words.prepareTour()
         // Not again the end of the tour.
-        assertEquals(11, asked)
+        assertEquals(13, asked)
         assertTrue(words.wordsFor(GuideLine(Kind.Hot)).canBeSaid)
         audience = Audience()
         assertTrue(words.isReady)
@@ -230,10 +230,22 @@ class GuideWordsTest {
         val words = words()
         assertEquals(null, words.back(isOnTour = true), "nothing is known in German yet")
         words.prepare()
-        assertEquals(1, asked, "without a tour, nothing else is written")
+        assertEquals(2, asked, "without a tour, nothing else is written")
         assertEquals("OnWithTour drei" to "de", words.back(isOnTour = true)?.let { it.text to it.language })
         language = "en"
         val said = List(5) { words.back(isOnTour = false)!!.text }
         assertEquals(said.distinct(), said)
+    }
+
+    @Test
+    fun `the way back that fits the story is used only when it is one short sentence`() = runTest {
+        suspend fun link(answer: String, heard: String = "The towers are old.") = words { answer }.link("Old mill", heard)
+        assertEquals(GuideWords.Words("Zurück zu den Türmen.", "de", canBeSaid = true), link(" „Zurück zu den Türmen.“\n"))
+        assertEquals(null, link("Gern!\nZurück zu den Türmen."))
+        assertEquals(null, link("x".repeat(200)))
+        assertEquals(null, link("Zurück.", heard = ""))
+        assertEquals(null, words { throw AiException(AiProblem.NoConnection) }.link("Old mill", "The towers are old."))
+        val prompt = GuideWords.linkPrompt("de", "Old mill", "The towers are old.", Audience(), "calm")
+        assertTrue("German" in prompt.rules && "Old mill" in prompt.material && "The towers are old." in prompt.material && "calm" in prompt.task)
     }
 }

@@ -119,9 +119,9 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             if (wasAsking && !isAsking) scroll.scrollTo(0)
             wasAsking = isAsking
         }
-        /** Pausing the story or going on shows its text again, but found articles stay, so that the user can tap one meanwhile. */
+        /** Pausing the story or going on shows its text again. */
         fun showStory() {
-            if (isAsking && talk.talk.none { it.articles.isNotEmpty() }) asked = null
+            asked = null
         }
         fun closeQuestion() {
             asked = null

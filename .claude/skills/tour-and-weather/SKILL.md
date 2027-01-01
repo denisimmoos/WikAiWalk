@@ -22,7 +22,7 @@ How it works is in `docs/ARCHITECTURE.md`: "How the automatic tour works", "How 
 - Always other words, in the language of the profile and for its audience.
 
 **The weather**
-- At the start of every tour, what weather is coming, in ONE hint that fits all of it: sky, cold or heat, day or night. Then the guide is happy to guide on this morning, day, evening or night walk. Rain, snow, storm, sunrise and sunset before they come. From 27 °C, sun cream and drinking.
+- At the start of every tour, what weather is coming, in ONE hint that fits all of it: sky, cold or heat, day or night. Then the guide is happy to guide on this morning, day, evening or night walk. Rain, snow, ice, storm and strong wind count, now or likely on the way. Rain, snow, storm, sunrise and sunset before they come. From 27 °C, sun cream and drinking.
 - Never announce something that is already past. Never promise rain: the free forecast knows only blocks of 3 hours.
 - Minutes, degrees and key are set only under "Weather" in the global settings. Without a key there is no weather, and nothing waits for it.
 - Only what is free with the user's key: the weather of now, 5 days in steps of 3 hours, the air. Not the forecast by the hour. OpenWeather has nothing newer more often than every 10 minutes.

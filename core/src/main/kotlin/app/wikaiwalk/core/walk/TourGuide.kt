@@ -66,6 +66,13 @@ data class GuideLine(val kind: Kind, val leftMinutes: Int = 0, val moreMinutes: 
         ColdWind,
         HotRain,
         HotStorm,
+
+        /** At the start: the same together with a strong wind. */
+        WindyRain,
+        WindySnow,
+
+        /** At the start: rain that freezes on the ground. */
+        Ice,
         ;
 
         /** A remark about the sky, see [SkyWatch]. */

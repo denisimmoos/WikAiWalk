@@ -30,6 +30,7 @@ import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.AnswerPhase
+import app.wikaiwalk.core.voice.Quiet
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.TopicPhase
 import app.wikaiwalk.core.wiki.Article
@@ -42,6 +43,7 @@ import app.wikaiwalk.ui.OnHold
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** What the pages of a place and of an object share: the buttons, the words of the story, its problems, and how it is told. */
 internal class StoryParts(activity: MainActivity) : Pages(activity) {
@@ -166,8 +168,9 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         }
     }
 
-    /** The key of what an answer is about that is coming or spoken right now. */
-    fun answered(): String? = app.questions.state.value.takeIf { it.phase != AnswerPhase.None && it.says == null }?.article?.key
+    /** The key of what the questions are about that are still open: an answer is coming or spoken right now, or the story waits for a question. */
+    fun answered(): String? = app.questions.state.value
+        .takeIf { !it.isGoingBack && (it.phase != AnswerPhase.None || app.questions.isInterrupted.value) }?.article?.key
 
     /** Null while there is no place for reports. */
     fun storyReport(article: Article, ai: AiState): ((List<String>) -> Unit)? = if (!reports.isPossible) null else {
@@ -212,22 +215,36 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
             app.isAsking.value = isAsking
             onDispose { app.isAsking.value = false }
         }
-        // The questions interrupt a story. When it goes on, its text is shown again, but not while the user still reads or scrolls.
+        val wait = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(MILLIS_WITHOUT_TOUCH, containsText = true, containsControls = true) ?: MILLIS_WITHOUT_TOUCH
+        // Also while the phone is in the pocket, when nothing is drawn.
+        LaunchedEffect(isAsking, wait) {
+            if (isAsking) combine(app.questions.quiet, app.questions.state, activity.touch, activity.isWriting) { quiet, talk, touch, isWriting ->
+                if (quiet == Quiet.No || talk.phase != AnswerPhase.None || touch.isDown || isWriting) null else quiet to touch.count
+            }.distinctUntilChanged().collectLatest {
+                if (it == null) return@collectLatest
+                delay(wait)
+                app.questions.onSilence()
+            }
+        }
+        // The questions interrupt a story. When it goes on, its text is shown again at once (Denis), but not while the user writes or speaks.
         val talk by app.questions.state.collectAsStateWithLifecycle()
+        val isInterrupted by app.questions.isInterrupted.collectAsStateWithLifecycle()
         val isAnswering = talk.phase != AnswerPhase.None || talk.talk.isEmpty()
         var hasGoneOn by remember(isAsking) { mutableStateOf(false) }
         // It may end before the user lets go. The next question makes it wait again.
-        if (playing is StoryState.Speaking) hasGoneOn = true else if (playing is StoryState.Paused) hasGoneOn = false
+        if (isInterrupted || playing is StoryState.Paused) hasGoneOn = false else if (playing is StoryState.Speaking) hasGoneOn = true
+        val isBack = talk.isGoingBack || hasGoneOn
         // The next place of a tour waits for the questions, also when the last story is over.
         val isNextWaiting = isOnTour && !isAnswering && (playing is StoryState.Finished || playing is StoryState.Idle)
-        val isOver = isAsking && (hasGoneOn || isNextWaiting)
-        val wait = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(MILLIS_WITHOUT_TOUCH, containsText = true, containsControls = true) ?: MILLIS_WITHOUT_TOUCH
-        LaunchedEffect(isOver) {
-            // A message about a problem came just now, and the user has to have time to read it.
-            val since = if (talk.problem != null || talk.searchFailure != null || talk.isSearchMissing) SystemClock.uptimeMillis() else 0
+        val isOver = isAsking && (isBack || isNextWaiting)
+        // A message about a problem came just now, and the user has to have time to read it.
+        val hasProblem = talk.problem != null || talk.searchFailure != null || talk.isSearchMissing
+        val rest = if (isBack && !hasProblem) 0 else wait
+        LaunchedEffect(isOver, rest) {
+            val since = if (hasProblem) SystemClock.uptimeMillis() else 0
             if (isOver) combine(activity.touch, activity.isWriting) { touch, isWriting -> touch to isWriting }.collectLatest { (touch, isWriting) ->
                 if (touch.isDown || isWriting) return@collectLatest
-                delay(wait - (SystemClock.uptimeMillis() - maxOf(touch.atMillis, since)))
+                delay(rest - (SystemClock.uptimeMillis() - maxOf(touch.atMillis, since)))
                 onLeave()
             }
         }
@@ -259,5 +276,5 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
     }
 }
 
-/** When the story goes on, the questions close as soon as the last touch is so long ago. */
+/** So long the guide waits for a question, and an answer before the next place of a tour or with a problem stays. */
 private const val MILLIS_WITHOUT_TOUCH = 10_000L

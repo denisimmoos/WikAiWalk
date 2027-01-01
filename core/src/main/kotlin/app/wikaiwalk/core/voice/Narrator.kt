@@ -62,6 +62,9 @@ interface Narrator {
      */
     suspend fun backToSentence(): Int
 
+    /** After [backToSentence]: forward again to where it was cut, so that nothing is said twice. */
+    fun backToCut()
+
     /** The rest is not needed any more. The story is over, but can still be repeated. */
     fun finish()
 

@@ -28,7 +28,14 @@ class FakeNarrator : Narrator {
     /** The sentence that is spoken when a question comes. */
     var sentence = 0
 
-    override suspend fun backToSentence() = sentence
+    /** False once the cut sentence would be said again from its beginning. */
+    var isAtCut = true
+
+    override suspend fun backToSentence() = sentence.also { isAtCut = false }
+
+    override fun backToCut() {
+        isAtCut = true
+    }
 
     override fun repeat() = change { NarratorState.Speaking(it) }
 

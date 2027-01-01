@@ -197,6 +197,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { app.settings.effective.map { it.language to it.mapLanguage }.distinctUntilChanged().drop(1).collect { app.areaWork.onLanguage() } }
         // What was recorded until Android ended the app.
         if (sounds.recording == null) app.sounds.rescue()
+        // The app was closed while an answer or an article was told. Without its place, the questions would end, and the voice with them.
+        if (map.card == null && photos.page == null) app.questions.state.value.article?.takeIf { it.key == stories.answered() }?.let(stories::openStory)
         if (savedInstanceState == null) openFileOf(intent)
         // Only for a real start, not when the phone was turned.
         var isOpening by mutableStateOf(savedInstanceState == null && app.showsOpening)

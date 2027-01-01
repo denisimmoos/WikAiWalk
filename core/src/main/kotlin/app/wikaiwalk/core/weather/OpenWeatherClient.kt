@@ -57,7 +57,7 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
     /** For 5 days, in steps of 3 hours. The one for each hour isn't free. */
     @Throws(AiException::class)
     suspend fun forecast(latitude: Double, longitude: Double, key: ApiKey): List<WeatherStep> = ask<Forecast, _>("forecast", latitude, longitude, key) {
-        list.map { WeatherStep(it.dt * 1000, it.weather.first().with(it.main.temp), (it.pop ?: 0.0).coerceIn(0.0, 1.0), it.main.feelsLike) }.sortedBy { it.atMillis }
+        list.map { WeatherStep(it.dt * 1000, it.weather.first().with(it.main.temp), (it.pop ?: 0.0).coerceIn(0.0, 1.0), it.main.feelsLike, it.wind?.speed) }.sortedBy { it.atMillis }
     }
 
     /** Null for a number that this version doesn't know. */
@@ -136,7 +136,7 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
     private data class Forecast(val list: List<Step>)
 
     @Serializable
-    private data class Step(val dt: Long, val weather: List<Condition>, val main: Numbers, val pop: Double? = null)
+    private data class Step(val dt: Long, val weather: List<Condition>, val main: Numbers, val pop: Double? = null, val wind: Wind? = null)
 
     @Serializable
     private data class Pollution(val list: List<Moment>) {

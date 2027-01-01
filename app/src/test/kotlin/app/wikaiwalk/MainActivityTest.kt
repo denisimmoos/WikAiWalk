@@ -1283,6 +1283,52 @@ class MainActivityTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `an article goes on when the app is closed and opened again, and stopping it keeps its text`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
+        openMap(millisPerPart = 15_000)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        app.phoneVoice.shortTexts += setOf("I will look it up.", "He was born in Tudela.")
+        app.storyModel.answer("I will look it up.\nWIKIPEDIA: Rafael Moneo")
+        app.storyModel.answer("He was born in Tudela.\nFITTING: 1, 2, 3, 4, 5")
+        app.http.add(FakeHttpClient.saved("search-moneo-ca"))
+        app.http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":116633,"extract":"Born in Tudela."}]}}"""))
+        screen.onNodeWithText("Ask").performClick()
+        touch(MotionEvent.ACTION_DOWN)
+        screen.onNode(hasSetTextAction()).performTextInput("Where was the architect born?")
+        screen.onNodeWithContentDescription("Send").performClick()
+        waitFor("He was born in Tudela.")
+        waitForStory("Old mill")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        app.storyModel.answer(List(200) { "He draws a house." }.joinToString("\n"))
+        screen.onNodeWithText("Found in Wikipedia: 5 articles").performScrollTo().performClick()
+        screen.onNodeWithText("Hide the articles").performScrollTo()
+        screen.onNodeWithText("Rafael Moneo").performScrollTo().performClick()
+        waitForTopic(TopicPhase.Speaking)
+        scenario!!.close()
+        // Its place opens again.
+        app.http.add(HttpAnswer(404, ""))
+        open(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        repeat(20) { screen.waitForIdle(); shadowOf(app.mainLooper).idleFor(Duration.ofMillis(50)) }
+        assertEquals(TopicPhase.Speaking, app.questions.state.value.topicPhase)
+        // The questions are open at their place, with the button that ends the article.
+        screen.onNode(hasSetTextAction()).assertExists()
+        screen.onNodeWithText("Where was the architect born?").assertExists()
+        screen.onNodeWithText("Stop the story").performScrollTo().performClick()
+        screen.waitForIdle()
+        assertEquals(null, app.questions.state.value.topicPhase)
+        assertTrue("He draws a house." in app.questions.state.value.talk.last().answer)
+        app.questions.stop()
+        app.storyTeller.stop()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
     fun `an article can still be tapped when the story goes on already`() {
         app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
@@ -1314,10 +1360,7 @@ class MainActivityTest {
         screen.mainClock.advanceTimeBy(20_000)
         screen.onNode(hasSetTextAction()).assertExists()
         keyboard(isOpen = false)
-        screen.mainClock.advanceTimeBy(5_000)
-        screen.onNode(hasSetTextAction()).assertExists()
-        screen.mainClock.advanceTimeBy(5_500)
-        // Then its text is there again, from the top.
+        // Then its text is there again at once, from the top.
         waitFor("Ask")
         screen.onNodeWithText("Old mill").assertIsDisplayed()
         screen.onNodeWithText("Found in Wikipedia", substring = true).assertDoesNotExist()
@@ -1353,6 +1396,49 @@ class MainActivityTest {
     }
 
     @Test
+    fun `without a question the guide waits once more, and then the page of the place and its story come back`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
+        openMap(millisPerPart = 15_000)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        screen.onNodeWithText("Ask").performClick()
+        waitForStory("Old mill", isPaused = true)
+        app.phoneVoice.millisPerPart = 200
+        // Whoever writes is not disturbed.
+        keyboard(isOpen = true)
+        screen.mainClock.advanceTimeBy(30_000)
+        assertEquals(null, app.questions.state.value.says)
+        keyboard(isOpen = false)
+        screen.mainClock.advanceTimeBy(9_000)
+        assertEquals(null, app.questions.state.value.says)
+        app.quickModel.answer("Back to the old mill.")
+        screen.mainClock.advanceTimeBy(1_500)
+        assertFalse(app.questions.state.value.says == null || app.questions.state.value.isGoingBack)
+        screen.onNodeWithText("Back").assertExists()
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            app.questions.state.value.says == null
+        }
+        screen.mainClock.advanceTimeBy(10_500)
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            app.questions.state.value.says == "Back to the old mill."
+        }
+        // It knows what was heard last, and nothing else of the story.
+        assertTrue("This is an old mill." in app.quickModel.prompts.single().material)
+        // The page is there already, while the guide still says so.
+        screen.onNode(hasSetTextAction()).assertDoesNotExist()
+        screen.onNodeWithText("Ask").assertExists()
+        waitForStory("Old mill")
+        screen.onNodeWithText("Back").assertDoesNotExist()
+    }
+
+    @Test
     fun `a typed question is answered, and the story goes on`() {
         // The simulated speaker takes all sound at once, a real one only half a second ahead. After a pause,
         // the player would then wait for ever if more than 50 s were ready. So there are many short parts.
@@ -1385,6 +1471,9 @@ class MainActivityTest {
         waitFor("A miller.")
         waitForStory("Old mill")
         assertTrue("A miller." in app.phoneVoice.spoken)
+        // The page of the place is back already, and the answer is where it was.
+        screen.onNodeWithText("Ask").performClick()
+        waitFor("A miller.")
         screen.onNodeWithText("Report").performScrollTo().performClick()
         screen.onNodeWithText("Report this answer").assertExists()
         screen.onNodeWithText("Send report").performScrollTo().performClick()

@@ -29,6 +29,12 @@ class AnswerStepsTest {
         assertEquals(AnswerStep.Internet("Tudela Where was he born?", place), steps.after(wish("WIKIPEDIA: Tudela")))
         assertEquals(AnswerStep.Over, steps.after(wish("SEARCH: more")))
 
+        val offline = steps(hasInternet = false)
+        offline.after(wish("WIKIPEDIA: Rafael Moneo"))
+        assertEquals(AnswerStep.LastTry, offline.after(wish("WIKIPEDIA: rafael moneo")))
+        assertEquals(WikiHelp.Done, offline.wiki)
+        assertEquals(AnswerStep.KeyMissing, offline.after(wish("WIKIPEDIA: rafael moneo")), "only once")
+
         val same = steps()
         same.after(wish("WIKIPEDIA: Rafael Moneo"))
         assertEquals(AnswerStep.Internet("rafael moneo Where was he born?", place), same.after(wish("WIKIPEDIA: rafael moneo")))

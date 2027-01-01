@@ -140,7 +140,7 @@ fun QuestionSection(place: String, state: QuestionState, /** How often the user 
         if (state.phase == AnswerPhase.Telling && topics != null) {
             if (state.talk.lastOrNull()?.topic == null) TopicControls(state, topics)
         } else if (state.phase != AnswerPhase.None) {
-            Pill(stringResource(R.string.question_stop), onStop)
+            if (state.says == null) Pill(stringResource(R.string.question_stop), onStop)
         } else if (state.talk.isNotEmpty() && state.problem == null) {
             SmallText(stringResource(R.string.disclaimer))
             ReportLine(stringResource(R.string.question_again), R.string.report_answer, onReport?.let { { it(state.talk.last()) } })

@@ -14,6 +14,9 @@ sealed interface AnswerStep {
     /** With [words], about the article [about]. */
     data class Internet(val words: String, val about: Article) : AnswerStep
 
+    /** The AI wants the same article once more, and there is no internet to search. Now it has to say what it knows. */
+    data object LastTry : AnswerStep
+
     /** The internet could help, but there is no key for it. */
     data object KeyMissing : AnswerStep
 }
@@ -34,11 +37,13 @@ class AnswerSteps(
     private val asked = mutableListOf<String>()
     private val read = mutableListOf<Article>()
     private var isInternetAsked = false
+    private var isLastTry = false
 
     /** What the AI may still ask for in its next answer. */
     val wiki: WikiHelp
         get() = when {
             !hasWikipedia -> WikiHelp.None
+            isLastTry -> WikiHelp.Done
             asked.isEmpty() -> WikiHelp.Ready
             asked.size < MOST_ROUNDS -> WikiHelp.More
             else -> WikiHelp.Done
@@ -52,6 +57,10 @@ class AnswerSteps(
         val title = wish.article ?: return wish.words?.let(::atLast) ?: AnswerStep.Over
         val words = title.ifEmpty { question }
         // The same once more would find the same.
+        if (!hasInternet && wiki == WikiHelp.More && asked.any { it.equals(words, ignoreCase = true) }) {
+            isLastTry = true
+            return AnswerStep.LastTry
+        }
         if (wiki == WikiHelp.None || wiki == WikiHelp.Done || asked.any { it.equals(words, ignoreCase = true) }) return atLast(wish.words.orEmpty().ifEmpty { "$title $question" })
         asked += words
         return AnswerStep.Wikipedia(words)

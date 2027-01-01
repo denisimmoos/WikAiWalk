@@ -20,6 +20,12 @@ interface WordsBack {
 
     /** To the story that waits, or to the tour. Null when nothing can be said in the language of the user. */
     fun back(isOnTour: Boolean): GuideWords.Words?
+
+    /** The user has opened the questions, but asks nothing. Null like [back]. */
+    fun noQuestion(): GuideWords.Words?
+
+    /** Like [back], but names what the story about [place] was just at, when it said [heard]. Costs a small call of the AI. Null when it fails. */
+    suspend fun link(place: String, heard: String): GuideWords.Words?
 }
 
 /**
@@ -54,11 +60,26 @@ class GuideWords(
         }
     }
 
-    /** Only those of [back], for a story without a tour. */
-    override suspend fun prepare(): Unit = language().let { if (!it.isEnglish) writeMissing(it, audience(), listOf(Part.Back)) }
+    /** Only those around the questions, for a story without a tour. */
+    override suspend fun prepare(): Unit = language().let { if (!it.isEnglish) writeMissing(it, audience(), listOf(Part.Back, Part.Wait)) }
 
     override fun back(isOnTour: Boolean): Words? =
         say(if (isOnTour) Sentence.OnWithTour else Sentence.OnWithStory, mark = null, language()).takeIf { it.canBeSaid }
+
+    override fun noQuestion(): Words? = say(Sentence.NoQuestion, mark = null, language()).takeIf { it.canBeSaid }
+
+    override suspend fun link(place: String, heard: String): Words? {
+        if (heard.isBlank()) return null
+        val language = language()
+        val answer = try {
+            write(linkPrompt(language, place, heard, audience(), LINK_MOODS.random(random)))
+        } catch (_: AiException) {
+            return null
+        }
+        val words = answer.trim().trim { it.isWhitespace() || it in QUOTES }
+        // Anything longer is not what was asked for, and the user would hear it.
+        return if (words.isEmpty() || words.length > LONGEST_LINK || words.any { it in "{}<>[]\n" }) null else Words(words, language, canBeSaid = true)
+    }
 
     /** The last ones for whom [prepareTour] has done what it could. */
     private var triedFor: Pair<String, Audience>? = null
@@ -132,6 +153,9 @@ class GuideWords(
             Kind.ColdWind -> Sentence.ColdWind
             Kind.HotRain -> Sentence.HotRain
             Kind.HotStorm -> Sentence.HotStorm
+            Kind.WindyRain -> Sentence.WindyRain
+            Kind.WindySnow -> Sentence.WindySnow
+            Kind.Ice -> Sentence.Ice
         }
         val words = say(sentence, line, language)
         // Whoever should go inside hears nothing of a nice walk.
@@ -207,12 +231,16 @@ class GuideWords(
         ColdWind("the tour begins, and a strong wind is likely and it is cold, so it feels colder still, and you want us to be safe", mark = null),
         HotRain("the tour begins, and it is a hot day and rain falls or is likely on the way, and you remind the listeners of sun cream, of drinking enough and of the rain, all in every version", mark = null),
         HotStorm("the tour begins, and it is a hot day and a thunderstorm is likely on the way, and you want us to be safe and remind the listeners of sun cream and of drinking enough, all in every version", mark = null),
+        WindyRain("the tour begins, and rain falls or is likely on the way, and a strong wind too, so it feels colder, and you want us to be safe and think of both", mark = null),
+        WindySnow("the tour begins, and snow falls or is likely on the way, and a strong wind too, so it feels colder, and you want us to be safe and think of both", mark = null),
+        Ice("the tour begins, and rain that freezes on the ground falls or is likely on the way, so it can be very slippery, and you want us to walk with care or to wait inside", mark = null),
         MorningWalk("the tour begins, and you are happy to guide the listeners on this morning walk", mark = null),
         DayWalk("the tour begins, and you are happy to guide the listeners on this day walk", mark = null),
         EveningWalk("the tour begins, and you are happy to guide the listeners on this evening walk", mark = null),
         NightWalk("the tour begins, and you are happy to guide the listeners on this night walk", mark = null),
         OnWithStory("you have told me about something else in between, and now you go back to the story that you had begun before", mark = null),
         OnWithTour("you have told me about something else in between, and now we go back to our tour", mark = null),
+        NoQuestion("I have stopped your story to ask something, but I say nothing, and you let me take my time", mark = null),
         ;
 
         /** All others can be said in the dark or while it rains. */
@@ -258,6 +286,7 @@ class GuideWords(
             listOf(
                 Sentence.ColdRain, Sentence.ColdRainStays, Sentence.ColdRainEnds, Sentence.ColdSunny, Sentence.ColdStarry,
                 Sentence.ColdDry, Sentence.ColdFog, Sentence.ColdWind, Sentence.HotRain, Sentence.HotStorm,
+                Sentence.WindyRain, Sentence.WindySnow, Sentence.Ice,
             ),
             3,
             "Each is one thought that holds all of its moment, and nothing in it contradicts the rest. " +
@@ -278,6 +307,13 @@ class GuideWords(
             "Keep them very short, at most 6 words, and name neither a place nor a subject. Those of one moment differ clearly: some wonder aloud where you were, some " +
                 "simply say that it goes on, some are playful. Say nothing of what comes next, and do not greet.",
         ),
+
+        /** While the questions are open and nothing is asked. */
+        Wait(
+            listOf(Sentence.NoQuestion), 8,
+            "Keep them at most 15 words long. They are never a reproach. They differ clearly: some wonder whether I forgot my question, some joke, " +
+                "and some only say that there is no hurry. Do not say that the story goes on, and do not greet.",
+        ),
     }
 
     companion object {
@@ -293,10 +329,25 @@ class GuideWords(
         /** In the languages of most users. The AI can forget what it was told. */
         private val SUN = Regex("""\b(sun|sunny|sunshine|sunlight|sunbeams?|rainbow|soleil|ensoleill\p{L}*|arc-en-ciel|sole|soleggiat\p{L}*|arcobaleno|soleado|arcoíris)\b|sonne|sonni|regenbogen|\b(el|del|al) sol\b""", RegexOption.IGNORE_CASE)
         private const val LONGEST = 240
+        private const val LONGEST_LINK = 160
+        private const val QUOTES = "\"*„“”«»"
+
+        /** One of them goes along each time, because the AI doesn't know what it said before. */
+        private val LINK_MOODS = listOf("light-hearted", "calm", "curious", "playful", "warm", "matter-of-fact")
+
+        internal fun linkPrompt(language: String, place: String, heard: String, audience: Audience, mood: String) = Prompt(
+            rules = "You are a friendly walking guide and speak ${languageName(language)} ($language). ${audience.agesText} ${audience.sizeText}",
+            material = "Your story is about: $place\nYour last words, cut at the end: $heard",
+            task = "I stopped you for a question, but then asked nothing. Say one short, $mood sentence of at most 15 words that leads back to your story, " +
+                "and name in a few words what it was just about. The story goes on right after it, so tell nothing new, repeat none of your last words in full, " +
+                "ask me nothing and don't greet. Answer only with this sentence, without quotation marks.",
+        )
+
+        private fun languageName(language: String) = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
         private const val ASKING_MINUTES = (AutoTour.ASKING_MILLIS / 60_000).toInt()
 
         internal fun promptFor(language: String, part: Part, audience: Audience): Prompt {
-            val name = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
+            val name = languageName(language)
             return Prompt(
                 rules = "You are a warm, friendly walking guide. You write what you say aloud between two stories, in $name ($language). " +
                     "Each sentence is short, natural and spoken. No names of places, no emojis, no quotation marks." +
@@ -314,7 +365,7 @@ class GuideWords(
         internal fun read(answer: String): Map<String, List<String>> = answer.lines().mapNotNull { line ->
             val name = line.substringBefore(':').trim { !it.isLetter() }
             val sentence = Sentence.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: return@mapNotNull null
-            val words = line.substringAfter(':', "").trim { it.isWhitespace() || it in "\"*„“”«»" }
+            val words = line.substringAfter(':', "").trim { it.isWhitespace() || it in QUOTES }
             val rest = sentence.mark?.let { words.replace(it, "") } ?: words
             if (words.isEmpty() || !sentence.maySpeakOfSun && SUN.containsMatchIn(words) || words.length > LONGEST || sentence.mark?.let { it !in words } == true || rest.any { it in "{}<>[]" }) null else sentence.name to words
         }.groupBy({ it.first }, { it.second })
@@ -360,6 +411,16 @@ class GuideWords(
                 "And now, on we go.",
                 "Back to our walk.",
                 "Our tour is waiting.",
+            ),
+            Sentence.NoQuestion to listOf(
+                "Seems you forgot your question. Never mind, I'll give you some time to think.",
+                "No hurry. I am still here when your question comes back.",
+                "Hm, did your question run away? Take your time.",
+                "Take a moment. Good questions need a little time.",
+                "I am all ears. Think about it in peace.",
+                "Was it on the tip of your tongue? I can wait a little.",
+                "Lost for words? That happens to me too. Take your time.",
+                "It is quiet here. I'll give you another moment.",
             ),
             Sentence.Five to listOf(
                 "Your tour ends in five minutes. Shall we walk on together? Tap the plus, and we have $MORE minutes more.",
@@ -575,6 +636,21 @@ class GuideWords(
                 "It is hot today, and rain is likely too. Take sun cream, enough to drink, and something against the rain.",
                 "Heat and maybe a shower on our way. Sun cream on, drink often, and keep a light raincoat with you.",
                 "A hot day, and we may get wet. Pack water, sun cream and an umbrella, and we are ready for both.",
+            ),
+            Sentence.WindyRain to listOf(
+                "Rain and a strong wind are likely on our way. A raincoat with a hood is better than an umbrella now.",
+                "It may get wet and stormy. Close your jacket well, and let's keep away from old trees.",
+                "Wind and rain, both may come. Hold on to your hood, and go inside if it becomes too much.",
+            ),
+            Sentence.WindySnow to listOf(
+                "Snow and a strong wind are likely on our way. Pull your hat down, and mind your step.",
+                "It may snow and storm. Dress warmly, and let's go inside if we can't see well any more.",
+                "Wind and snow, both may come. Warm gloves, a tight scarf, and small steps where it is slippery.",
+            ),
+            Sentence.Ice to listOf(
+                "Please take care: rain may freeze on the ground, and it can be very slippery. Small steps, and hold on where you can.",
+                "The ground may turn to ice on our way. If it gets slippery, let's wait inside. No story is worth a fall.",
+                "Freezing rain is likely. Walk slowly, keep your hands free, and stay away from steep steps.",
             ),
             Sentence.HotStorm to listOf(
                 "It is hot, and a thunderstorm is likely on our way. Use sun cream, drink enough, and go inside at the first thunder.",
