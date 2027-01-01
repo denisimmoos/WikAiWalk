@@ -264,7 +264,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
             app.questions.close()
         }
         LaunchedEffect(isAsking) { scroll.scrollTo(0) }
-        LaunchedEffect(article.key) { app.questions.show(article) }
+        LaunchedEffect(article) { app.questions.show(article) }
         fun back() {
             if (isAsking) return closeQuestion()
             // Its message belongs to this page.
@@ -288,7 +288,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 onShowOnMap = wayToMap(photo),
             ),
             buttons = {
-                stories.Asking(isAsking, playing) { isAsking = false }
+                stories.Asking(isAsking, playing, scroll) { isAsking = false }
                 val topic = talk.topicPhase.takeIf { isAsking }
                 if (topic != null) stories.TopicButton(topic) else stories.StoryButton(story, onTap = { isAsking = false }) {
                     ActionButton(stringResource(R.string.listen), it { stories.tellObject(article) }, R.drawable.ic_listen, Brand.Yellow)
@@ -315,7 +315,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 }
             },
             footer = if (!isAsking) null else {
-                { QuestionField(article.key, language, activity::onWriting, app.questions::listen, stories::ask) }
+                { QuestionField(article.key, language, activity::onWriting, app.questions::begin, stories::ask) }
             },
             scroll,
         )

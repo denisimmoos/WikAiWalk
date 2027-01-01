@@ -76,11 +76,18 @@ class MadeUpWorld : HttpClient {
     @Volatile
     var firstRain = 3
 
+    /** Lets an answer come later. */
+    @Volatile
+    var waitFor: suspend (url: String) -> Unit = {}
+
     val stories = AtomicInteger()
 
     enum class Trouble { NoConnection, Refused, TooMany, ServerError, WebPage, Nothing, OtherJson, HalfAnswer }
 
-    override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer = ask(url, "")
+    override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer {
+        waitFor(url)
+        return ask(url, "")
+    }
 
     override suspend fun post(url: String, headers: Map<String, String>, body: String, onLine: suspend (String) -> Unit): HttpAnswer {
         val answer = ask(url, body)

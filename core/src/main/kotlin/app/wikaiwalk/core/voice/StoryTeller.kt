@@ -88,6 +88,8 @@ data class AiState(
     val translatedFrom: String? = null,
     /** The service and model that wrote the story, for a report. */
     val writer: String = "",
+    /** In which one it is written, see [AiStories.manner]. Null for the plain article. */
+    val manner: Int? = null,
 )
 
 /** A story that waits while another one is told, see [StoryTeller.setAside]. */
@@ -262,6 +264,7 @@ class StoryTeller(
         val text = MutableStateFlow(emptyList<String>())
         var language = article.language
         val guide = guide
+        val manner = stories.manner
         // The guide has searched itself.
         if (guide == null) launch { search(article) }
 
@@ -283,7 +286,7 @@ class StoryTeller(
                 when (piece) {
                     is StoryPiece.Start -> {
                         language = piece.language
-                        mutableAi.update { it.copy(isSaved = piece.isSaved, profile = piece.profile, sources = piece.sources, writer = piece.writer) }
+                        mutableAi.update { it.copy(isSaved = piece.isSaved, profile = piece.profile, sources = piece.sources, writer = piece.writer, manner = manner) }
                     }
                     is StoryPiece.Text -> speak(stream.add(piece.text))
                     is StoryPiece.End -> {
@@ -397,10 +400,13 @@ class StoryTeller(
     /** Pauses for a question. Afterwards the story goes on with the beginning of the sentence that is cut now. */
     fun interrupt() {
         // Between two parts, the player may be waiting for the voice.
-        val isHeard = state.value is StoryState.Speaking || isGiven && narrator.part.value > 0
+        val isHeard = state.value is StoryState.Speaking || isHeldByPhone || isGiven && narrator.part.value > 0
         pause()
         cut = if (isHeard) scope.async { narrator.part.value to narrator.backToSentence() } else null
     }
+
+    /** It goes on by itself in a moment, so for a question it is the same as one that speaks. */
+    val isHeldByPhone: Boolean get() = isGiven && narrator.isHeldByPhone
 
     /** Whether the user had heard something of the story before [interrupt]. */
     val wasHeard: Boolean get() = cut != null

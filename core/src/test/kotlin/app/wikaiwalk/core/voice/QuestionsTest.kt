@@ -37,6 +37,7 @@ import app.wikaiwalk.core.wiki.HttpAnswer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -72,6 +73,7 @@ class QuestionsTest {
         }
     }
     private var tour = TourPhase.Off
+    private val isOpen = MutableStateFlow(false)
     private val model = FakeStoryModel()
     private val store = MemoryTextStore()
     private val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
@@ -109,7 +111,7 @@ class QuestionsTest {
         keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         val stories = AiStories({ model }, keys, store, settings, today = { LocalDate.of(2026, 12, 30) })
         teller = StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, storyNarrator, { currentTime }, scope)
-        questions = Questions(teller, stories, narrator, scope, search = search, more = more, wordsBack = words, tour = { tour }) { story ->
+        questions = Questions(teller, stories, narrator, scope, search = search, more = more, wordsBack = words, tour = { tour }, isOpen = isOpen) { story ->
             StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, topicNarrator, { currentTime }, scope, ready = story)
         }
         http.add(FakeHttpClient.saved("text-kursaal-en"))
@@ -193,7 +195,7 @@ class QuestionsTest {
         narrator.finish()
         runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
-        assertEquals(AnswerPhase.None to listOf(Exchange("Who built it?", "Rafael Moneo built it. ", writer = "Claude, fake")), questions.state.value.let { it.phase to it.talk })
+        assertEquals(AnswerPhase.None to listOf(Exchange("Who built it?", "Rafael Moneo built it. ", writer = "Claude, fake")), questions.state.value.let { it.phase to it.talk.map { one -> one.copy(manner = null) } })
     }
 
     @Test
@@ -275,7 +277,7 @@ class QuestionsTest {
         assertEquals(false, state.isSearching)
         assertEquals(
             listOf(Exchange("What does parking cost?", "I will look on the internet.\n\nparking.example says 2 euros.", listOf("https://parking.example/kursaal"), 5, "Claude, fake")),
-            state.talk,
+            state.talk.map { it.copy(manner = null) },
         )
         narrator.finish()
         runCurrent()
@@ -1082,6 +1084,193 @@ class QuestionsTest {
         runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
         assertFalse(storyNarrator.isAtCut)
+    }
+
+    @Test
+    fun `whoever begins another question and gives up hears the story again after some silence`() = runTest {
+        start()
+        questions.open(kursaal)
+        model.answer("A miller.")
+        questions.ask("Who lived here?")
+        runCurrent()
+        questions.begin()
+        runCurrent()
+        assertEquals(Quiet.Reminded, questions.quiet.value)
+        assertIs<StoryState.Paused>(teller.state.value)
+        questions.onSilence()
+        assertEquals("Where were we?", questions.state.value.says)
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+        assertFalse(storyNarrator.isAtCut, "a question came in between")
+    }
+
+    /** With the answer spoken to its end. */
+    private fun TestScope.answerWhileOpen() {
+        isOpen.value = true
+        questions.open(kursaal)
+        model.answer("A miller.")
+        questions.ask("Who lived here?")
+        runCurrent()
+        narrator.finish()
+        runCurrent()
+        assertEquals(Quiet.Answered, questions.quiet.value)
+        assertEquals(AnswerPhase.None, questions.state.value.phase)
+        assertIs<StoryState.Paused>(teller.state.value)
+    }
+
+    @Test
+    fun `after an answer the story waits a moment, and then it goes on without more words`() = runTest {
+        start()
+        answerWhileOpen()
+        questions.onSilence()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+        assertFalse(storyNarrator.isAtCut)
+        assertNull(questions.state.value.says)
+        assertEquals(Quiet.No, questions.quiet.value)
+    }
+
+    @Test
+    fun `a problem can be read too before the guide goes back`() = runTest {
+        start()
+        isOpen.value = true
+        questions.open(kursaal)
+        model.fail(AiProblem.LimitReached)
+        questions.ask("Who lived here?")
+        runCurrent()
+        assertEquals(AiProblem.LimitReached, questions.state.value.problem)
+        assertEquals(Quiet.Answered, questions.quiet.value)
+        assertNull(questions.state.value.says)
+        questions.onSilence()
+        assertEquals("Where were we?", questions.state.value.says)
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+    }
+
+    @Test
+    fun `another article that is told waits too, after an answer and after a question that was given up`() = runTest {
+        val read = offer()
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer("Moneo drew the two cubes. He was born in 1937.")
+        isOpen.value = true
+        questions.tell(read)
+        runCurrent()
+        questions.begin()
+        runCurrent()
+        assertEquals(TopicPhase.Paused, questions.state.value.topicPhase)
+        questions.onSilence()
+        runCurrent()
+        assertEquals(TopicPhase.Speaking, questions.state.value.topicPhase)
+        model.answer("Yes, he is.")
+        questions.ask("Is he alive?")
+        runCurrent()
+        narrator.finish()
+        runCurrent()
+        assertEquals(TopicPhase.Paused to Quiet.Answered, questions.state.value.topicPhase to questions.quiet.value)
+        questions.onSilence()
+        runCurrent()
+        assertEquals(TopicPhase.Speaking, questions.state.value.topicPhase)
+        // At its end there is time to read as well.
+        topicNarrator.finish()
+        runCurrent()
+        assertNull(questions.state.value.says)
+        questions.onSilence()
+        assertEquals("Where were we?", questions.state.value.says)
+    }
+
+    @Test
+    fun `an object without an article has the button Listen, and news about a place reach the talk`() = runTest {
+        start()
+        teller.stop()
+        runCurrent()
+        val chair = Article(-7, "en", "Chair", 0.0, 0.0, "", 1, facts = listOf("A chair."), isObject = true)
+        questions.open(chair)
+        questions.onSilence()
+        assertEquals("Tap Listen.", questions.state.value.says)
+        questions.show(chair.copy(facts = listOf("A chair.", "It is old.")))
+        assertEquals(2, questions.state.value.article?.facts?.size)
+    }
+
+    @Test
+    fun `after another profile is chosen, its guide reads nothing in the tone of the one before`() = runTest {
+        start()
+        settings.change { copy(profiles = profiles.map { if (it.id == 1L) it.copy(words = "Talk like a surfer.") else it.copy(words = "") }).choose(1) }
+        model.answer("Yo dude, two cubes of glass. Gnarly waves behind them. Sick view.")
+        teller.tell(kursaal)
+        runCurrent()
+        questions.open(kursaal)
+        model.answer("Dude, a miller.")
+        questions.ask("Who lived here?")
+        runCurrent()
+        model.answer("Dude, in 1900.")
+        questions.ask("And when?")
+        runCurrent()
+        assertTrue(model.prompts.last().material.let { "Gnarly waves" in it && "Dude, a miller." in it })
+        settings.change { choose(2) }
+        model.answer("With a boat.")
+        questions.ask("How did the miller come here?")
+        runCurrent()
+        val prompt = model.prompts.last()
+        for (tone in listOf("dude", "Gnarly", "Sick view", "surfer", "my own words")) assertFalse(tone.lowercase() in (prompt.rules + prompt.material).lowercase(), tone)
+        assertTrue("I asked: Who lived here?" in prompt.material)
+        assertEquals(3, questions.state.value.talk.size, "the screen keeps all of it")
+        // The same goes for the sentence that leads back.
+        narrator.finish()
+        runCurrent()
+        questions.open(kursaal)
+        questions.onSilence()
+        runCurrent()
+        assertEquals(emptyList(), linked)
+    }
+
+    @Test
+    fun `the story doesn't wait for a talk that nobody sees any more`() = runTest {
+        start()
+        answerWhileOpen()
+        isOpen.value = false
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+        assertEquals(Quiet.No, questions.quiet.value)
+    }
+
+    @Test
+    fun `a new question in that moment keeps the story waiting`() = runTest {
+        start()
+        answerWhileOpen()
+        questions.begin()
+        runCurrent()
+        assertEquals(Quiet.Reminded, questions.quiet.value)
+        model.answer("In 1900.")
+        questions.ask("And when?")
+        runCurrent()
+        assertIs<StoryState.Paused>(teller.state.value)
+        assertEquals("In 1900.", questions.state.value.talk.last().answer.trim())
+    }
+
+    @Test
+    fun `a story that another app has silenced waits for the question too`() = runTest {
+        start()
+        storyNarrator.hold()
+        runCurrent()
+        questions.open(kursaal)
+        assertTrue(questions.isInterrupted.value)
+        assertEquals(Quiet.Waiting, questions.quiet.value)
+        assertFalse(storyNarrator.isHeldByPhone, "It would go on by itself")
+    }
+
+    @Test
+    fun `an answer that the voice could not speak is marked`() = runTest {
+        start()
+        model.answer("A miller.")
+        questions.ask("Who lived here?")
+        runCurrent()
+        narrator.fail(VoiceResult.Failed)
+        runCurrent()
+        assertTrue(questions.state.value.isUnheard)
+        questions.ask("And when?")
+        assertFalse(questions.state.value.isUnheard)
     }
 
     @Test

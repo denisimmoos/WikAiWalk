@@ -253,8 +253,12 @@ class PlayerNarratorTest {
         val request = shadowOf(app.getSystemService(AudioManager::class.java)).lastAudioFocusRequest
         request.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
         waitFor<NarratorState.Paused>()
+        assertTrue(narrator.isHeldByPhone)
         request.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
         waitFor<NarratorState.Speaking>()
+        narrator.pause()
+        waitFor<NarratorState.Paused>()
+        assertTrue(!narrator.isHeldByPhone)
     }
 
     @Test

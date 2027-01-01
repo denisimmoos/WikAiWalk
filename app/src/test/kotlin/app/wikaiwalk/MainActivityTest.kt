@@ -72,6 +72,7 @@ import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.usage.AlertKind
 import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.TopicPhase
+import app.wikaiwalk.core.voice.Quiet
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.wiki.Countries
@@ -166,6 +167,12 @@ class MainActivityTest {
     private fun waitForTopic(phase: TopicPhase) = screen.waitUntil(15_000) {
         shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
         app.questions.state.value.topicPhase == phase
+    }
+
+    /** The answer is over, and the story waits until it is read. */
+    private fun waitForReading() = screen.waitUntil(15_000) {
+        shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+        app.questions.quiet.value == Quiet.Answered
     }
 
     private fun waitForStory(title: String, isPaused: Boolean = false) = screen.waitUntil(15_000) {
@@ -1295,7 +1302,11 @@ class MainActivityTest {
         screen.onNodeWithContentDescription("Send").performClick()
         waitFor("Yes, he is.")
         assertEquals(null, app.questions.state.value.problem)
+        waitForReading()
+        touch(MotionEvent.ACTION_CANCEL)
+        screen.mainClock.advanceTimeBy(7_500)
         waitForTopic(TopicPhase.Speaking)
+        touch(MotionEvent.ACTION_DOWN)
         app.phoneVoice.millisPerPart = 200
         screen.onNodeWithText("Stop the story").performScrollTo().performClick()
         waitForStory("Old mill")
@@ -1332,7 +1343,7 @@ class MainActivityTest {
         screen.onNode(hasSetTextAction()).performTextInput("Where was the architect born?")
         screen.onNodeWithContentDescription("Send").performClick()
         waitFor("He was born in Tudela.")
-        waitForStory("Old mill")
+        waitForReading()
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         app.storyModel.answer(List(200) { "He draws a house." }.joinToString("\n"))
         screen.onNodeWithText("Found in Wikipedia: 5 articles").performScrollTo().performClick()
@@ -1358,7 +1369,7 @@ class MainActivityTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-xhdpi")
-    fun `an article can still be tapped when the story goes on already`() {
+    fun `the story waits while the user scrolls or writes, and an article can still be tapped afterwards`() {
         app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
         openMap(millisPerPart = 15_000)
@@ -1379,16 +1390,23 @@ class MainActivityTest {
         screen.onNode(hasSetTextAction()).performTextInput("Where was the architect born?")
         screen.onNodeWithContentDescription("Send").performClick()
         waitFor("He was born in Tudela.")
-        waitForStory("Old mill")
-        // The user still scrolls while the story goes on already.
+        waitForReading()
+        // The story waits as long as the user scrolls or writes.
         screen.mainClock.advanceTimeBy(20_000)
         screen.onNode(hasSetTextAction()).assertExists()
-        // As when a scroll ends. Otherwise it would be a tap on the map.
-        keyboard(isOpen = true)
+        // The list itself counts too, because it still moves after the finger has thrown it. Here the window doesn't see the finger.
         touch(MotionEvent.ACTION_CANCEL)
+        screen.onNodeWithText("He was born in Tudela.").performTouchInput { down(center); moveBy(Offset(0f, -60f)); moveBy(Offset(0f, -60f)) }
+        shadowOf(app.mainLooper).idle()
         screen.mainClock.advanceTimeBy(20_000)
         screen.onNode(hasSetTextAction()).assertExists()
+        screen.onNode(hasSetTextAction()).performTouchInput { up() }
+        keyboard(isOpen = true)
+        screen.mainClock.advanceTimeBy(20_000)
+        screen.onNode(hasSetTextAction()).assertExists()
+        assertTrue(app.storyTeller.state.value is StoryState.Paused)
         keyboard(isOpen = false)
+        screen.mainClock.advanceTimeBy(7_500)
         // Then its text is there again at once, from the top.
         waitFor("Ask")
         screen.onNodeWithText("Old mill").assertIsDisplayed()
@@ -1498,7 +1516,23 @@ class MainActivityTest {
         screen.onNodeWithContentDescription("Send").performClick()
         waitFor("Who lived here?")
         waitFor("A miller.")
+        waitForReading()
+        screen.mainClock.advanceTimeBy(4_000)
+        // There is a moment to read it or to ask again.
+        assertTrue(app.isAsking.value)
+        assertTrue(app.storyTeller.state.value is StoryState.Paused)
+        // Whoever scrolls still reads, and has the whole moment again afterwards.
+        touch(MotionEvent.ACTION_DOWN)
+        screen.mainClock.advanceTimeBy(20_000)
+        assertTrue(app.storyTeller.state.value is StoryState.Paused)
+        touch(MotionEvent.ACTION_CANCEL)
+        screen.mainClock.advanceTimeBy(6_000)
+        assertTrue(app.isAsking.value)
+        assertTrue(app.storyTeller.state.value is StoryState.Paused)
+        screen.mainClock.advanceTimeBy(2_000)
         waitForStory("Old mill")
+        screen.waitForIdle()
+        assertFalse(app.isAsking.value)
         assertTrue("A miller." in app.phoneVoice.spoken)
         // The page of the place is back already, and the answer is where it was.
         screen.onNodeWithText("Ask").performClick()

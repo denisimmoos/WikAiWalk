@@ -54,6 +54,9 @@ interface Narrator {
     /** Begins with the part [from], when the ones before were already heard. */
     fun play(story: Story, from: Int = 0)
     fun pause()
+
+    /** Paused by a phone call or the sound of another app, and goes on by itself when that is over. */
+    val isHeldByPhone: Boolean get() = false
     fun resume()
 
     /**

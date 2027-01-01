@@ -1,7 +1,7 @@
 package app.wikaiwalk.voice
 
-import android.os.SystemClock
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAccessibilityManager
@@ -31,6 +32,7 @@ import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.AnswerPhase
+import app.wikaiwalk.core.voice.QuestionState
 import app.wikaiwalk.core.voice.Quiet
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.TopicPhase
@@ -212,19 +214,29 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
 
     /** No story of an automatic tour begins while the user writes a question. */
     @Composable
-    fun Asking(isAsking: Boolean, playing: StoryState, isOnTour: Boolean = false, onLeave: () -> Unit) {
+    fun Asking(isAsking: Boolean, playing: StoryState, scroll: ScrollState, isOnTour: Boolean = false, onLeave: () -> Unit) {
         DisposableEffect(isAsking) {
             app.isAsking.value = isAsking
             onDispose { app.isAsking.value = false }
         }
-        val wait = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(MILLIS_WITHOUT_TOUCH, containsText = true, containsControls = true) ?: MILLIS_WITHOUT_TOUCH
+        val accessibility = LocalAccessibilityManager.current
+        fun recommended(millis: Long) = accessibility?.calculateRecommendedTimeoutMillis(millis, containsText = true, containsControls = true) ?: millis
+        val wait = recommended(MILLIS_WITHOUT_TOUCH)
+        val waitAfterAnswer = recommended(MILLIS_AFTER_ANSWER)
+        // How often the user has touched the screen, and null while nobody may be disturbed. A list that was thrown still moves without the finger, and nothing goes on meanwhile (Denis).
+        val calm = remember(scroll) {
+            // The sheet for a report gets its touches for itself. With the screen off, a list stands still, but says that it moves.
+            combine(activity.touch, activity.isWriting, snapshotFlow { scroll.isScrollInProgress to (reports.report != null) }, app.notice.visible) { touch, isWriting, (isScrolling, isReporting), isVisible ->
+                if (isWriting || isVisible && (touch.isDown || isScrolling || isReporting)) null else touch.count
+            }
+        }
         // Also while the phone is in the pocket, when nothing is drawn.
-        LaunchedEffect(isAsking, wait) {
-            if (isAsking) combine(app.questions.quiet, app.questions.state, activity.touch, activity.isWriting) { quiet, talk, touch, isWriting ->
-                if (quiet == Quiet.No || talk.phase != AnswerPhase.None || touch.isDown || isWriting) null else quiet to touch.count
+        LaunchedEffect(isAsking, wait, waitAfterAnswer, calm) {
+            if (isAsking) combine(app.questions.quiet, app.questions.state, calm) { quiet, talk, touches ->
+                if (quiet == Quiet.No || talk.phase == AnswerPhase.Thinking || talk.phase == AnswerPhase.Speaking || touches == null) null else quiet to touches
             }.distinctUntilChanged().collectLatest {
                 if (it == null) return@collectLatest
-                delay(wait)
+                delay(if (it.first == Quiet.Answered && !app.questions.state.value.hasNews) waitAfterAnswer else wait)
                 app.questions.onSilence()
             }
         }
@@ -236,22 +248,19 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         // It may end before the user lets go. The next question makes it wait again.
         if (isInterrupted || playing is StoryState.Paused) hasGoneOn = false else if (playing is StoryState.Speaking) hasGoneOn = true
         val isBack = talk.isGoingBack || hasGoneOn
-        // The next place of a tour waits for the questions, also when the last story is over.
+        // The next place of a tour waits for the questions, also when the last story is over. In a pause nothing waits, so the answer stays.
         val quiet by app.questions.quiet.collectAsStateWithLifecycle()
-        val isNextWaiting = isOnTour && quiet == Quiet.No && !isAnswering && (playing is StoryState.Finished || playing is StoryState.Idle)
+        val isNextWaiting = isOnTour && app.tour.state.collectAsStateWithLifecycle().value.phase == TourPhase.Running && quiet == Quiet.No && !isAnswering && (playing is StoryState.Finished || playing is StoryState.Idle)
         val isOver = isAsking && (isBack || isNextWaiting)
-        // A message about a problem came just now, and the user has to have time to read it.
-        val hasProblem = talk.problem != null || talk.searchFailure != null || talk.isSearchMissing
-        val isTourRunning = app.tour.state.collectAsStateWithLifecycle().value.phase == TourPhase.Running
-        val rest = if ((isBack || isNextWaiting && isTourRunning) && !hasProblem) 0 else wait
+        // Between two stories there is nothing to go back to yet, so the answer stays for a moment too.
+        val rest = if (isBack) 0 else if (talk.hasNews) wait else waitAfterAnswer
         // The questions can be about another place than the story that goes on now.
         val goesOn = (playing as? StoryState.About)?.takeIf { isBack && it !is StoryState.Finished && it !is StoryState.Failed }?.article?.takeIf { it.key != talk.article?.key }
         val toStory by rememberUpdatedState(goesOn)
-        LaunchedEffect(isOver, rest) {
-            val since = if (hasProblem) SystemClock.uptimeMillis() else 0
-            if (isOver) combine(activity.touch, activity.isWriting) { touch, isWriting -> touch to isWriting }.collectLatest { (touch, isWriting) ->
-                if (touch.isDown || isWriting) return@collectLatest
-                delay(rest - (SystemClock.uptimeMillis() - maxOf(touch.atMillis, since)))
+        LaunchedEffect(isOver, rest, calm) {
+            if (isOver) calm.distinctUntilChanged().collectLatest {
+                if (it == null) return@collectLatest
+                delay(rest)
                 val story = toStory
                 onLeave()
                 story?.let(::openStory)
@@ -285,5 +294,11 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
     }
 }
 
-/** So long the guide waits for a question, and an answer before the next place of a tour or with a problem stays. */
+/** It came just now, and nobody has heard it, so the user has to have time to read it. */
+private val QuestionState.hasNews get() = problem != null || searchFailure != null || isSearchMissing || isUnheard
+
+/** So long the guide waits for a question, and an answer with a problem stays. */
 private const val MILLIS_WITHOUT_TOUCH = 10_000L
+
+/** So long an answer stays before the story or the tour goes on (Denis). */
+private const val MILLIS_AFTER_ANSWER = 7_000L
