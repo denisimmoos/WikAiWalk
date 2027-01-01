@@ -156,6 +156,8 @@ data class GlobalSettings(
     val weatherOnMap: Boolean = true,
     /** After how long the map asks for new weather. One of [MapWeather.MINUTES]. */
     val weatherMinutes: Int = MapWeather.USUAL_MINUTES,
+    /** How far the map must move before it shows the weather there. One of [MapWeather.KILOMETERS]. */
+    val weatherKilometers: Int = MapWeather.USUAL_KILOMETERS,
     /** How long before the guide of an automatic tour speaks of the sun, one of [SkyWatch.SUN_MINUTES], and of rain, one of [SkyWatch.RAIN_MINUTES]. */
     val sunMinutes: Int = SkyWatch.USUAL_SUN_MINUTES,
     val rainMinutes: Int = SkyWatch.USUAL_RAIN_MINUTES,

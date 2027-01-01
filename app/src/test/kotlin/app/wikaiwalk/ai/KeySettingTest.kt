@@ -108,6 +108,8 @@ class KeySettingTest {
         assertEquals(Degrees.Celsius, app.settings.user.value.global.degrees)
         screen.onNodeWithContentDescription("Ask for new weather every 15 min").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(23f)) }
         assertEquals(23, app.settings.user.value.global.weatherMinutes)
+        screen.onNodeWithContentDescription("Show the weather there when the map has moved 30 km").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(50f)) }
+        assertEquals(50, app.settings.user.value.global.weatherKilometers)
         tap("Save the weather with new photos")
         assertEquals(emptySet(), app.settings.user.value.global.switchedOff)
         tap("Show the weather on the map")

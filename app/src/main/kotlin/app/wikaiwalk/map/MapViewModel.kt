@@ -61,6 +61,8 @@ import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.sights.OpeningHours
 import app.wikaiwalk.core.translate.Translation
 import app.wikaiwalk.core.translate.Translations
+import app.wikaiwalk.core.weather.PlaceWeather
+import app.wikaiwalk.core.weather.weatherSpot
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FoundPlace
 import app.wikaiwalk.core.wiki.PlaceCard
@@ -77,7 +79,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -242,6 +246,7 @@ class MapViewModel(
         looked = LookedAt()
         looking = viewModelScope.launch {
             val middles = snapshotFlow { view }.filterNotNull().map { Position(it.latitude, it.longitude, 0.0, 0) }.distinctUntilChanged()
+            launch { followWeather(middles) }
             lookAround.at(middles).collect {
                 looked = it
                 sort()
@@ -280,6 +285,7 @@ class MapViewModel(
         sorting?.cancel()
         looked = null
         searched = null
+        elsewhere = null
         // Without a position there is nothing to go back to, only the map that waits for it.
         if (position == null) view = null
         if (around.hasNews || position == null) places = around.places
@@ -548,6 +554,7 @@ class MapViewModel(
         picked = place
         if (position != null && places.any { it.article.key == saved.article.key }) return selectFromList(place)
         look()
+        lookAt(saved.article)
         view = (view ?: MapView.of(saved.article.latitude, saved.article.longitude)).centredOn(saved.article.latitude, saved.article.longitude)
         select(place, saved.isTappedPoint)
     }
@@ -555,6 +562,26 @@ class MapViewModel(
     /** The town whose places are in the list, until the user moves the map. */
     var searched by mutableStateOf<String?>(null)
         private set
+
+    /** A place away from the user to which the map went, and whose weather it shows. Without a [name] the user has moved it there by hand. */
+    class Elsewhere(val name: String?, val spot: Spot)
+
+    /** Null where the user is. */
+    var elsewhere by mutableStateOf<Elsewhere?>(null)
+        private set
+
+    private fun lookAt(at: Article) {
+        // Close to the user, the weather is the same.
+        val isNear = position?.let { at.distanceFrom(it.latitude, it.longitude) <= PlaceWeather.SAME_METERS } == true
+        elsewhere = Spot.of(at.latitude, at.longitude)?.takeIf { !isNear }?.let { Elsewhere(at.title, it) }
+    }
+
+    private suspend fun followWeather(middles: Flow<Position>) = middles.collectLatest { at ->
+        delay(STILL_MILLIS)
+        val middle = Spot.of(at.latitude, at.longitude) ?: return@collectLatest
+        val now = weatherSpot(elsewhere?.spot, middle, position?.let { Spot.of(it.latitude, it.longitude) }, settings.user.value.global.weatherKilometers)
+        if (now != elsewhere?.spot) elsewhere = now?.let { Elsewhere(null, it) }
+    }
 
     /** To what the user has searched for. In a town, the list shows its places, and a sight opens. */
     fun goTo(found: FoundPlace) {
@@ -565,6 +592,7 @@ class MapViewModel(
         view = (view ?: MapView.of(at.latitude, at.longitude)).centredOn(at.latitude, at.longitude).copy(zoom = found.zoom)
         places = emptyList()
         startLooking()
+        lookAt(at)
         if (found.isArea) searched = at.title else select(placeOf(YourPlace(at)))
     }
 
@@ -676,6 +704,9 @@ class MapViewModel(
 
         /** The map and the places come first. */
         private const val PREPARE_AFTER_MILLIS = 2_000L
+
+        /** The map counts as moved only once it stands still. */
+        private const val STILL_MILLIS = 2_000L
         private const val LONGEST_READING_MILLIS = 5_000L
         private const val LONGEST_WAIT_MILLIS = 15_000L
 

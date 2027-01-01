@@ -47,6 +47,7 @@ import app.wikaiwalk.core.weather.Sky
 import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.settings.Choice
 import app.wikaiwalk.settings.MinutesSlider
+import app.wikaiwalk.settings.NumberSlider
 import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.SmallText
@@ -171,6 +172,7 @@ fun WeatherSetting(keys: KeysViewModel, weather: PhotoWeather, onMap: MapWeather
         SwitchRow(stringResource(R.string.weather_map_switch), global.showsWeather) { onChange(global.withWeather(map = it)) }
         if (global.showsWeather) {
             MinutesSlider(R.string.weather_minutes, global.weatherMinutes, MapWeather.MINUTES) { onChange(global.copy(weatherMinutes = it)) }
+            NumberSlider(stringResource(R.string.weather_distance, lengthText(global.weatherKilometers * 1_000.0)), global.weatherKilometers, MapWeather.KILOMETERS) { onChange(global.copy(weatherKilometers = it)) }
         }
         MinutesSlider(R.string.weather_sun_before, global.sunMinutes, SkyWatch.SUN_MINUTES) { onChange(global.copy(sunMinutes = it)) }
         if (global.savesWeather || global.showsWeather) {
