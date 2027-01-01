@@ -23,16 +23,17 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaStyleNotificationHelper
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
-import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.WikAiWalkApplication
 import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.Questions
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.StoryTeller
+import app.wikaiwalk.core.voice.TopicPhase
 import app.wikaiwalk.core.walk.AutoTour
 import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.TourState
+import app.wikaiwalk.ui.openApp
 import app.wikaiwalk.walk.minutesLeft
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -51,6 +52,9 @@ class StoryService : LifecycleService() {
     private lateinit var questions: Questions
     private lateinit var tour: AutoTour
     private lateinit var player: StoryPlayer
+
+    /** For another article that came up in an answer. The media controls belong to it while it is told. */
+    private lateinit var topicPlayer: StoryPlayer
     internal lateinit var session: MediaSession
         private set
 
@@ -76,6 +80,7 @@ class StoryService : LifecycleService() {
             canSkip = { tour.state.value.isOn },
             onSkip = tour::skip,
         )
+        topicPlayer = StoryPlayer(app.topicNarrator.player, onPlay = ::resume, onPause = ::pause, onRepeat = questions::repeatTopic, onStop = ::stop)
         val stop = CommandButton.Builder(CommandButton.ICON_STOP)
             .setDisplayName(getString(R.string.story_stop))
             .setSessionCommand(STOP_COMMAND)
@@ -92,6 +97,7 @@ class StoryService : LifecycleService() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WikAiWalk:preparing")
             .apply { setReferenceCounted(false) }
         app.narrator.player.addListener(gap)
+        app.topicNarrator.player.addListener(gap)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.story_channel), NotificationManager.IMPORTANCE_LOW),
         )
@@ -119,7 +125,7 @@ class StoryService : LifecycleService() {
             following = true
             lifecycleScope.launch {
                 combine(teller.state, questions.state, tour.state) { story, talk, tour ->
-                    Triple(story, talk.phase == AnswerPhase.Thinking || talk.isSearching, listOf(tour.phase, tour.canAdd, tour.addedMinutes, tour.isSpeaking))
+                    Triple(story, talk.phase == AnswerPhase.Thinking || talk.isSearching || talk.topicPhase == TopicPhase.Preparing, listOf(talk.phase != AnswerPhase.None, talk.topicPhase, tour.phase, tour.canAdd, tour.addedMinutes, tour.isSpeaking))
                 }
                     .distinctUntilChanged()
                     .collect { (story, isAnswerComing) -> follow(story, isAnswerComing) }
@@ -129,16 +135,23 @@ class StoryService : LifecycleService() {
     }
 
     /** The clock of a tour stops with its story, and also while the user walks between two of them. */
-    private fun pause() = if (tour.state.value.isOn) tour.pause() else teller.pause()
+    private fun pause() = if (isTopicTold()) questions.pauseTopic() else if (tour.state.value.isOn) tour.pause() else teller.pause()
 
     private fun resume() = when {
+        isTopicTold() -> questions.resumeTopic()
         tour.state.value.isOn -> tour.resume()
         // As long as the app offers the undo.
         isOnTour() -> tour.undo()
         else -> teller.resume()
     }
 
-    private fun stop() = if (isOnTour()) tour.end() else teller.stop()
+    private fun stop() {
+        // An answer can be there without a story.
+        questions.stop()
+        if (isOnTour()) tour.end() else teller.stop()
+    }
+
+    private fun isTopicTold() = questions.state.value.topicPhase != null
 
     private fun follow(story: StoryState, isAnswerComing: Boolean) {
         // The player keeps the phone awake while it plays. The AI and the voice may still work on
@@ -149,6 +162,8 @@ class StoryService : LifecycleService() {
         else if (tour.state.value.phase == TourPhase.Running && !isStoryActive()) wakeLock.acquire(BETWEEN_MILLIS)
         if (isActive()) {
             player.refresh()
+            val now = if (isTopicTold()) topicPlayer else player
+            if (session.player !== now) session.player = now
             show()
         } else {
             releaseWakeLock()
@@ -196,6 +211,7 @@ class StoryService : LifecycleService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         if (tour.state.value.phase == TourPhase.Paused || tour.state.value.phase == TourPhase.Stopped) tour.end()
+        if (questions.state.value.topicPhase == TopicPhase.Paused) questions.stop()
         if (teller.state.value is StoryState.Paused && questions.state.value.phase == AnswerPhase.None) teller.stop()
     }
 
@@ -208,6 +224,7 @@ class StoryService : LifecycleService() {
 
     override fun onDestroy() {
         app.narrator.player.removeListener(gap)
+        app.topicNarrator.player.removeListener(gap)
         // Without this service nothing may go on in the background.
         if (isActive()) {
             questions.stop()
@@ -228,8 +245,9 @@ class StoryService : LifecycleService() {
 
     /** Android 12 shows these buttons. Newer versions take theirs from the media session. */
     private fun storyNotification(story: StoryState): Notification = notification(
-        (story as? StoryState.About)?.let { app.ownNames.names.value.of(it.article) } ?: getString(R.string.app_name),
-        isPaused = story is StoryState.Paused,
+        questions.state.value.takeIf { it.topicPhase != null }?.topic?.title
+            ?: (story as? StoryState.About)?.let { app.ownNames.names.value.of(it.article) } ?: getString(R.string.app_name),
+        isPaused = if (isTopicTold()) questions.state.value.topicPhase == TopicPhase.Paused else story is StoryState.Paused,
         canSkip = tour.state.value.isOn,
     )
         .setContentText(if (isOnTour()) getString(R.string.tour_title) else null)
@@ -295,13 +313,6 @@ class StoryService : LifecycleService() {
         icon,
         label,
         PendingIntent.getService(this, 0, Intent(this, StoryService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE),
-    )
-
-    private fun openApp(): PendingIntent = PendingIntent.getActivity(
-        this,
-        0,
-        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
     private inner class SessionCallback : MediaSession.Callback {

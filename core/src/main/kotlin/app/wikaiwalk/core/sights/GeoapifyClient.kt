@@ -5,20 +5,19 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyTester
+import app.wikaiwalk.core.ai.askService
+import app.wikaiwalk.core.ai.refusal
 import app.wikaiwalk.core.location.distanceMeters
 import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Allowance
 import app.wikaiwalk.core.usage.takeOrFail
-import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
-import java.io.IOException
 import java.net.URLEncoder
 import java.time.ZoneOffset
 import java.util.Locale
@@ -128,30 +127,17 @@ class GeoapifyClient(
         if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
         meter.takeOrFail(credits, allowance)
         val url = "$address?" + (parameters + ("apiKey" to key.secret)).entries.joinToString("&") { (name, value) -> "$name=${URLEncoder.encode(value, "UTF-8")}" }
-        val answer = try {
-            withTimeoutOrNull(LONGEST_WAIT_MILLIS) { http.get(url) } ?: throw AiException(AiProblem.TooSlow)
-        } catch (_: IOException) {
-            throw AiException(AiProblem.NoConnection) // Without the cause, which could contain the address with the key.
-        }
+        val answer = askService { http.get(url) }
         if (answer.status != 200) {
             // Nothing was found, so nothing is charged. A lost answer stays in the count.
             meter.correct(credits, 0)
-            throw problem(answer, key)
+            throw refusal<Failure>(answer, key) { message }
         }
         return try {
             tolerantJson.decodeFromString<Answer>(answer.body).features.map { it.properties }
         } catch (_: IllegalArgumentException) {
             throw AiException(AiProblem.Unclear)
         }
-    }
-
-    private fun problem(answer: HttpAnswer, key: ApiKey): AiException {
-        val message = try {
-            tolerantJson.decodeFromString<Failure>(answer.body).message
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-        return AiException(AiProblem.of(answer.status), key.hideIn(message))
     }
 
     @Serializable
@@ -257,7 +243,6 @@ class GeoapifyClient(
 
         /** Those that the documentation names, without roads, rails and mere buildings. */
         private val ALL_CATEGORIES = (EVERYDAY + "heritage").joinToString(",")
-        private const val LONGEST_WAIT_MILLIS = 20_000L
 
         /** OpenStreetMap counts points, lines and groups separately. */
         private val TYPES = mapOf("n" to ("node" to 1), "w" to ("way" to 2), "r" to ("relation" to 3))

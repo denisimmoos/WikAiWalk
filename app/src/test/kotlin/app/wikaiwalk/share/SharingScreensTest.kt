@@ -6,7 +6,6 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.Intent
 import android.net.Uri
-import android.provider.DocumentsContract
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasText
@@ -171,7 +170,7 @@ class SharingScreensTest {
     }
 
     @Test
-    fun `the first daily backup asks for a password and a folder, and can be imported again`() {
+    fun `the first daily backup asks only for a password, and can be imported again`() {
         saveKey()
         screen.onNodeWithContentDescription("Global settings").performClick()
         tap("Backup")
@@ -179,15 +178,10 @@ class SharingScreensTest {
         screen.onNode(hasText("Daily backup") and isToggleable()).performClick()
         password("Password for backups").performTextInput("walk2026")
         tap("Save and back up")
-        var question: Intent? = null
-        await("the folder question") { question = shadowOf(screen.activity).nextStartedActivityForResult?.intent ?: question; question?.action == Intent.ACTION_OPEN_DOCUMENT_TREE }
-        screen.runOnUiThread {
-            shadowOf(screen.activity).receiveResult(question, Activity.RESULT_OK, Intent().setData(DocumentsContract.buildTreeDocumentUri("files", "documents")))
-        }
-        await("a backup") { app.backupFolder.files.size == 1 && app.backups.plan.value.lastMillis != null }
-        screen.onNodeWithText("Documents").assertExists()
+        await("a backup") { app.ownFolder.files.size == 1 && app.backups.plan.value.lastMillis != null }
+        screen.onNodeWithText("Documents/WikAiWalk").assertExists()
         assertNotNull(app.getSystemService(JobScheduler::class.java).getPendingJob(BackupJob.ID))
-        val (name, text) = app.backupFolder.files.entries.single()
+        val (name, text) = app.ownFolder.files.entries.single()
         assertTrue(name.startsWith("WikAiWalk daily "))
         assertFalse(key in text)
 
@@ -204,12 +198,12 @@ class SharingScreensTest {
         assertEquals(key, app.keys.key(AiService.Claude.name, null)?.secret)
 
         // The folder is gone the next night. The start screen says so until it is repaired.
-        app.backupFolder.isThere = false
+        app.ownFolder.isThere = false
         app.backups.backUp(isDaily = true)
         awaitText("The last backup didn’t work")
         screen.onNodeWithContentDescription("Global settings").performClick()
         tap("Backup")
-        screen.onNode(hasText("Daily backup") and isToggleable()).performClick()
+        screen.onNode(hasText("Daily backup") and isToggleable()).performScrollTo().performClick()
         assertNull(app.getSystemService(JobScheduler::class.java).getPendingJob(BackupJob.ID))
     }
 
@@ -341,6 +335,20 @@ class SharingScreensTest {
         await("the list of folders") { shadowOf(screen.activity).peekNextStartedActivityForResult() != null }
         answerFolder(Uri.parse("content://files/tree/right"))
         await("the photos") { app.photos.all.value.size == 2 && app.photoReturn.state.value.photos.isEmpty() }
+    }
+
+    @Test
+    fun `another folder can be chosen, and the page says which one it is`() {
+        app.backups.setPassword("walk2026")
+        screen.onNodeWithContentDescription("Global settings").performClick()
+        tap("Backup")
+        tap("Documents/WikAiWalk")
+        await("the list of folders") { shadowOf(screen.activity).peekNextStartedActivityForResult() != null }
+        answerFolder(Uri.parse("content://files/tree/other"))
+        awaitText("The folder that you chose")
+        tap("Back up now")
+        await("a backup") { app.backupFolder.files.size == 1 }
+        assertTrue(app.ownFolder.files.isEmpty())
     }
 
     @Test

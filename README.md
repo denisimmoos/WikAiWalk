@@ -71,7 +71,7 @@ Shows the places where you look. The small round button at the left, **Back to m
 The magnifying glass at the upper left. Type "Florence", and the map goes there and lists its places. A sight opens at once. It finds what has a Wikipedia article, so no street addresses.
 
 **Weather**\
-Above the magnifying glass, with a [free key from OpenWeather](docs/guides/openweather-key.md). A tap asks again and shows the next hours. Swipe up for the next days. How often it asks by itself is in the **Global settings** under **Weather**, and so is the choice between °C and °F.
+Above the magnifying glass, with a [free key from OpenWeather](docs/guides/openweather-key.md). A tap asks again and shows the next hours. Swipe up for the next days. Search for a town or move the map far away, and you see the weather there, until you tap the target button. How far the map must move and how often it asks by itself are in the **Global settings** under **Weather**, and so is the choice between °C and °F.
 
 **Arrow or N**\
 The map turns the way you walk. A tap on the arrow puts north at the top, a tap on the **N** lets it turn again.
@@ -142,7 +142,7 @@ Tap a `.wikaiw` file, or **Import a file** below the profiles. On a new phone, *
 </details>
 
 ### Questions
-**Ask** stops the story. You speak or type, get a short answer, or a longer one if you ask for it, and the guide picks up the story at the sentence you interrupted. When the article of the place doesn't have the answer, the app reads other Wikipedia articles, for example the one about the architect, and links them. Only when they don't help either, or when you ask about prices or events, your AI searches the internet and shows the pages. That needs a [free key from Tavily](docs/guides/tavily-key.md), or DeepSeek.
+**Ask** stops the story. You speak or type, get a short answer, or a longer one if you ask for it, and the guide picks up the story at the sentence you interrupted. Then the questions close by themselves, or with **Back**, and **Ask** shows them again. If you ask nothing, the guide gives you a little more time and then goes on. How long it waits is in the **Global settings** under **Questions**. When the article of the place doesn't have the answer, the app reads other Wikipedia articles, for example the one about the architect, and shows one button that opens the list of them. Tap one, and the guide tells it like a place, with your profile, and you can interrupt again. Only when they don't help either, or when you ask about prices or events, your AI searches the internet and shows the pages. That needs a [free key from Tavily](docs/guides/tavily-key.md), or DeepSeek.
 
 <details>
 <summary><code>Picture</code></summary>
@@ -333,8 +333,11 @@ The app counts the amounts itself. DeepSeek also tells how much credit you have 
 **Password**\
 6 to 32 characters. A longer one is safer. Nobody can open a backup when it is forgotten.
 
+**Your backups are in**\
+The folder **Documents/WikAiWalk** on your phone. The app makes it by itself, and the backups stay there when you remove the app. **Change** takes another folder, also one on the internet.
+
 **Daily backup**\
-Goes into the folder that you choose. The latest 7 are kept, or as many as you set.
+Runs once a day. The latest 7 are kept, or as many as you set.
 
 **Include photos**\
 Off at first. **Smaller** looks good on a phone, **Original** keeps every detail, and the page shows how much space each needs. The photos lie beside the backups in the folder **WikAiWalk photos**, each only once and locked. The sounds of the photos are saved there too. Keep this folder together with the backups. If your folder is on the internet, photos go there only over Wi-Fi.
@@ -359,7 +362,7 @@ There is no account, no advertising and no server of ours. Profiles, places, tou
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. When you ask it for the name of a place, the names and the first sentences about it. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
 | Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m. When you save an area with opening hours, where it is |
-| OpenWeather | Only with a key: your position to within about 1 km, when you take a photo with the app, and every 10 to 30 minutes while the map is open and shows the weather. On an automatic tour every 15 minutes, also with the screen off. The position of a place, not yours, for a postcard of it or of a tour, and when you hear it on a tour |
+| OpenWeather | Only with a key: your position to within about 1 km, when you take a photo with the app, and every 10 to 30 minutes while the map is open and shows the weather. On an automatic tour every 15 minutes, also with the screen off. The position of a place, not yours, when you have searched for it or moved the map there, for a postcard of it or of a tour, and when you hear it on a tour |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |
 
@@ -397,7 +400,7 @@ The microphone is on only while you see **Recording the place**, and the recordi
 |---|---|
 | I hear the plain article instead of a story | The red message says why. Often there is no key, no credit at the service, or the AI is busy. A subscription such as Claude Pro doesn't pay for a key. Tap the guide in the message to try again. |
 | The app doesn't vibrate | Check that vibration is on in the settings of your phone. The same sight vibrates again only when you have left it and the time in **Vibrate near a sight** is over. |
-| It has stopped vibrating | It stops after you swipe the app away, and after 30 minutes in one place. Open the app again. It also stays still while your position is too rough. |
+| It has stopped vibrating | It stops after you swipe the app away, after 30 minutes in one place, or after 10 if you haven't walked yet. It rests in a car or a train and while a tour is paused. Open the app again. It also stays still while your position is too rough. |
 | No opening hours | They come from OpenStreetMap, where many places have none. **Website** or **Google Maps** often helps. |
 | No weather on the map or on my photo | It needs a key from OpenWeather. A new key can take up to two hours before it works. Check the switches in the **Global settings** under **Weather**. Only photos that you take with the app get the weather. |
 | No voice for my language | Install one in the settings of your phone, under text-to-speech. The app shows a button for it. |
@@ -415,7 +418,7 @@ There is no version to download yet. To build it yourself, you need JDK 21 and t
 
 The APK is then in `app/build/outputs/apk/release`. It needs Android 12 or newer and a phone with an arm64 processor.
 
-For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md), [architecture](docs/ARCHITECTURE.md), [design](docs/mockup-2/README.md), [test plans](docs/test-plans) and the [skills](.claude/skills) that Claude follows. New work goes to the branch `development`, `main` holds released versions.
+For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md), [architecture](docs/ARCHITECTURE.md), [design](docs/mockup-2/README.md), [reviews and test plans](docs/reviews/README.md) and the [skills](.claude/skills) that Claude follows. New work goes to the branch `development`, `main` holds released versions.
 
 ## 📜 License
 
@@ -465,7 +468,7 @@ A tour starts with the map that follows you and turns with you. The arrow puts n
 
 ## 👣 Your way and your tours
 
-An automatic tour draws your way on the map and saves it by itself. On any other walk, tap the **two feet** on the map. A second tap asks if you want to keep the way.
+An automatic tour draws your way on the map and saves it by itself. You don't want to keep it? Tap **Delete tour** on the page at its end. On any other walk, tap the **two feet** on the map. A second tap asks if you want to keep the way.
 
 <img src="docs/screenshots/way.jpg" width="240" alt="The way as a blue line on the map, with 0.5 km and 486 steps beside the stop button" /> <img src="docs/screenshots/tours.jpg" width="240" alt="The Tours tab: a map with the way and three numbered places, and below it the tour with its times" /> <img src="docs/screenshots/tour-postcard.jpg" width="240" alt="The postcard of an automatic tour with its map and places, and what to leave out" />
 
@@ -478,7 +481,7 @@ You see the distance while you walk. With **Count my steps**, also the steps. Yo
 **Your places, Tours**\
 All your tours, the newest first. The map shows the way and the places, each with the time when its story began. Open the tour to see also the weather at each place, if you have a key for OpenWeather. Tap a place to open it again.
 
-**Send this tour**\
+**Share as a postcard**\
 A postcard with the map and the places. It says in which country, on which day and at what time you began, and how the weather was. The text below it has a link to each place. You can leave out the links or the way. The single places have no times. On the postcard of a way that you drew yourself, up to three of your photos fit too.
 
 <img src="docs/screenshots/tour-large.jpg" width="240" alt="An open tour: the map, the minutes, kilometres and steps, and the places with their time and weather" />

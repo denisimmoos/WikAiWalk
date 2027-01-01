@@ -397,7 +397,9 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
                 continue
             }
             val key = place.article.key
-            val at = shown.onScreen(place.article.latitude, place.article.longitude, screen).offset()
+            val tip = shown.onScreen(place.article.latitude, place.article.longitude, screen)
+            if (!screen.shows(tip.x, tip.y, PIN_MARGIN.toPx().toDouble())) continue
+            val at = tip.offset()
             if (key == chosen) {
                 drawPin(at, CHOSEN_WIDTH, Brand.Navy, Brand.Yellow, symbol = place.article.symbol)
                 drawName(writer, names.of(place.article), label, at)
@@ -634,6 +636,9 @@ private val TILE = 256.dp
 
 /** A finger is not exact, so a tap next to a pin counts too. */
 private val REACH = 30.dp
+
+/** More than a pin is high, and than half of a name below it is wide. */
+private val PIN_MARGIN = 100.dp
 
 /** From the symbol of a restaurant to the end of its name. */
 private val NAME_REACH = 56.dp

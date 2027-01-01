@@ -39,6 +39,9 @@ enum class AiProblem {
     OnlyWifi,
     ;
 
+    /** It is probably over in a moment, and the same question can be asked again. */
+    val isPassing: Boolean get() = this == NoConnection || this == TooSlow || this == ServiceDown || this == TooManyRequests
+
     companion object {
         /** What the status of an answer means for every service. Some know better, from what else they say. */
         fun of(status: Int): AiProblem = when (status) {

@@ -54,6 +54,9 @@ interface Narrator {
     /** Begins with the part [from], when the ones before were already heard. */
     fun play(story: Story, from: Int = 0)
     fun pause()
+
+    /** Paused by a phone call or the sound of another app, and goes on by itself when that is over. */
+    val isHeldByPhone: Boolean get() = false
     fun resume()
 
     /**
@@ -61,6 +64,9 @@ interface Narrator {
      * or the number after the last one when the part was just over.
      */
     suspend fun backToSentence(): Int
+
+    /** After [backToSentence]: forward again to where it was cut, so that nothing is said twice. */
+    fun backToCut()
 
     /** The rest is not needed any more. The story is over, but can still be repeated. */
     fun finish()

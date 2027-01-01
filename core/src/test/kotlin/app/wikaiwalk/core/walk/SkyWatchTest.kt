@@ -38,6 +38,7 @@ class SkyWatchTest {
     /** Of now. */
     private var measured = 9.0
     private var wind = 1.0
+    private var laterWind = 1.0
     private var icon = "10d"
     private var times = SkyTimes()
 
@@ -48,7 +49,7 @@ class SkyWatchTest {
         val clock = WallClock { Instant.parse(start).toEpochMilli() + currentTime }
         http.otherwise = { url ->
             if ("forecast" in url) {
-                val steps = forecast.map { (hour, it) -> """{"dt":${Instant.parse("2026-12-31T00:00:00Z").epochSecond + hour * 3600},"weather":[{"id":${it.second},"icon":"$icon"}],"main":{"temp":$celsius,"feels_like":$feels},"pop":${it.first}}""" }
+                val steps = forecast.map { (hour, it) -> """{"dt":${Instant.parse("2026-12-31T00:00:00Z").epochSecond + hour * 3600},"weather":[{"id":${it.second},"icon":"$icon"}],"main":{"temp":$celsius,"feels_like":$feels},"wind":{"speed":$laterWind},"pop":${it.first}}""" }
                 HttpAnswer(200, """{"list":$steps}""")
             } else HttpAnswer(200, """{"weather":[{"id":$now,"icon":"$icon"}],"main":{"temp":$measured},"wind":{"speed":$wind}}""")
         }
@@ -220,6 +221,26 @@ class SkyWatchTest {
         assertEquals(listOf(Kind.Windy), startWith(771))
         wind = 12.0
         assertEquals(listOf(Kind.Windy), startWith(800))
+        wind = 1.0
+        laterWind = 12.0
+        assertEquals(listOf(Kind.Windy), startWith(800), "it only gets windy on the way")
+    }
+
+    @Test
+    fun `a strong wind with rain or snow is one hint, and ice comes before both`() {
+        laterWind = 12.0
+        fun startWith(code: Int): List<Kind> {
+            now = code
+            forecast = mapOf(12 to (0.8 to code), 15 to (0.8 to code))
+            return startAt("10:00")
+        }
+        assertEquals(listOf(Kind.WindyRain), startWith(500))
+        assertEquals(listOf(Kind.WindySnow), startWith(601))
+        assertEquals(listOf(Kind.Ice), startWith(511))
+        assertEquals(listOf(Kind.ThunderstormNear), startWith(211))
+        laterWind = 1.0
+        assertEquals(listOf(Kind.RainStays), startWith(500))
+        assertEquals(listOf(Kind.SnowFalls), startWith(601))
     }
 
     @Test

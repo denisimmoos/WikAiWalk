@@ -280,4 +280,31 @@ class NearbyArticlesTest {
         nearby.at(400.0)
         assertEquals(after, http.requests.size)
     }
+
+    @Test
+    fun `with the screen off a wide answer lasts longer, and with the screen on the list is new at once`() = runTest {
+        var isWatched = false
+        repeat(3) { http.add(city()) }
+        val nearby = NearbyArticles(WikipediaClient(http), store, Clock { currentTime }, WallClock { 1_000_000 + currentTime }, country, isWatched = { isWatched }) { settings }
+        nearby.at(0.0)
+        nearby.at(590.0)
+        assertEquals(1, http.requests.size)
+        nearby.at(610.0)
+        assertEquals(2, http.requests.size)
+        isWatched = true
+        nearby.at(1000.0)
+        assertEquals(3, http.requests.size)
+    }
+
+    @Test
+    fun `where the answer holds only the nearest 50, it is asked as often as before`() = runTest {
+        val crowded = (0 until 50).joinToString(",", """{"query":{"pages":[""", "]}}") {
+            """{"pageid":$it,"title":"House $it","lastrevid":1,"fullurl":"https://x/$it","coordinates":[{"lat":${43.3209 + it * 0.00005},"lon":-1.9845}]}"""
+        }
+        repeat(2) { http.add(HttpAnswer(200, crowded)) }
+        val nearby = NearbyArticles(WikipediaClient(http), store, Clock { currentTime }, WallClock { 1_000_000 + currentTime }, country, isWatched = { false }) { settings }
+        nearby.at(0.0)
+        nearby.at(310.0)
+        assertEquals(2, http.requests.size)
+    }
 }

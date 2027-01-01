@@ -1,39 +1,34 @@
 package app.wikaiwalk.core.weather
 
+import app.wikaiwalk.core.location.Direction
 import app.wikaiwalk.core.photo.Spot
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** The weather of now in detail. What OpenWeather doesn't say is null. */
 data class WeatherReport(
     val weather: Weather,
     val feelsLike: Double? = null,
     val windMetersPerSecond: Double? = null,
-    val windFrom: WindDirection? = null,
+    val windFrom: Direction? = null,
     /** In percent. */
     val humidity: Int? = null,
     val sunriseMillis: Long? = null,
     val sunsetMillis: Long? = null,
+    /** The time there, which can be another one than on the phone. */
+    val zone: ZoneOffset? = null,
+    /** What OpenWeather calls the place. Null far away from everything. */
+    val town: String? = null,
 )
-
-/** Where the wind comes from. */
-enum class WindDirection {
-    North, NorthEast, East, SouthEast, South, SouthWest, West, NorthWest,
-    ;
-
-    companion object {
-        fun of(degrees: Double): WindDirection = entries[(degrees / 45).roundToInt().mod(entries.size)]
-    }
-}
 
 /** From the best to the worst, as OpenWeather counts them from 1 to 5. */
 enum class Air { Good, Fair, Moderate, Poor, VeryPoor }
 
 /** The weather at one time of the forecast. The [chance] of rain or snow is from 0 to 1, for the 3 hours before. */
-data class WeatherStep(val atMillis: Long, val weather: Weather, val chance: Double, val feelsLike: Double? = null)
+data class WeatherStep(val atMillis: Long, val weather: Weather, val chance: Double, val feelsLike: Double? = null, val windMetersPerSecond: Double? = null)
 
 /** One day of the forecast, with the weather that matters most. Of today, only what is still to come. */
 data class WeatherDay(val date: LocalDate, val weather: Weather, val coldest: Double, val warmest: Double, val chance: Double, val isToday: Boolean = false)

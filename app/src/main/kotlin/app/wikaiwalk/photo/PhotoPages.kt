@@ -46,7 +46,6 @@ import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FullPicture
 import app.wikaiwalk.ui.LocalNames
 import app.wikaiwalk.voice.QuestionField
-import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StoryBar
 import app.wikaiwalk.wiki.whereabouts
 import kotlinx.coroutines.flow.first
@@ -262,9 +261,10 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         var isAsking by rememberSaveable(photo.id) { mutableStateOf(stories.answered() == article.key) }
         fun closeQuestion() {
             isAsking = false
-            app.questions.cancel()
+            app.questions.close()
         }
         LaunchedEffect(isAsking) { scroll.scrollTo(0) }
+        LaunchedEffect(article) { app.questions.show(article) }
         fun back() {
             if (isAsking) return closeQuestion()
             // Its message belongs to this page.
@@ -288,8 +288,9 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 onShowOnMap = wayToMap(photo),
             ),
             buttons = {
-                stories.Asking(isAsking)
-                stories.StoryButton(story, onTap = { isAsking = false }) {
+                stories.Asking(isAsking, playing, scroll) { isAsking = false }
+                val topic = talk.topicPhase.takeIf { isAsking }
+                if (topic != null) stories.TopicButton(topic) else stories.StoryButton(story, onTap = { isAsking = false }) {
                     ActionButton(stringResource(R.string.listen), it { stories.tellObject(article) }, R.drawable.ic_listen, Brand.Yellow)
                 }
                 stories.AskButton(isAsking) {
@@ -310,11 +311,11 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
             },
             talk = if (!isAsking) null else {
                 {
-                    QuestionSection(article.title, talk, stories::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, stories.questionReport(article), R.string.object_question_example)
+                    stories.Talk(article, article.title, user.chosen, R.string.object_question_example)
                 }
             },
             footer = if (!isAsking) null else {
-                { QuestionField(article.key, language, app.questions::listen, stories::ask) }
+                { QuestionField(article.key, language, activity::onWriting, app.questions::begin, stories::ask) }
             },
             scroll,
         )

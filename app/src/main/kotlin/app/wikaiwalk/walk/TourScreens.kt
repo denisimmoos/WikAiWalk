@@ -171,7 +171,7 @@ private fun ChosenTour(tour: Tour, degrees: Degrees?, actions: TourActions) = Su
         }
         tour.stops.forEachIndexed { index, stop -> StopLine(index + 1, stop, degrees) { actions.onPlace(stop) } }
         if (tour.stops.any { it.weather != null }) OpenWeatherSource(Brand.SecondText)
-        BigButton(stringResource(R.string.tour_send), { actions.onSend(tour) }, Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), Brand.Yellow, Brand.Navy, icon = R.drawable.ic_share)
+        BigButton(stringResource(R.string.tour_share), { actions.onSend(tour) }, Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), Brand.Yellow, Brand.Navy, icon = R.drawable.ic_share)
     }
 }
 

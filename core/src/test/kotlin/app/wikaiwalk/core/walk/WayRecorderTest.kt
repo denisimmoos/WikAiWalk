@@ -167,6 +167,19 @@ class WayRecorderTest {
     }
 
     @Test
+    fun `a walk that an automatic tour goes on with isn't lost when Android ends the app before the first story`() = runTest {
+        val first = recorder()
+        first.start()
+        walk(0, 200)
+        first.onStart()
+        first.onRun()
+        advanceTimeBy(61_000)
+        val second = recorder(Tours(store))
+        assertTrue(second.state.value.isAsking)
+        assertTrue(second.state.value.tour!!.meters > 150)
+    }
+
+    @Test
     fun `a forgotten walk stops by itself and asks`() = runTest {
         val recorder = recorder()
         recorder.start()

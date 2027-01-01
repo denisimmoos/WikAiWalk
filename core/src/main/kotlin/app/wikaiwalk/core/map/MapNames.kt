@@ -83,7 +83,7 @@ fun isSameName(read: String, name: String): Boolean {
 private fun plain(name: String) = Normalizer.normalize(name.lowercase(), Normalizer.Form.NFD).filter(Char::isLetterOrDigit)
 
 /** How many letters must be changed, added or removed to get from one to the other. */
-private fun differences(one: String, other: String): Int {
+internal fun differences(one: String, other: String): Int {
     var before = IntArray(other.length + 1) { it }
     for (i in one.indices) {
         val now = IntArray(other.length + 1)

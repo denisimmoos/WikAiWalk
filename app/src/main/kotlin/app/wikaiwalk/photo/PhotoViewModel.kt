@@ -348,7 +348,12 @@ class PhotoViewModel(
         viewModelScope.launch {
             val found = withContext(Dispatchers.IO) { find() }
             val added = withContext(background) {
-                if (found.isEmpty()) emptyList() else photos.add(found, place).also { new -> replaced?.takeIf { old -> new.none { it.id == old } }?.let(photos::remove) }
+                if (found.isEmpty()) emptyList() else photos.add(found, place).also { new ->
+                    photos.all.value.firstOrNull { old -> old.id == replaced && new.none { it.id == old.id } }?.let {
+                        photos.remove(it.id)
+                        sounds.forget(listOf(it))
+                    }
+                }
             }
             added.forEach(onAdded)
             this@PhotoViewModel.added = added

@@ -31,6 +31,7 @@ import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.location.WalkingDirection
 import app.wikaiwalk.core.location.calm
+import app.wikaiwalk.core.location.steadyTurn
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.map.MapScreen
@@ -61,6 +62,8 @@ import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.sights.OpeningHours
 import app.wikaiwalk.core.translate.Translation
 import app.wikaiwalk.core.translate.Translations
+import app.wikaiwalk.core.weather.PlaceWeather
+import app.wikaiwalk.core.weather.weatherSpot
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FoundPlace
 import app.wikaiwalk.core.wiki.PlaceCard
@@ -77,7 +80,11 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -132,6 +139,8 @@ class MapViewModel(
     init {
         viewModelScope.launch(Dispatchers.Default) {
             delay(PREPARE_AFTER_MILLIS)
+            // The drawn map knows its names. Only on the pictures they must be read.
+            combine(settings.effective.map { it.mapLanguage == null }, snapshotFlow { isLanguageMapImpossible }) { hasPictures, isImpossible -> hasPictures || isImpossible }.first { it }
             nameReader.prepare()
         }
         viewModelScope.launch { settings.effective.map { it.language }.distinctUntilChanged().drop(1).collect { translate() } }
@@ -189,7 +198,7 @@ class MapViewModel(
         walking.on(now)
         walksTo = if (surroundings.location is LocationStatus.Found) walking.fresh(now.timeMillis) else null
         if (!isFollowing) sort()
-        if (isFollowing) view = (view?.centredOn(now.latitude, now.longitude) ?: MapView.of(now.latitude, now.longitude)).copy(turn = wantedTurn())
+        if (isFollowing) view = (view?.centredOn(now.latitude, now.longitude) ?: MapView.of(now.latitude, now.longitude)).copy(turn = calmTurn())
     }
 
     /** Also that there is nothing here any more. While the app only starts, or has no position, the last places stay. */
@@ -206,8 +215,10 @@ class MapViewModel(
     /** Runs only while the map is visible, because the compass costs battery. */
     suspend fun followCompass() = compass.directions { position }.calm().collect {
         looksTo = it
-        if (isFollowing) view = view?.copy(turn = wantedTurn())
+        if (isFollowing) view = view?.copy(turn = calmTurn())
     }
+
+    private fun calmTurn() = wantedTurn().let { wanted -> view?.takeIf { settings.user.value.global.turnsMap }?.let { steadyTurn(it.turn, wanted) } ?: wanted }
 
     private fun wantedTurn() = if (settings.user.value.global.turnsMap) looksTo ?: walking.degrees ?: 0.0 else 0.0
 
@@ -242,6 +253,7 @@ class MapViewModel(
         looked = LookedAt()
         looking = viewModelScope.launch {
             val middles = snapshotFlow { view }.filterNotNull().map { Position(it.latitude, it.longitude, 0.0, 0) }.distinctUntilChanged()
+            launch { followWeather(middles) }
             lookAround.at(middles).collect {
                 looked = it
                 sort()
@@ -280,6 +292,7 @@ class MapViewModel(
         sorting?.cancel()
         looked = null
         searched = null
+        elsewhere = null
         // Without a position there is nothing to go back to, only the map that waits for it.
         if (position == null) view = null
         if (around.hasNews || position == null) places = around.places
@@ -479,17 +492,27 @@ class MapViewModel(
     /** One of the places that a tap has found. */
     fun choose(place: Place) = choose(place, problem = null)
 
+    /** The key of the place that the user asks about right now. */
+    var asked: String? = null
+
     /** Whether everything about a place comes at once, or first its name and the rest [Late]. */
     private enum class Step { Whole, Early, Late }
 
     private fun choose(place: Place, problem: AiException?, step: Step = Step.Whole) {
+        val isAsked = step == Step.Late && asked != null && asked == card?.place?.article?.key
+        // The talk is about the place with only a name, and another one would close it.
+        if (isAsked && place.article.key != asked) {
+            card = card?.copy(hours = HoursState.Unknown(false))
+            return
+        }
         select(place, isTappedPoint = places.none { it.article.key == place.article.key }, step)
         // Geoapify has just been asked about this point, so it isn't asked again.
         if (place.sight != null && place.sight?.kind == null && place.sight?.placeId == null) {
             loadingHours?.cancel()
             card = card?.copy(hours = problem?.let { HoursState.Failed(it.problem, it.detail) } ?: HoursState.Unknown(false))
         }
-        picked = place
+        // It is no new tap, so on a tour its story doesn't push the question away.
+        if (!isAsked) picked = place
     }
 
     fun clearTapped() {
@@ -498,14 +521,16 @@ class MapViewModel(
     }
 
     private var summarizing: Job? = null
-    private var summarized: String? = null
+    private var summarized: List<Any>? = null
 
     /** Only for what the user has tapped on the map, and also after the user has switched the search on. */
     private fun summarize() {
         val now = card?.takeIf { it.isTappedPoint } ?: return
         val before = summarizing
-        if (before?.isActive == true && summarized == now.place.article.key) return
-        summarized = now.place.article.key
+        // One that is being written for another profile would show its style.
+        val wanted = listOf(now.place.article.key, settings.user.value.chosen.words, settings.effective.value.let { it.language to it.audience })
+        if (before?.isActive == true && summarized == wanted) return
+        summarized = wanted
         summarizing = viewModelScope.launch {
             before?.cancelAndJoin()
             webFacts.summarize(now.place)
@@ -548,6 +573,7 @@ class MapViewModel(
         picked = place
         if (position != null && places.any { it.article.key == saved.article.key }) return selectFromList(place)
         look()
+        lookAt(saved.article)
         view = (view ?: MapView.of(saved.article.latitude, saved.article.longitude)).centredOn(saved.article.latitude, saved.article.longitude)
         select(place, saved.isTappedPoint)
     }
@@ -555,6 +581,26 @@ class MapViewModel(
     /** The town whose places are in the list, until the user moves the map. */
     var searched by mutableStateOf<String?>(null)
         private set
+
+    /** A place away from the user to which the map went, and whose weather it shows. Without a [name] the user has moved it there by hand. */
+    class Elsewhere(val name: String?, val spot: Spot)
+
+    /** Null where the user is. */
+    var elsewhere by mutableStateOf<Elsewhere?>(null)
+        private set
+
+    private fun lookAt(at: Article) {
+        // Close to the user, the weather is the same.
+        val isNear = position?.let { at.distanceFrom(it.latitude, it.longitude) <= PlaceWeather.SAME_METERS } == true
+        elsewhere = Spot.of(at.latitude, at.longitude)?.takeIf { !isNear }?.let { Elsewhere(at.title, it) }
+    }
+
+    private suspend fun followWeather(middles: Flow<Position>) = middles.collectLatest { at ->
+        delay(STILL_MILLIS)
+        val middle = Spot.of(at.latitude, at.longitude) ?: return@collectLatest
+        val now = weatherSpot(elsewhere?.spot, middle, position?.let { Spot.of(it.latitude, it.longitude) }, settings.user.value.global.weatherKilometers)
+        if (now != elsewhere?.spot) elsewhere = now?.let { Elsewhere(null, it) }
+    }
 
     /** To what the user has searched for. In a town, the list shows its places, and a sight opens. */
     fun goTo(found: FoundPlace) {
@@ -565,6 +611,7 @@ class MapViewModel(
         view = (view ?: MapView.of(at.latitude, at.longitude)).centredOn(at.latitude, at.longitude).copy(zoom = found.zoom)
         places = emptyList()
         startLooking()
+        lookAt(at)
         if (found.isArea) searched = at.title else select(placeOf(YourPlace(at)))
     }
 
@@ -676,6 +723,9 @@ class MapViewModel(
 
         /** The map and the places come first. */
         private const val PREPARE_AFTER_MILLIS = 2_000L
+
+        /** The map counts as moved only once it stands still. */
+        private const val STILL_MILLIS = 2_000L
         private const val LONGEST_READING_MILLIS = 5_000L
         private const val LONGEST_WAIT_MILLIS = 15_000L
 

@@ -97,6 +97,9 @@ class PlayerNarrator(
 
     private var stuck = StuckSpot()
 
+    /** Where [backToSentence] came from. */
+    private var cut: Pair<MediaItem, Long>? = null
+
     /** Ended by [finish], before its last word. */
     private var isOver = false
     private var storyCounter = 0
@@ -238,6 +241,9 @@ class PlayerNarrator(
 
     override fun pause() = player.pause()
 
+    override val isHeldByPhone: Boolean
+        get() = state.value is NarratorState.Paused && player.playWhenReady && player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
+
     override suspend fun backToSentence(): Int {
         val part = playingPart.value
         val item = player.currentMediaItem
@@ -245,12 +251,19 @@ class PlayerNarrator(
         val text = texts.value.parts.getOrNull(part)
         // A new voice speaks the whole part again.
         if (item == null || text == null || isVoiceOld) return 0
+        cut = item to at
         val start = withContext(Dispatchers.IO) {
             item.localConfiguration?.uri?.path?.let { soundOf(File(it)) }?.let { sentenceStart(text, it, at) }
         } ?: SentenceStart(0, 0)
         // Meanwhile the user may have gone on, or chosen another story.
         if (!player.playWhenReady && player.currentMediaItem?.localConfiguration == item.localConfiguration) player.seekTo(start.millis)
         return start.sentence
+    }
+
+    override fun backToCut() {
+        val (item, at) = cut ?: return
+        // With a new voice, the whole part comes again.
+        if (!isVoiceOld && player.currentMediaItem?.localConfiguration == item.localConfiguration) player.seekTo(at)
     }
 
     override fun finish() {
@@ -300,6 +313,7 @@ class PlayerNarrator(
     /** Silences everything. The story goes first, so that the player's last events change nothing. */
     private fun end() {
         story = null
+        cut = null
         endedBy = null
         reading?.cancel()
         voiceCheck?.cancel()

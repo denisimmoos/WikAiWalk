@@ -119,11 +119,23 @@ class SkyWatch(
         val warmth = (listOf(current?.weather?.takeIf { light == Kind.Sunny } to current?.feelsLike) + ahead.map { it.weather to it.feelsLike })
             .mapNotNull { (weather, feelsLike) -> weather?.takeUnless { it.isNight }?.let { maxOf(it.celsius, feelsLike ?: it.celsius) } }
         val isHot = warmth.any { it.roundToInt() >= HOT_CELSIUS }
-        val sky = wet ?: dry(coming.mapNotNull { it.weather.sky }, current, light)?.let { SkyHint(it, 0, START) }
+        val skies = coming.mapNotNull { it.weather.sky }
+        val isWindy = (skies + listOfNotNull(current?.weather?.sky)).any { it in WINDY } ||
+            (coming.map { it.windMetersPerSecond } + current?.windMetersPerSecond).any { it != null && it >= WINDY_METERS }
+        val isIcy = current?.weather?.sky == Sky.FreezingRain || coming.any { it.wet != null && it.weather.sky == Sky.FreezingRain }
+        val sky = wet ?: dry(skies, current, light, isWindy)?.let { SkyHint(it, 0, START) }
         val felt = listOfNotNull(current?.let { it.feelsLike ?: it.weather.celsius }) + coming.map { it.feelsLike ?: it.weather.celsius }
         val isCold = felt.isNotEmpty() && felt.all { it.roundToInt() <= COLD_CELSIUS }
         if (sky == null) return if (isHot) listOf(SkyHint(Kind.Hot, 0, START)) else emptyList()
-        return listOf(sky.copy(kind = if (isHot) inTheHeat(sky.kind) else if (isCold) inTheCold(sky.kind) else sky.kind))
+        val windy = if (isWindy) inTheWind(sky.kind) else sky.kind
+        val kind = when {
+            isIcy && windy !in STORMS -> Kind.Ice
+            isHot -> inTheHeat(sky.kind)
+            windy != sky.kind -> windy
+            isCold -> inTheCold(sky.kind)
+            else -> sky.kind
+        }
+        return listOf(sky.copy(kind = kind))
     }
 
     /** What is dangerous stays as it is. */
@@ -131,6 +143,13 @@ class SkyWatch(
         Kind.Rain, Kind.RainLater, Kind.RainStays, Kind.RainEnds -> Kind.HotRain
         Kind.Thunderstorm, Kind.ThunderstormLater -> Kind.HotStorm
         Kind.Sunny, Kind.StarryNight, Kind.ClearSky, Kind.Cloudy, Kind.Foggy -> Kind.Hot
+        else -> kind
+    }
+
+    /** These think of warm clothes too. A dry wind has its own words already. */
+    private fun inTheWind(kind: Kind) = when (kind) {
+        Kind.Rain, Kind.RainLater, Kind.RainStays, Kind.RainEnds -> Kind.WindyRain
+        Kind.Snow, Kind.SnowLater, Kind.SnowFalls -> Kind.WindySnow
         else -> kind
     }
 
@@ -148,11 +167,11 @@ class SkyWatch(
     }
 
     /** What matters most of the hours that come. Without them, what it is now. */
-    private fun dry(coming: List<Sky>, current: WeatherReport?, light: Kind): Kind? {
+    private fun dry(coming: List<Sky>, current: WeatherReport?, light: Kind, isWindy: Boolean): Kind? {
         val skies = coming.ifEmpty { listOfNotNull(current?.weather?.sky) }
         return when {
             skies.isEmpty() -> null
-            (skies + listOfNotNull(current?.weather?.sky)).any { it in WINDY } || (current?.windMetersPerSecond ?: 0.0) >= WINDY_METERS -> Kind.Windy
+            isWindy -> Kind.Windy
             skies.any { it in BAD_AIR } -> Kind.BadAir
             skies.any { it in FOGGY } -> Kind.Foggy
             skies.all { it in CLEAR } -> light
@@ -303,6 +322,7 @@ class SkyWatch(
         /** The forecast knows only 3 hours at once. So the guide promises the end of a rain only on a tour that is long enough, and with a small chance of more. */
         private const val LEAST_TO_END_MILLIS = 60 * MINUTE
         private const val SURELY_DRY = 0.3
+        private val STORMS = setOf(Kind.Thunderstorm, Kind.ThunderstormLater, Kind.ThunderstormNear)
         private val WINDY = setOf(Sky.Squalls, Sky.Tornado)
         private val BAD_AIR = setOf(Sky.Smoke, Sky.Dust, Sky.Ash)
         private val FOGGY = setOf(Sky.Mist, Sky.Fog, Sky.Haze)

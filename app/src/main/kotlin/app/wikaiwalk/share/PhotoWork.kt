@@ -54,7 +54,7 @@ class PhotoWork(
     /** The one that something is still to be done in. */
     private fun folder(): BackupFolder? = when {
         hasSomeToBring -> coming.state.value.folder
-        backups.hasPhotosToSave -> backups.plan.value.folder
+        backups.hasPhotosToSave -> backups.plan.value.place
         else -> null
     }?.let(folderOf)
 
@@ -77,9 +77,8 @@ class PhotoWork(
             }
             mutableState.value = PhotoWorkState(waitsForWifi = isWaiting)
             // Also without new photos, to tidy up after an old backup.
-            backups.plan.value.folder?.let(folderOf)?.let { folder ->
-                if (!backups.hasPhotosToSave || mayUse(folder)()) backups.savePhotos(mayUse(folder))
-            }
+            val folder = folderOf(backups.plan.value.place)
+            if (!backups.hasPhotosToSave || mayUse(folder)()) backups.savePhotos(mayUse(folder))
             mutableState.value = PhotoWorkState(waitsForWifi = isWaiting)
         }
     }

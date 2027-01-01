@@ -25,6 +25,21 @@ class SearchWishTest {
     }
 
     @Test
+    fun `the numbers of fitting articles are taken out, wherever they stand`() {
+        for ((answer, left) in listOf("In Tudela.\nFITTING: 1, 3\n" to "In Tudela.\n", "FITTING: 1, 3\nIn Tudela.\nYes." to "In Tudela.\nYes.", "No.\nSEARCH:\nFITTING: 1, 3" to "No.\n")) {
+            for (size in 1..answer.length) {
+                val wish = SearchWish()
+                assertEquals(left, answer.chunked(size).joinToString("") { wish.add(it) } + wish.end())
+                assertEquals(listOf(1, 3), wish.fitting)
+                assertEquals("SEARCH" in answer, wish.isWish)
+                assertEquals(if (wish.isWish) "" else null, wish.words)
+            }
+        }
+        assertNull(SearchWish().fitting)
+        assertEquals(emptyList(), SearchWish().apply { add("No.\nFITTING: none") }.fitting)
+    }
+
+    @Test
     fun `a wish without words is still a wish`() {
         assertEquals("" to "", read("SEARCH:"))
         assertNull(SearchWish().words)

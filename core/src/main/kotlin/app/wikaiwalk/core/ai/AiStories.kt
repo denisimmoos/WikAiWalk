@@ -61,9 +61,18 @@ data class Exchange(
     val writer: String = "",
     /** The other articles of Wikipedia that were read for the answer. */
     val articles: List<ReadArticle> = emptyList(),
+    /** See [AiStories.manner]. */
+    val manner: Int? = null,
+    /** No question, but one of these articles that the user wants to hear. The answer is its story. */
+    val topic: Article? = null,
 )
 
-data class ReadArticle(val title: String, val url: String)
+data class ReadArticle(
+    val title: String,
+    val url: String,
+    /** To have all of it told. */
+    val article: Article? = null,
+)
 
 /** Lets the AI retell articles for the chosen profile, and keeps the stories so that none is paid for twice. */
 class AiStories(
@@ -97,6 +106,19 @@ class AiStories(
         }
     }
 
+    /** Tells an [article] that came up in an answer at the place [askedAt], in the same way as a place. Ends like [tell]. */
+    fun tellTopic(article: Article, askedAt: Article, paragraphs: suspend () -> List<String>): Flow<StoryPiece> = flow {
+        val model = model()
+        val profile = settings.user.value.chosen
+        val now = settings.effective.value
+        val place = question(article, model)
+        // Begins with what it has to do with the place, so it is another story at another one.
+        val question = place.copy(article = "topic:${askedAt.key}:${article.key}", promptVersion = place.promptVersion * 100 + StoryPrompt.TOPIC_VERSION)
+        tell(model, profile, question) {
+            StoryPrompt.of(article, paragraphs(), profile, now.language, now.storySeconds, now.instructions, now.audience, askedAt = askedAt)
+        }
+    }
+
     private fun question(article: Article, model: StoryModel): Question {
         val now = settings.effective.value
         return Question(
@@ -111,6 +133,12 @@ class AiStories(
         val stories = load().map { it.question.copy(revision = 0) }.toSet()
         return articles.filter { question(it, model).copy(revision = 0) in stories }.map { it.key }.toSet()
     }
+
+    /**
+     * How the guide speaks now: the wishes of the chosen profile, the general ones and the listeners. An AI goes on in the tone of what it reads,
+     * so it gets no text of the guide that was written in another manner.
+     */
+    val manner: Int get() = settings.effective.value.let { listOf(settings.user.value.chosen.words.trim(), it.instructions, it.audience).hashCode() }
 
     /** Changes with everything in the settings that changes the stories, and with nothing else. */
     val style: Int get() = Json.encodeToString(question(NOTHING, model())).hashCode()
@@ -221,11 +249,17 @@ class AiStories(
         /** For [SearchHelp.Done], what was found for this question. */
         pages: List<String> = emptyList(),
         wiki: WikiHelp = WikiHelp.None,
-        /** For [WikiHelp.Done], what other articles say. */
+        /** For [WikiHelp.More] and [WikiHelp.Done], what other articles say. */
         articles: List<String> = emptyList(),
         moment: Moment = Moment.Think,
         /** What the voice has already said about this question. */
         said: String = "",
+        /** Where the user is, when the [article] is another one that was told there. */
+        askedAt: Article? = null,
+        aboutPlace: suspend () -> List<String> = { emptyList() },
+        mentionsButtons: Boolean = true,
+        /** The names of the found articles that the app can offer. */
+        offers: List<String> = emptyList(),
         paragraphs: suspend () -> List<String>,
     ): Flow<StoryPiece> = flow {
         val model = model()
@@ -244,6 +278,10 @@ class AiStories(
             today(),
             moment.text,
             said,
+            askedAt,
+            aboutPlace(),
+            mentionsButtons,
+            offers,
         )
         emit(StoryPiece.Start(language, isSaved = false, profile, writer = model.writer))
         var isEmpty = true

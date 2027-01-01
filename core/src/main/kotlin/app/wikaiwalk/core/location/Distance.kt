@@ -9,6 +9,9 @@ import kotlin.math.sqrt
 
 private const val EARTH_RADIUS_METERS = 6_371_000.0
 
+/** Of latitude, everywhere. */
+internal const val METERS_PER_DEGREE = 111_195.0
+
 fun distanceMeters(fromLatitude: Double, fromLongitude: Double, toLatitude: Double, toLongitude: Double): Double {
     val dLatitude = Math.toRadians(toLatitude - fromLatitude)
     val dLongitude = Math.toRadians(toLongitude - fromLongitude)

@@ -131,9 +131,13 @@
     <string name="ai_silent_title">The AI can\'t tell this story</string>
     <string name="ai_silent_text">The app stays silent, as you chose in the settings. Tap the guide to ask the AI again.</string>
     <string name="question_open">Ask</string>
+    <string name="question_close">Back from the questions</string>
     <string name="question_label">Your question</string>
     <string name="question_ask">Send</string>
     <string name="question_speak">Speak</string>
+    <string name="question_speak_again">Speak again</string>
+    <string name="question_speak_more">Add to your question</string>
+    <string name="question_speak_hint">Tap the microphone to speak again, hold it to add more.</string>
     <string name="question_stop">Stop the answer</string>
     <string name="question_yours">You: %1$s</string>
     <string name="question_thinking">The AI is thinking…</string>
@@ -198,6 +202,15 @@
     <string name="data_title">When to use the AI</string>
     <string name="data_all">On Wi-Fi and mobile data</string>
     <string name="data_wifi">Only on Wi-Fi</string>
+    <string name="topic_questions">Questions</string>
+    <string name="topic_questions_text">How long the guide waits in Ask</string>
+    <string name="ask_goes_on">Go on with the story by itself</string>
+    <string name="ask_after_answer">After an answer, go on after %1$d seconds</string>
+    <string name="ask_no_hurry">When nothing is asked, say “no hurry” after %1$d seconds</string>
+    <string name="ask_more">Then go on after %1$d more seconds</string>
+    <string name="ask_waits_text">The guide never goes on while you type, speak or scroll.</string>
+    <string name="ask_waits_off">The story waits until you tap Back. The guide only answers your questions.</string>
+    <string name="ask_usual">Use the usual times</string>
     <string name="topic_voice">Voice</string>
     <string name="topic_voice_text">Who reads, and how</string>
     <string name="topic_story">Stories</string>
@@ -254,7 +267,7 @@
     <string name="sources_map_reset">Use the usual map</string>
     <string name="settings_reset">Reset all settings</string>
     <string name="settings_reset_title">Reset all settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the length of tours and your steps, kilometres or miles, the names and the top of the map, budgets, switches, currency, the weather on the map, its degrees and how long before the guide speaks of it, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the length of tours and your steps, how long the guide waits in Ask, kilometres or miles, the names and the top of the map, budgets, switches, currency, the weather on the map, its degrees and how long before the guide speaks of it, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="wikis_title">Wikipedias</string>
     <string name="wikis_text">Where the app looks for places. The Wikipedia in your own language is always one of them.</string>
@@ -540,7 +553,17 @@
     <string name="guide">Guide</string>
     <string name="guide_text">There is no Wikipedia article about this place. Tap \"Guide\", and your guide finds out more and tells you.</string>
     <string name="question_pages">From the internet. Read for this answer:</string>
-    <string name="question_articles">From other Wikipedia articles. Read for this answer:</string>
+    <string name="question_read">From other Wikipedia articles. Read for this answer:</string>
+    <plurals name="topics_found">
+        <item quantity="one">Found in Wikipedia: %1$d article</item>
+        <item quantity="other">Found in Wikipedia: %1$d articles</item>
+    </plurals>
+    <plurals name="topics_hide">
+        <item quantity="one">Hide the article</item>
+        <item quantity="other">Hide the articles</item>
+    </plurals>
+    <string name="topic_stop">Stop the story</string>
+    <string name="topic_open">Open %1$s in Wikipedia</string>
     <string name="question_in_wikipedia">Reading more in Wikipedia…</string>
     <string name="question_wikipedia_failed">Wikipedia doesn\'t answer right now, so other articles couldn\'t be read.</string>
     <string name="question_no_search">Wikipedia doesn\'t say it. With a key for the internet search, the app can look there too. Tavily has free searches.</string>
@@ -709,10 +732,10 @@
     <string name="tour_places">Places</string>
     <string name="tour_places_photos">Places and photos</string>
     <string name="tour_share">Share as a postcard</string>
-    <string name="tour_send">Send this tour</string>
     <string name="tour_open">Show it large</string>
     <string name="tour_rename">Change the name</string>
     <string name="tour_delete">Delete %1$s</string>
+    <string name="tour_delete_this">Delete tour</string>
     <string name="tour_deleted">Tour deleted</string>
     <string name="tour_in">Tour in %1$s</string>
     <string name="walk_in">A walk in %1$s</string>
@@ -876,8 +899,10 @@
     <string name="backup_last">Last backup: %1$s</string>
     <string name="backup_none">No backup yet</string>
     <string name="backup_daily">Daily backup</string>
-    <string name="backup_folder">Folder</string>
-    <string name="backup_folder_none">Choose</string>
+    <string name="backup_folder">Your backups are in</string>
+    <string name="backup_folder_own" translatable="false">Documents/WikAiWalk</string>
+    <string name="backup_folder_own_text">On this phone. The app makes it by itself.</string>
+    <string name="backup_folder_chosen">The folder that you chose</string>
     <string name="backup_keep">Keep the latest</string>
     <string name="backup_fewer">Keep fewer</string>
     <string name="backup_more">Keep more</string>
@@ -1305,7 +1330,7 @@
 
     <!-- Weather with a photo -->
     <string name="weather_title">Weather</string>
-    <string name="weather_text">The map asks only while it is open. An automatic tour asks every 15 minutes, also with the screen off, so that the guide can warn you of rain. A photo you take with WikAiWalk keeps the weather of its place and time. Each time, OpenWeather gets your position to within about %1$s. Photos from your phone get no weather. For a postcard of a place without a photo, or of a tour, and for each place you hear on a tour, it can get the position of the place, not yours.</string>
+    <string name="weather_text">The map asks only while it is open. An automatic tour asks every 15 minutes, also with the screen off, so that the guide can warn you of rain. A photo you take with WikAiWalk keeps the weather of its place and time. Each time, OpenWeather gets your position to within about %1$s. When you search for a place or move the map far away, it gets the position of that place. Photos from your phone get no weather. For a postcard of a place without a photo, or of a tour, and for each place you hear on a tour, it can get the position of the place, not yours.</string>
     <string name="weather_switch">Save the weather with new photos</string>
     <string name="weather_degrees_title">Degrees</string>
     <string name="weather_as_phone">As on the phone: %1$s</string>
@@ -1318,14 +1343,19 @@
     <string name="start_weather_on">On the map, and with each new photo</string>
     <string name="weather_map_switch">Show the weather on the map</string>
     <string name="weather_minutes">Ask for new weather every %1$s</string>
+    <string name="weather_distance">Show the weather there when the map has moved %1$s</string>
+    <string name="map_weather_middle">Middle of the map</string>
     <string name="weather_sun_before">On a tour, speak of sunrise and sunset %1$s before</string>
     <string name="weather_rain_before">On a tour, speak of rain, snow and thunderstorms %1$s before</string>
     <string name="weather_before_text">The guide waits until a story is over, so it can be a little later. The free forecast knows the chance of rain only for 3 whole hours, and the guide speaks before these hours begin. It does so again only if the weather has changed in between.</string>
     <string name="weather_map_problem">The map got no new weather.</string>
     <string name="map_weather">Weather here: %1$s</string>
+    <string name="map_weather_elsewhere">Weather, %1$s: %2$s</string>
     <string name="map_weather_open">show more</string>
     <string name="weather_degrees">%1$d°</string>
     <string name="weather_updated">Where you are, updated at %1$s</string>
+    <string name="weather_updated_elsewhere">Updated at %1$s</string>
+    <string name="weather_local_time">The times below are local. It is %1$s there now</string>
     <string name="weather_updating">Updating, last at %1$s</string>
     <string name="weather_last">Last updated at %1$s</string>
     <string name="weather_no_internet">No internet right now</string>

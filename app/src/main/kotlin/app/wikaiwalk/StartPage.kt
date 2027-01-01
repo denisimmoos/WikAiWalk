@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +72,6 @@ import app.wikaiwalk.ui.name
 import app.wikaiwalk.ui.walkedText
 import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.QuestionField
-import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StoryBar
 import app.wikaiwalk.walk.SKIP_BELOW
 import app.wikaiwalk.walk.TourButton
@@ -99,6 +100,10 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val here = (state.location as? LocationStatus.Found)?.position
         LaunchedEffect(here) { here?.let { withContext(app.background) { app.areaWork.onVisit(it.latitude, it.longitude) } } }
         LaunchedEffect(Unit) { map.onReturn() }
+        DisposableEffect(Unit) {
+            app.isMapShown.value = true
+            onDispose { app.isMapShown.value = false }
+        }
         val scroll = rememberScrollState()
         // The list may be scrolled far down, and the place begins at the top.
         LaunchedEffect(map.taps) { if (map.card != null || map.tapped != null) scroll.scrollTo(0) }
@@ -109,11 +114,25 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val article = card?.place?.article
         val story = (playing as? StoryState.About)?.takeIf { it.article.key == article?.key }
         val isAsking = article != null && asked == article.key
-        stories.Asking(isAsking)
+        SideEffect { map.asked = asked }
+        /** Another article that the guide tells in the talk. */
+        val talk by app.questions.state.collectAsStateWithLifecycle()
+        val topic = talk.topicPhase.takeIf { isAsking }
         val tour by app.tour.state.collectAsStateWithLifecycle()
+        stories.Asking(isAsking, playing, scroll, tour.isOn) { asked = null }
+        // The place begins at the top, wherever the user was in the questions.
+        var wasAsking by remember { mutableStateOf(isAsking) }
+        LaunchedEffect(isAsking) {
+            if (wasAsking && !isAsking) scroll.scrollTo(0)
+            wasAsking = isAsking
+        }
+        /** Pausing the story or going on shows its text again. */
+        fun showStory() {
+            asked = null
+        }
         fun closeQuestion() {
             asked = null
-            app.questions.cancel()
+            app.questions.close()
         }
         LaunchedEffect(map.picked) {
             val place = map.picked ?: return@LaunchedEffect
@@ -122,7 +141,10 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             if ((tour.phase == TourPhase.Running || asked != null) && stories.visit(place)) asked = null
         }
         // Another place was tapped in the meantime.
-        LaunchedEffect(article?.key) { if (asked != null && asked != article?.key) closeQuestion() }
+        LaunchedEffect(article) {
+            if (asked != null && asked != article?.key) closeQuestion()
+            app.questions.show(article)
+        }
         val told = followTour(tour, playing, isAsking)
         val way by app.way.state.collectAsStateWithLifecycle()
         val step = user.global.tourAddsMinutes
@@ -199,11 +221,12 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     Row(Modifier.padding(bottom = if (it || told == null && !tour.canAdd) 0.dp else SKIP_BELOW), Arrangement.spacedBy(10.dp)) {
                         CameraButton(onClick = { apps.takePhoto(null) }, onHold = { apps.choosePhoto(null) })
                         if (card != null || tour.isOn) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
-                            if (tour.isOn) {
+                            // An article that is told comes before everything else, also on a tour.
+                            if (topic != null) stories.TopicButton(topic) else if (tour.isOn) {
                                 TourButton(
                                     tour, app.clock, step,
                                     TourButtonActions(onTap = {
-                                        if (isAsking) asked = null
+                                        showStory()
                                         app.questions.stop()
                                         if (tour.phase != TourPhase.Paused) app.tour.pause() else if (card == null || !stories.visit(map.placeOf(card))) app.tour.resume()
                                     },
@@ -213,24 +236,24 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                     },
                                     onSkip = if (told == null) null else {
                                         {
-                                            if (isAsking) asked = null
                                             app.questions.stop()
                                             app.tour.skip()
                                         }
                                     },
                                     onEndVisit = if (told == null || !tour.isChosen(told)) null else {
                                         {
-                                            if (isAsking) asked = null
                                             app.questions.stop()
                                             app.tour.endVisit()
                                         }
                                     },
                                     onMore = app.tour::extend, onLess = app.tour::reduce),
+                                    // They would cover the answers. "Back" is there, and brings them back.
+                                    hasSmallButtons = !isAsking,
                                 )
                             } else if (card != null) {
                                 val hold = OnHold(stringResource(R.string.tour_start), ::startTour)
                                 // A tour that was just stopped keeps its story for a moment, but only for the undo.
-                                stories.StoryButton(story.takeIf { tour.phase != TourPhase.Stopped }, onTap = { if (isAsking) asked = null }, hold) {
+                                stories.StoryButton(story.takeIf { tour.phase != TourPhase.Stopped }, onTap = ::showStory, hold) {
                                     if (card.place.article.facts != null) {
                                         ActionButton(stringResource(R.string.guide), it { stories.askGuide(map.placeOf(card)) }, icon = null, Brand.Yellow, isGuide = true, onHold = hold)
                                     } else {
@@ -238,8 +261,8 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                     }
                                 }
                             }
-                            if (card != null) stories.AskButton(isAsking) {
-                                if (isAsking) closeQuestion() else {
+                            if (card != null) stories.AskButton(isAsking && !options.isPanelFolded) {
+                                if (isAsking && options.isPanelFolded) options.isPanelFolded = false else if (isAsking) closeQuestion() else {
                                     asked = card.place.article.key
                                     // The text field needs room.
                                     options.isPanelFolded = false
@@ -249,9 +272,9 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                         }
                     }
                 },
-                footer = if (article == null || !isAsking) null else {
+                footer = if (article == null || !isAsking || options.isPanelFolded) null else {
                     {
-                        QuestionField(article.key, user.effective(options.phoneLanguage()).language, app.questions::listen, stories::ask)
+                        QuestionField(article.key, user.effective(options.phoneLanguage()).language, activity::onWriting, app.questions::begin, stories::ask)
                     }
                 },
                 below = { activity.tourPages.FeetButton(::startTour, tour.isOn) },
@@ -433,7 +456,6 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val user by options.user.collectAsStateWithLifecycle()
         val facts by map.facts.collectAsStateWithLifecycle()
         val saved by map.saved.collectAsStateWithLifecycle()
-        val talk by app.questions.state.collectAsStateWithLifecycle()
         val ai by model.ai.collectAsStateWithLifecycle()
         val article = card.place.article
         PlaceSection(
@@ -465,9 +487,11 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             original = model.teller.originals.collectAsStateWithLifecycle().value,
             isToldInOriginal = story != null && story !is StoryState.Preparing && story !is StoryState.Failed && !ai.isRetold && ai.translatedFrom == null,
             talk = if (!isAsking) null else {
-                { QuestionSection(article.name(), talk, stories::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, stories.questionReport(article)) }
+                { stories.Talk(article, article.name(), user.chosen) }
             },
-            notices = { if (story != null) stories.StoryProblems(story, user.chosen) },
+            notices = {
+                if (story != null) stories.StoryProblems(story, user.chosen)
+            },
             story = if (story == null || story is StoryState.Failed) null else {
                 { stories.Told(story, ai, user.chosen, card.hours, facts[article.key], stories.storyReport(article, ai)) }
             },

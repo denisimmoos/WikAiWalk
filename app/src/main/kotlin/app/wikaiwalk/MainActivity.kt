@@ -13,12 +13,12 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
@@ -107,11 +107,13 @@ import app.wikaiwalk.walk.WalkService
 import app.wikaiwalk.wiki.LocalWay
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -128,7 +130,7 @@ class MainActivity : ComponentActivity() {
     internal val areas: AreaViewModel by viewModels { AreaViewModel.Factory }
     internal val reports: ReportViewModel by viewModels { ReportViewModel.Factory }
     internal val sharing: SharingViewModel by viewModels { SharingViewModel.Factory }
-    internal val fileQuestion = registerForActivityResult(OpenDocument()) { if (it != null) sharing.openFile(it) }
+    internal val fileQuestion = registerForActivityResult(OtherApps.OpenBackup { app.ownBackupFolder.isDirectory }) { if (it != null) sharing.openFile(it) }
     internal val folderQuestion = registerForActivityResult(OpenDocumentTree()) { sharing.onFolder(it) }
 
     internal val photos: PhotoViewModel by viewModels { PhotoViewModel.Factory }
@@ -193,6 +195,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { app.settings.effective.map { it.language to it.mapLanguage }.distinctUntilChanged().drop(1).collect { app.areaWork.onLanguage() } }
         // What was recorded until Android ended the app.
         if (sounds.recording == null) app.sounds.rescue()
+        // The app was closed while an answer or an article was told. Without its place, the questions would end, and the voice with them.
+        if (map.card == null && photos.page == null) app.questions.state.value.article?.takeIf { it.key == stories.answered() }?.let(stories::openStory)
         if (savedInstanceState == null) openFileOf(intent)
         // Only for a real start, not when the phone was turned.
         var isOpening by mutableStateOf(savedInstanceState == null && app.showsOpening)
@@ -329,6 +333,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** What the finger of the user does. It changes with every touch. */
+    val touch = MutableStateFlow(Touch())
+
+    /** The user writes or speaks a question. The keyboard keeps its touches for itself. */
+    val isWriting = MutableStateFlow(false)
+
+    fun onWriting(isNow: Boolean) {
+        isWriting.value = isNow
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> touch.update { Touch(it.count + 1, isDown = true) }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touch.update { Touch(it.count + 1, isDown = false) }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openFileOf(intent)
@@ -395,3 +417,6 @@ class MainActivity : ComponentActivity() {
         const val WAY_STEP = 10.0
     }
 }
+
+/** [count] makes a touch differ from the one before. */
+data class Touch(val count: Int = 0, val isDown: Boolean = false)

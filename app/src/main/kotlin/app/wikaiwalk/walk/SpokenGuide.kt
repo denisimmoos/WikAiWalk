@@ -33,7 +33,7 @@ class SpokenGuide(
 
     override val isReady: Boolean get() = words.isReady
 
-    suspend fun prepare() = words.prepare()
+    suspend fun prepare() = words.prepareTour()
 
     override suspend fun say(line: GuideLine) {
         val chosen = words.wordsFor(line)

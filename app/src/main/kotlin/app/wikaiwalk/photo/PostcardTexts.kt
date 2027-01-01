@@ -31,6 +31,10 @@ enum class TextSource { Wikipedia, OpenStreetMap }
 /** A picture that waits to be sent. */
 data class ReadyPostcard(val address: Uri, val title: String, val mapLink: String?, /** The one on it. */ val photo: Photo)
 
+/** "Port of San Sebastián, Spain", unless the name says it already or nobody knows the [country]. */
+internal fun withCountry(title: String, country: String?): String =
+    if (country == null || title.contains(country, ignoreCase = true)) title else "$title, $country"
+
 /** Finds the first sentences about each place, in the language of the user where that is possible without asking. */
 class PostcardTexts(
     private val wikipedia: WikipediaClient,
@@ -46,11 +50,7 @@ class PostcardTexts(
         return plans.map { plan -> plan to (found[plan] ?: PostcardText(plan.title, plan.note)).let { text -> text.copy(title = withCountry(text.title, plan.country), moment = Moment(degrees = settings.user.value.global.degrees)) } }
     }
 
-    /** "Port of San Sebastián, Spain", unless the name says it already. */
-    private suspend fun withCountry(title: String, at: Spot?): String {
-        val country = at?.let { withContext(Dispatchers.Default) { countryAt(it) } } ?: return title
-        return if (title.contains(country, ignoreCase = true)) title else "$title, $country"
-    }
+    private suspend fun withCountry(title: String, at: Spot?): String = withCountry(title, at?.let { withContext(Dispatchers.Default) { countryAt(it) } })
 
     private suspend fun textOf(plan: PostcardPlan): PostcardText {
         val article = plan.article ?: return PostcardText(plan.title, plan.note)

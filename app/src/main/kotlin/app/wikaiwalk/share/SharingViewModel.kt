@@ -96,9 +96,11 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         private set
     private var afterFolder: BackupStep? = null
 
-    /** The backup that was opened. The folder with the photos is where it is. */
-    var folderHint: Uri? = null
-        private set
+    /** The backup that was opened. */
+    private var opened: Uri? = null
+
+    /** The folder with the photos is where the opened backup is. Null for the folder of the app. */
+    val folderHint get() = opened.takeIf { afterFolder == BackupStep.Photos }
 
     /** Null while they are worked out, and without photos. */
     var photoSizes by mutableStateOf<PhotoSizes?>(null)
@@ -146,9 +148,9 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
             work {
                 input.clearText()
                 sheet = null
-                folderHint = file
-                val opened = withContext(Dispatchers.IO) { app.sharedFiles.read(file) }
-                if (opened == null) sheet = ShareSheet.Problem(R.string.import_failed_title, R.string.import_unreadable) else read(opened, null)
+                opened = file
+                val content = withContext(Dispatchers.IO) { app.sharedFiles.read(file) }
+                if (content == null) sheet = ShareSheet.Problem(R.string.import_failed_title, R.string.import_unreadable) else read(content, null)
             }
         }
     }
@@ -206,8 +208,8 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     private suspend fun bringPhotos(sheet: ShareSheet.AddBackup) {
         withContext(Dispatchers.IO) { app.photoReturn.expect(sheet.content.photos, sheet.replacesAll) }
         if (app.photoReturn.state.value.photos.isEmpty()) return
-        val folder = plan.value.folder
-        if (folder != null && withContext(Dispatchers.IO) { app.photoReturn.areIn(app.backupFolder(folder)) }) bringPhotosFrom(folder) else askForPhotos()
+        val folder = plan.value.place
+        if (withContext(Dispatchers.IO) { app.photoReturn.areIn(app.backupFolder(folder)) }) bringPhotosFrom(folder) else askForPhotos()
     }
 
     private suspend fun bringPhotosFrom(folder: String) {
@@ -244,13 +246,12 @@ class SharingViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         if (isDone) onDone()
     }
 
-    /** Asks for the password and the folder first, if they are missing. */
+    /** Asks for the password first, if it is missing. */
     fun backUp(step: BackupStep) = work { go(step) }
 
     private suspend fun go(step: BackupStep) {
         when {
             plan.value.password == null -> open(ShareSheet.NewPassword(step))
-            plan.value.folder == null -> chooseFolder(step)
             else -> {
                 if (step == BackupStep.Daily) switchDaily(true)
                 val problem = withContext(Dispatchers.IO) { app.backups.backUp(isDaily = step == BackupStep.Daily) }

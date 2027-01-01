@@ -9,16 +9,19 @@ import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.lifecycle.ViewModelProvider
 import app.wikaiwalk.MadeUpWorld
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.WorldApplication
@@ -28,6 +31,7 @@ import app.wikaiwalk.core.weather.Degrees
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
 import app.wikaiwalk.map.FakeLanguageMaps
+import app.wikaiwalk.map.MapViewModel
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
@@ -43,16 +47,23 @@ import org.robolectric.annotation.Config
 class WeatherApplication : WorldApplication() {
     override val languageMaps = FakeLanguageMaps()
 
+    var cairoWeather = { HttpAnswer(200, """{"weather":[{"id":800,"icon":"01d"}],"main":{"temp":24.1},"timezone":46800,"name":"Cairo"}""") }
+
     /** What OpenWeather was asked for, such as "forecast". */
     val asked = CopyOnWriteArrayList<String>()
 
     override val http: HttpClient = object : HttpClient by world {
         override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer {
             if ("openweathermap" in url) asked += url.substringAfter("2.5/").substringBefore('?')
+            if ("gpssearch=Kair" in url) return HttpAnswer(200, CAIRO)
+            if ("/weather?lat=30.04&lon=31.24" in url) return cairoWeather()
             return world.get(url, headers)
         }
     }
 }
+
+private const val CAIRO = """{"query":{"pages":[{"pageid":1,"title":"Kairo","description":"Capital of Egypt","index":1,"fullurl":"https://x/1","lastrevid":1,
+    "coordinates":[{"lat":30.044,"lon":31.236,"type":"city"}]}]}}"""
 
 /** The weather above the search, its window and its switch. */
 @RunWith(RobolectricTestRunner::class)
@@ -131,6 +142,63 @@ class WeatherInAppTest {
         assertEquals("https://openweathermap.org", shadowOf(app).nextStartedActivity.dataString)
         screen.onNodeWithContentDescription("Close").performClick()
         waitUntil("closed") { !isThere("Next hours") }
+    }
+
+    private fun searchCairo() {
+        screen.onNodeWithContentDescription("Search a place or a town").performClick()
+        waitUntil("the field") { screen.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        screen.onNode(hasSetTextAction()).performTextReplacement("Kair")
+        waitFor("Capital of Egypt")
+        screen.onNodeWithText("Kairo").performClick()
+    }
+
+    @Test
+    fun `after a search the weather is that of the town, until the map is back at the user`() {
+        open()
+        waitUntil("the weather") { has("Weather here: Overcast, 11 °C") }
+        searchCairo()
+        waitUntil("the weather there") { has("Weather, Kairo: Clear sky, 24 °C") }
+        assertTrue(!has("Weather here"))
+        screen.onNodeWithContentDescription("Weather, Kairo: Clear sky, 24 °C").performClick()
+        waitFor("Next days")
+        assertTrue(isThere("Kairo"))
+        // It is another time of the day there.
+        waitUntil("the time there") { screen.onAllNodes(hasText("The times below are local", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        screen.onNodeWithContentDescription("Close").performClick()
+        val before = app.asked.size
+        screen.onNodeWithContentDescription("Back to me").performClick()
+        waitUntil("the own weather") { has("Weather here: Overcast, 11 °C") }
+        assertEquals(before, app.asked.size)
+    }
+
+    @Test
+    fun `the weather follows the map when it is moved far enough by hand`() {
+        open()
+        waitUntil("the weather") { has("Weather here") }
+        fun moveTo(north: Double, east: Double) {
+            scenario!!.onActivity { ViewModelProvider(it)[MapViewModel::class.java].move { centredOn(north, east) } }
+            shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(3))
+        }
+        moveTo(43.5, -1.9)
+        waitFor("Places where you look")
+        assertTrue(has("Weather here"))
+        assertEquals(1, app.asked.size)
+        moveTo(30.044, 31.236)
+        waitUntil("the weather there") { has("Weather, Cairo: Clear sky, 24 °C") }
+        moveTo(43.301, -1.9)
+        waitUntil("the own weather") { has("Weather here: Overcast, 11 °C") }
+        assertEquals(2, app.asked.size)
+    }
+
+    @Test
+    fun `without an answer for the town, the own weather doesn't stand there`() {
+        app.cairoWeather = { HttpAnswer(503, "") }
+        open()
+        waitUntil("the weather") { has("Weather here") }
+        searchCairo()
+        waitFor("Places in Kairo")
+        waitUntil("the question") { app.asked.count { it == "weather" } == 2 }
+        assertTrue(!has("Weather here") && !has("Weather, Kairo"))
     }
 
     @Test

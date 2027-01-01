@@ -11,6 +11,7 @@ import app.wikaiwalk.core.wiki.FoundPlace
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.WikiProblem
 import app.wikaiwalk.core.wiki.WikipediaClient
+import java.io.IOException
 import java.net.URLDecoder
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -160,6 +161,17 @@ class PlaceSearchTest {
         assertEquals(WikiProblem.NoConnection, now.problem)
         assertFalse(now.isNothingFound || now.isSearching)
         assertEquals(0, http.requests.size)
+    }
+
+    @Test
+    fun `when Wikipedia can't be reached, the second language doesn't wait for it too`() = runTest {
+        settings = Settings(language = "de")
+        http.otherwise = { throw IOException("No way there") }
+        search()
+        typed.value = "Florence"
+        while (now.problem == null) advanceTimeBy(1_000)
+        assertEquals(WikiProblem.NoConnection, now.problem)
+        assertTrue(asked.all { it.startsWith("https://de.") }, asked.toString())
     }
 
     @Test

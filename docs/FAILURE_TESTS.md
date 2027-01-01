@@ -57,8 +57,10 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | The usual map can't be drawn or loaded | `a phone that can't draw the other map shows the usual one and says why`, `the map can have names in a language, and a tap takes the name from it` | Smooth on a real phone |
 | A report can't be sent | `a report has its six fields, and counts only with a receipt`, `with a key the AI tells the story, in the language of the profile` | |
 | No introduction or image | `without the map and Wikipedia, a place can still be heard from its card` | |
-| A question gets no answer | `without an answer there is a reason, and the story goes on`, `an answer that breaks off is spoken as far as it goes` | |
+| A question gets no answer | `without an answer there is a reason, and the story goes on`, `an answer that breaks off is spoken as far as it goes`, `without a key for the search, an AI that never answers is a problem, and not a promise to look` | |
+| The app is closed while an answer or an article from Ask is told | `an article goes on when the app is closed and opened again, and stopping it keeps its text` | The notification and the lock screen |
 | Other articles for a question can't be read | `an article that can't be read doesn't take the other one away`, `when Wikipedia fails and there is no internet search, a line says so and the AI still answers`, `a slow or busy Wikipedia doesn't let the user wait for long`, `without another article, the internet is asked at once` | |
+| Nothing is asked, and the AI can't write the way back to the story | `without the AI the way back is a sentence that is there already`, `the way back that fits the story is used only when it is one short sentence` | |
 | The beginning of the cut sentence isn't found | `a sentence without a pause before it belongs to the one before`, `odd files don't break it` | |
 | No app for speech | `a typed question is answered, and the story goes on` | Speaking a question |
 | A voice names its country in an unusual way | `a voice that names its country in the old way is still offered` | |

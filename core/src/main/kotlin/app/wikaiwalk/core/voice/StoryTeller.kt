@@ -88,6 +88,8 @@ data class AiState(
     val translatedFrom: String? = null,
     /** The service and model that wrote the story, for a report. */
     val writer: String = "",
+    /** In which one it is written, see [AiStories.manner]. Null for the plain article. */
+    val manner: Int? = null,
 )
 
 /** A story that waits while another one is told, see [StoryTeller.setAside]. */
@@ -245,6 +247,9 @@ class StoryTeller(
         }
     }
 
+    /** The user has asked for the next story by itself, so an old problem is news again. */
+    internal fun forgetProblems() = told.clear()
+
     /** The same once more, for the profile of now. The user has asked for it, so an old problem is news again. */
     fun tellAgain() {
         told.clear()
@@ -259,6 +264,7 @@ class StoryTeller(
         val text = MutableStateFlow(emptyList<String>())
         var language = article.language
         val guide = guide
+        val manner = stories.manner
         // The guide has searched itself.
         if (guide == null) launch { search(article) }
 
@@ -280,7 +286,7 @@ class StoryTeller(
                 when (piece) {
                     is StoryPiece.Start -> {
                         language = piece.language
-                        mutableAi.update { it.copy(isSaved = piece.isSaved, profile = piece.profile, sources = piece.sources, writer = piece.writer) }
+                        mutableAi.update { it.copy(isSaved = piece.isSaved, profile = piece.profile, sources = piece.sources, writer = piece.writer, manner = manner) }
                     }
                     is StoryPiece.Text -> speak(stream.add(piece.text))
                     is StoryPiece.End -> {
@@ -394,9 +400,27 @@ class StoryTeller(
     /** Pauses for a question. Afterwards the story goes on with the beginning of the sentence that is cut now. */
     fun interrupt() {
         // Between two parts, the player may be waiting for the voice.
-        val isHeard = state.value is StoryState.Speaking || isGiven && narrator.part.value > 0
+        val isHeard = state.value is StoryState.Speaking || isHeldByPhone || isGiven && narrator.part.value > 0
         pause()
         cut = if (isHeard) scope.async { narrator.part.value to narrator.backToSentence() } else null
+    }
+
+    /** It goes on by itself in a moment, so for a question it is the same as one that speaks. */
+    val isHeldByPhone: Boolean get() = isGiven && narrator.isHeldByPhone
+
+    /** Whether the user had heard something of the story before [interrupt]. */
+    val wasHeard: Boolean get() = cut != null
+
+    /** After [interrupt], when nothing was asked: goes on exactly where it was cut. */
+    fun resumeAtCut() {
+        if (isGiven && cut != null) narrator.backToCut()
+        resume()
+    }
+
+    /** The sentence that was cut by [interrupt], and the one before it. */
+    suspend fun lastHeard(): String {
+        val (part, sentence) = cut?.await() ?: return ""
+        return SpeakableText.sentences(parts.value.getOrElse(part) { "" }).take(sentence + 1).takeLast(2).joinToString(" ")
     }
 
     /** What comes after the answer, once the story was stopped by [interrupt]. */
