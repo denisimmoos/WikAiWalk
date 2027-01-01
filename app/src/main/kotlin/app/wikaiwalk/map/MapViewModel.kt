@@ -492,17 +492,27 @@ class MapViewModel(
     /** One of the places that a tap has found. */
     fun choose(place: Place) = choose(place, problem = null)
 
+    /** The key of the place that the user asks about right now. */
+    var asked: String? = null
+
     /** Whether everything about a place comes at once, or first its name and the rest [Late]. */
     private enum class Step { Whole, Early, Late }
 
     private fun choose(place: Place, problem: AiException?, step: Step = Step.Whole) {
+        val isAsked = step == Step.Late && asked != null && asked == card?.place?.article?.key
+        // The talk is about the place with only a name, and another one would close it.
+        if (isAsked && place.article.key != asked) {
+            card = card?.copy(hours = HoursState.Unknown(false))
+            return
+        }
         select(place, isTappedPoint = places.none { it.article.key == place.article.key }, step)
         // Geoapify has just been asked about this point, so it isn't asked again.
         if (place.sight != null && place.sight?.kind == null && place.sight?.placeId == null) {
             loadingHours?.cancel()
             card = card?.copy(hours = problem?.let { HoursState.Failed(it.problem, it.detail) } ?: HoursState.Unknown(false))
         }
-        picked = place
+        // It is no new tap, so on a tour its story doesn't push the question away.
+        if (!isAsked) picked = place
     }
 
     fun clearTapped() {

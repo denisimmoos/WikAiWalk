@@ -71,6 +71,8 @@ data class QuestionState(
     val searchFailure: SearchFailure? = null,
     /** The article was not enough, and there is no key for a search. */
     val isSearchMissing: Boolean = false,
+    /** The voice has failed, so the last answer can only be read. */
+    val isUnheard: Boolean = false,
     /** Another article that was told in this talk. The next question is about it. */
     val topic: Article? = null,
     /** How its story is doing. Null when it is over. */
@@ -96,6 +98,9 @@ enum class Quiet {
 
     /** The guide has given the user more time. It does so only once (Denis). */
     Reminded,
+
+    /** The answer was spoken, and the user has a moment to read it or to ask again before the story goes on (Denis). */
+    Answered,
 }
 
 data class SearchFailure(val problem: AiProblem, val detail: String?, val service: AiService)
@@ -121,6 +126,8 @@ class Questions(
     /** What the guide says before the story goes on after such an article. */
     private val wordsBack: WordsBack? = null,
     private val tour: () -> TourPhase = { TourPhase.Off },
+    /** Whether the user sees the talk. Only then the story waits a moment after an answer, until [onSilence]. */
+    private val isOpen: StateFlow<Boolean> = MutableStateFlow(false),
     /** Makes the one who tells such an article, from where its story comes. */
     tellerOfTopics: ((suspend (Article) -> Flow<StoryPiece>?) -> StoryTeller)? = null,
 ) {
@@ -140,6 +147,13 @@ class Questions(
     /** A way back to the story that fits it, once the AI has written one. */
     private var link: GuideWords.Words? = null
     private var linking: Job? = null
+
+    /** Something was asked since the story was interrupted, so the cut sentence comes again. */
+    private var hasAsked = false
+
+    /** How it goes on after [Quiet.Answered]. */
+    private var afterReading: () -> Unit = {}
+    private var reading: Job? = null
 
     /** It was heard already when it was interrupted. */
     private var hasStoryBegun = false
@@ -207,7 +221,8 @@ class Questions(
             )
         }
         if (phase == null && state.value.phase == AnswerPhase.Telling) {
-            goBack()
+            mutableState.update { it.copy(phase = AnswerPhase.None) }
+            letRead { goBack() }
         }
     }
 
@@ -240,6 +255,12 @@ class Questions(
 
     /** The user has opened the questions and then did nothing for some time. The guide says once that there is no hurry, and the next time it goes back to the story (Denis). */
     fun onSilence() {
+        if (quiet.value == Quiet.Answered) return endReading()
+        // Another article waits, and the story behind it.
+        if (quiet.value == Quiet.Reminded && isTopicWaiting) {
+            endQuiet()
+            return goOn()
+        }
         if (state.value.phase != AnswerPhase.None) return
         if (quiet.value == Quiet.Reminded) {
             if (isStoryWaiting) return close()
@@ -249,7 +270,7 @@ class Questions(
         val place = state.value.article ?: return
         if (quiet.value == Quiet.NoStory) {
             mutableQuiet.value = Quiet.No
-            wordsBack?.noStory(if (place.facts == null) LISTEN else GUIDE)?.let { say(place, it, isGoingBack = false) {} }
+            wordsBack?.noStory(if (place.facts == null || place.isObject) LISTEN else GUIDE)?.let { say(place, it, isGoingBack = false) {} }
             return
         }
         if (quiet.value != Quiet.Waiting) return
@@ -265,6 +286,7 @@ class Questions(
 
     private fun endQuiet() {
         mutableQuiet.value = Quiet.No
+        reading?.cancel()
         linking?.cancel()
         linking = null
         link = null
@@ -293,18 +315,21 @@ class Questions(
 
     /** The article that is told waits until the user goes on. */
     fun pauseTopic() {
+        endQuiet()
         silence()
         isTopicWaiting = false
         topics?.pause()
     }
 
     fun resumeTopic() {
+        endQuiet()
         silence()
         isTopicWaiting = false
         topics?.resume()
     }
 
     fun repeatTopic() {
+        endQuiet()
         silence()
         isTopicWaiting = false
         topics?.repeat()
@@ -328,8 +353,9 @@ class Questions(
         endTopic()
         mutableState.update { it.copy(topic = null) }
         silence()
+        if (quiet.value == Quiet.Answered) return endReading()
         // When nothing was asked, nothing of the story is said twice (Denis).
-        val isAtCut = quiet.value != Quiet.No
+        val isAtCut = quiet.value != Quiet.No && !hasAsked
         val link = link
         endQuiet()
         if (isStoryWaiting) goBack(link, isAtCut) else goOn(isAtCut)
@@ -363,8 +389,10 @@ class Questions(
 
     /** The user sees the page of [shown] now, or of no place at all. The talk about another one is over for good, and so are its articles (Denis). */
     fun show(shown: Article?) {
+        // More can be known by now about a place without an article.
+        if (shown != null && shown.key == state.value.article?.key) return mutableState.update { it.copy(article = shown) }
         val now = state.value
-        if (now.talk.isEmpty() || shown?.key == now.article?.key) return
+        if (now.talk.isEmpty()) return
         // The guide may still say that the story goes on.
         if (now.phase != AnswerPhase.None && now.says == null || isTopicOpen()) close()
         mutableState.update { QuestionState(it.article, phase = it.phase, says = it.says, isGoingBack = it.isGoingBack) }
@@ -377,11 +405,21 @@ class Questions(
             isTopicWaiting = true
             topics?.interrupt()
         }
-        if (teller.state.value.let { it is StoryState.Speaking || it is StoryState.Preparing }) {
+        if (teller.isHeldByPhone || teller.state.value.let { it is StoryState.Speaking || it is StoryState.Preparing }) {
             isStoryWaiting = true
             teller.interrupt()
+            hasAsked = false
             hasStoryBegun = teller.wasHeard
         }
+    }
+
+    /** The user begins to speak or write. Without a question after all, the guide goes back after some silence, as if nothing had been asked. */
+    fun begin() {
+        listen()
+        reading?.cancel()
+        if (isTopicWaiting) mutableQuiet.value = Quiet.Reminded
+        // It was said already that there is no hurry, or something was asked before.
+        if ((quiet.value == Quiet.No || quiet.value == Quiet.Answered) && state.value.phase == AnswerPhase.None && (isStoryWaiting || tour() == TourPhase.Running)) mutableQuiet.value = Quiet.Reminded
     }
 
     /** No question after all, or no more of the answer. */
@@ -408,6 +446,7 @@ class Questions(
         val asked = question.trim().take(LONGEST_QUESTION)
         if (asked.isEmpty()) return cancel()
         listen()
+        hasAsked = true
         endQuiet()
         val now = state.value
         val before = now.talk.filter { it.answer.isNotEmpty() || now.topicPhase != null && it.topic?.key == now.topic?.key }
@@ -424,11 +463,30 @@ class Questions(
                 isStoryWaiting = false
                 teller.finish()
             } else if (state.value.problem != null) {
-                leadBack()
+                letRead(::leadBack)
+            } else if (isStoryWaiting || isTopicWaiting) {
+                letRead(::goOn)
             } else {
                 goOn()
             }
         }
+    }
+
+    /** Nothing goes on while the user still reads or scrolls in the talk (Denis). When nobody sees it, [then] comes at once. */
+    private fun letRead(then: () -> Unit) {
+        val waits = isTopicWaiting || !isTopicOpen() && (isStoryWaiting || tour() == TourPhase.Running)
+        if (!waits || !isOpen.value) return then()
+        afterReading = then
+        mutableQuiet.value = Quiet.Answered
+        reading = scope.launch {
+            isOpen.first { !it }
+            endReading()
+        }
+    }
+
+    private fun endReading() {
+        endQuiet()
+        afterReading()
     }
 
     /** True when the answer has said goodbye, and the story has nothing more to tell. */
@@ -619,7 +677,8 @@ class Questions(
         }
         // Without a voice, the answer is still on the screen.
         if (state.value.phase == AnswerPhase.Speaking) {
-            narrator.state.first { it is NarratorState.Finished || it is NarratorState.Failed || it is NarratorState.Idle }
+            val end = narrator.state.first { it is NarratorState.Finished || it is NarratorState.Failed || it is NarratorState.Idle }
+            if (end is NarratorState.Failed) mutableState.update { it.copy(isUnheard = true) }
         }
         return isOver && state.value.problem == null
     }
@@ -634,8 +693,10 @@ class Questions(
     /** When nothing is answered. */
     private fun resting() = if (isTopicOpen()) AnswerPhase.Telling else AnswerPhase.None
 
+    private fun goOn() = goOn(isAtCut = false)
+
     /** With [isAtCut], the sentence that was cut isn't said again from its beginning. */
-    private fun goOn(isAtCut: Boolean = false) {
+    private fun goOn(isAtCut: Boolean) {
         if (isTopicWaiting) {
             isTopicWaiting = false
             topics?.resume()

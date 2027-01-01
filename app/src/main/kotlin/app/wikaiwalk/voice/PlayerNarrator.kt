@@ -241,6 +241,9 @@ class PlayerNarrator(
 
     override fun pause() = player.pause()
 
+    override val isHeldByPhone: Boolean
+        get() = state.value is NarratorState.Paused && player.playWhenReady && player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
+
     override suspend fun backToSentence(): Int {
         val part = playingPart.value
         val item = player.currentMediaItem

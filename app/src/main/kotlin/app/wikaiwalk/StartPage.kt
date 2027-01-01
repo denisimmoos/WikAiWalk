@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -113,11 +114,12 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val article = card?.place?.article
         val story = (playing as? StoryState.About)?.takeIf { it.article.key == article?.key }
         val isAsking = article != null && asked == article.key
+        SideEffect { map.asked = asked }
         /** Another article that the guide tells in the talk. */
         val talk by app.questions.state.collectAsStateWithLifecycle()
         val topic = talk.topicPhase.takeIf { isAsking }
         val tour by app.tour.state.collectAsStateWithLifecycle()
-        stories.Asking(isAsking, playing, tour.isOn) { asked = null }
+        stories.Asking(isAsking, playing, scroll, tour.isOn) { asked = null }
         // The place begins at the top, wherever the user was in the questions.
         var wasAsking by remember { mutableStateOf(isAsking) }
         LaunchedEffect(isAsking) {
@@ -139,7 +141,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             if ((tour.phase == TourPhase.Running || asked != null) && stories.visit(place)) asked = null
         }
         // Another place was tapped in the meantime.
-        LaunchedEffect(article?.key) {
+        LaunchedEffect(article) {
             if (asked != null && asked != article?.key) closeQuestion()
             app.questions.show(article)
         }
@@ -272,7 +274,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 },
                 footer = if (article == null || !isAsking || options.isPanelFolded) null else {
                     {
-                        QuestionField(article.key, user.effective(options.phoneLanguage()).language, activity::onWriting, app.questions::listen, stories::ask)
+                        QuestionField(article.key, user.effective(options.phoneLanguage()).language, activity::onWriting, app.questions::begin, stories::ask)
                     }
                 },
                 below = { activity.tourPages.FeetButton(::startTour, tour.isOn) },

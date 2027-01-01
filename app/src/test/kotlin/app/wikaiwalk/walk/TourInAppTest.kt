@@ -31,6 +31,11 @@ import app.wikaiwalk.MainActivity
 import app.wikaiwalk.WorldApplication
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.voice.AnswerPhase
+import app.wikaiwalk.core.voice.Quiet
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import kotlinx.coroutines.CompletableDeferred
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.TourPhase
@@ -314,7 +319,7 @@ class TourInAppTest {
     }
 
     @Test
-    fun `the questions close when the story goes on, also when it ends while the user still reads, and the tour goes on`() {
+    fun `after a problem the story waits while the user reads, and then the questions close and the tour goes on`() {
         begin()
         fun touch(action: Int) = scenario!!.onActivity { it.dispatchTouchEvent(MotionEvent.obtain(0, 0, action, 1f, 1f, 0)) }
         fun ask() {
@@ -325,20 +330,27 @@ class TourInAppTest {
             // Without a key there is no answer, and the guide leads back.
             app.phoneVoice.millisPerPart = 200
             screen.onNodeWithContentDescription("Send").performClick()
+            waitUntil("the moment to read") { app.questions.quiet.value == Quiet.Answered }
+        }
+        fun goOn() {
+            screen.mainClock.advanceTimeBy(10_500)
             waitForStory("Sight 43300 -1900")
             app.phoneVoice.millisPerPart = SilentVoice.LONG
+            waitFor("Ask")
         }
         ask()
-        waitFor("Ask")
+        goOn()
         assertFalse(app.isAsking.value)
         waitUntil("the button to skip it") { has("Skip this story") }
         touch(MotionEvent.ACTION_DOWN)
         ask()
-        walkTo(-1.899)
-        finishStory()
+        screen.mainClock.advanceTimeBy(30_000)
         assertTrue(app.isAsking.value)
         assertFalse(app.storyTeller.state.value is StoryState.Speaking)
         touch(MotionEvent.ACTION_CANCEL)
+        goOn()
+        walkTo(-1.899)
+        finishStory()
         waitForStory("Sight 43300 -1899")
     }
 
@@ -508,6 +520,47 @@ class TourInAppTest {
         tapPin("Sight 43300 -1899")
         waitForStory("Sight 43300 -1899")
         assertFalse(app.isAsking.value)
+    }
+
+    @Test
+    fun `a late answer about a place without an article doesn't end the question about it`() {
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        begin()
+        val gate = CompletableDeferred<Unit>()
+        app.world.waitFor = { if ("geoapify" in it) gate.await() }
+        screen.onNodeWithContentDescription("Map. Places on it", substring = true).performTouchInput { click(Offset(centerX, height * 0.15f)) }
+        waitUntil("its name") { var isThere = false; map { isThere = it.card?.place?.article?.title == "Other" }; isThere }
+        waitFor("Ask")
+        screen.onNodeWithText("Ask").performClick()
+        waitUntil("the field") { app.isAsking.value }
+        gate.complete(Unit)
+        waitUntil("the whole place") { var isThere = false; map { isThere = it.card?.place?.sight?.address != null }; isThere }
+        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(1))
+        screen.waitForIdle()
+        assertTrue(app.isAsking.value)
+        assertEquals("Other", app.questions.state.value.article?.title)
+        assertTrue(app.questions.state.value.article?.facts.orEmpty().any { "Street" in it }, "The answer needs all that is known")
+        assertTrue(app.storyTeller.state.value is StoryState.Paused)
+    }
+
+    @Test
+    fun `between two stories the answer stays for a moment, and then the tour goes on`() {
+        begin()
+        finishStory()
+        waitFor("Walk where you like")
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        screen.onAllNodes(hasText("Sight 43300 -1899")).onFirst().performScrollTo().performClick()
+        waitFor("Ask")
+        screen.onNodeWithText("Ask").performClick()
+        screen.onNode(hasSetTextAction()).performTextInput("Who built it?")
+        app.phoneVoice.millisPerPart = 200
+        screen.onNodeWithContentDescription("Send").performClick()
+        waitUntil("the whole answer") { app.questions.state.value.let { it.talk.isNotEmpty() && it.phase == AnswerPhase.None } }
+        assertEquals(null, app.questions.state.value.problem)
+        screen.waitForIdle()
+        assertTrue(app.isAsking.value)
+        screen.mainClock.advanceTimeBy(10_500)
+        waitUntil("the end of the questions") { !app.isAsking.value }
     }
 
     @Test
