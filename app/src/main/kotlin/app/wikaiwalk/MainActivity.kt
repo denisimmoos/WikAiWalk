@@ -12,6 +12,7 @@ import android.graphics.Color.TRANSPARENT
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
@@ -335,10 +336,18 @@ class MainActivity : ComponentActivity() {
     /** What the finger of the user does. It changes with every touch. */
     val touch = MutableStateFlow(Touch())
 
+    /** The user writes or speaks a question. The keyboard keeps its touches for itself. */
+    val isWriting = MutableStateFlow(false)
+
+    fun onWriting(isNow: Boolean) {
+        if (isWriting.value && !isNow) touch.update { it.copy(atMillis = SystemClock.uptimeMillis()) }
+        isWriting.value = isNow
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> touch.update { Touch(it.count + 1, isDown = true) }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touch.update { Touch(it.count + 1, isDown = false) }
+            MotionEvent.ACTION_DOWN -> touch.update { Touch(it.count + 1, isDown = true, SystemClock.uptimeMillis()) }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touch.update { Touch(it.count + 1, isDown = false, SystemClock.uptimeMillis()) }
         }
         return super.dispatchTouchEvent(event)
     }
@@ -411,4 +420,4 @@ class MainActivity : ComponentActivity() {
 }
 
 /** [count] makes a touch differ from the one before. */
-data class Touch(val count: Int = 0, val isDown: Boolean = false)
+data class Touch(val count: Int = 0, val isDown: Boolean = false, val atMillis: Long = 0)

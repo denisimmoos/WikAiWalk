@@ -1,5 +1,6 @@
 package app.wikaiwalk.voice
 
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -46,6 +48,7 @@ import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.wiki.ArticleButtons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 
 /** What the pages of a place and of an object share: the buttons, the words of the story, its problems, and how it is told. */
 internal class StoryParts(activity: MainActivity) : Pages(activity) {
@@ -80,7 +83,7 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         val topics = app.questions.topics
         fun tell(one: ReadArticle) = speak { app.questions.tell(one) }
         QuestionSection(
-            name, talk, ::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, questionReport(article), example,
+            name, talk, activity.touch.collectAsStateWithLifecycle().value.count, ::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, questionReport(article), example,
             TopicActions(
                 onTell = ::tell,
                 onOpen = { apps.openLink(it.url) },
@@ -213,18 +216,27 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
 
     /** No story of an automatic tour begins while the user writes a question. */
     @Composable
-    fun Asking(isAsking: Boolean, playing: StoryState, onLeave: () -> Unit) {
+    fun Asking(isAsking: Boolean, playing: StoryState, isOnTour: Boolean = false, onLeave: () -> Unit) {
         DisposableEffect(isAsking) {
             app.isAsking.value = isAsking
             onDispose { app.isAsking.value = false }
         }
         // The questions interrupt a story. When it goes on, its text is shown again, but not while the user still reads or scrolls.
-        val isOver = isAsking && playing is StoryState.Speaking
+        val talk by app.questions.state.collectAsStateWithLifecycle()
+        val isAnswering = talk.phase != AnswerPhase.None || talk.talk.isEmpty()
+        var hasGoneOn by remember(isAsking) { mutableStateOf(false) }
+        // It may end before the user lets go. The next question makes it wait again.
+        if (playing is StoryState.Speaking) hasGoneOn = true else if (playing is StoryState.Paused) hasGoneOn = false
+        // The next place of a tour waits for the questions, also when the last story is over.
+        val isNextWaiting = isOnTour && !isAnswering && (playing is StoryState.Finished || playing is StoryState.Idle)
+        val isOver = isAsking && (hasGoneOn || isNextWaiting)
         val wait = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(MILLIS_WITHOUT_TOUCH, containsText = true, containsControls = true) ?: MILLIS_WITHOUT_TOUCH
         LaunchedEffect(isOver) {
-            if (isOver) activity.touch.collectLatest {
-                if (it.isDown) return@collectLatest
-                delay(wait)
+            // A message about a problem came just now, and the user has to have time to read it.
+            val since = if (talk.problem != null || talk.searchFailure != null || talk.isSearchMissing) SystemClock.uptimeMillis() else 0
+            if (isOver) combine(activity.touch, activity.isWriting) { touch, isWriting -> touch to isWriting }.collectLatest { (touch, isWriting) ->
+                if (touch.isDown || isWriting) return@collectLatest
+                delay(wait - (SystemClock.uptimeMillis() - maxOf(touch.atMillis, since)))
                 onLeave()
             }
         }
@@ -274,5 +286,5 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
     }
 }
 
-/** So long the questions stay open after the last touch when the story goes on. */
+/** When the story goes on, the questions close as soon as the last touch is so long ago. */
 private const val MILLIS_WITHOUT_TOUCH = 10_000L

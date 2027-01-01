@@ -1,5 +1,8 @@
 package app.wikaiwalk.walk
 
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
+import android.view.MotionEvent
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.content.Context
@@ -284,6 +287,30 @@ class TourInAppTest {
         assertFalse(app.storyTeller.state.value is StoryState.Speaking)
         screen.onNodeWithText("Back").performClick()
         walkTo(-1.8991)
+        waitForStory("Sight 43300 -1899")
+    }
+
+    @Test
+    fun `the questions close when the story goes on, also when it ends while the user still reads, and the tour goes on`() {
+        begin()
+        fun touch(action: Int) = scenario!!.onActivity { it.dispatchTouchEvent(MotionEvent.obtain(0, 0, action, 1f, 1f, 0)) }
+        fun ask() {
+            screen.onNodeWithText("Ask").performClick()
+            waitUntil("the clock waits") { app.tour.state.value.phase == TourPhase.Paused }
+            screen.onNode(hasSetTextAction()).performTextInput("Who built it?")
+            screen.onNodeWithContentDescription("Send").performClick()
+            waitForStory("Sight 43300 -1900")
+        }
+        ask()
+        waitFor("Ask")
+        assertFalse(app.isAsking.value)
+        touch(MotionEvent.ACTION_DOWN)
+        ask()
+        walkTo(-1.899)
+        finishStory()
+        assertTrue(app.isAsking.value)
+        assertFalse(app.storyTeller.state.value is StoryState.Speaking)
+        touch(MotionEvent.ACTION_CANCEL)
         waitForStory("Sight 43300 -1899")
     }
 

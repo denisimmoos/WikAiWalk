@@ -1228,6 +1228,8 @@ class MainActivityTest {
         app.http.add(FakeHttpClient.saved("search-moneo-ca"))
         app.http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":116633,"extract":"Born in Tudela."}]}}"""))
         screen.onNodeWithText("Ask").performClick()
+        // A finger on the screen keeps the questions open.
+        touch(MotionEvent.ACTION_DOWN)
         screen.onNode(hasSetTextAction()).performTextInput("Where was the architect born?")
         screen.onNodeWithContentDescription("Send").performClick()
         waitFor("From other Wikipedia articles. Tap one to hear more:")
@@ -1285,12 +1287,13 @@ class MainActivityTest {
         app.http.add(FakeHttpClient.saved("search-moneo-ca"))
         app.http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":116633,"extract":"Born in Tudela."}]}}"""))
         screen.onNodeWithText("Ask").performClick()
+        // A finger on the screen keeps the questions open.
+        touch(MotionEvent.ACTION_DOWN)
         screen.onNode(hasSetTextAction()).performTextInput("Where was the architect born?")
         screen.onNodeWithContentDescription("Send").performClick()
         waitFor("I will look it up.\n\nHe was born in Tudela.")
         waitForStory("Old mill")
-        // The user scrolls while the story goes on already.
-        touch(MotionEvent.ACTION_DOWN)
+        // The user still scrolls while the story goes on already.
         screen.mainClock.advanceTimeBy(20_000)
         screen.onNode(hasSetTextAction()).assertExists()
         // As when a scroll ends. Otherwise it would be a tap on the map.
@@ -1298,8 +1301,9 @@ class MainActivityTest {
         screen.mainClock.advanceTimeBy(5_000)
         screen.onNode(hasSetTextAction()).assertExists()
         screen.mainClock.advanceTimeBy(5_500)
-        // Then its text is there again.
+        // Then its text is there again, from the top.
         waitFor("Found in Wikipedia: 5 articles")
+        screen.onNodeWithText("Old mill").assertIsDisplayed()
         waitForStory("Old mill")
         screen.onNode(hasSetTextAction()).assertDoesNotExist()
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))

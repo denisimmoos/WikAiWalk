@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +75,7 @@ class TopicActions(
 
 /** What was asked and answered about a place, in place of its text. */
 @Composable
-fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit, onStop: () -> Unit, onAddSearchKey: () -> Unit, onReport: ((Exchange) -> Unit)? = null, @StringRes example: Int = R.string.question_example, topics: TopicActions? = null, notices: @Composable () -> Unit = {}) {
+fun QuestionSection(place: String, state: QuestionState, /** How often the user has touched the screen. */ touches: Int, onAsk: (String) -> Unit, onStop: () -> Unit, onAddSearchKey: () -> Unit, onReport: ((Exchange) -> Unit)? = null, @StringRes example: Int = R.string.question_example, topics: TopicActions? = null, notices: @Composable () -> Unit = {}) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.question_about, place), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
         if (state.talk.isEmpty()) {
@@ -85,7 +86,9 @@ fun QuestionSection(place: String, state: QuestionState, onAsk: (String) -> Unit
         val newest = remember { BringIntoViewRequester() }
         // As the answer grows, its question moves up until it is at the top. Then there is most room to read.
         val underButtons = with(LocalDensity.current) { 28.dp.toPx() }
-        LaunchedEffect(state) { if (state.talk.isNotEmpty()) newest.bringIntoView(Rect(0f, -underButtons, 1f, MORE_THAN_A_SCREEN)) }
+        // Whoever scrolls wants to read something else, so it stays where it is until the next question.
+        val before = remember(state.talk.size) { touches }
+        LaunchedEffect(state) { if (state.talk.isNotEmpty() && touches == before) newest.bringIntoView(Rect(0f, -underButtons, 1f, MORE_THAN_A_SCREEN)) }
         for ((index, exchange) in state.talk.withIndex()) {
             val description = stringResource(R.string.question_yours, exchange.question)
             Text(
@@ -167,14 +170,21 @@ private const val MORE_THAN_A_SCREEN = 10_000f
 
 /** Typed or spoken. The story waits as soon as the user begins. */
 @Composable
-fun QuestionField(place: String, language: String, onBegin: () -> Unit, onAsk: (String) -> Unit) {
+fun QuestionField(place: String, language: String, onWriting: (Boolean) -> Unit, onBegin: () -> Unit, onAsk: (String) -> Unit) {
     var question by rememberSaveable(place) { mutableStateOf("") }
     var isDeaf by rememberSaveable { mutableStateOf(false) }
+    var isListening by remember { mutableStateOf(false) }
     // The phone's own dialog listens, so this app needs no permission for the microphone.
     val microphone = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
+        isListening = false
         val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         // The user sees the words first and can change them.
         if (!heard.isNullOrBlank()) question = heard
+    }
+    val isWriting = isListening || question.isNotBlank()
+    DisposableEffect(isWriting) {
+        onWriting(isWriting)
+        onDispose { onWriting(false) }
     }
     val focus = LocalFocusManager.current
     fun send() {
@@ -186,6 +196,7 @@ fun QuestionField(place: String, language: String, onBegin: () -> Unit, onAsk: (
     fun speak() {
         isDeaf = false
         onBegin()
+        isListening = true
         try {
             microphone.launch(
                 Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -194,9 +205,11 @@ fun QuestionField(place: String, language: String, onBegin: () -> Unit, onAsk: (
             )
         } catch (e: ActivityNotFoundException) {
             Log.w("QuestionSection", "This phone can't turn speech into text", e)
+            isListening = false
             isDeaf = true
         } catch (e: SecurityException) {
             Log.w("QuestionSection", "The app for speech refuses", e)
+            isListening = false
             isDeaf = true
         }
     }

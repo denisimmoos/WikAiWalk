@@ -315,7 +315,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 }
             },
             footer = if (!isAsking) null else {
-                { QuestionField(article.key, language, app.questions::listen, stories::ask) }
+                { QuestionField(article.key, language, activity::onWriting, app.questions::listen, stories::ask) }
             },
             scroll,
         )

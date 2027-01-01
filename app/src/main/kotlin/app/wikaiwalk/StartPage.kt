@@ -108,11 +108,17 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val article = card?.place?.article
         val story = (playing as? StoryState.About)?.takeIf { it.article.key == article?.key }
         val isAsking = article != null && asked == article.key
-        stories.Asking(isAsking, playing) { asked = null }
         /** Another article that the guide tells in the talk. */
         val talk by app.questions.state.collectAsStateWithLifecycle()
         val topic = talk.topicPhase.takeIf { isAsking }
         val tour by app.tour.state.collectAsStateWithLifecycle()
+        stories.Asking(isAsking, playing, tour.isOn) { asked = null }
+        // The place begins at the top, wherever the user was in the questions.
+        var wasAsking by remember { mutableStateOf(isAsking) }
+        LaunchedEffect(isAsking) {
+            if (wasAsking && !isAsking) scroll.scrollTo(0)
+            wasAsking = isAsking
+        }
         /** Pausing the story or going on shows its text again, but found articles stay, so that the user can tap one meanwhile. */
         fun showStory() {
             if (isAsking && talk.talk.none { it.articles.isNotEmpty() }) asked = null
@@ -257,7 +263,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 },
                 footer = if (article == null || !isAsking || options.isPanelFolded) null else {
                     {
-                        QuestionField(article.key, user.effective(options.phoneLanguage()).language, app.questions::listen, stories::ask)
+                        QuestionField(article.key, user.effective(options.phoneLanguage()).language, activity::onWriting, app.questions::listen, stories::ask)
                     }
                 },
                 below = { activity.tourPages.FeetButton(::startTour, tour.isOn) },
