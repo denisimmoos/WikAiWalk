@@ -164,16 +164,19 @@ class WalkServiceTest {
         start()
         fun interval() = shadowOf(manager).getLocationRequests(LocationManager.FUSED_PROVIDER).singleOrNull()?.intervalMillis
         waitUntil { interval() == 10_000L }
-        repeat(4) {
-            walkTo(43.3243 + it * 0.0012, -1.978)
-            idle(Duration.ofSeconds(10))
+        walkTo(43.3229, -1.978)
+        waitUntil { app.http.requests.isNotEmpty() }
+        idle(Duration.ofSeconds(11))
+        // A little more than the pause, or Android could leave one out.
+        repeat(6) {
+            walkTo(43.3243 + it * 0.0014, -1.978)
+            idle(Duration.ofSeconds(11))
         }
         waitUntil { interval() == 60_000L }
-        waitUntil { app.http.requests.isNotEmpty() }
         val asked = app.http.requests.size
         repeat(5) {
             walkTo(43.34 + it * 0.0072, -1.978)
-            idle(Duration.ofSeconds(60))
+            idle(Duration.ofSeconds(61))
         }
         assertEquals(asked, app.http.requests.size)
     }
