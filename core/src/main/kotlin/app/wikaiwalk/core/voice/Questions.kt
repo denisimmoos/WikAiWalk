@@ -487,6 +487,7 @@ class Questions(
         if (!waits || !isOpen.value) return then()
         afterReading = then
         mutableQuiet.value = Quiet.Answered
+        reading?.cancel()
         reading = scope.launch {
             isOpen.first { !it }
             endReading()
