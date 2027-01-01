@@ -1340,8 +1340,10 @@ class MainActivityTest {
         // Away from the place, its articles are gone.
         assertTrue(app.questions.state.value.talk.isNotEmpty())
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        screen.waitUntil(5_000) {
+        screen.waitUntil(15_000) {
             shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            // Without it, the screen may not notice for seconds that the place is closed.
+            screen.waitForIdle()
             app.questions.state.value.talk.isEmpty()
         }
         app.questions.stop()
