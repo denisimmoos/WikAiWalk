@@ -2,9 +2,11 @@ package app.wikaiwalk.core.photo
 
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.Article
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class PhotosTest {
@@ -56,6 +58,36 @@ class PhotosTest {
     }
 
     @Test
+    fun `the user can give a photo another date, and it moves to its new place in the list`() {
+        val old = photos.add(listOf(photo(1).copy(isUndated = true), photo(2)), hill).first()
+        photos.giveDate(old.id, 5_000)
+        photos.giveDate(old.id, 4_000)
+        val moved = Photos(store).all.value.first()
+        assertEquals(listOf(old.id, 4_000L, 1_000L), listOf(moved.id, moved.takenAtMillis, moved.firstMillis))
+        assertFalse(moved.isUndated)
+        // Choosing the same photo once more changes nothing.
+        assertEquals(4_000L, photos.add(listOf(photo(1).copy(takenAtMillis = 9_000)), null).single().takenAtMillis)
+    }
+
+    @Test
+    fun `a photo whose place or weather the app has noted keeps its date, and one with another date gets no weather`() {
+        val weather = Weather(800, 12.0)
+        val (seen, other) = photos.add(listOf(photo(1).copy(takenAt = Spot(43.3, -1.9)), photo(2)), null)
+        photos.giveDate(seen.id, 9_000)
+        photos.giveDate(other.id, 500)
+        photos.giveWeather(other.address, weather)
+        assertEquals(listOf(1_000L, 500L), photos.all.value.map { it.takenAtMillis })
+        assertNull(photos.all.value.last().weather)
+    }
+
+    @Test
+    fun `a photo without a date gets one when it is added again and its file has one now`() {
+        photos.add(listOf(photo(3).copy(isUndated = true)), null)
+        val again = photos.add(listOf(photo(3).copy(takenAtMillis = 1_500)), null).single()
+        assertEquals(1_500L to false, again.takenAtMillis to again.isUndated)
+    }
+
+    @Test
     fun `where a photo was taken is kept, also when the phone tells it only the second time`() {
         photos.add(listOf(photo(1)), null)
         photos.add(listOf(photo(1).copy(spot = Spot(43.3, -1.9))), null)
@@ -94,6 +126,22 @@ class PhotosTest {
         // The user finds out that it is a place.
         photos.move(statue.id, beach)
         assertNull(photos.all.value.first { it.id == statue.id }.thing)
+    }
+
+    @Test
+    fun `the user can name what nobody knows, and find it out later`() {
+        val (jug, new, statue, church) = photos.add(listOf(photo(1), photo(2), photo(3), photo(4)), null).sortedBy { it.id }
+        photos.name(jug.id, Thing(about = "Something red"))
+        photos.name(statue.id, Thing("Statue", article = objectWithoutArticle("Statue", "Sculpture", "", "", "en", null)))
+        photos.move(church.id, hill)
+        fun now(id: Long) = Photos(store).all.value.first { it.id == id }
+        for (photo in listOf(jug, new, statue, church)) photos.nameByHand(photo.id, " Our jug ")
+        photos.nameByHand(jug.id, "  ")
+        assertEquals(Thing("Our jug", about = "Something red"), now(jug.id).thing)
+        assertEquals("Our jug" to true, now(new.id).let { it.thing?.name to it.isUnknown })
+        // These have their name from somebody who knows them.
+        assertEquals("Statue" to false, now(statue.id).let { it.thing?.name to it.isUnknown })
+        assertEquals(null to false, now(church.id).let { it.thing to it.isUnknown })
     }
 
     @Test

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +36,7 @@ import app.wikaiwalk.R
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.walk.Tour
+import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.map.TourMap
 import app.wikaiwalk.map.clockText
 import app.wikaiwalk.photo.AndroidPhotoFiles
@@ -46,23 +46,32 @@ import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.LocalDistances
+import app.wikaiwalk.ui.OnHold
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.TitledSheet
 import app.wikaiwalk.ui.momentText
 import app.wikaiwalk.voice.StoryService
 import app.wikaiwalk.wiki.PlaceItem
+import app.wikaiwalk.photo.weatherText
 
 /** The way that is drawn, the end of a tour, the history and the postcards. */
 internal class TourPages(activity: MainActivity) : Pages(activity) {
     private val tours get() = activity.tours
 
-    /** Draws the way, and a second tap asks whether to keep it. */
+    /** Draws the way, and a second tap asks whether to keep it. Holding it starts an automatic tour. */
     @Composable
-    fun FeetButton() {
+    fun FeetButton(onTour: () -> Unit, isTour: Boolean) {
         val way by app.way.state.collectAsStateWithLifecycle()
+        // It draws its way by itself. As with the clock, holding stops it, and a short tap only says so.
+        if (isTour) return TourFeetButton(
+            OnHold(stringResource(R.string.tour_stop)) {
+                app.questions.stop()
+                app.tour.stop()
+            },
+        ) { options.toast = Toast(R.string.tour_feet_hint) }
         val tour = way.tour?.takeUnless { it.isAutomatic }
-        WayButton(tour) {
+        WayButton(tour, OnHold(stringResource(R.string.tour_start), onTour)) {
             when {
                 tour != null -> {
                     tours.isPutAside = false
@@ -79,6 +88,10 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
 
     private fun draw() {
         activity.askForWarnings()
+        // A tour that was just stopped still waits for an undo, and its way with it. Its last page stays closed
+        // too: the user goes on here, and "Walk on" there would throw the new way away. The tour is in the history.
+        if (app.tour.state.value.phase == TourPhase.Stopped) app.tour.end()
+        app.tour.close()
         app.way.start()
         WayService.start(activity)
         tours.askForSteps()
@@ -182,9 +195,10 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
     @Composable
     fun History() {
         val all by app.tours.all.collectAsStateWithLifecycle()
+        val user by options.user.collectAsStateWithLifecycle()
         val chosen = all.firstOrNull { it.id == tours.chosen } ?: all.firstOrNull()
         TourHistory(
-            all, chosen,
+            all, chosen, user.global.degrees,
             TourActions({ tours.chosen = it.id }, { tours.opened = it.id }, { tours.renaming = it }, tours::remove, ::openCard, ::show),
         ) { tour, modifier -> Map(tour, modifier) { tours.opened = tour.id } }
     }
@@ -237,6 +251,7 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
             buttons = {
                 BigButton(stringResource(R.string.tour_share), { openCard(tour) }, Modifier.fillMaxWidth(), Brand.Yellow, Brand.Navy, icon = R.drawable.ic_photos)
                 WalkOnButton(user.global.tourAddsMinutes)
+                BigButton(stringResource(R.string.tour_delete_this), { tours.remove(tour) }, Modifier.fillMaxWidth(), Brand.RedSoft, Brand.RedText, icon = R.drawable.ic_delete)
                 Row(Modifier.align(Alignment.CenterHorizontally), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp), tint = Brand.Green)
                     Text(stringResource(R.string.way_saved), color = Brand.Green, style = MaterialTheme.typography.titleSmall)
@@ -255,6 +270,13 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
         Modifier.fillMaxWidth(), Brand.Bubble, Brand.Navy, icon = R.drawable.ic_plus,
     )
 
+    /** In words. */
+    @Composable
+    private fun weatherOf(stop: YourPlace): String? {
+        val user by options.user.collectAsStateWithLifecycle()
+        return stop.weather?.let { weatherText(activity, it, user.global.degrees) }
+    }
+
     @Composable
     private fun Stop(stop: YourPlace, onOpen: () -> Unit = {}) = PlaceItem(
         map.placeOf(stop),
@@ -262,7 +284,7 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
             onOpen()
             show(stop)
         },
-        map::thumbnail, note = stop.heardAtMillis?.let { stringResource(R.string.tour_heard_at, activity.clockText(it)) } ?: stringResource(R.string.tour_told), imageSize = DpSize(76.dp, 56.dp),
+        map::thumbnail, note = noteOf(stop.heardAtMillis?.let { stringResource(R.string.tour_heard_at, activity.clockText(it)) } ?: stringResource(R.string.tour_told), weatherOf(stop)), imageSize = DpSize(76.dp, 56.dp),
     ) { Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(24.dp), tint = Brand.Green) }
 
     @Composable
@@ -271,6 +293,9 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
         var tries by remember { mutableIntStateOf(0) }
         LaunchedEffect(wish, tries) { tours.draw(activity) { view, width, height, density -> map.picture(activity, view, width, height, density) } }
         val photos = photosOf(wish.tour)
-        TourCardScreen(wish, tours.card, tours.hasFailed, tours.isReady, photos, tours::change, { tours.tick(it, photos.all) }, { tours.send(activity) }, { tries++ }, tours::closeCard)
+        TourCardScreen(wish, tours.card, tours.hasFailed, tours.isReady, photos, tours::change, { tours.tick(it, photos.all) }, { tours.send(activity) }, {
+            tours.forgetFailure()
+            tries++
+        }, tours::closeCard)
     }
 }

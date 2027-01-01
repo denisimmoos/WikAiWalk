@@ -29,6 +29,7 @@ import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.voice.AskWaits
 import app.wikaiwalk.core.voice.VoiceOption
 import app.wikaiwalk.core.voice.VoiceResult
 import app.wikaiwalk.core.walk.Vibration
@@ -106,6 +107,46 @@ class SettingsScreensTest {
         screen.onNodeWithContentDescription("Name").performTextReplacement("Family")
         save()
         assertEquals(null to "Family", user().profiles[2].let { it.language to it.name })
+    }
+
+    @Test
+    fun `a profile that was opened is the chosen one, saved or not, and a new one only when it is saved`() {
+        val before = user().profiles.size
+        openProfile("Mit Kindern")
+        save()
+        screen.onNodeWithText("Mit Kindern").assertIsSelected()
+        assertEquals("Mit Kindern", user().chosen.name)
+        icon("Edit Surfer dude")
+        screen.onNodeWithContentDescription("Name").performTextReplacement("Nobody")
+        screen.close()
+        screen.onNodeWithText("Surfer dude").assertIsSelected()
+        assertEquals("Surfer dude", user().chosen.name)
+        icon("Edit Mit Kindern")
+        screen.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        screen.onNodeWithText("Mit Kindern").assertIsSelected()
+        tap("New profile")
+        screen.close()
+        assertEquals("Mit Kindern", user().chosen.name)
+        assertEquals(before, user().profiles.size)
+    }
+
+    @Test
+    fun `how long the guide waits in Ask is set once for all, and the usual times come back`() {
+        screen.openSettings("Questions")
+        screen.onNodeWithText("Use the usual times").performScrollTo().assertIsNotEnabled()
+        fun slide(name: String, to: Float) = screen.onNodeWithContentDescription(name).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(to) }
+        slide("After an answer, go on after 7 seconds", 15f)
+        slide("When nothing is asked, say “no hurry” after 10 seconds", 20f)
+        slide("Then go on after 10 more seconds", 60f)
+        assertEquals(AskWaits(true, 15, 20, 60), user().global.askWaits)
+        tap("Go on with the story by itself")
+        // Nothing disappears, it only can't be used.
+        screen.onNodeWithContentDescription("After an answer, go on after 15 seconds").assertIsNotEnabled()
+        screen.onNodeWithText("Use the usual times").assertIsNotEnabled()
+        assertEquals(AskWaits(false, 15, 20, 60), SettingsKeeper(app.store) { "en" }.user.value.global.askWaits)
+        tap("Go on with the story by itself")
+        tap("Use the usual times")
+        assertEquals(AskWaits(), user().global.askWaits)
     }
 
     @Test

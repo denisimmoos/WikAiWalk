@@ -5,16 +5,15 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.CostMeter
+import app.wikaiwalk.core.ai.askService
+import app.wikaiwalk.core.ai.refusal
 import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Allowance
 import app.wikaiwalk.core.usage.takeOrFail
-import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.io.IOException
 
 /**
  * Searches the internet with DeepSeek. The key and the budget are those of its AI, so [costs] is the
@@ -37,15 +36,10 @@ class DeepSeekSearch(
         }.toString()
         val headers = mapOf("Authorization" to "Bearer ${key.secret}", "content-type" to "application/json")
         // Nobody knows if a lost question was paid, so that one stays in the count.
-        val answer = try {
-            withTimeoutOrNull(LONGEST_WAIT_MILLIS) { http.post(ADDRESS, headers, request) { body.append(it).append('\n') } }
-                ?: throw AiException(AiProblem.TooSlow)
-        } catch (e: IOException) {
-            throw AiException(AiProblem.NoConnection, cause = e)
-        }
+        val answer = askService { http.post(ADDRESS, headers, request) { body.append(it).append('\n') } }
         if (answer.status != 200) {
             costs.correct(MICRO_DOLLARS, 0)
-            throw problem(answer, key)
+            throw refusal<Failure>(answer, key) { error?.message }
         }
         val results = try {
             tolerantJson.decodeFromString<Results>(body.toString()).results
@@ -59,15 +53,6 @@ class DeepSeekSearch(
             .sortedByDescending { own != null && hostOf(it.url) == own } // The order stays for the others.
             .take(MOST)
             .map { WebPage(it.title.orEmpty(), it.url, (it.summary?.ifBlank { null } ?: it.snippet).orEmpty().take(LONGEST_TEXT)) }
-    }
-
-    private fun problem(answer: HttpAnswer, key: ApiKey): AiException {
-        val message = try {
-            tolerantJson.decodeFromString<Failure>(answer.body).error?.message
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-        return AiException(AiProblem.of(answer.status), key.hideIn(message))
     }
 
     @Serializable
@@ -93,6 +78,5 @@ class DeepSeekSearch(
         private const val MOST_ASKED = 10
         private const val MOST = 5
         private const val LONGEST_TEXT = 2000
-        private const val LONGEST_WAIT_MILLIS = 20_000L
     }
 }

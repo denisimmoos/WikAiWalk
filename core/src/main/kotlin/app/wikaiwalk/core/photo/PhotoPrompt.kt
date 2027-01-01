@@ -3,16 +3,16 @@ package app.wikaiwalk.core.photo
 import app.wikaiwalk.core.ai.Picture
 import app.wikaiwalk.core.ai.Prompt
 import app.wikaiwalk.core.ai.PromptKind
+import app.wikaiwalk.core.englishNameOf
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.storage.tolerantJson
 import kotlinx.serialization.Serializable
-import java.util.Locale
 
 /** Asks the AI which place or object is on a photo. It gets names of places, but never the position of the user. */
 object PhotoPrompt {
     /** [isHere] is true when the places are the ones around the spot where the photo was taken. */
     fun of(picture: Picture, places: List<Place>, isHere: Boolean, language: String): Prompt {
-        val languageName = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
+        val languageName = englishNameOf(language)
         val where = if (isHere) {
             "Some places around the spot where I took it are in the list, the nearest first. Most of them can't be seen from there."
         } else {

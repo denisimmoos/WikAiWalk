@@ -41,7 +41,12 @@ sealed interface FactsState {
     data class Searching(val pages: List<String> = emptyList(), val summary: String? = null) : FactsState
 
     /** Also when there is nothing in it. */
-    data class Found(val facts: Facts, val foundAtMillis: Long) : FactsState
+    data class Found(
+        val facts: Facts,
+        val foundAtMillis: Long,
+        /** Of its summary, see [AiStories.manner]. */
+        val manner: Int? = null,
+    ) : FactsState
     data class Failed(val problem: AiProblem, val detail: String?, val service: AiService, val isSearch: Boolean) : FactsState
 }
 
@@ -81,12 +86,12 @@ class WebFacts(
      */
     suspend fun summarize(place: Place) {
         val sight = place.sight ?: return
-        val where = listOfNotNull(sight.address, sight.town).joinToString(", ")
+        val where = sight.where
         if (!isOn) return
         val known = withContext(background) { saved(TAPPED + place.article.key)?.found(style()) }
             ?: FactsState.Found(Facts(emptyList()), clock.epochMillis()).takeIf { where.isEmpty() }
         if (known != null) {
-            mutableStates.update { it + (place.article.key to known) }
+            mutableStates.update { it + (place.article.key to known.copy(manner = stories.manner)) }
             return
         }
         run(place.article) {
@@ -120,7 +125,7 @@ class WebFacts(
     suspend fun pages(place: Place, neighbours: List<String>, beforeSearch: () -> Unit): Pages = withContext(background) {
         val key = TAPPED + place.article.key
         val sight = place.sight
-        val where = listOfNotNull(sight?.address, sight?.town).joinToString(", ")
+        val where = sight?.where.orEmpty()
         // The card may be searching for the same place right now.
         withTimeoutOrNull(LONGEST_WAIT_MILLIS) { states.first { it[place.article.key] !is FactsState.Searching } }
         (saved(key) ?: saved(WIKIPEDIA + key))?.let { return@withContext Pages(it.town, it.pages, it.foundAtMillis) }
@@ -182,6 +187,7 @@ class WebFacts(
 
     private suspend fun run(article: Article, find: suspend () -> FactsState.Found) {
         mutableStates.update { it + (article.key to FactsState.Searching()) }
+        val manner = stories.manner
         val state = try {
             withContext(background) { find() }
         } catch (e: CancellationException) {
@@ -190,13 +196,13 @@ class WebFacts(
         } catch (e: Failure) {
             FactsState.Failed(e.why.problem, e.why.detail, e.service, e.isSearch)
         }
-        mutableStates.update { it + (article.key to state) }
+        mutableStates.update { it + (article.key to if (state is FactsState.Found) state.copy(manner = manner) else state) }
     }
 
     /** For the answers to questions. */
     fun lines(article: Article): List<String> {
         val found = states.value[article.key] as? FactsState.Found ?: return emptyList()
-        val summary = found.facts.summary?.let { "$it (${found.facts.summaryUrls.mapNotNull(::hostOf).joinToString()}, read on ${dayOf(found.foundAtMillis)})" }
+        val summary = found.facts.summary?.takeIf { found.manner == null || found.manner == stories.manner }?.let { "$it (${found.facts.summaryUrls.mapNotNull(::hostOf).joinToString()}, read on ${dayOf(found.foundAtMillis)})" }
         return listOfNotNull(summary) + found.facts.facts.map { "${it.text} (${hostOf(it.url)}, read on ${dayOf(found.foundAtMillis)})" }
     }
 

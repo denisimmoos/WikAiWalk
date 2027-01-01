@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.wiki
 
+import app.wikaiwalk.core.location.METERS_PER_DEGREE
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -137,7 +138,6 @@ class Countries : CountrySource {
 
         /** For one degree. */
         const val STEPS = 1000.0
-        const val METERS_PER_DEGREE = 111_195.0
 
         /** The borders are not exact, and the best articles can be on the other side of a river. */
         const val BORDER_METERS = 3_000.0

@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,7 +81,6 @@ import app.wikaiwalk.share.comingText
 import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.ChoiceCard
-import app.wikaiwalk.ui.GuideFace
 import app.wikaiwalk.ui.GuideHeading
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton

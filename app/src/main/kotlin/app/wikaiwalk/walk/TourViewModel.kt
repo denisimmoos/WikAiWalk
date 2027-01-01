@@ -3,7 +3,6 @@ package app.wikaiwalk.walk
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,9 +17,11 @@ import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.mapLinkOf
+import app.wikaiwalk.core.photo.metersTo
 import app.wikaiwalk.core.photo.spotOf
 import app.wikaiwalk.core.walk.NamedPlace
 import app.wikaiwalk.core.walk.Tour
+import app.wikaiwalk.core.walk.TourState
 import app.wikaiwalk.core.walk.linksText
 import app.wikaiwalk.core.walk.photosForCard
 import app.wikaiwalk.core.walk.spot
@@ -31,9 +32,10 @@ import app.wikaiwalk.map.drawTourOn
 import app.wikaiwalk.photo.Moment
 import app.wikaiwalk.photo.PostcardDrawing
 import app.wikaiwalk.photo.TourCard
+import app.wikaiwalk.photo.canDraw
+import app.wikaiwalk.photo.withCountry
 import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.walkedText
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,22 +75,29 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         else if (app.settings.user.value.global.countsSteps == null && app.mayCountSteps.value) isAskingSteps = true
     }
 
+    /** What the page at the end of an automatic tour showed, for an undo. */
+    private var closed: TourState? = null
+
     fun remove(tour: Tour) {
+        closed = app.tour.state.value.takeIf { it.savedId == tour.id }
         removed = app.tours.remove(tour.id)
         if (opened == tour.id) opened = null
         if (chosen == tour.id) chosen = null
-        // It shows this tour, and after an undo it is in the history again.
-        if (app.tour.state.value.savedId == tour.id) app.tour.close()
+        if (closed != null) app.tour.close()
     }
 
     fun undoRemove() {
         removed?.let(app.tours::put)
         chosen = removed?.id
         removed = null
+        // "Walk on" there would throw away a way that the user has begun to draw in the meantime.
+        if (app.way.state.value.tour == null) closed?.let(app.tour::reopen)
+        closed = null
     }
 
     fun forgetRemoved() {
         removed = null
+        closed = null
     }
 
     fun rename(name: String) {
@@ -124,7 +133,7 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
 
     fun openCard(tour: Tour, photos: List<Photo>) {
         closeCard()
-        wish = CardWish(tour, photosForCard(photos))
+        wish = CardWish(tour, if (tour.isAutomatic) emptyList() else photosForCard(photos))
     }
 
     fun closeCard() {
@@ -145,12 +154,17 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         copy(photos = all.filter { it in ticked }, hasPhotos = ticked.isNotEmpty())
     }
 
+    /** Of sending it too, when the picture itself is there. */
+    fun forgetFailure() {
+        hasFailed = false
+    }
+
     /** Draws what the user wishes now. Cancel it when that changes. */
     suspend fun draw(context: Context, mapPicture: suspend (MapView, Int, Int, Float) -> Bitmap) {
         val wanted = wish ?: return
         if (wanted.looksLike(drawn) && card != null) return
         hasFailed = false
-        try {
+        val isDrawn = canDraw("TourViewModel") {
             val screen = MapScreen(MAP_WIDTH * DENSITY.toDouble(), MAP_HEIGHT * DENSITY.toDouble(), 256.0 * DENSITY)
             val view = wanted.tour.view(screen, isLeftOut = !wanted.hasWay)
             val empty = if (view == null) null else map?.takeIf { it.first == view }?.second ?: mapPicture(view, MAP_WIDTH, MAP_HEIGHT, DENSITY).also { map = view to it }
@@ -163,33 +177,26 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
             }
             card = picture
             drawn = wanted
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: RuntimeException) {
-            fail(e)
-        } catch (e: OutOfMemoryError) {
-            fail(e)
         }
+        if (!isDrawn) hasFailed = true
     }
 
-    private fun fail(e: Throwable) {
-        Log.w("TourViewModel", "The postcard can't be drawn", e)
-        hasFailed = true
-    }
-
-    /** Of a photo on the way. Otherwise OpenWeather is asked for the first place, as long as the weather is still the same. */
+    /** Of a photo on the way, or of a place. Otherwise OpenWeather is asked for the first place, as long as the weather is still the same. */
     private suspend fun weatherOf(tour: Tour): Weather? {
         (tour.weather ?: tour.photosOf(app.photos.all.value).firstNotNullOfOrNull { it.weather })?.let { return it }
+        // One that was tapped far away has another weather.
+        val start = tour.way.spots.firstOrNull()
+        val near = tour.stops.filter { stop -> val spot = stop.spot; spot != null && (start == null || start.metersTo(spot) <= NEAR_METERS) }
+        near.firstNotNullOfOrNull { it.weather }?.let { return it }
         val kept = app.tours.all.value.firstOrNull { it.id == tour.id } ?: return null
         if (kept.weather != null || hasAskedWeather || app.wallClock.epochMillis() - tour.endedAtMillis !in 0..STILL_THE_SAME_MILLIS) return kept.weather
         hasAskedWeather = true
-        return tour.stops.firstNotNullOfOrNull(::spotOf)?.let { app.weatherAt(it) }
+        return near.firstNotNullOfOrNull(::spotOf)?.let { app.weatherAt(it) }
             ?.also { weather -> withContext(app.background) { app.tours.put(kept.copy(weather = weather)) } }
     }
 
     private fun withCountry(name: String, tour: Tour): String {
-        val country = tour.stops.firstNotNullOfOrNull { it.spot }?.let(app::countryAt) ?: return name
-        return if (name.contains(country, ignoreCase = true)) name else "$name, $country"
+        return withCountry(name, tour.stops.firstNotNullOfOrNull { it.spot }?.let(app::countryAt))
     }
 
     private fun cardOf(context: Context, wish: CardWish, map: Bitmap?, photos: List<Bitmap>, moment: Moment): TourCard {
@@ -202,7 +209,7 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
             stops.take(MOST_PLACES).mapIndexed { index, stop -> "${index + 1}  ${names.of(stop.article)}" } +
                 listOfNotNull(if (more > 0) context.resources.getQuantityString(R.plurals.tour_more_places, more, more) else null),
             context.getString(R.string.tour_card_walked, context.resources.walkedText(wish.tour.meters, app.distances)),
-            context.getString(R.string.tour_card_map, (if (app.settings.effective.value.mapLanguage == null) MapCredits.Pictures else MapCredits.Drawn).line),
+            context.getString(R.string.tour_card_map, MapCredits.of(app.settings.effective.value).line),
         )
     }
 
@@ -230,6 +237,8 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
     }
 
     companion object {
+        /** From the start of the way. */
+        private const val NEAR_METERS = 5_000
         const val MOST_PHOTOS = 3
         private const val STILL_THE_SAME_MILLIS = 60 * 60_000L
         private const val MOST_PLACES = 5

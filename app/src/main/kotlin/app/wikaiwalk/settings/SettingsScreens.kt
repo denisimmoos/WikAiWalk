@@ -423,6 +423,7 @@ fun SettingsScreen(
         HorizontalDivider()
         ValueLine(stringResource(R.string.prompt_title), stringResource(R.string.prompt_show), Modifier.clickable(role = Role.Button, onClick = onPrompt))
     }
+    topic(Page.QuestionSettings, R.string.topic_questions, R.string.topic_questions_text) { AskWaitsSetting(global.askWaits) { onChange(global.copy(askWaits = it)) } }
     topic(Page.VoiceSettings, R.string.topic_voice, R.string.topic_voice_text) {
         row(SettingsRow.Voice, R.string.row_voice, parts.voiceName(global.language ?: phoneLanguage)?.capital()) { parts.voice() }
         row(SettingsRow.Speed, R.string.row_speed, stringResource(R.string.row_speed_value, global.speakingSpeed)) {

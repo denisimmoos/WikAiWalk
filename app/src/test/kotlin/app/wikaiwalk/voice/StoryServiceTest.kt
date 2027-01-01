@@ -71,6 +71,13 @@ class StoryServiceTest {
         waitUntil { shadow.isStoppedBySelf }
     }
 
+    @Test
+    fun `the notification has the name that the user has given to the place`() {
+        app.ownNames.give(article, "The casino")
+        tell()
+        assertEquals("The casino", shadowOf(shadowOf(service.get()).lastForegroundNotification).contentTitle.toString())
+    }
+
     /** What headphones, lock screen and Android's media controls talk to. */
     private fun connect(): MediaController {
         val token = MediaStyleNotificationHelper.MediaStyle.getSessionToken(ofStory() ?: shadowOf(service.get()).lastForegroundNotification)

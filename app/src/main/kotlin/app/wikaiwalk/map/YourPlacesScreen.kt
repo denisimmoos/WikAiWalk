@@ -76,7 +76,54 @@ fun YourPlacesScreen(
     /** The history of the tours. */
     tours: @Composable () -> Unit = {},
 ) = Box(Modifier.fillMaxSize()) {
-    Places(places, placeOf, hasPosition, thumbnail, onOpen, onStar, onClose, heardActions, onAddPhoto, gallery, tours)
+    SubScreen(stringResource(R.string.places_title), onClose, R.drawable.ic_star, Brand.Navy, Brand.YellowSoft) {
+        var tab by rememberSaveable { mutableStateOf(Tab.Starred) }
+        Row(Modifier.fillMaxWidth().background(Brand.Bubble, CircleShape).padding(4.dp).selectableGroup()) {
+            for (one in Tab.entries) {
+                Text(
+                    stringResource(one.title),
+                    Modifier.weight(1f).clip(CircleShape).background(if (one == tab) Color.White else Color.Transparent)
+                        .selectable(one == tab, role = Role.Tab) { tab = one }.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 4.dp),
+                    color = if (one == tab) Brand.Text else Brand.SecondText,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+        }
+        if (tab == Tab.Tours) {
+            tours()
+            return@SubScreen
+        }
+        if (tab == Tab.Photos) {
+            Pill(stringResource(R.string.photo_add_any), onAddPhoto)
+            if (gallery == null) Text(stringResource(tab.empty)) else gallery()
+            return@SubScreen
+        }
+        val star = @Composable { row: YourPlace ->
+            StarButton(places.any { it.isStarred && it.isAbout(row.article) }, row.article.name(), { onStar(row, it) })
+        }
+        if (tab == Tab.Heard) {
+            val heard = remember(places) { places.heard() }
+            if (heard.isEmpty()) Text(stringResource(tab.empty)) else HeardPlacesList(heard, placeOf, thumbnail, onOpen, heardActions, star)
+            return@SubScreen
+        }
+        // A place stays in the list when its star is taken away, so that a wrong tap can be undone.
+        val rows = remember { places.starred() }
+        if (rows.isEmpty()) Text(stringResource(tab.empty))
+        for (row in rows) {
+            key(row.article.key) {
+                PlaceItem(
+                    placeOf(row),
+                    { onOpen(row) },
+                    thumbnail,
+                    note = "".takeUnless { hasPosition },
+                    imageSize = DpSize(76.dp, 56.dp),
+                ) { star(row) }
+            }
+        }
+    }
     if (removed != null) key(removed) {
         val gone = removed.places
         UndoLine(
@@ -84,67 +131,5 @@ fun YourPlacesScreen(
             heardActions.onUndo,
             heardActions.onUndoGone,
         )
-    }
-}
-
-@Composable
-private fun Places(
-    places: List<YourPlace>,
-    placeOf: (YourPlace) -> Place,
-    hasPosition: Boolean,
-    thumbnail: suspend (Article) -> ImageBitmap?,
-    onOpen: (YourPlace) -> Unit,
-    onStar: (YourPlace, Boolean) -> Unit,
-    onClose: () -> Unit,
-    heardActions: HeardActions,
-    onAddPhoto: () -> Unit,
-    gallery: (@Composable () -> Unit)?,
-    tours: @Composable () -> Unit,
-) = SubScreen(stringResource(R.string.places_title), onClose, R.drawable.ic_star, Brand.Navy, Brand.YellowSoft) {
-    var tab by rememberSaveable { mutableStateOf(Tab.Starred) }
-    Row(Modifier.fillMaxWidth().background(Brand.Bubble, CircleShape).padding(4.dp).selectableGroup()) {
-        for (one in Tab.entries) {
-            Text(
-                stringResource(one.title),
-                Modifier.weight(1f).clip(CircleShape).background(if (one == tab) Color.White else Color.Transparent)
-                    .selectable(one == tab, role = Role.Tab) { tab = one }.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 4.dp),
-                color = if (one == tab) Brand.Text else Brand.SecondText,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleSmall,
-            )
-        }
-    }
-    if (tab == Tab.Tours) {
-        tours()
-        return@SubScreen
-    }
-    if (tab == Tab.Photos) {
-        Pill(stringResource(R.string.photo_add_any), onAddPhoto)
-        if (gallery == null) Text(stringResource(tab.empty)) else gallery()
-        return@SubScreen
-    }
-    val star = @Composable { row: YourPlace ->
-        StarButton(places.any { it.isStarred && it.isAbout(row.article) }, row.article.name(), { onStar(row, it) })
-    }
-    if (tab == Tab.Heard) {
-        val heard = remember(places) { places.heard() }
-        if (heard.isEmpty()) Text(stringResource(tab.empty)) else HeardPlacesList(heard, placeOf, thumbnail, onOpen, heardActions, star)
-        return@SubScreen
-    }
-    // A place stays in the list when its star is taken away, so that a wrong tap can be undone.
-    val rows = remember { places.starred() }
-    if (rows.isEmpty()) Text(stringResource(tab.empty))
-    for (row in rows) {
-        key(row.article.key) {
-            PlaceItem(
-                placeOf(row),
-                { onOpen(row) },
-                thumbnail,
-                note = "".takeUnless { hasPosition },
-                imageSize = DpSize(76.dp, 56.dp),
-            ) { star(row) }
-        }
     }
 }

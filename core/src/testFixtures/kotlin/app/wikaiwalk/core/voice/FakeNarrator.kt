@@ -11,21 +11,39 @@ class FakeNarrator : Narrator {
     /** As during a phone call, when Android gives no sound to other apps. */
     var isBlocked = false
 
-    override fun progress() = 0f
+    /** How much of the part was spoken. */
+    var progress = 0f
+    override fun progress() = progress
 
-    override fun play(story: Story) {
+    override fun play(story: Story, from: Int) {
         played += story
+        part.value = from
         state.value = if (isBlocked) NarratorState.Paused(story) else NarratorState.Speaking(story)
     }
 
-    override fun pause() = change { NarratorState.Paused(it) }
+    override var isHeldByPhone = false
+
+    /** The sound of another app begins. */
+    fun hold() {
+        pause()
+        isHeldByPhone = true
+    }
+
+    override fun pause() = change { NarratorState.Paused(it) }.also { isHeldByPhone = false }
 
     override fun resume() = change { NarratorState.Speaking(it) }
 
     /** The sentence that is spoken when a question comes. */
     var sentence = 0
 
-    override suspend fun backToSentence() = sentence
+    /** False once the cut sentence would be said again from its beginning. */
+    var isAtCut = true
+
+    override suspend fun backToSentence() = sentence.also { isAtCut = false }
+
+    override fun backToCut() {
+        isAtCut = true
+    }
 
     override fun repeat() = change { NarratorState.Speaking(it) }
 

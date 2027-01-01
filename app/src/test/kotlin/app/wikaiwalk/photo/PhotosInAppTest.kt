@@ -23,7 +23,9 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -33,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.IntentCompat
 import androidx.core.graphics.createBitmap
@@ -53,9 +56,12 @@ import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.weather.Degrees
 import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.Article
-import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
+import java.io.IOException
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -378,6 +384,12 @@ class PhotosInAppTest {
         assertNull(photos().single().place)
     }
 
+    private fun ask(answer: String, first: String) {
+        waitFor(first)
+        screen.onNodeWithText(first).performClick()
+        ask(answer)
+    }
+
     private fun ask(answer: String) {
         waitFor("Ask the AI")
         app.storyModel.answer(answer)
@@ -477,6 +489,42 @@ class PhotosInAppTest {
         screen.onNodeWithText("Find out").performClick()
         waitFor("Ask the AI")
         screen.onNodeWithText("Keep it without a place").assertDoesNotExist()
+        // The user can name it, and the name stays when the AI still doesn't know it.
+        back()
+        nameIt("Give it a name", "Grandma's jug")
+        ask("""{"kind": "object", "name": "", "why": "I see a jug."}""", "Find out")
+        waitFor("I see a jug.")
+        tap("Keep Grandma's jug")
+        waitFor("Kept in Photos")
+        assertEquals("Grandma's jug", photos().single().thing?.name)
+    }
+
+    private fun nameIt(pencil: String, name: String) {
+        waitForButton(pencil).performClick()
+        waitFor("Save")
+        screen.onAllNodes(hasSetTextAction()).onLast().performTextReplacement(name)
+        screen.onNodeWithText("Save").performScrollTo().performClick()
+        waitFor(name)
+    }
+
+    @Test
+    fun `without internet and without a key, a new photo gets a name from the user, and another one later`() {
+        open(hasKey = false)
+        app.http.otherwise = { throw IOException("no internet") }
+        takePhoto()
+        waitFor("What is this?")
+        back()
+        waitFor("Kept in Photos")
+        waitForButton("Your places").performClick()
+        screen.onNodeWithText("Photos").performClick()
+        waitUntil("the photo") { tiles("No place yet").fetchSemanticsNodes().isNotEmpty() }
+        tiles("No place yet")[0].performClick()
+        waitFor("Find out")
+        nameIt("Give it a name", "Bottle day")
+        nameIt("Change the name", "Bottles")
+        assertEquals("Bottles", photos().single().thing?.name)
+        screen.onNodeWithText("Find out").assertExists()
+        screen.onNodeWithText("Share postcard").assertExists()
     }
 
     @Test
@@ -655,6 +703,7 @@ class PhotosInAppTest {
             waitFor("Remove")
             screen.onNodeWithText("Remove").performClick()
             waitFor("Remove photo")
+            screen.onNodeWithText("Your phone doesn't let WikAiWalk delete this photo. You can delete it in the gallery of your phone.").assertIsDisplayed()
             screen.onNodeWithText("Delete it from the phone too").assertDoesNotExist()
             screen.onNodeWithText("Remove photo").performClick()
             waitUntil("removed") { photos().size == 1 - it }
@@ -689,6 +738,54 @@ class PhotosInAppTest {
         waitUntil("1 of 2") { screen.onAllNodes(hasText("1 of 2", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         repeat(20) { screen.waitForIdle() }
         scenario.onActivity { assertEquals(second.id, ViewModelProvider(it, PhotoViewModel.Factory)[PhotoViewModel::class.java].page?.id) }
+    }
+
+    @Test
+    fun `a photo gets another day and time from the user, stays open, and moves in the list`() {
+        openGallery()
+        val zone = ZoneId.systemDefault()
+
+        val (newest, _, oldest) = photos().filter { it.place != null }.sortedByDescending { it.takenAtMillis }
+        tiles("Old mill")[2].performClick()
+        waitForText("3 of 3")
+        waitForButton("Change the date").performClick()
+        waitFor("When was it taken?")
+        screen.onNodeWithText("Day").performClick()
+        waitFor("Cancel")
+        // The calendar is open at the month of the photo.
+        screen.onNode(hasText("January 20, 1970", substring = true) and hasClickAction()).performClick()
+        screen.onNodeWithText("OK").performClick()
+        waitFor("Jan 20, 1970")
+        screen.onNodeWithText("Time").performClick()
+        waitFor("Cancel")
+        screen.onNodeWithText("Cancel").performClick()
+        tap("Save")
+        waitForText("1 of 3")
+        repeat(20) { screen.waitForIdle() }
+        val changed = photos().first { it.id == oldest.id }
+        assertEquals(LocalDate.of(1970, 1, 20), Instant.ofEpochMilli(changed.takenAtMillis).atZone(zone).toLocalDate())
+        assertEquals(Instant.ofEpochMilli(oldest.takenAtMillis).atZone(zone).toLocalTime(), Instant.ofEpochMilli(changed.takenAtMillis).atZone(zone).toLocalTime())
+        scenario.onActivity { assertEquals(oldest.id, ViewModelProvider(it, PhotoViewModel.Factory)[PhotoViewModel::class.java].page?.id) }
+        assertTrue(changed.takenAtMillis > newest.takenAtMillis && !changed.isUndated)
+    }
+
+    private fun waitForText(part: String) = waitUntil(part) { screen.onAllNodes(hasText(part, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test
+    fun `a photo without a date says so, and one from the camera with its position can't get another`() {
+        val mill = YourPlace(Article(9, "en", "Old mill", 43.3172, -1.9821, "https://x/9", 1))
+        app.photoFiles.gallery += listOf("content://phone/1", "content://phone/2")
+        app.photos.add(listOf(NewPhoto("content://phone/1", 2_000, isOwn = false, isUndated = true), NewPhoto("content://phone/2", 1_000, isOwn = true, takenAt = Spot(43.3, -1.9))), mill)
+        open()
+        waitForButton("Your places").performClick()
+        screen.onNodeWithText("Photos").performClick()
+        waitUntil("the photos") { tiles("Old mill").fetchSemanticsNodes().size == 2 }
+        tiles("Old mill")[0].performClick()
+        waitFor("No date yet")
+        waitForButton("Change the date").assertExists()
+        screen.onNodeWithContentDescription("Next photo").performClick()
+        waitForText("2 of 2")
+        screen.onNodeWithContentDescription("Change the date").assertDoesNotExist()
     }
 
     /** What the share menu of the phone got. */
@@ -758,11 +855,12 @@ class PhotosInAppTest {
         openGallery()
         screen.onNodeWithText("Select").performClick()
         waitFor("Select photos")
-        screen.onNodeWithContentDescription("Remove", substring = true).assertDoesNotExist()
+        // It stands there already, so that nothing moves with the first tick.
+        screen.onNodeWithContentDescription("Remove").assertIsNotEnabled().performClick()
         screen.onAllNodes(hasText("Select all"))[0].performClick()
         waitForButton("Remove 3 photos").performClick()
         waitFor("Remove 3 photos?")
-        // None of them was taken with the app.
+        // Android can't ask about any of them.
         screen.onNodeWithText("Delete them from the phone too").assertDoesNotExist()
         // Behind the question is the list with its own cross.
         screen.onAllNodes(hasContentDescription("Close")).onLast().performClick()
@@ -807,6 +905,99 @@ class PhotosInAppTest {
         waitFor("Deleted")
         assertEquals(3, photos().size)
         assertTrue("content://own/2" !in app.photoFiles.gallery)
+    }
+
+    /** As Android's photo picker gives them. */
+    private fun picked(number: Int) = "content://media/picker/0/com.android.providers.media.photopicker/media/$number"
+
+    /** The last one that the app has shown. */
+    private var question: Any? = null
+
+    /** To Android's question, which only then deletes them. The phone of the test can't show it. */
+    private fun answerDeletion(isYes: Boolean, meanwhile: () -> Unit = {}) {
+        waitUntil("Android's question") {
+            // Otherwise the screen of the test doesn't move.
+            screen.waitForIdle()
+            var next: Any? = null
+            scenario.onActivity { next = shadowOf(it).lastIntentSenderRequest }
+            (next != null && next !== question).also { if (it) question = next }
+        }
+        meanwhile()
+        if (isYes) app.photoFiles.gallery -= app.photoFiles.asked.last().toSet()
+        scenario.onActivity { ViewModelProvider(it)[PhotoViewModel::class.java].onDeleteAnswer(isYes) }
+        app.photoFiles.asked.clear()
+    }
+
+    @Test
+    fun `a photo from the phone is deleted there too, once Android has asked`() {
+        app.photoFiles.gallery += listOf(picked(1), picked(2))
+        app.photos.add((1..2).map { NewPhoto(picked(it), it * 1_000L, isOwn = false) }, null)
+        open()
+        waitForButton("Your places").performClick()
+        screen.onNodeWithText("Photos").performClick()
+        waitFor("2 photos")
+        screen.onAllNodes(hasContentDescription("No place yet, ", substring = true))[0].performClick()
+        fun wish() {
+            waitFor("Remove")
+            screen.onNodeWithText("Remove").performClick()
+            waitFor("Delete it from the phone too")
+            // Never without a clear wish.
+            screen.onNodeWithText("Remove photo").assertExists()
+            screen.onNodeWithText("Delete it from the phone too").performClick()
+            screen.onNodeWithText("Delete photo").performClick()
+        }
+        app.photoFiles.canAsk = false
+        wish()
+        waitFor("The photo is still there")
+        screen.onNodeWithText("OK").performClick()
+        app.photoFiles.canAsk = true
+        wish()
+        answerDeletion(isYes = false)
+        waitFor("Nothing was removed")
+        assertEquals(2, photos().size)
+        wish()
+        answerDeletion(isYes = true) {
+            assertEquals(listOf(picked(2)), app.photoFiles.asked.single())
+            // Turned while Android asks.
+            scenario.recreate()
+            assertEquals(2, photos().size)
+        }
+        waitFor("Deleted")
+        assertEquals(picked(1), photos().single().address)
+        // It can't be opened, but may still be there. So Android asks about this one too.
+        app.photoFiles.gallery.clear()
+        wish()
+        answerDeletion(isYes = true) { assertEquals(listOf(picked(1)), app.photoFiles.asked.single()) }
+        waitUntil("removed") { photos().isEmpty() }
+    }
+
+    @Test
+    fun `of several photos, Android asks only about those of other apps, and a no keeps all of them`() {
+        app.photoFiles.gallery += listOf("content://own/1", picked(1), picked(2))
+        app.photos.add(listOf(NewPhoto("content://own/1", 1, isOwn = true), NewPhoto(picked(1), 2, isOwn = false), NewPhoto(picked(2), 3, isOwn = false)), null)
+        openGallery()
+        screen.onNodeWithText("Select").performClick()
+        waitFor("Select photos")
+        screen.onAllNodes(hasText("Select all"))[1].performScrollTo().performClick()
+        fun wish() {
+            waitForButton("Remove 4 photos").performClick()
+            waitFor("Delete them from the phone too")
+            screen.onNodeWithText("3 of 4. They can't be brought back.").assertIsDisplayed()
+            screen.onNodeWithText("Delete them from the phone too").performClick()
+            screen.onNodeWithText("Remove 4 photos").performClick()
+            waitUntil("Android's question") { app.photoFiles.asked.isNotEmpty() }
+            assertEquals(setOf(picked(1), picked(2)), app.photoFiles.asked.single().toSet())
+        }
+        wish()
+        answerDeletion(isYes = false)
+        waitFor("Nothing was removed")
+        assertEquals(7, photos().size)
+        assertEquals(7, app.photoFiles.gallery.size)
+        wish()
+        answerDeletion(isYes = true)
+        waitFor("Deleted")
+        assertEquals((1..3).map { "content://phone/$it" }.toSet(), photos().map { it.address }.toSet())
+        assertEquals((1..4).map { "content://phone/$it" }.toSet(), app.photoFiles.gallery)
     }
 
     /** Wikipedia says this about the mill. */

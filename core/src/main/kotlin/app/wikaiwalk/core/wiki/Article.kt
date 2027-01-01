@@ -30,6 +30,9 @@ data class Article(
     /** The same number can mean another article in another language. */
     val key: String get() = "$language:$id"
 
+    /** Of the broad ones, a town or village and no battle, canton or diocese. Authors don't mark all of them. */
+    val isTown: Boolean get() = isBroad && (placeType == "city" || placeType == "adm3rd")
+
     fun distanceFrom(latitude: Double, longitude: Double): Double =
         distanceMeters(latitude, longitude, this.latitude, this.longitude)
 }

@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.wiki
 
+import app.wikaiwalk.core.SPACES
 import app.wikaiwalk.core.places.Symbol
 import app.wikaiwalk.core.places.symbolOf
 import app.wikaiwalk.core.settings.Settings
@@ -25,7 +26,12 @@ class WikiException(val problem: WikiProblem, val waitMillis: Long = 0, cause: T
     Exception(problem.name, cause)
 
 /** [complete] is false when Wikipedia stopped answering halfway. Some details are missing then. */
-data class NearbyAnswer(val articles: List<Article>, val complete: Boolean)
+data class NearbyAnswer(
+    val articles: List<Article>,
+    val complete: Boolean,
+    /** There are probably more, further away than these. */
+    val isCut: Boolean = false,
+)
 
 /** What the card of a place shows. [author] and [licence] belong to the image. */
 data class PlaceCard(
@@ -43,26 +49,17 @@ class WikipediaClient(private val http: HttpClient) {
 
     @Throws(WikiException::class)
     suspend fun nearby(settings: Settings, language: String, latitude: Double, longitude: Double): NearbyAnswer {
-        val parameters = mapOf(
-            "action" to "query",
-            "format" to "json",
-            "formatversion" to "2",
+        val parameters = COMMON + DETAILS + mapOf(
             "generator" to "geosearch",
             // Four decimals are about 10 m. Wikipedia needs no more than that.
             "ggscoord" to String.format(Locale.ROOT, "%.4f|%.4f", latitude, longitude),
             "ggsradius" to SEARCH_RADIUS_METERS.toString(),
-            "ggslimit" to "50",
-            "prop" to "coordinates|description|pageimages|pageprops|info",
+            "ggslimit" to MOST_NEARBY.toString(),
             "colimit" to "50",
-            "coprop" to "type",
-            "piprop" to "thumbnail",
             "pilimit" to "50",
-            "pithumbsize" to "640",
-            "ppprop" to "wikibase_item",
-            "inprop" to "url",
         )
         val (pages, isComplete) = allPages(settings, language, parameters)
-        return NearbyAnswer(pages.mapNotNull { it.toArticle(language) }, isComplete)
+        return NearbyAnswer(pages.mapNotNull { it.toArticle(language) }, isComplete, isCut = pages.size >= MOST_NEARBY)
     }
 
     /** Wikipedia can hand out details in portions. Every further answer repeats the pages with more details. False when it stopped answering halfway. */
@@ -114,17 +111,7 @@ class WikipediaClient(private val http: HttpClient) {
     suspend fun withIds(settings: Settings, language: String, ids: List<Long>): List<Article> = allPages(
         settings,
         language,
-        COMMON + mapOf(
-            "pageids" to ids.joinToString("|"),
-            "prop" to "coordinates|description|pageimages|pageprops|info",
-            "colimit" to "50",
-            "coprop" to "type",
-            "piprop" to "thumbnail",
-            "pilimit" to "50",
-            "pithumbsize" to "640",
-            "ppprop" to "wikibase_item",
-            "inprop" to "url",
-        ),
+        COMMON + DETAILS + mapOf("pageids" to ids.joinToString("|"), "colimit" to "50", "pilimit" to "50"),
     ).first.mapNotNull { it.toArticle(language) }
 
     /** The articles with one of these [titles], also when a title only leads to another one. Without a point on the map they don't count. */
@@ -162,8 +149,8 @@ class WikipediaClient(private val http: HttpClient) {
 
     /** Like [search], for paintings, statues and other things. */
     @Throws(WikiException::class)
-    suspend fun searchObjects(settings: Settings, language: String, words: String): List<ObjectArticle> =
-        objects(settings, language, mapOf("generator" to "search", "gsrsearch" to words, "gsrlimit" to MOST_FOUND.toString()))
+    suspend fun searchObjects(settings: Settings, language: String, words: String, most: Int = MOST_FOUND): List<ObjectArticle> =
+        objects(settings, language, mapOf("generator" to "search", "gsrsearch" to words, "gsrlimit" to most.toString()))
 
     private suspend fun objects(settings: Settings, language: String, which: Map<String, String>): List<ObjectArticle> {
         val details = mapOf(
@@ -180,17 +167,8 @@ class WikipediaClient(private val http: HttpClient) {
     private suspend fun articles(settings: Settings, language: String, which: Map<String, String>): List<Article> =
         pages(settings, language, which).mapNotNull { it.toArticle(language) }
 
-    private suspend fun pages(settings: Settings, language: String, which: Map<String, String>): List<Page> {
-        val details = mapOf(
-            "prop" to "coordinates|description|pageimages|pageprops|info",
-            "coprop" to "type",
-            "piprop" to "thumbnail",
-            "pithumbsize" to "640",
-            "ppprop" to "wikibase_item",
-            "inprop" to "url",
-        )
-        return request(settings, language, COMMON + which + details).query?.pages.orEmpty().sortedBy { it.index }
-    }
+    private suspend fun pages(settings: Settings, language: String, which: Map<String, String>): List<Page> =
+        request(settings, language, COMMON + which + DETAILS).query?.pages.orEmpty().sortedBy { it.index }
 
     /** The whole article as plain text, with headings like `== History ==`. */
     @Throws(WikiException::class)
@@ -198,10 +176,7 @@ class WikipediaClient(private val http: HttpClient) {
         val answer = request(
             settings,
             language,
-            mapOf(
-                "action" to "query",
-                "format" to "json",
-                "formatversion" to "2",
+            COMMON + mapOf(
                 "pageids" to articleId.toString(),
                 "prop" to "extracts",
                 "explaintext" to "1",
@@ -437,11 +412,22 @@ class WikipediaClient(private val http: HttpClient) {
 
     companion object {
         const val SEARCH_RADIUS_METERS = 1000
+        private const val MOST_NEARBY = 50
         const val WIDEST_METERS = 10_000
         const val MOST_SPOTTED = 500
         const val MOST_AT_ONCE = 50
         private const val WIKIDATA = "https://www.wikidata.org/w/api.php"
         private val COMMON = mapOf("action" to "query", "format" to "json", "formatversion" to "2")
+
+        /** What an [Article] is made of. */
+        private val DETAILS = mapOf(
+            "prop" to "coordinates|description|pageimages|pageprops|info",
+            "coprop" to "type",
+            "piprop" to "thumbnail",
+            "pithumbsize" to "640",
+            "ppprop" to "wikibase_item",
+            "inprop" to "url",
+        )
         private const val MAX_PORTIONS = 10
         private const val MOST_FOUND = 5
 
@@ -464,11 +450,13 @@ internal fun wikiUrl(pattern: String, language: String, parameters: Map<String, 
 }
 
 /** Authors are often given as a link. */
+private val TAG = Regex("<[^>]*>")
+
 internal fun withoutHtml(text: String): String = text
-    .replace(Regex("<[^>]*>"), " ")
+    .replace(TAG, " ")
     .replace("&nbsp;", " ").replace("&#160;", " ")
     .replace("&quot;", "\"").replace("&#039;", "'").replace("&#39;", "'")
     .replace("&lt;", "<").replace("&gt;", ">")
     .replace("&amp;", "&")
-    .replace(Regex("\\s+"), " ")
+    .replace(SPACES, " ")
     .trim()

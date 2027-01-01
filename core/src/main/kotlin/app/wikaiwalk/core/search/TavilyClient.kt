@@ -6,6 +6,8 @@ import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyTester
+import app.wikaiwalk.core.ai.askService
+import app.wikaiwalk.core.ai.refusal
 import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.tolerantJson
@@ -15,14 +17,12 @@ import app.wikaiwalk.core.usage.Allowance
 import app.wikaiwalk.core.usage.takeOrFail
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException
 import java.time.ZoneOffset
@@ -49,7 +49,7 @@ class TavilyClient(
         if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
         meter.takeOrFail(1, allowance)
         val body = StringBuilder()
-        suspend fun ask(host: String?) = ask { http.post("$ADDRESS/search", headers(key), request(question, host)) { body.append(it).append('\n') } }
+        suspend fun ask(host: String?) = askService { http.post("$ADDRESS/search", headers(key), request(question, host)) { body.append(it).append('\n') } }
         // Nobody knows if Tavily has counted a lost question, so that one stays in the count.
         val host = website?.let(::hostOf)
         var answer = ask(host)
@@ -69,7 +69,7 @@ class TavilyClient(
 
     /** Asks only how much the account has used, so it costs no search. */
     override suspend fun test(key: ApiKey): AiException? = try {
-        val answer = ask { http.get("$ADDRESS/usage", headers(key)) }
+        val answer = askService { http.get("$ADDRESS/usage", headers(key)) }
         if (answer.status == 200) null else problem(answer, key)
     } catch (e: AiException) {
         e
@@ -77,7 +77,7 @@ class TavilyClient(
 
     /** Counts everything that uses the account, so it can be more than what this phone has counted. */
     override suspend fun read(key: ApiKey): Account {
-        val answer = ask { http.get("$ADDRESS/usage", headers(key)) }
+        val answer = askService { http.get("$ADDRESS/usage", headers(key)) }
         if (answer.status != 200) throw problem(answer, key)
         val account = try {
             tolerantJson.decodeFromString<Used>(answer.body).account
@@ -85,12 +85,6 @@ class TavilyClient(
             throw AiException(AiProblem.Unclear, cause = e)
         }
         return Account.Searches(account.used, account.limit)
-    }
-
-    private suspend fun ask(what: suspend () -> HttpAnswer): HttpAnswer = try {
-        withTimeoutOrNull(LONGEST_WAIT_MILLIS) { what() } ?: throw AiException(AiProblem.TooSlow)
-    } catch (e: IOException) {
-        throw AiException(AiProblem.NoConnection, cause = e)
     }
 
     private fun headers(key: ApiKey) = mapOf("Authorization" to "Bearer ${key.secret}", "content-type" to "application/json")
@@ -112,12 +106,7 @@ class TavilyClient(
             432, 433 -> AiProblem.LimitReached
             else -> AiProblem.of(answer.status)
         }
-        val message = try {
-            tolerantJson.decodeFromString<Failure>(answer.body).detail?.error
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-        return AiException(problem, key.hideIn(message))
+        return refusal<Failure>(answer, key, problem) { detail?.error }
     }
 
     @Serializable
@@ -142,7 +131,6 @@ class TavilyClient(
         const val ADDRESS = "https://api.tavily.com"
         private const val MOST = 5
         private const val LONGEST_TEXT = 2000
-        private const val LONGEST_WAIT_MILLIS = 20_000L
 
         private val NOT_UNDERSTOOD = setOf(400, 422)
     }

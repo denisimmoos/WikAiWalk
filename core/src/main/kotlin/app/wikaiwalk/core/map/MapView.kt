@@ -29,7 +29,14 @@ data class Point(val x: Double, val y: Double)
 data class PlacedTile(val id: TileId, val left: Double, val top: Double, val size: Double)
 
 /** The part of the screen with the map, in pixels. [tileSize] is how large a tile is at a whole zoom step. */
-data class MapScreen(val width: Double, val height: Double, val tileSize: Double)
+data class MapScreen(val width: Double, val height: Double, val tileSize: Double) {
+    /** Whether something within [margin] of this point can be seen. */
+    fun shows(x: Double, y: Double, margin: Double): Boolean = mayShow(x, y, x, y, margin)
+
+    /** False only when no part of a line between these two points can be seen. */
+    fun mayShow(fromX: Double, fromY: Double, toX: Double, toY: Double, margin: Double): Boolean =
+        maxOf(fromX, toX) >= -margin && minOf(fromX, toX) <= width + margin && maxOf(fromY, toY) >= -margin && minOf(fromY, toY) <= height + margin
+}
 
 /**
  * What the map shows. [x] and [y] are the middle in the usual web projection, where the whole world

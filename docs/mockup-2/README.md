@@ -125,6 +125,14 @@ Drawn on 31 December 2026 for [issue 164](https://github.com/denisimmoos/WikAiWa
 | ![](screens/178-weather-map.png) A tap on the weather | ![](screens/179-weather-updating.png) It asks again at once | ![](screens/180-weather-details.png) The detailed weather | ![](screens/181-weather-no-internet.png) Without internet |
 | ![](screens/182-weather-setting.png) The minutes in the settings | | | |
 
+**Changes of version 0.86.0.** Screens of the app itself from 31 December 2026, with drawn example photos.
+
+| | | | |
+|---|---|---|---|
+| ![](screens/184-remove-photo.jpg) Remove a photo only from the app | ![](screens/185-remove-from-phone.jpg) Or from the phone too | ![](screens/186-remove-several.jpg) The same for several | ![](screens/187-photo-calendar.jpg) The calendar next to the date |
+| ![](screens/188-photo-date.jpg) Another day and time | ![](screens/189-profiles-before.jpg) Before: another profile is active | ![](screens/190-profile-edit.jpg) Edit a profile, then save or leave | ![](screens/191-profiles-after.jpg) It is the active one |
+| ![](screens/192-map-north.jpg) North at the top, before a tour | ![](screens/193-tour-follows.jpg) The tour starts, and the map turns with the user | | |
+
 **A goodbye at the end of an automatic tour.** Drawn on 30 December 2026. Not built.
 
 | | | |
@@ -201,6 +209,15 @@ Drawn on 29 and 30 December 2026, added here on 1 January 2027. Places, names an
 **A picture on the full screen.** Built in version 0.73.0.
 
 ![](screens/197-full-screen-picture.jpg)
+
+## Toilets, drinking water and benches
+
+Drawn on 1 January 2027. The toilets, water and benches are made up. In the app, the choices became "All" and four symbols in one line (Denis): man and woman, wheelchair, drop and bench.
+
+| |
+|---|
+| ![](screens/95-toilets-water-benches.png) The button, the list, one kind, a tapped sign, the way and nothing nearby |
+| ![](screens/96-accessible-toilets.png) Accessible toilets |
 
 ## Added in the app
 

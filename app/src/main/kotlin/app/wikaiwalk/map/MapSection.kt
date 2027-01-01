@@ -117,6 +117,7 @@ import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.photo.markers
 import app.wikaiwalk.core.photo.view
 import app.wikaiwalk.core.places.Place
+import app.wikaiwalk.core.sights.AmenityKind
 import app.wikaiwalk.core.walk.Way
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FloatingPill
@@ -139,7 +140,7 @@ import kotlinx.coroutines.flow.map
  * sees it yet. After a tap on a [photo], its spot has a sign.
  */
 @Composable
-fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onSearch: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier, isCovered: Boolean = false, photo: PhotoOnMap? = null, /** Drawn just now. */ way: Way? = null, /** Above the search. */ weather: @Composable () -> Unit = {}) {
+fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onSearch: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier, isCovered: Boolean = false, photo: PhotoOnMap? = null, /** Drawn just now. */ way: Way? = null, /** Null without the key for it. */ onAmenities: (() -> Unit)? = null, /** Above the search. */ weather: @Composable () -> Unit = {}) {
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val screen = with(density) { MapScreen(size.width.toDouble(), size.height.toDouble(), TILE.toPx().toDouble()) }
@@ -147,7 +148,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
         val corner = Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
             .padding(start = 12.dp, bottom = bottom + 6.dp)
         // An open place has three buttons at the same height, and a long name would lie below them.
-        val nameWidth = if (model.card == null) WIDTH_OF_NAME else (with(density) { size.width.toDp() } - WIDTH_OF_ACTIONS).coerceIn(48.dp, WIDTH_OF_NAME)
+        val nameWidth = if (model.openCard == null) WIDTH_OF_NAME else (with(density) { size.width.toDp() } - WIDTH_OF_ACTIONS).coerceIn(48.dp, WIDTH_OF_NAME)
         /** At the same height as the round buttons on the other side. */
         @Composable
         fun TopButtons() {
@@ -160,13 +161,22 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
                 if (photo != null) FloatingPill(R.drawable.ic_back, stringResource(R.string.map_back_to_photo), photo.onBack)
                 val search = @Composable { RoundButton(R.drawable.ic_search, stringResource(R.string.place_search), onSearch, iconColor = Brand.Navy, isRaised = true) }
                 val backToMe = @Composable { if (!model.isFollowing) RoundButton(R.drawable.ic_back_to_me, stringResource(R.string.map_back_to_me), model::follow, iconColor = Brand.BlueText, isRaised = true) }
-                if (height > HEIGHT_OF_BUTTONS) {
+                val amenities = @Composable {
+                    if (onAmenities != null) RoundButton(
+                        R.drawable.ic_toilet, stringResource(R.string.amenities_open), onAmenities,
+                        color = if (model.amenities == null) Color.White else Brand.Black, iconColor = if (model.amenities == null) Brand.Black else Color.White,
+                        border = 3.dp, isRaised = true, iconSize = 24.dp,
+                    )
+                }
+                if (height > if (onAmenities != null && photo != null) HEIGHT_OF_BUTTONS + HEIGHT_OF_MORE else HEIGHT_OF_BUTTONS) {
                     search()
+                    amenities()
                     backToMe()
                 } else {
                     // They would lie on the buttons below them.
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         search()
+                        amenities()
                         backToMe()
                     }
                 }
@@ -203,13 +213,14 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
             // In the middle above the first round button of the start screen.
             Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 12.dp, end = 10.dp),
             isCovered,
-            untilMoved = { snapshotFlow { model.isFollowing to model.card }.drop(1).first() },
+            untilMoved = { snapshotFlow { model.isFollowing to model.openCard }.drop(1).first() },
         )
     }
 }
 
-/** That the map needs for all buttons at its left side, with the one back to the photo. */
+/** That the map needs for three of the buttons at its left side above the others, and for a fourth one. */
 private val HEIGHT_OF_BUTTONS = 380.dp
+private val HEIGHT_OF_MORE = 54.dp
 private val HEIGHT_OF_ONE = 280.dp
 
 private val WIDTH_OF_NAME = 160.dp
@@ -324,8 +335,12 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
     val now by rememberUpdatedState(screen)
     val reach = with(LocalDensity.current) { REACH.toPx().toDouble() }
     val nameReach = with(LocalDensity.current) { NAME_REACH.toPx().toDouble() }
-    val chosen = model.card?.place?.article?.key
-    val description = stringResource(R.string.map_description, model.places.size)
+    val card = model.openCard
+    val chosen = card?.place?.article?.key
+    val amenities = model.amenities
+    val signs = AmenityKind.entries.associateWith { painterResource(it.icon) }
+    val wheelchair = painterResource(R.drawable.ic_wheelchair)
+    val description = if (amenities == null) stringResource(R.string.map_description, model.places.size) else stringResource(R.string.amenities_map, model.amenitiesOnMap().size)
     val writer = rememberTextMeasurer(cacheSize = 2)
     val label = MaterialTheme.typography.labelMedium
     val names = LocalNames.current
@@ -357,6 +372,13 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
                     onDoubleTap = { at -> model.zoomAt(2.0, Point(at.x.toDouble(), at.y.toDouble()), now) },
                     onTap = { at ->
                         val shown = drawn()
+                        // A tap beside them closes nothing and asks for nothing, as they are close to each other.
+                        if (model.amenities != null) {
+                            val all = model.amenitiesOnMap()
+                            val middles = all.mapIndexed { index, it -> "$index" to shown.onScreen(it.latitude, it.longitude, now) }
+                            tapped(middles, Point(at.x.toDouble(), at.y.toDouble()), reach, null)?.let { model.chooseAmenity(all[it.toInt()]) }
+                            return@detectTapGestures
+                        }
                         val symbols = model.places.map {
                             val tip = shown.onScreen(it.article.latitude, it.article.longitude, now)
                             it.article.key to tip.copy(y = tip.y - headHeight(SIGHT_WIDTH).toPx())
@@ -388,8 +410,13 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
             for (tile in shown.tiles(screen)) drawTile(tile, pictures[tile.id], model::picture)
         }
         way?.let { drawWay(it, shown, screen, model.position?.let { here -> shown.onScreen(here.latitude, here.longitude, screen).offset() }) }
+        // The nearest ones on top, and the chosen one above all.
+        for (one in model.amenitiesOnMap().asReversed().sortedBy { it == amenities?.chosen }) {
+            val at = shown.onScreen(one.latitude, one.longitude, screen).offset()
+            drawAmenity(signs.getValue(one.kind), at, one == amenities?.chosen, wheelchair.takeIf { _ -> one.isAccessible })
+        }
         // The chosen one comes last, on top of the others.
-        val pins = model.places + listOfNotNull(model.card?.place?.takeIf { it.article.key !in model.places.map { place -> place.article.key } })
+        val pins = if (amenities != null) emptyList() else model.places + listOfNotNull(card?.place?.takeIf { it.article.key !in model.places.map { place -> place.article.key } })
         val (last, others) = pins.partition { it.article.key == chosen }
         for (place in others + null + last) {
             if (place == null) {
@@ -397,7 +424,9 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
                 continue
             }
             val key = place.article.key
-            val at = shown.onScreen(place.article.latitude, place.article.longitude, screen).offset()
+            val tip = shown.onScreen(place.article.latitude, place.article.longitude, screen)
+            if (!screen.shows(tip.x, tip.y, PIN_MARGIN.toPx().toDouble())) continue
+            val at = tip.offset()
             if (key == chosen) {
                 drawPin(at, CHOSEN_WIDTH, Brand.Navy, Brand.Yellow, symbol = place.article.symbol)
                 drawName(writer, names.of(place.article), label, at)
@@ -440,6 +469,19 @@ private fun loadedTiles(model: MapViewModel, tiles: List<PlacedTile>): Map<TileI
     return pictures
 }
 
+private fun DrawScope.drawAmenity(sign: Painter, at: Offset, isChosen: Boolean, wheelchair: Painter?) {
+    val radius = (if (isChosen) 22.dp else 16.dp).toPx()
+    drawCircle(Brand.Navy.copy(alpha = 0.18f), radius + 2.dp.toPx(), at)
+    drawCircle(if (isChosen) Brand.Yellow else Brand.Navy, radius, at)
+    drawCircle(if (isChosen) Brand.Navy else Color.White, radius - (if (isChosen) 3.dp else 2.dp).toPx(), at)
+    drawIcon(sign, at, if (isChosen) 26.dp else 20.dp, if (isChosen) Color.White else Brand.Navy)
+    if (wheelchair == null) return
+    val corner = at + Offset(radius * 0.8f, radius * 0.7f)
+    drawCircle(Color.White, 10.dp.toPx(), corner)
+    drawCircle(Brand.Blue, 8.5.dp.toPx(), corner)
+    drawIcon(wheelchair, corner, 13.dp)
+}
+
 /** The spot of a photo on the main map, and the way back to the photo. */
 class PhotoOnMap(val spot: Spot, val onBack: () -> Unit)
 
@@ -449,9 +491,9 @@ private fun DrawScope.drawPhotoPin(camera: Painter, tip: Offset) {
     drawIcon(camera, tip.copy(y = tip.y - headHeight(CHOSEN_WIDTH).toPx()), 24.dp)
 }
 
-private fun DrawScope.drawIcon(camera: Painter, at: Offset, size: Dp) {
+private fun DrawScope.drawIcon(camera: Painter, at: Offset, size: Dp, color: Color = Color.White) {
     val icon = size.toPx()
-    translate(at.x - icon / 2, at.y - icon / 2) { with(camera) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(Color.White)) } }
+    translate(at.x - icon / 2, at.y - icon / 2) { with(camera) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(color)) } }
 }
 
 /** A small map that stands still: where a photo was taken, and the [places] around it. A tap leads to the main map. The list below it says the same. */
@@ -634,6 +676,9 @@ private val TILE = 256.dp
 
 /** A finger is not exact, so a tap next to a pin counts too. */
 private val REACH = 30.dp
+
+/** More than a pin is high, and than half of a name below it is wide. */
+private val PIN_MARGIN = 100.dp
 
 /** From the symbol of a restaurant to the end of its name. */
 private val NAME_REACH = 56.dp

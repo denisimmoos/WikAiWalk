@@ -5,6 +5,7 @@ import app.wikaiwalk.core.location.bearing
 import app.wikaiwalk.core.location.directionOf
 import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.wiki.Article
+import kotlin.math.abs
 
 /** [direction] is null when the place is so close that the GPS can't tell it. */
 data class Place(
@@ -48,6 +49,7 @@ fun nearestFirst(articles: List<Article>, latitude: Double, longitude: Double, s
 
 /** A sight that has an article is added to it. The others become places of their own, each only once. */
 private fun withSights(articles: List<Article>, sights: List<Sight>): List<Pair<Article, Sight?>> {
+    if (sights.isEmpty()) return articles.map { it to null }
     val byArticle = sights.groupBy { sight -> articles.firstOrNull { isSame(it, sight) } }
     val alone = byArticle[null].orEmpty().fold(emptyList<Sight>()) { all, sight ->
         // OpenStreetMap often knows a building and the museum in it, or a point and its outline.
@@ -62,7 +64,9 @@ private fun withSights(articles: List<Article>, sights: List<Sight>): List<Pair<
 internal fun isSame(article: Article, sight: Sight): Boolean {
     if (article.wikidataId != null && sight.wikidataId != null) return article.wikidataId == sight.wikidataId
     if (sight.wikipedia == "${article.language}:${article.title}") return true
-    return plain(article.title) == plain(sight.name) && article.distanceFrom(sight.latitude, sight.longitude) < SAME_NAME_METERS
+    // For every position, each article is compared with each sight, and the names cost the most.
+    return abs(article.latitude - sight.latitude) < SAME_NAME_DEGREES && article.distanceFrom(sight.latitude, sight.longitude) < SAME_NAME_METERS &&
+        plain(article.title) == plain(sight.name)
 }
 
 /** `Rathaus` and `Rathaus Beispielstadt` can be the same place, or not. */
@@ -85,6 +89,9 @@ private fun withoutTownPoints(articles: List<Article>): List<Article> = articles
     }
 
 private const val SAME_NAME_METERS = 200
+
+/** A little more than [SAME_NAME_METERS]. */
+private const val SAME_NAME_DEGREES = 0.002
 private const val SHORTEST_NAME = 4
 private const val SHORTEST_DIRECTION_METERS = 20
 private val SIGHT_TYPES = setOf("landmark", "building")

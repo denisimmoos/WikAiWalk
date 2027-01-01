@@ -42,6 +42,54 @@ class MoreArticlesTest {
     }
 
     @Test
+    fun `hits about something else are neither read nor offered`() = runTest {
+        http.add(hits("Abbey of Example", "Example Abbey", "Football in 1990", "Ábbeys of Éxample"))
+        http.add(text("Old."))
+        val found = more.search(kursaal.copy(id = 99), "Example Abbey")
+        assertEquals(listOf("Abbey of Example", "Example Abbey", "Ábbeys of Éxample"), (found.articles.map { it.title } + found.others.map { it.title }))
+        http.add(hits("Rafael Moneo", "Football in 1990"))
+        http.add(text("Old."))
+        assertEquals(listOf("Rafael Moneo"), more.search(kursaal.copy(id = 99), "Raffaele Monneo").articles.map { it.title }, "a name can be written in another way")
+    }
+
+    @Test
+    fun `an article that shares only a common word with the place is not offered`() = runTest {
+        val place = kursaal.copy(id = 99, language = "de", title = "Haus zum Einhorn", latitude = 47.0, longitude = 8.0)
+        http.add(hits("Haus zum Seepferd", "Glashaus (Example)", "Haus Musterfrau"))
+        http.add(nothing)
+        assertEquals(FoundArticles(emptyList()), more.search(place, "Haus zum Einhorn"))
+        fun hit(latitude: Double) = HttpAnswer(200, """{"query":{"pages":[{"pageid":5,"index":1,"title":"Einhorn","extract":"Begin","fullurl":"https://x/5","lastrevid":1,"coordinates":[{"lat":$latitude,"lon":8.0}]}]}}""")
+        http.add(hit(52.0))
+        http.add(nothing)
+        assertEquals(emptyList(), more.search(place, "Haus zum Einhorn").articles, "the same name far away is another house")
+        http.add(hit(47.01))
+        http.add(text("Near."))
+        assertEquals(listOf("Einhorn"), more.search(place, "Haus zum Einhorn").articles.map { it.title })
+        http.add(hit(52.0))
+        http.add(text("Far."))
+        assertEquals(listOf("Einhorn"), more.search(place.copy(title = "Kursaal"), "Einhorn").articles.map { it.title }, "the user asked for it")
+    }
+
+    @Test
+    fun `articles about years are not offered, and a year alone finds nothing`() = runTest {
+        assertEquals(FoundArticles(emptyList()), more.search(kursaal, "1949"))
+        assertEquals(FoundArticles(emptyList()), more.search(kursaal, "im Jahr 1949"))
+        assertEquals(0, http.requests.size)
+        http.add(hits("1949", "Example election 1949", "Example Abbey", "1940er", "Any 1949"))
+        http.add(text("Old."))
+        assertEquals(listOf("Example Abbey"), more.search(kursaal.copy(id = 99), "Example Abbey 1949").articles.map { it.title })
+        assertEquals(listOf(true, true, true, false, false), listOf("1949", "1940er Jahre", "Any 1949", "Pier 39", "Studio 1949").map(::isYear))
+    }
+
+    @Test
+    fun `short words count only at the beginning of a word`() {
+        assertEquals(false, fits("Rom", "Die Promenade"))
+        assertTrue(fits("Rom", "Die Römer in Rom"))
+        assertTrue(fits("old town hall", "The old town hall of Example"))
+        assertTrue(fits("architect Rafael Moneo", "Rafael Moneo is from Tudela"))
+    }
+
+    @Test
     fun `without a hit, the user's language and English are asked`() = runTest {
         repeat(3) { http.add(nothing) }
         assertEquals(FoundArticles(emptyList()), more.search(kursaal, "Nobody"))
@@ -80,6 +128,14 @@ class MoreArticlesTest {
         val (own, mentioned) = more.mentions(fork, "Example Town")
         assertEquals(true to "The inn stands in Example Town.\nIt is red.", own.isAbout to own.text)
         assertEquals(false to "The Golden Fork opened in 1890.", mentioned.isAbout to mentioned.text)
+    }
+
+    @Test
+    fun `an article that can't be read doesn't take the other one away`() = runTest {
+        http.add(hits("Example Town", "Golden Fork (Example Town)"))
+        http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":1,"extract":""}]}}"""))
+        http.add(text("The inn stands in Example Town."))
+        assertEquals(listOf("Golden Fork (Example Town)"), more.mentions(fork, "Example Town").map { it.title })
     }
 
     @Test

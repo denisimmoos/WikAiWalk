@@ -2,6 +2,7 @@ package app.wikaiwalk.voice
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -10,11 +11,14 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.util.StuckPlayerException
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import app.wikaiwalk.core.voice.Narrator
 import app.wikaiwalk.core.voice.NarratorState
 import app.wikaiwalk.core.voice.SentenceStart
 import app.wikaiwalk.core.voice.Story
+import app.wikaiwalk.core.voice.StuckSpot
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.VoiceResult
 import app.wikaiwalk.core.voice.VoiceSound
@@ -44,7 +48,9 @@ class PlayerNarrator(
     private val scope: CoroutineScope,
     /** The name of the voice for a language. If it is null or fails, the phone chooses one. */
     private val chosenVoice: suspend (language: String) -> String?,
-    /** For the notification and the lock screen. The voice doesn't wait for it. */
+    /** As the user calls the place, for the notification and the lock screen. */
+    private val nameOf: (Article) -> String = { it.title },
+    /** For the same. The voice doesn't wait for it. */
     private val picture: suspend (Article) -> ByteArray? = { null },
 ) : Narrator {
     val player: ExoPlayer = ExoPlayer.Builder(context)
@@ -89,6 +95,11 @@ class PlayerNarrator(
     /** Why the voice has stopped before the last part. The listener hears the good ones first. */
     private var endedBy: VoiceResult? = null
 
+    private var stuck = StuckSpot()
+
+    /** Where [backToSentence] came from. */
+    private var cut: Pair<MediaItem, Long>? = null
+
     /** Ended by [finish], before its last word. */
     private var isOver = false
     private var storyCounter = 0
@@ -100,12 +111,12 @@ class PlayerNarrator(
 
             override fun onPlayerError(error: PlaybackException) {
                 Log.w(TAG, "The player failed", error)
-                fail(VoiceResult.Failed)
+                if (!goOnWhenStuck(error)) fail(VoiceResult.Failed)
             }
         })
     }
 
-    override fun play(story: Story) {
+    override fun play(story: Story, from: Int) {
         end()
         this.story = story
         val texts = MutableStateFlow(Texts())
@@ -114,7 +125,7 @@ class PlayerNarrator(
             story.parts.collect { part -> texts.update { it.copy(parts = it.parts + part) } }
             texts.update { it.copy(isComplete = true) }
         }
-        speakFrom(story, 0)
+        speakFrom(story, from)
         pictureWork = scope.launch {
             pictureBytes = picture(story.article) ?: return@launch
             // The same sound with other details, so the player goes on without a break.
@@ -136,6 +147,7 @@ class PlayerNarrator(
         isVoiceOld = false
         allPartsReady = false
         endedBy = null
+        stuck = StuckSpot()
         isOver = false
         playingPart.value = first
         mutableState.value = NarratorState.Preparing(story)
@@ -168,7 +180,7 @@ class PlayerNarrator(
     }
 
     private fun details(story: Story) = MediaMetadata.Builder()
-        .setTitle(story.article.title)
+        .setTitle(nameOf(story.article))
         .setArtist("WikAiWalk")
         .setArtworkData(pictureBytes, MediaMetadata.PICTURE_TYPE_ILLUSTRATION)
         .build()
@@ -220,7 +232,17 @@ class PlayerNarrator(
         return true
     }
 
+    @OptIn(UnstableApi::class)
+    private fun goOnWhenStuck(error: PlaybackException): Boolean {
+        if (story == null || error.cause !is StuckPlayerException || !stuck.mayGoOn(playingPart.value, player.currentPosition)) return false
+        player.prepare()
+        return true
+    }
+
     override fun pause() = player.pause()
+
+    override val isHeldByPhone: Boolean
+        get() = state.value is NarratorState.Paused && player.playWhenReady && player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
 
     override suspend fun backToSentence(): Int {
         val part = playingPart.value
@@ -229,12 +251,19 @@ class PlayerNarrator(
         val text = texts.value.parts.getOrNull(part)
         // A new voice speaks the whole part again.
         if (item == null || text == null || isVoiceOld) return 0
+        cut = item to at
         val start = withContext(Dispatchers.IO) {
             item.localConfiguration?.uri?.path?.let { soundOf(File(it)) }?.let { sentenceStart(text, it, at) }
         } ?: SentenceStart(0, 0)
         // Meanwhile the user may have gone on, or chosen another story.
         if (!player.playWhenReady && player.currentMediaItem?.localConfiguration == item.localConfiguration) player.seekTo(start.millis)
         return start.sentence
+    }
+
+    override fun backToCut() {
+        val (item, at) = cut ?: return
+        // With a new voice, the whole part comes again.
+        if (!isVoiceOld && player.currentMediaItem?.localConfiguration == item.localConfiguration) player.seekTo(at)
     }
 
     override fun finish() {
@@ -284,6 +313,7 @@ class PlayerNarrator(
     /** Silences everything. The story goes first, so that the player's last events change nothing. */
     private fun end() {
         story = null
+        cut = null
         endedBy = null
         reading?.cancel()
         voiceCheck?.cancel()

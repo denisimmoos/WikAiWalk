@@ -69,7 +69,8 @@ class PhotoReturn(
         for ((saved, twin) in twins) {
             // What is only in the backup comes back in any case.
             val whole = twin.copy(spot = twin.spot ?: saved.photo.spot, takenAt = twin.takenAt ?: saved.photo.takenAt, weather = twin.weather ?: saved.photo.weather)
-            val next = if (replacesAll || twin.isOpen) whole.copy(place = saved.photo.place, thing = saved.photo.thing) else whole
+            val placed = if (replacesAll || twin.isOpen) whole.copy(place = saved.photo.place, thing = saved.photo.thing) else whole
+            val next = if (replacesAll || twin.foundAtMillis == null) placed.withDateOf(saved.photo) else placed
             if (next != twin) photos.put(next)
         }
         change {
@@ -154,6 +155,9 @@ class PhotoReturn(
 /** What of it is still missing. */
 private val SavedPhoto.nextFile: String get() = if (here == null) file else sound?.file ?: file
 
-private fun Photo.isSameFile(other: Photo) = address == other.address && takenAtMillis == other.takenAtMillis
+/** The date that the user has chosen, or the first one. */
+private fun Photo.withDateOf(other: Photo) = copy(takenAtMillis = other.takenAtMillis, isUndated = other.isUndated, foundAtMillis = other.foundAtMillis)
 
-private fun Photo.isTakenWith(other: Photo) = takenAtMillis == other.takenAtMillis && spot == other.spot && takenAt == other.takenAt
+private fun Photo.isSameFile(other: Photo) = address == other.address && firstMillis == other.firstMillis
+
+private fun Photo.isTakenWith(other: Photo) = firstMillis == other.firstMillis && spot == other.spot && takenAt == other.takenAt

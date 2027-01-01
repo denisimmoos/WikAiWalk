@@ -22,7 +22,7 @@ How it works is in `docs/ARCHITECTURE.md`: "How the automatic tour works", "How 
 - Always other words, in the language of the profile and for its audience.
 
 **The weather**
-- At the start of every tour, what weather is coming. Rain, snow, storm, sunrise and sunset before they come. From 27 °C, sun cream and drinking.
+- At the start of every tour, what weather is coming, in ONE hint that fits all of it: sky, cold or heat, day or night. Then the guide is happy to guide on this morning, day, evening or night walk. Rain, snow, ice, storm and strong wind count, now or likely on the way. Rain, snow, storm, sunrise and sunset before they come. From 27 °C, sun cream and drinking.
 - Never announce something that is already past. Never promise rain: the free forecast knows only blocks of 3 hours.
 - Minutes, degrees and key are set only under "Weather" in the global settings. Without a key there is no weather, and nothing waits for it.
 - Only what is free with the user's key: the weather of now, 5 days in steps of 3 hours, the air. Not the forecast by the hour. OpenWeather has nothing newer more often than every 10 minutes.
@@ -33,6 +33,8 @@ How it works is in `docs/ARCHITECTURE.md`: "How the automatic tour works", "How 
 - **A tour that ended while it was going on again** kept GPS and the clock running. Test the end at every moment: in a pause, during a question, while a story is written.
 - **After a pause or more time** the old weather was said again. Ask anew before each hint.
 - **Android 14 threw the notification away** when it lost its media controls. The tour has one of its own.
+- **At night the guide spoke of sunbeams**, and then of the cold in a second hint. The AI writes its sentences long before they are said, so its task must name all that can be true then. Saved sentences stay on the phone until `VERSION` in `GuideWords.kt` changes.
+- **The two feet went away** for 5 seconds after a stop, while the undo was there. Denis wants to see them always, so never hide them on the map.
 - **A tour was named after a battle**, because an article about an event stands at the town's point. See `BroadPlaces.kt`.
 
 ## Check

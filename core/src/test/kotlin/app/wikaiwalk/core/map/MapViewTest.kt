@@ -4,6 +4,7 @@ import app.wikaiwalk.core.location.distanceMeters
 import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MapViewTest {
@@ -114,5 +115,15 @@ class MapViewTest {
         fun tap(current: String?) = tapped(symbols, Point(0.0, 0.0), 30.0, current)
         assertEquals(listOf("a", "b", "a", "a"), listOf(tap(null), tap("a"), tap("b"), tap("far")))
         assertEquals(null, tapped(symbols, Point(100.0, 100.0), 30.0, "a"))
+    }
+
+    @Test
+    fun `what can't be seen isn't drawn, but a long line across the screen is`() {
+        val screen = MapScreen(100.0, 200.0, 256.0)
+        assertTrue(screen.shows(-5.0, 50.0, margin = 10.0))
+        assertFalse(screen.shows(-15.0, 50.0, margin = 10.0))
+        assertFalse(screen.shows(50.0, 215.0, margin = 10.0))
+        assertTrue(screen.mayShow(-500.0, 50.0, 500.0, 60.0, margin = 10.0))
+        assertFalse(screen.mayShow(-500.0, 50.0, -20.0, 60.0, margin = 10.0))
     }
 }

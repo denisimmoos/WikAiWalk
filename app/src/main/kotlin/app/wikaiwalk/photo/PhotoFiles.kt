@@ -1,17 +1,20 @@
 package app.wikaiwalk.photo
 
 import android.content.ClipData
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Environment
+import android.os.Process
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.MediaStore.Images.Media
-import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
@@ -19,15 +22,17 @@ import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.photo.NewPhoto
+import app.wikaiwalk.core.photo.PhotoDate
 import app.wikaiwalk.core.photo.PhotoGallery
 import app.wikaiwalk.core.photo.Spot
+import app.wikaiwalk.core.photo.galleryNumber
+import app.wikaiwalk.storage.attempt
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -62,6 +67,15 @@ interface PhotoFiles {
 
     /** Only for photos taken with the app. False when it is still there. */
     fun delete(address: String): Boolean
+
+    /** Whether Android can ask the user to delete this photo, which another app has made. Quick. */
+    fun mayAskToDelete(address: String): Boolean
+
+    /** Android's own question. With a yes, Android itself deletes these photos. Null when it can't ask. */
+    fun deleteQuestion(addresses: List<String>): IntentSender?
+
+    /** False when the photo was deleted, or the app may not open it any more. */
+    fun isThere(address: String): Boolean
 }
 
 /** The [address] is for the app that gets it. */
@@ -70,6 +84,9 @@ class NewVideo(val file: File, val address: Uri)
 class AndroidPhotoFiles(private val context: Context, private val clock: WallClock) : PhotoFiles, PhotoGallery {
     private val resolver = context.contentResolver
     private val file = File(context.cacheDir, "camera/photo.jpg")
+
+    /** The number of the user of the phone. Android gives each one this many numbers for apps. */
+    private val user = Process.myUid() / 100_000
 
     override fun forCamera(): Uri? = attempt("make a file for the camera") {
         file.parentFile?.mkdirs()
@@ -117,7 +134,7 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
     private fun giveDate(address: Uri, takenAtMillis: Long) = resolver.openFileDescriptor(address, "rw")?.use {
         val notes = ExifInterface(it.fileDescriptor)
         if (notes.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) == null) {
-            notes.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, NOTED.format(Instant.ofEpochMilli(takenAtMillis).atZone(ZoneId.systemDefault())))
+            notes.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, PhotoDate.WRITTEN.format(Instant.ofEpochMilli(takenAtMillis).atZone(ZoneId.systemDefault())))
             notes.saveAttributes()
         }
     }
@@ -140,7 +157,9 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
     override fun hold(chosen: List<Uri>): List<NewPhoto> = chosen.mapNotNull { address ->
         attempt("keep a photo of the phone") {
             resolver.takePersistableUriPermission(address, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            (takenAt(address) ?: notedAt(address)).let { NewPhoto(address.toString(), it ?: clock.epochMillis(), isOwn = false, spotIn(address), isUndated = it == null) }
+            val now = clock.epochMillis()
+            val date = PhotoDate(writtenAt(address), galleryDate(address), fileDate(address)).best(now)
+            NewPhoto(address.toString(), date ?: now, isOwn = false, spotIn(address), isUndated = date == null)
         }
     }
 
@@ -154,16 +173,27 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
         return if (ExifInterface(photo).getLatLong(found)) Spot.of(found[0].toDouble(), found[1].toDouble()) else null
     }
 
-    /** Not every list of photos knows it. */
-    private fun takenAt(address: Uri): Long? = attempt("read the date of a photo") {
-        resolver.query(address, arrayOf(MediaStore.MediaColumns.DATE_TAKEN), null, null, null)
-            ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0).takeIf { taken -> taken > 0 } else null }
+    private fun galleryDate(address: Uri): Long? = number(address, MediaStore.MediaColumns.DATE_TAKEN)
+
+    /** The gallery counts it in seconds, a list of files in milliseconds. */
+    private fun fileDate(address: Uri): Long? =
+        number(address, DocumentsContract.Document.COLUMN_LAST_MODIFIED) ?: number(address, MediaStore.MediaColumns.DATE_MODIFIED)?.let { it * 1000 }
+
+    /** Each one by itself, because not every list of photos knows all of them, and some then refuse the whole question. */
+    private fun number(address: Uri, column: String): Long? = attempt("read the date of a photo") {
+        resolver.query(address, arrayOf(column), null, null, null)?.use { found ->
+            // Some answer with other columns than those asked for.
+            val index = found.getColumnIndex(column)
+            if (index >= 0 && found.moveToFirst() && !found.isNull(index)) found.getLong(index).takeIf { it > 0 } else null
+        }
     }
 
-    /** As the camera has written it. */
-    private fun notedAt(address: Uri): Long? = attempt("read the date of a photo") {
-        resolver.openInputStream(address)?.use { ExifInterface(it).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) }
-            ?.let { LocalDateTime.parse(it, NOTED).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    /** By the camera, or else by the scanner or the app that has made the picture. */
+    private fun writtenAt(address: Uri): Long? = attempt("read the date in a photo") {
+        resolver.openInputStream(address)?.use { stream ->
+            val notes = ExifInterface(stream)
+            WRITTEN_IN.firstNotNullOfOrNull { (date, offset) -> PhotoDate.written(notes.getAttribute(date), notes.getAttribute(offset), ZoneId.systemDefault()) }
+        }
     }
 
     override fun load(address: String, side: Int): Bitmap? = attempt("open a photo") {
@@ -218,17 +248,17 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
         true
     } == true
 
-    /** Camera, gallery and photo picker are other apps, which may throw whatever they like. */
-    private fun <T : Any> attempt(what: String, how: () -> T?): T? = try {
-        how()
-    } catch (e: Exception) {
-        Log.w("PhotoFiles", "Can't $what", e)
-        null
-    } catch (e: OutOfMemoryError) {
-        // A photo can be larger than what is free.
-        Log.w("PhotoFiles", "Can't $what", e)
-        null
+    override fun mayAskToDelete(address: String): Boolean = numberOf(address) != null
+
+    override fun deleteQuestion(addresses: List<String>): IntentSender? = attempt("ask to delete photos") {
+        val images = Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        val wanted = addresses.map { ContentUris.withAppendedId(images, numberOf(it) ?: throw IOException("Not in the gallery")) }
+        MediaStore.createDeleteRequest(resolver, wanted).intentSender
     }
+
+    private fun numberOf(address: String): Long? = galleryNumber(address, user)
+
+    private fun <T : Any> attempt(what: String, how: () -> T?): T? = attempt("PhotoFiles", what, how)
 
     companion object {
         /** Twelve million points, as most cameras of phones take them. */
@@ -254,8 +284,12 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
             return Intent.createChooser(share.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)
         }
 
-        /** As cameras write it. */
-        private val NOTED: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
+        /** Where a photo has its date, the best first, each with its distance from UTC. */
+        private val WRITTEN_IN = listOf(
+            ExifInterface.TAG_DATETIME_ORIGINAL to ExifInterface.TAG_OFFSET_TIME_ORIGINAL,
+            ExifInterface.TAG_DATETIME_DIGITIZED to ExifInterface.TAG_OFFSET_TIME_DIGITIZED,
+            ExifInterface.TAG_DATETIME to ExifInterface.TAG_OFFSET_TIME,
+        )
 
         private val NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss")
     }

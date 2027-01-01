@@ -1,10 +1,11 @@
 package app.wikaiwalk.core.photo
 
 import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.share.readUpTo
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
+import app.wikaiwalk.core.storage.tryFile
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
@@ -28,7 +29,7 @@ class SoundFiles(private val folder: File) {
     fun of(name: String) = File(folder, File(name).name)
 
     /** The way to a new and empty one. Null when the phone can't make it. */
-    fun new(ending: String): File? = attempt {
+    fun new(ending: String): File? = tryFile {
         folder.mkdirs()
         of("${UUID.randomUUID()}.$ending").takeIf { it.createNewFile() }
     }
@@ -37,7 +38,7 @@ class SoundFiles(private val folder: File) {
 
     fun bytes(name: String): Long? = of(name).takeIf { it.isFile }?.length()
 
-    fun open(name: String): InputStream? = attempt { of(name).inputStream() }
+    fun open(name: String): InputStream? = tryFile { of(name).inputStream() }
 
     fun delete(name: String) {
         of(name).delete()
@@ -46,17 +47,9 @@ class SoundFiles(private val folder: File) {
     /** From a backup. Its new name, or null when [write] says false or the phone is full, and then nothing is left of it. */
     fun putBack(like: String, write: (OutputStream) -> Boolean): String? {
         val new = new(like.substringAfterLast('.').filter { it.isLetterOrDigit() }.take(4).ifEmpty { RECORDED }) ?: return null
-        val isWhole = attempt { new.outputStream().use(write) } == true
+        val isWhole = tryFile { new.outputStream().use(write) } == true
         if (!isWhole) new.delete()
         return new.name.takeIf { isWhole }
-    }
-
-    private fun <T : Any> attempt(how: () -> T?): T? = try {
-        how()
-    } catch (_: IOException) {
-        null
-    } catch (_: SecurityException) {
-        null
     }
 
     companion object {
@@ -152,14 +145,16 @@ class Sounds(private val store: TextStore, private val photos: Photos, private v
         /** Adds up the pieces of an AAC file with ADTS heads. Half a piece at the end doesn't count. */
         internal fun secondsOf(recorded: InputStream): Double {
             val from = recorded.buffered()
-            val head = ByteArray(HEAD)
             var seconds = 0.0
-            while (from.readNBytes(head, 0, HEAD) == HEAD) {
+            while (true) {
+                // Android 12 has no readNBytes.
+                val head = from.readUpTo(HEAD)
+                if (head.size < HEAD) break
                 fun at(index: Int) = head[index].toInt() and 0xFF
                 if (at(0) != 0xFF || at(1) and 0xF0 != 0xF0) break
                 val rate = RATES.getOrNull(at(2) shr 2 and 0xF) ?: break
                 val rest = ((at(3) and 3 shl 11) or (at(4) shl 3) or (at(5) shr 5)) - HEAD
-                if (rest < 0 || from.readNBytes(rest).size < rest) break
+                if (rest < 0 || from.readUpTo(rest).size < rest) break
                 seconds += ((at(6) and 3) + 1) * SAMPLES_OF_PIECE / rate
             }
             return seconds

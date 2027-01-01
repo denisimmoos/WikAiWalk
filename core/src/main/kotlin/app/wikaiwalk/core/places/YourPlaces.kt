@@ -3,6 +3,7 @@ package app.wikaiwalk.core.places
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.storage.savedByUser
 import app.wikaiwalk.core.wiki.Article
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,8 @@ data class YourPlace(
     val heardAtMillis: Long? = null,
     /** The keys of the same place in the languages it had here before. */
     val otherKeys: Set<String> = emptySet(),
+    /** On a tour, when its story began. Null when nobody knows it. */
+    val weather: Weather? = null,
 ) {
     val isStarred: Boolean get() = starredAtMillis != null
 

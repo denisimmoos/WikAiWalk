@@ -2,8 +2,10 @@ package app.wikaiwalk.share
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -12,11 +14,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,12 +32,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -100,6 +107,7 @@ fun BackupScreen(plan: BackupPlan, photos: BackupPhotos, /** How many. */ tours:
             SmallText(stringResource(R.string.backup_photo_of, (it.done + 1).coerceAtMost(it.total), it.total), Modifier.align(Alignment.CenterHorizontally))
         }
         if (photos.work.waitsForWifi && photos.coming.photos.isEmpty()) SmallText(stringResource(R.string.backup_photos_wifi), Modifier.align(Alignment.CenterHorizontally))
+        FolderCard(plan, isBusy, actions.onFolder)
         Surface(shape = MaterialTheme.shapes.medium, color = Brand.Card) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(
@@ -109,12 +117,6 @@ fun BackupScreen(plan: BackupPlan, photos: BackupPhotos, /** How many. */ tours:
                     Text(stringResource(R.string.backup_daily), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     Switch(plan.isDaily, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = Brand.Green))
                 }
-                HorizontalDivider()
-                ValueLine(
-                    stringResource(R.string.backup_folder),
-                    if (plan.folder == null) stringResource(R.string.backup_folder_none) else plan.folderName,
-                    Modifier.clickable(enabled = !isBusy, role = Role.Button, onClick = actions.onFolder),
-                )
                 if (plan.isDaily) {
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -147,6 +149,23 @@ fun BackupScreen(plan: BackupPlan, photos: BackupPhotos, /** How many. */ tours:
             )
         }
         BigButton(stringResource(R.string.backup_import), actions.onImport, Modifier.fillMaxWidth(), Brand.Bubble, Brand.Navy, enabled = !isBusy)
+    }
+
+/** Always says where the backups are, because nobody has to choose a folder. */
+@Composable
+private fun FolderCard(plan: BackupPlan, isBusy: Boolean, onFolder: () -> Unit) =
+    Surface(onFolder, Modifier.semantics { role = Role.Button }, enabled = !isBusy, shape = MaterialTheme.shapes.medium, color = Brand.Card, contentColor = Brand.Text) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).background(Brand.BlueSoft, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_folder), contentDescription = null, Modifier.size(22.dp), tint = Brand.Blue)
+            }
+            Column(Modifier.weight(1f)) {
+                SmallText(stringResource(R.string.backup_folder))
+                Text(if (plan.folder == null) stringResource(R.string.backup_folder_own) else plan.folderName, style = MaterialTheme.typography.titleMedium)
+                SmallText(stringResource(if (plan.folder == null) R.string.backup_folder_own_text else R.string.backup_folder_chosen))
+            }
+            Text(stringResource(R.string.backup_change), color = Brand.BlueText, style = MaterialTheme.typography.titleSmall)
+        }
     }
 
 @Composable

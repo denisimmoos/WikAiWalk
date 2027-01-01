@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.share
 
+import app.wikaiwalk.core.SPACES
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.area.AreaPlan
 import app.wikaiwalk.core.places.OwnName
@@ -61,7 +62,7 @@ sealed interface FileResult {
 /** Android 12 has no `readNBytes`. */
 fun InputStream.readUpTo(bytes: Int): ByteArray {
     val out = ByteArrayOutputStream()
-    val part = ByteArray(16_384)
+    val part = ByteArray(bytes.coerceIn(1, 16_384))
     while (out.size() < bytes) {
         val count = read(part, 0, minOf(part.size, bytes - out.size()))
         if (count < 0) break
@@ -175,7 +176,7 @@ object SharedFile {
     /** A name that every phone and computer can save. */
     fun nameOf(profiles: List<Profile>): String {
         val name = (profiles.singleOrNull()?.name ?: ALL).map { if (it.isISOControl() || it in "\\/:*?\"<>|") ' ' else it }.joinToString("")
-            .replace(Regex("\\s+"), " ").trim().trim('.').take(60).trim()
+            .replace(SPACES, " ").trim().trim('.').take(60).trim()
         return name.ifEmpty { "Profile" } + ENDING
     }
 }

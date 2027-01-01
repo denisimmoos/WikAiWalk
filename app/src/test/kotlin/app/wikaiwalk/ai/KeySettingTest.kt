@@ -15,7 +15,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
@@ -107,12 +106,14 @@ class KeySettingTest {
         screen.onNodeWithText("As on the phone: Fahrenheit, °F").assertIsSelected()
         tap("Celsius, °C")
         assertEquals(Degrees.Celsius, app.settings.user.value.global.degrees)
-        screen.onNodeWithContentDescription("Ask for new weather every 15 min").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(26f)) }
-        assertEquals(25, app.settings.user.value.global.weatherMinutes)
+        screen.onNodeWithContentDescription("Ask for new weather every 15 min").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(23f)) }
+        assertEquals(23, app.settings.user.value.global.weatherMinutes)
+        screen.onNodeWithContentDescription("Show the weather there when the map has moved 30 km").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { check(it(50f)) }
+        assertEquals(50, app.settings.user.value.global.weatherKilometers)
         tap("Save the weather with new photos")
         assertEquals(emptySet(), app.settings.user.value.global.switchedOff)
         tap("Show the weather on the map")
-        screen.onNodeWithText("Ask for new weather every 25 min").assertDoesNotExist()
+        screen.onNodeWithText("Ask for new weather every 23 min").assertDoesNotExist()
         assertEquals(setOf(AiService.OpenWeather), app.settings.user.value.global.switchedOff)
         screen.onNodeWithText("Test key").assertDoesNotExist()
     }
@@ -283,6 +284,14 @@ class KeySettingTest {
         screen.onNodeWithText("servers in China", substring = true).assertExists()
         screen.onNodeWithText("5678", substring = true).assertExists()
         screen.onNodeWithText("How to get a key: DeepSeek").assertExists()
+    }
+
+    @Test
+    fun `the key for the internet search can be added while the search is off, because questions use it too`() {
+        screen.openSettings("Places and internet", "AI internet search")
+        assertFalse(app.settings.user.value.global.searchesInternet)
+        screen.onNodeWithText("How to get a key: Tavily").assertExists()
+        screen.onNodeWithText("Add key").performScrollTo().assertExists()
     }
 
     @Test

@@ -102,6 +102,9 @@ class WalkServiceTest {
         waitUntil { shadowOf(manager).getLocationRequests(LocationManager.FUSED_PROVIDER).size == 1 }
         assertEquals(10_000, interval())
         app.notice.isAppVisible = true
+        idle()
+        assertEquals(10_000, interval(), "a page without the map")
+        app.isMapShown.value = true
         waitUntil { interval() == 2_000L }
         app.notice.isAppVisible = false
         waitUntil { interval() == 10_000L }
@@ -129,11 +132,52 @@ class WalkServiceTest {
     }
 
     @Test
-    fun `a forgotten app stops looking after half an hour in one place`() {
+    fun `an app that was only opened stops looking after ten minutes`() {
         start()
-        idle(Duration.ofMinutes(29))
+        idle(Duration.ofMinutes(9))
         assertFalse(shadowOf(service.get()).isStoppedBySelf)
         idle(Duration.ofMinutes(2))
         assertEquals(true, shadowOf(service.get()).isStoppedBySelf)
+    }
+
+    @Test
+    fun `during a pause of a tour GPS is off, and it goes on afterwards`() {
+        start()
+        fun requests() = shadowOf(manager).getLocationRequests(LocationManager.FUSED_PROVIDER).size
+        waitUntil { requests() == 1 }
+        app.tour.start()
+        idle()
+        app.tour.pause()
+        waitUntil { requests() == 0 }
+        idle(Duration.ofMinutes(40))
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+        app.tour.resume()
+        waitUntil { requests() == 1 }
+        app.tour.end()
+        idle()
+        assertEquals(1, requests())
+    }
+
+    @Test
+    fun `on a ride GPS rests and Wikipedia isn't asked`() {
+        app.http.add(FakeHttpClient.saved("san-sebastian-en"))
+        start()
+        fun interval() = shadowOf(manager).getLocationRequests(LocationManager.FUSED_PROVIDER).singleOrNull()?.intervalMillis
+        waitUntil { interval() == 10_000L }
+        walkTo(43.3229, -1.978)
+        waitUntil { app.http.requests.isNotEmpty() }
+        idle(Duration.ofSeconds(11))
+        // A little more than the pause, or Android could leave one out.
+        repeat(6) {
+            walkTo(43.3243 + it * 0.0014, -1.978)
+            idle(Duration.ofSeconds(11))
+        }
+        waitUntil { interval() == 60_000L }
+        val asked = app.http.requests.size
+        repeat(5) {
+            walkTo(43.34 + it * 0.0072, -1.978)
+            idle(Duration.ofSeconds(61))
+        }
+        assertEquals(asked, app.http.requests.size)
     }
 }

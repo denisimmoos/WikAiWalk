@@ -1,6 +1,7 @@
 package app.wikaiwalk.photo
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.IntentSenderRequest
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
@@ -44,9 +45,7 @@ import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FullPicture
 import app.wikaiwalk.ui.LocalNames
-import app.wikaiwalk.ui.momentText
 import app.wikaiwalk.voice.QuestionField
-import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StoryBar
 import app.wikaiwalk.wiki.whereabouts
 import kotlinx.coroutines.flow.first
@@ -142,10 +141,12 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                     onShowOnMap = ::showOnMap,
                     onChangeName = { photos.openSheet(PhotoSheet.Name(it, newName)) },
                     onName = photos::giveName,
+                    onNameByHand = { photos.openSheet(PhotoSheet.OwnName(it)) },
+                    onChangeDate = { photos.openSheet(PhotoSheet.Date(it)) },
                     onClose = photos::close,
                 ),
             )
-            photos.full?.takeIf { it.id == photo.id }?.let { FullPicture(it.picture, photo.title(), momentText(photo.takenAtMillis), { photos.sharpPicture(photo) }, photos::closeFull) }
+            photos.full?.takeIf { it.id == photo.id }?.let { FullPicture(it.picture, photo.title(), photo.dateText(), { photos.sharpPicture(photo) }, photos::closeFull) }
             return
         }
         fun back() = photos.leaveQuestion(photo)
@@ -160,9 +161,9 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         val places = if (spot != null) around.places else near
         val shown by produceState(ShownPhoto(), photo.address) { value = photos.picture(photo) }
         // The place whose card is open on the map, because the photo is probably of it.
-        val open = map.card?.takeIf { options.page == Page.Start && photo.isOpen }?.let(map::placeOf)
+        val open = map.openCard?.takeIf { options.page == Page.Start && photo.isOpen }?.let(map::placeOf)
         fun choose(place: Place) {
-            val isTappedPoint = map.card?.takeIf { it.place.article.key == place.article.key }?.isTappedPoint
+            val isTappedPoint = map.openCard?.takeIf { it.place.article.key == place.article.key }?.isTappedPoint
                 ?: (place.article.facts != null && places.none { it.article.key == place.article.key })
             val chosen = YourPlace(place.article, place.sight, isTappedPoint)
             photos.give(photo, chosen)
@@ -177,7 +178,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 photo.isOwn -> PhotoSpot.NotNeeded
                 else -> PhotoSpot.Unknown
             },
-            photos.service, hasKey(photos.service), photo.weather, user.global.degrees, map::thumbnail,
+            photos.service, hasKey(photos.service), photo.ownName, photo.weather, user.global.degrees, map::thumbnail,
             WhichPlaceActions(
                 onAsk = { photos.askAi(photo, places, activity.foundPosition()) },
                 onChooseYourself = photos::chooseYourself,
@@ -260,9 +261,10 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         var isAsking by rememberSaveable(photo.id) { mutableStateOf(stories.answered() == article.key) }
         fun closeQuestion() {
             isAsking = false
-            app.questions.cancel()
+            app.questions.close()
         }
         LaunchedEffect(isAsking) { scroll.scrollTo(0) }
+        LaunchedEffect(article) { app.questions.show(article) }
         fun back() {
             if (isAsking) return closeQuestion()
             // Its message belongs to this page.
@@ -286,8 +288,9 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 onShowOnMap = wayToMap(photo),
             ),
             buttons = {
-                stories.Asking(isAsking)
-                stories.StoryButton(story, onTap = { isAsking = false }) {
+                stories.Asking(isAsking, playing, scroll) { isAsking = false }
+                val topic = talk.topicPhase.takeIf { isAsking }
+                if (topic != null) stories.TopicButton(topic) else stories.StoryButton(story, onTap = { isAsking = false }) {
                     ActionButton(stringResource(R.string.listen), it { stories.tellObject(article) }, R.drawable.ic_listen, Brand.Yellow)
                 }
                 stories.AskButton(isAsking) {
@@ -308,11 +311,11 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
             },
             talk = if (!isAsking) null else {
                 {
-                    QuestionSection(article.title, talk, stories::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, stories.questionReport(article), R.string.object_question_example)
+                    stories.Talk(article, article.title, user.chosen, R.string.object_question_example)
                 }
             },
             footer = if (!isAsking) null else {
-                { QuestionField(article.key, language, app.questions::listen, stories::ask) }
+                { QuestionField(article.key, language, activity::onWriting, app.questions::begin, stories::ask) }
             },
             scroll,
         )
@@ -343,6 +346,15 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         postcard.mapLink?.let { activity.getString(R.string.postcard_on_map, it) },
         activity.getString(R.string.postcard_made_with, README),
     ).joinToString("\n")
+
+    /** Android's question whether photos may be deleted. */
+    @Composable
+    fun DeleteQuestion() = LaunchedEffect(photos.deleteQuestion) {
+        photos.deleteQuestion?.let {
+            photos.onDeleteQuestionShown()
+            activity.deleteQuestion.launch(IntentSenderRequest.Builder(it).build())
+        }
+    }
 
     /** The share menu of the phone, once the copies are ready. */
     @Composable

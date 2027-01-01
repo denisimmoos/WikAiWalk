@@ -31,7 +31,9 @@ class SpokenGuide(
     /** What was said last. */
     val text: StateFlow<String> = mutableText
 
-    suspend fun prepare() = words.prepare()
+    override val isReady: Boolean get() = words.isReady
+
+    suspend fun prepare() = words.prepareTour()
 
     override suspend fun say(line: GuideLine) {
         val chosen = words.wordsFor(line)

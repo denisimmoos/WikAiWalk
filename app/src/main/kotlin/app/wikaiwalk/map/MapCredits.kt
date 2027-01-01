@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import app.wikaiwalk.R
+import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.softShadow
@@ -53,6 +54,12 @@ enum class MapCredits(val line: String, val parts: List<Pair<String, String>>) {
             "Data from OpenStreetMap" to "https://www.openstreetmap.org/copyright",
         ),
     ),
+    ;
+
+    companion object {
+        /** Of the map that a picture shows with these [settings]. */
+        fun of(settings: Settings): MapCredits = if (settings.mapLanguage == null) Pictures else Drawn
+    }
 }
 
 /**

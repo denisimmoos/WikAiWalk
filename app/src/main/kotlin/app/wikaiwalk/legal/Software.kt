@@ -34,9 +34,8 @@ enum class Software(val title: String, val licence: Licence, val site: String, v
     NaturalEarth("Natural Earth, the borders of the countries", Licence.PublicDomain, "https://www.naturalearthdata.com"),
 }
 
-/** The build puts the texts there, and a list of the libraries that are really in the app. */
+/** The build puts the texts there. */
 const val LICENCE_FOLDER = "licences"
-const val LIBRARY_LIST = "$LICENCE_FOLDER/libraries.txt"
 
 fun Context.licenceText(file: String): String = try {
     assets.open("$LICENCE_FOLDER/$file").bufferedReader().use { it.readText() }

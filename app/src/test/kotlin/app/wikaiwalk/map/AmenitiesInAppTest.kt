@@ -1,0 +1,315 @@
+package app.wikaiwalk.map
+
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.location.Location
+import android.location.LocationManager
+import android.os.SystemClock
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import app.wikaiwalk.MainActivity
+import app.wikaiwalk.TestApplication
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.sights.AmenityKind
+import app.wikaiwalk.core.sights.NearbyAmenities
+import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.core.wiki.HttpAnswer
+import java.io.File
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The button for toilets, drinking water and benches, with made-up ones north and south of the user. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [31, 37], application = TestApplication::class, qualifiers = "w390dp-h844dp-xhdpi")
+class AmenitiesInAppTest {
+    @get:Rule
+    val screen = createEmptyComposeRule()
+
+    private val app: TestApplication = ApplicationProvider.getApplicationContext()
+    private lateinit var scenario: ActivityScenario<MainActivity>
+    private val button = "Toilets, drinking water and benches nearby"
+    private var answer: (String) -> HttpAnswer = FakeHttpClient::amenities
+    private val asked = mutableListOf<String>()
+
+    private fun start() {
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.http.otherwise = { url ->
+            when {
+                "categories=amenity" in url -> answer(url).also { asked += url }
+                "gscoord" in url -> HttpAnswer(200, """{"query":{"pages":[{"pageid":9,"title":"Old mill","fullurl":"https://x/9","coordinates":[{"lat":43.3174,"lon":-1.9821}]}]}}""")
+                else -> HttpAnswer(404, "")
+            }
+        }
+        val locations = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        shadowOf(locations).setLocationEnabled(true)
+        shadowOf(locations).setProviderEnabled(LocationManager.FUSED_PROVIDER, true)
+        shadowOf(app).grantPermissions(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor("Looking for your position…")
+        shadowOf(locations).simulateLocation(
+            Location(LocationManager.FUSED_PROVIDER).apply {
+                latitude = 43.3172
+                longitude = -1.9821
+                accuracy = 7.2f
+                time = System.currentTimeMillis()
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            },
+        )
+        waitFor("Old mill")
+    }
+
+    @After
+    fun close() = scenario.close()
+
+    private fun waitUntil(what: String, isTrue: () -> Boolean) = screen.waitUntil(what, 15_000) {
+        shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+        isTrue()
+    }
+
+    private fun has(text: String) = screen.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(text: String) = waitUntil(text) { has(text) }
+
+    private fun tap(text: String) = screen.onAllNodes(hasText(text)).onFirst().performScrollTo().performClick()
+
+    /** They are symbols. */
+    private fun choose(kind: String) = screen.onNodeWithContentDescription(kind).performScrollTo().performClick()
+
+    private fun open() {
+        screen.onNodeWithContentDescription(button).performClick()
+        waitFor("Close to you")
+        waitUntil("the answer") { !has("Looking around you…") }
+    }
+
+    private fun opened() = shadowOf(app).nextStartedActivity?.dataString
+
+    /** For a look at the screen, with `-PreadmePictures=folder`. */
+    private fun draw(name: String) {
+        val folder = System.getProperty("readmePictures") ?: return
+        screen.waitForIdle()
+        scenario.onActivity {
+            val view = it.window.decorView
+            val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(picture))
+            File(folder).mkdirs()
+            File(folder, "$name.png").outputStream().use { file -> picture.compress(Bitmap.CompressFormat.PNG, 100, file) }
+        }
+    }
+
+    @Test
+    fun `without a key there is no button, and with one nothing is asked before a tap`() {
+        fun hasButton() = screen.onAllNodes(hasContentDescription(button)).fetchSemanticsNodes().isNotEmpty()
+        start()
+        waitUntil("the button", ::hasButton)
+        assertEquals(emptyList(), asked)
+        scenario.onActivity { it.keysOf(AiService.Geoapify).remove(null) }
+        waitUntil("no button") { !hasButton() }
+    }
+
+    @Test
+    fun `a tap shows the nearest of each, and one on a line leads there on foot`() {
+        start()
+        draw("closed")
+        open()
+        draw("open")
+        assertEquals(3, asked.size)
+        waitFor("43 m, north")
+        waitFor("Free, with wheelchair access")
+        screen.onNodeWithText("Old mill").assertDoesNotExist()
+        screen.onNodeWithContentDescription("Map with 6 toilets, fountains and benches", substring = true).assertExists()
+        tap("Toilet")
+        assertEquals("google.navigation:q=43.31819,-1.98210&mode=w", opened())
+        choose("Toilets")
+        waitFor("150 m, south")
+        draw("toilets")
+        assertTrue(has("Costs money, no wheelchair access") && has("Only for customers"))
+        screen.onNodeWithText("Drinking water").assertDoesNotExist()
+        // The same again costs nothing.
+        assertEquals(3, asked.size)
+        screen.onNodeWithContentDescription("Close").performClick()
+        waitFor("Old mill")
+    }
+
+    @Test
+    fun `the wheelchair shows only accessible toilets, asked for then, and the others have no sign`() {
+        start()
+        open()
+        choose("Accessible toilets")
+        waitFor("700 m, south")
+        draw("accessible")
+        assertEquals(4, asked.size)
+        screen.onNodeWithText("Bench").assertDoesNotExist()
+        assertTrue(!has("300 m"))
+        tap("All")
+        waitFor("43 m, north")
+        choose("Accessible toilets")
+        waitFor("700 m, south")
+        assertEquals(4, asked.size)
+        // Without internet, the failure belongs to this choice alone.
+        screen.onNodeWithContentDescription("Close").performClick()
+        answer = { if ("conditions" in it) HttpAnswer(503, "") else FakeHttpClient.amenities(it) }
+        app.safeStore.write(NearbyAmenities.FILE, "[]")
+        open()
+        choose("Accessible toilets")
+        waitFor("Not everything could be looked up")
+        assertTrue(has("Accessible toilets in Google Maps"))
+        choose("Water")
+        waitFor("100 m, north")
+        assertTrue(!has("Not everything could be looked up"))
+    }
+
+    @Test
+    fun `the wheelchair tapped while the others are on their way pays for nothing twice`() {
+        val isReady = CountDownLatch(1)
+        answer = { isReady.await(10, TimeUnit.SECONDS); FakeHttpClient.amenities(it) }
+        start()
+        screen.onNodeWithContentDescription(button).performClick()
+        waitFor("Looking around you…")
+        choose("Accessible toilets")
+        isReady.countDown()
+        waitFor("700 m, south")
+        assertEquals(4, asked.size)
+    }
+
+    @Test
+    @Config(sdk = [37], qualifiers = "w844dp-h390dp-xhdpi")
+    fun `with the phone turned everything is there`() {
+        start()
+        open()
+        draw("turned")
+        choose("Benches")
+        waitFor("60 m, south")
+    }
+
+    @Test
+    @Config(sdk = [31], qualifiers = "w320dp-h568dp-xhdpi")
+    fun `on a small phone with the largest font the choices stay in one line`() {
+        app.resources.configuration.fontScale = 2f
+        start()
+        // In the first seconds, the large note about the map lies over the buttons.
+        waitUntil("the note is gone") {
+            screen.mainClock.advanceTimeBy(1_000)
+            !has("OpenStreetMap contributors")
+        }
+        open()
+        draw("small")
+        choose("Benches")
+        waitFor("60 m, south")
+    }
+
+    @Test
+    fun `a tap on a sign puts it at the top, and one beside the signs does nothing`() {
+        start()
+        open()
+        var at = Offset.Zero
+        scenario.onActivity {
+            val now = it.map.screen!!
+            val far = it.map.amenitiesOnMap().last { one -> one.kind == AmenityKind.Toilet && one.latitude < 43.3172 }
+            at = it.map.view!!.onScreen(far.latitude, far.longitude, now).let { spot -> Offset(spot.x.toFloat(), spot.y.toFloat()) }
+        }
+        val map = screen.onNodeWithContentDescription("Map with 6 toilets", substring = true)
+        map.performTouchInput { click(at) }
+        waitFor("150 m, south")
+        scenario.onActivity { assertNotNull(it.map.amenities?.chosen) }
+        draw("chosen")
+        map.performTouchInput { click(at + Offset(200f, 0f)) }
+        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(1))
+        scenario.onActivity { assertNotNull(it.map.amenities?.chosen) }
+    }
+
+    @Test
+    fun `the way back closes them, and the open place is there again`() {
+        start()
+        tap("Old mill")
+        waitFor("There is no introduction right now.")
+        open()
+        screen.onNodeWithText("Listen").assertDoesNotExist()
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Listen")
+        scenario.onActivity { assertNull(it.map.amenities) }
+        // So does a second tap on the button.
+        open()
+        screen.onNodeWithContentDescription(button).performClick()
+        waitFor("Listen")
+    }
+
+    @Test
+    fun `nothing nearby offers a wider look, and then Google Maps`() {
+        answer = { HttpAnswer(200, """{"type":"FeatureCollection","features":[]}""") }
+        start()
+        open()
+        waitFor("Nothing found nearby")
+        draw("nothing")
+        val nothing = answer
+        answer = { HttpAnswer(503, "") }
+        tap("Look within 3.0 km")
+        waitFor("Not everything could be looked up")
+        answer = nothing
+        asked.clear()
+        tap("Try again")
+        waitUntil("the wider look") { asked.size == 3 && !has("Looking around you…") }
+        assertTrue(asked.takeLast(3).all { "3000" in it })
+        assertTrue(!has("Look within"))
+        tap("Toilets in Google Maps")
+        assertEquals("geo:0,0?q=public+toilet", opened())
+    }
+
+    @Test
+    fun `a failure is explained, can be tried again, and Google Maps still helps`() {
+        answer = { HttpAnswer(503, "") }
+        start()
+        open()
+        waitFor("Not everything could be looked up")
+        draw("failed")
+        assertTrue(has("Toilets in Google Maps"))
+        answer = FakeHttpClient::amenities
+        tap("Try again")
+        waitFor("43 m, north")
+        assertTrue(!has("Not everything could be looked up"))
+    }
+
+    @Test
+    @Config(sdk = [37])
+    fun `with the largest font everything can be reached`() {
+        app.resources.configuration.fontScale = 2f
+        start()
+        open()
+        draw("large")
+        val rows = listOf("Toilets", "Accessible toilets", "Water", "Benches").map { screen.onNodeWithContentDescription(it).fetchSemanticsNode().positionInRoot.y }
+        assertEquals(1, rows.distinct().size, "all in one line")
+        choose("Benches")
+        waitFor("60 m, south")
+        draw("large-benches")
+        tap("Bench")
+        assertEquals("google.navigation:q=43.31759,-1.98210&mode=w", opened())
+    }
+}

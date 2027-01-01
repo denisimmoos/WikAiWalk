@@ -5,20 +5,21 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyTester
+import app.wikaiwalk.core.ai.askService
+import app.wikaiwalk.core.ai.refusal
+import app.wikaiwalk.core.location.directionOf
 import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Allowance
 import app.wikaiwalk.core.usage.takeOrFail
-import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.io.IOException
 import java.net.URLEncoder
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Questions about the weather in a month. */
@@ -43,18 +44,20 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
             weather.first().with(main.temp),
             feelsLike = main.feelsLike,
             windMetersPerSecond = wind?.speed,
-            windFrom = wind?.deg?.let(WindDirection::of),
+            windFrom = wind?.deg?.let(::directionOf),
             humidity = main.humidity?.roundToInt(),
             // There is none where the sun stays up or down all day.
             sunriseMillis = sys?.sunrise?.takeIf { it > 0 }?.let { it * 1000 },
             sunsetMillis = sys?.sunset?.takeIf { it > 0 }?.let { it * 1000 },
+            zone = timezone?.takeIf { abs(it) <= ZoneOffset.MAX.totalSeconds }?.let(ZoneOffset::ofTotalSeconds),
+            town = name?.ifBlank { null },
         )
     }
 
     /** For 5 days, in steps of 3 hours. The one for each hour isn't free. */
     @Throws(AiException::class)
     suspend fun forecast(latitude: Double, longitude: Double, key: ApiKey): List<WeatherStep> = ask<Forecast, _>("forecast", latitude, longitude, key) {
-        list.map { WeatherStep(it.dt * 1000, it.weather.first().with(it.main.temp), (it.pop ?: 0.0).coerceIn(0.0, 1.0)) }.sortedBy { it.atMillis }
+        list.map { WeatherStep(it.dt * 1000, it.weather.first().with(it.main.temp), (it.pop ?: 0.0).coerceIn(0.0, 1.0), it.main.feelsLike, it.wind?.speed) }.sortedBy { it.atMillis }
     }
 
     /** Null for a number that this version doesn't know. */
@@ -79,14 +82,9 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
         meter.takeOrFail(1, allowance)
         // Two decimals are about 1 km. The weather is the same there, and more is nobody's business.
         val here = String.format(Locale.ROOT, "lat=%.2f&lon=%.2f", latitude, longitude)
-        val answer = try {
-            withTimeoutOrNull(LONGEST_WAIT_MILLIS) { http.get("$ADDRESS/$what?$here&units=metric&appid=${URLEncoder.encode(key.secret, "UTF-8")}") }
-                ?: throw AiException(AiProblem.TooSlow)
-        } catch (_: IOException) {
-            throw AiException(AiProblem.NoConnection) // Without the cause, which could contain the address with the key.
-        }
+        val answer = askService { http.get("$ADDRESS/$what?$here&units=metric&appid=${URLEncoder.encode(key.secret, "UTF-8")}") }
         // A refused question may count there too, so it stays in the count.
-        if (answer.status != 200) throw problem(answer, key)
+        if (answer.status != 200) throw refusal<Failure>(answer, key) { message }
         return answer.body
     }
 
@@ -98,20 +96,12 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
         e
     }
 
-    private fun problem(answer: HttpAnswer, key: ApiKey): AiException {
-        val message = try {
-            tolerantJson.decodeFromString<Failure>(answer.body).message
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-        return AiException(AiProblem.of(answer.status), key.hideIn(message))
-    }
-
     @Serializable
     private data class Failure(val message: String? = null)
 
+    /** The [timezone] is in seconds from UTC. */
     @Serializable
-    private data class Answer(val weather: List<Condition>, val main: Numbers, val wind: Wind? = null, val sys: Sun? = null)
+    private data class Answer(val weather: List<Condition>, val main: Numbers, val wind: Wind? = null, val sys: Sun? = null, val timezone: Int? = null, val name: String? = null)
 
     /** The [icon] ends with "d" by day and with "n" by night. */
     @Serializable
@@ -132,7 +122,7 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
     private data class Forecast(val list: List<Step>)
 
     @Serializable
-    private data class Step(val dt: Long, val weather: List<Condition>, val main: Numbers, val pop: Double? = null)
+    private data class Step(val dt: Long, val weather: List<Condition>, val main: Numbers, val pop: Double? = null, val wind: Wind? = null)
 
     @Serializable
     private data class Pollution(val list: List<Moment>) {
@@ -146,6 +136,5 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
     companion object {
         const val ADDRESS = "https://api.openweathermap.org/data/2.5"
         const val SITE = "https://openweathermap.org"
-        private const val LONGEST_WAIT_MILLIS = 20_000L
     }
 }

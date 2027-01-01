@@ -48,11 +48,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.location.Direction
 import app.wikaiwalk.core.location.Distances
 import app.wikaiwalk.core.weather.Air
 import app.wikaiwalk.core.weather.Degrees
@@ -62,7 +64,6 @@ import app.wikaiwalk.core.weather.WeatherDay
 import app.wikaiwalk.core.weather.WeatherStep
 import app.wikaiwalk.core.weather.WeatherView
 import app.wikaiwalk.core.weather.Wet
-import app.wikaiwalk.core.weather.WindDirection
 import app.wikaiwalk.map.clockText
 import app.wikaiwalk.photo.OpenWeatherLogo
 import app.wikaiwalk.photo.OpenWeatherSource
@@ -79,14 +80,16 @@ import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.softShadow
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.TextStyle
 import kotlin.math.roundToInt
 
-/** Small, and white like the other buttons on the map. The finger may also hit a little beside it. */
+/** Small, and white like the other buttons on the map. The finger may also hit a little beside it. The [place] is null where the user is. */
 @Composable
-fun WeatherChip(weather: Weather, degrees: Degrees?, onClick: () -> Unit) = LimitedFont {
-    val label = stringResource(R.string.map_weather, weatherText(LocalContext.current, weather, degrees))
+fun WeatherChip(weather: Weather, degrees: Degrees?, place: String?, onClick: () -> Unit) = LimitedFont {
+    val text = weatherText(LocalContext.current, weather, degrees)
+    val label = if (place == null) stringResource(R.string.map_weather, text) else stringResource(R.string.map_weather_elsewhere, place, text)
     Row(
         Modifier.softShadow().clip(CircleShape).background(Color.White)
             .clickable(onClickLabel = stringResource(R.string.map_weather_open), role = Role.Button, onClick = onClick)
@@ -102,26 +105,30 @@ fun WeatherChip(weather: Weather, degrees: Degrees?, onClick: () -> Unit) = Limi
 
 /** Half of the screen at first. A swipe up shows the next days too, and one down goes back or closes it. */
 @Composable
-fun WeatherSheet(view: WeatherView, state: MapWeather.State, now: Long, degrees: Degrees?, onRefresh: () -> Unit, onClose: () -> Unit) {
+fun WeatherSheet(view: WeatherView, state: MapWeather.State, now: Long, degrees: Degrees?, place: String?, onRefresh: () -> Unit, onClose: () -> Unit) {
     var isWhole by rememberSaveable { mutableStateOf(false) }
     BottomSheet(onClose, onSwipe = { isUp -> if (isUp) isWhole = true else if (isWhole) isWhole = false else onClose() }) {
-        Content(view, state, now, degrees, onRefresh, onClose, isWhole) { isWhole = true }
+        Content(view, state, now, degrees, place, onRefresh, onClose, isWhole) { isWhole = true }
     }
 }
 
 @Composable
 private fun ColumnScope.Content(
-    view: WeatherView, state: MapWeather.State, now: Long, degrees: Degrees?, onRefresh: () -> Unit, onClose: () -> Unit, isWhole: Boolean, onWhole: () -> Unit,
+    view: WeatherView, state: MapWeather.State, now: Long, degrees: Degrees?, place: String?, onRefresh: () -> Unit, onClose: () -> Unit, isWhole: Boolean, onWhole: () -> Unit,
 ) {
     val context = LocalContext.current
-    val zone = ZoneId.systemDefault()
+    // The sun rises in the morning there, whatever the time is here.
+    val phoneZone = ZoneId.systemDefault()
+    val zone = view.report.zone?.takeIf { place != null } ?: phoneZone
+    val hasOtherTime = zone.rules.getOffset(Instant.ofEpochMilli(now)) != phoneZone.rules.getOffset(Instant.ofEpochMilli(now))
     val time = context.clockText(view.atMillis)
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         symbolOf(view.report.weather)?.let { Icon(painterResource(it), contentDescription = null, Modifier.size(44.dp), tint = Brand.Navy) }
         Column(Modifier.weight(1f)) {
+            if (place != null) Text(place, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(weatherText(context, view.report.weather, degrees), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
             SmallText(
-                stringResource(if (state.isAsking) R.string.weather_updating else if (state.problem != null) R.string.weather_last else R.string.weather_updated, time),
+                stringResource(if (state.isAsking) R.string.weather_updating else if (state.problem != null) R.string.weather_last else if (place != null) R.string.weather_updated_elsewhere else R.string.weather_updated, time),
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
@@ -141,11 +148,12 @@ private fun ColumnScope.Content(
             }
         }
     } else {
-        view.nextWet(now)?.let { (wet, millis) -> WetHint(stringResource(textOf(wet), context.clockText(millis))) }
+        view.nextWet(now)?.let { (wet, millis) -> WetHint(stringResource(textOf(wet), context.clockText(millis, zone))) }
     }
     val hours = view.nextHours(now)
-    if (hours.isNotEmpty()) Hours(hours, degrees) else if (state.isAsking) HoursToCome()
-    Facts(view, degrees)
+    if (hasOtherTime) SmallText(stringResource(R.string.weather_local_time, context.clockText(now, zone)))
+    if (hours.isNotEmpty()) Hours(hours, degrees, zone) else if (state.isAsking) HoursToCome()
+    Facts(view, degrees, zone)
     val days = view.nextDays(now, zone)
     AnimatedVisibility(isWhole && days.isNotEmpty()) { Days(days, degrees) }
     if (hours.isEmpty() && days.isEmpty() && !state.isAsking && problem == null) {
@@ -177,12 +185,12 @@ private fun HoursTitle() = Row(verticalAlignment = Alignment.CenterVertically, h
 
 /** Five stand side by side, so their words can't become as large as the rest. */
 @Composable
-private fun Hours(hours: List<WeatherStep>, degrees: Degrees?) {
+private fun Hours(hours: List<WeatherStep>, degrees: Degrees?, zone: ZoneId) {
     HoursTitle()
     LimitedFont {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(6.dp)) {
             for (step in hours) {
-                val time = LocalContext.current.clockText(step.atMillis)
+                val time = LocalContext.current.clockText(step.atMillis, zone)
                 val label = stringResource(R.string.weather_at, time, weatherText(LocalContext.current, step.weather, degrees), percent(step.chance))
                 Surface(Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics { contentDescription = label }, shape = MaterialTheme.shapes.medium, color = Brand.Card) {
                     Column(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
@@ -217,7 +225,7 @@ private fun Chance(chance: Double) {
 
 /** What OpenWeather doesn't say is left out. */
 @Composable
-private fun Facts(view: WeatherView, degrees: Degrees?) {
+private fun Facts(view: WeatherView, degrees: Degrees?, zone: ZoneId) {
     val context = LocalContext.current
     val report = view.report
     val facts = listOfNotNull(
@@ -228,8 +236,8 @@ private fun Facts(view: WeatherView, degrees: Degrees?) {
         },
         report.humidity?.let { R.string.weather_humidity to percent(it / 100.0) },
         view.air?.let { R.string.weather_air to stringResource(nameOf(it)) },
-        report.sunriseMillis?.let { R.string.weather_sunrise to context.clockText(it) },
-        report.sunsetMillis?.let { R.string.weather_sunset to context.clockText(it) },
+        report.sunriseMillis?.let { R.string.weather_sunrise to context.clockText(it, zone) },
+        report.sunsetMillis?.let { R.string.weather_sunset to context.clockText(it, zone) },
     )
     val columns = if (LocalDensity.current.fontScale > 1.2f) 2 else 3
     for (row in facts.chunked(columns)) {
@@ -293,15 +301,15 @@ private fun nameOf(air: Air): Int = when (air) {
 }
 
 @StringRes
-private fun nameOf(direction: WindDirection): Int = when (direction) {
-    WindDirection.North -> R.string.wind_north
-    WindDirection.NorthEast -> R.string.wind_north_east
-    WindDirection.East -> R.string.wind_east
-    WindDirection.SouthEast -> R.string.wind_south_east
-    WindDirection.South -> R.string.wind_south
-    WindDirection.SouthWest -> R.string.wind_south_west
-    WindDirection.West -> R.string.wind_west
-    WindDirection.NorthWest -> R.string.wind_north_west
+private fun nameOf(direction: Direction): Int = when (direction) {
+    Direction.North -> R.string.wind_north
+    Direction.NorthEast -> R.string.wind_north_east
+    Direction.East -> R.string.wind_east
+    Direction.SouthEast -> R.string.wind_south_east
+    Direction.South -> R.string.wind_south
+    Direction.SouthWest -> R.string.wind_south_west
+    Direction.West -> R.string.wind_west
+    Direction.NorthWest -> R.string.wind_north_west
 }
 
 private const val HOURS = 5

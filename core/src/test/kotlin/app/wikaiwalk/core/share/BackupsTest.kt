@@ -65,6 +65,20 @@ class BackupsTest {
     }
 
     @Test
+    fun `two apps in one folder never delete what the other has saved`() {
+        val other = Backups(MemoryTextStore(), cipher, sharing, saved, clock, { ZoneOffset.UTC }, appName = "WikAiWalk-test") { folder }
+        other.setPassword("walk2026")
+        other.change { copy(isDaily = true, folder = "x", keep = 1) }
+        repeat(3) {
+            oneDay()
+            assertEquals(null, backups.backUp(isDaily = true))
+            assertEquals(null, other.backUp(isDaily = true))
+        }
+        assertEquals(3, folder.files.keys.count { it.startsWith("WikAiWalk daily ") })
+        assertEquals(listOf("WikAiWalk-test daily 2026-12-29 03-00-00.json.wikaiw"), folder.files.keys.filter { it.startsWith("WikAiWalk-test") })
+    }
+
+    @Test
     fun `the daily job leaves out what is already done`() {
         backups.backUp(isDaily = false)
         assertEquals(null, backups.backUpIfDue())

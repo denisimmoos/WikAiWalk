@@ -55,7 +55,7 @@ enum class BackupProblem(val isOfPhotos: Boolean = false) {
 @Serializable
 data class BackupPlan(
     val isDaily: Boolean = false,
-    /** As Android names it, and as people do. */
+    /** As Android names it, and as people do. Null for the one that the app makes by itself, see [place]. */
     val folder: String? = null,
     val folderName: String = "",
     val keep: Int = USUAL_KEEP,
@@ -70,8 +70,14 @@ data class BackupPlan(
     /** Of the last try. */
     val problem: BackupProblem? = null,
 ) {
+    /** Where the backups go. */
+    val place: String get() = folder ?: OWN_FOLDER
+
     companion object {
         const val USUAL_KEEP = 7
+
+        /** Stands for the folder of the app in the documents of the phone. It is saved with the lists of the photos, so it stays as it is. */
+        const val OWN_FOLDER = "own"
         val KEEPS = 1..30
     }
 }
@@ -86,6 +92,8 @@ class Backups(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     /** False when the app could not read all that the user has made. */
     private val isComplete: () -> Boolean = { true },
+    /** WikAiWalk and WikAiWalk-test can share a folder. With names of its own, neither deletes what the other has saved. */
+    private val appName: String = FOLDER,
     private val folderOf: (String) -> BackupFolder,
 ) {
     private val mutablePlan = MutableStateFlow(store.saved<BackupPlan>(FILE) ?: BackupPlan())
@@ -119,15 +127,17 @@ class Backups(
     fun backUpIfDue(): BackupProblem? = synchronized(writing) { if (isDue()) backUp(isDaily = true) else null }
 
     /** Whether photos of the last backup are still to be saved. */
-    val hasPhotosToSave: Boolean get() = plan.value.folder?.let(photos::isUnfinished) == true
+    val hasPhotosToSave: Boolean get() = photos.isUnfinished(plan.value.place)
 
     /** After a backup, as long as it [goesOn]. It takes long, and what is left is saved the next time. */
     fun savePhotos(goesOn: () -> Boolean) {
-        val address = plan.value.folder ?: return
+        val address = plan.value.place
         val found = photos.save(address, folderOf(address), goesOn)
         // A problem of the backup itself matters more.
         if (plan.value.problem != found) change { if (problem == null || problem.isOfPhotos) copy(problem = found) else this }
     }
+
+    private val dailyName = Regex(Regex.escape(appName) + """ daily \d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.json\.wikaiw""")
 
     private fun isDue(): Boolean = plan.value.isDaily &&
         // Another backup doesn't make a broken photo readable.
@@ -135,11 +145,11 @@ class Backups(
 
     private fun write(isDaily: Boolean): BackupProblem? {
         val password = plan.value.password?.let(cipher::decrypt) ?: return BackupProblem.NoPassword
-        val address = plan.value.folder ?: return BackupProblem.NoFolder
+        val address = plan.value.place
         val folder = folderOf(address)
         folder.names() ?: return BackupProblem.NoFolder
         val time = TIME.format(Instant.ofEpochMilli(clock.epochMillis()).atZone(zone()))
-        val name = (if (isDaily) DAILY else BY_HAND) + time + SharedFile.ENDING
+        val name = "$appName ${if (isDaily) "daily" else "backup"} $time" + SharedFile.ENDING
         val list = if (plan.value.includesPhotos) photos.list(address, plan.value.hasSmallerPhotos) else emptyList()
         val everything = sharing.writeEverything(password, clock.epochMillis(), list, plan.value.includesTours).encodeToByteArray()
         // Only now all of it was read.
@@ -148,17 +158,17 @@ class Backups(
         photos.onWritten(address, name, list)
         if (isDaily) {
             // Only what this app has written by itself. Their names sort by time.
-            folder.names().orEmpty().filter { it != name && it.matches(DAILY_NAME) }.sortedDescending().drop(plan.value.keep - 1).forEach(folder::delete)
+            folder.names().orEmpty().filter { it != name && it.matches(dailyName) }.sortedDescending().drop(plan.value.keep - 1).forEach(folder::delete)
         }
         return null
     }
 
     companion object {
         const val FILE = "backups.json"
+
+        /** The name of the folder in the documents of the phone. */
+        const val FOLDER = "WikAiWalk"
         private const val FRESH_MILLIS = 6 * 3_600_000L
-        private const val DAILY = "WikAiWalk daily "
-        private const val BY_HAND = "WikAiWalk backup "
         private val TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH-mm-ss")
-        private val DAILY_NAME = Regex("""WikAiWalk daily \d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.json\.wikaiw""")
     }
 }

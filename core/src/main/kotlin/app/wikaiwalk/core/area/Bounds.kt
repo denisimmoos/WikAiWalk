@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.area
 
+import app.wikaiwalk.core.location.METERS_PER_DEGREE
 import app.wikaiwalk.core.location.distanceMeters
 import app.wikaiwalk.core.map.MapScreen
 import app.wikaiwalk.core.map.MapView
@@ -47,7 +48,6 @@ data class Bounds(val south: Double, val west: Double, val north: Double, val ea
 
     companion object {
         const val LONGEST_METERS = 10_000.0
-        private const val METERS_PER_DEGREE = 111_195.0
 
         fun around(latitude: Double, longitude: Double, reachMeters: Double): Bounds {
             val high = reachMeters / METERS_PER_DEGREE

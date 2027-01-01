@@ -48,7 +48,8 @@ class PlayerNarratorTest {
     private val voice = SilentVoice()
     private var chosenVoice: String? = null
     private val picture = CompletableDeferred<ByteArray?>()
-    private val narrator by lazy { PlayerNarrator(app, voice, folder.root, scope, { chosenVoice }) { picture.await() } }
+    private var ownName: String? = null
+    private val narrator by lazy { PlayerNarrator(app, voice, folder.root, scope, { chosenVoice }, { ownName ?: it.title }) { picture.await() } }
 
     private fun story(parts: Int, id: Long = 1) =
         Story(Article(id, "en", "Kursaal", 0.0, 0.0, "https://x", 1), "en", List(parts) { "Part $it." }.asFlow())
@@ -224,6 +225,18 @@ class PlayerNarratorTest {
     }
 
     @Test
+    fun `a story that was interrupted begins in its middle, and a repeat begins at its start`() {
+        voice.millisPerPart = SilentVoice.LONG
+        narrator.play(story(4), from = 2)
+        assertEquals(2, narrator.part.value)
+        waitFor<NarratorState.Speaking>()
+        assertEquals(2, narrator.part.value)
+        assertEquals("2", narrator.player.currentMediaItem?.mediaId)
+        narrator.repeat()
+        waitUntil("the start") { narrator.state.value is NarratorState.Speaking && narrator.part.value == 0 }
+    }
+
+    @Test
     fun `removed headphones pause the story`() {
         voice.millisPerPart = SilentVoice.LONG
         narrator.play(story(1))
@@ -240,8 +253,12 @@ class PlayerNarratorTest {
         val request = shadowOf(app.getSystemService(AudioManager::class.java)).lastAudioFocusRequest
         request.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
         waitFor<NarratorState.Paused>()
+        assertTrue(narrator.isHeldByPhone)
         request.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
         waitFor<NarratorState.Speaking>()
+        narrator.pause()
+        waitFor<NarratorState.Paused>()
+        assertTrue(!narrator.isHeldByPhone)
     }
 
     @Test
@@ -259,6 +276,17 @@ class PlayerNarratorTest {
         assertIs<NarratorState.Paused>(narrator.state.value)
         request.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
         waitFor<NarratorState.Speaking>()
+    }
+
+    @Test
+    fun `a player that was stuck for a moment goes on, and the story isn't lost`() {
+        voice.millisPerPart = 3_000
+        narrator.play(story(2))
+        waitFor<NarratorState.Speaking>()
+        // The clock runs ahead while the thread of the player doesn't come along.
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(12))
+        waitUntil("the end") { narrator.state.value is NarratorState.Finished || narrator.state.value is NarratorState.Failed }
+        assertIs<NarratorState.Finished>(narrator.state.value)
     }
 
     /** Lists its files late the first time, like a phone that is busy. */
@@ -359,6 +387,14 @@ class PlayerNarratorTest {
         buttons.refresh()
         buttons.seekToNext()
         assertEquals(listOf("repeat", "stop", "pause", "play", "skip"), pressed)
+    }
+
+    @Test
+    fun `the lock screen shows the name that the user has given to the place`() {
+        ownName = "The casino"
+        narrator.play(story(parts = 1))
+        waitFor<NarratorState.Speaking>()
+        assertEquals("The casino", narrator.player.mediaMetadata.title)
     }
 
     @Test

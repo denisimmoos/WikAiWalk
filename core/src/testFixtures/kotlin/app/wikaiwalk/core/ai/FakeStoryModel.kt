@@ -12,6 +12,10 @@ class FakeStoryModel : StoryModel {
     val prompts = mutableListOf<Prompt>()
     val keys = mutableListOf<ApiKey>()
     var refused: AiProblem? = null
+
+    /** The lines of the guide for a profile. Unless a test wants them, the guide gets none and uses the usual ones. */
+    val guidePrompts = mutableListOf<Prompt>()
+    var refusesGuideLines = false
     private val answers = ArrayDeque<suspend FlowCollector<AiPiece>.() -> Unit>()
 
     override fun refusal() = refused
@@ -29,6 +33,10 @@ class FakeStoryModel : StoryModel {
     }
 
     override fun write(prompt: Prompt, key: ApiKey): Flow<AiPiece> = flow {
+        if (refusesGuideLines && prompt.material.startsWith("The moments:")) {
+            guidePrompts += prompt
+            throw AiException(AiProblem.Refused)
+        }
         prompts += prompt
         keys += key
         check(answers.isNotEmpty()) { "Unexpected request" }

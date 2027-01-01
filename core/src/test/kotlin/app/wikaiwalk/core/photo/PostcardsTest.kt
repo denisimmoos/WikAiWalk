@@ -42,6 +42,16 @@ class PostcardsTest {
     }
 
     @Test
+    fun `a name from the user is enough for a postcard, without what the AI only guessed`() {
+        val mine = Thing("Bottle day", about = "Something green")
+        val cards = postcardsOf(listOf(photo(1, null, mine), photo(2, null, mine.copy(about = "")), photo(3, null, Thing("Other day")), photo(4, port)))
+        assertEquals(listOf("Bottle day", "Other day", "Port of San Sebastián"), cards.map { it.title })
+        assertEquals(listOf(1L, 2L), cards.first().photos.map { it.id })
+        assertNull(cards.first().note)
+        assertNull(cards.first().mapLink)
+    }
+
+    @Test
     fun `an object has its own postcard, and never tells where the user stood`() {
         val made = objectWithoutArticle("Red chair", "A chair", "", "It is red", "en", stood)
         val chair = Thing("Red chair", "A chair", about = "It is red", article = made)

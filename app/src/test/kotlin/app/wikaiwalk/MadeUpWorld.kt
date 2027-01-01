@@ -60,9 +60,9 @@ open class WorldApplication : WikAiWalkApplication() {
     }
 }
 
-/** The forecast of OpenWeather: 40 steps of 3 hours, and rain from the third on for 6 hours. */
-fun weatherSteps(from: Long): String = (1..40).joinToString(",", """{"list":[""", "]}") {
-    val (code, chance) = if (it in 3..4) 500 to 0.7 else if (it % 8 < 4) 801 to 0.2 else 803 to 0.0
+/** The forecast of OpenWeather: 40 steps of 3 hours, and rain from the third one, or from [firstRain], to the fourth. */
+fun weatherSteps(from: Long, firstRain: Int = 3): String = (1..40).joinToString(",", """{"list":[""", "]}") {
+    val (code, chance) = if (it in firstRain..4) 500 to 0.7 else if (it % 8 < 4) 801 to 0.2 else 803 to 0.0
     """{"dt":${from / 1000 + it * 10_800},"weather":[{"id":$code,"icon":"10d"}],"main":{"temp":${12 + it % 8}},"pop":$chance}"""
 }
 
@@ -72,11 +72,22 @@ class MadeUpWorld : HttpClient {
     @Volatile
     var trouble: () -> Trouble? = { null }
 
+    /** See [weatherSteps]. */
+    @Volatile
+    var firstRain = 3
+
+    /** Lets an answer come later. */
+    @Volatile
+    var waitFor: suspend (url: String) -> Unit = {}
+
     val stories = AtomicInteger()
 
     enum class Trouble { NoConnection, Refused, TooMany, ServerError, WebPage, Nothing, OtherJson, HalfAnswer }
 
-    override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer = ask(url, "")
+    override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer {
+        waitFor(url)
+        return ask(url, "")
+    }
 
     override suspend fun post(url: String, headers: Map<String, String>, body: String, onLine: suspend (String) -> Unit): HttpAnswer {
         val answer = ask(url, body)
@@ -126,14 +137,16 @@ class MadeUpWorld : HttpClient {
             """{"results":[{"title":"Sight","url":"https://sight.example/","content":"${"Open daily. ".repeat(200)}"}]}"""
         "geoapify" in url -> """{"features":[{"properties":{"name":"Other","lat":43.3,"lon":-1.9,"place_id":"1","street":"Street","city":"Town","categories":["catering.cafe"],"datasource":{"raw":{}}}}]}"""
         "anthropic" in url -> claude(
-            if ("sight.example" in body) {
+            if ("The moments:" in body) {
+                "Bye: Goodbye, my friend!"
+            } else if ("sight.example" in body) {
                 "SUMMARY [1] A quiet place.\nHOURS [1] Daily.\nNICE [1] Quiet in the morning."
             } else {
                 "Story ${stories.incrementAndGet()}. " + "Look at this old sight, my friend. ".repeat(60)
             },
         )
         "frankfurter" in url -> """[{"date":"2026-12-24","base":"USD","quote":"EUR","rate":0.9}]"""
-        "openweathermap" in url && "forecast" in url -> weatherSteps(WorldApplication.START)
+        "openweathermap" in url && "forecast" in url -> weatherSteps(WorldApplication.START, firstRain)
         "openweathermap" in url && "air_pollution" in url -> """{"list":[{"main":{"aqi":1}}]}"""
         "openweathermap" in url -> """{"weather":[{"id":804,"icon":"04n"}],"main":{"temp":11.2}}"""
         else -> "{}"

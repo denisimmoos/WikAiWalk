@@ -1,7 +1,16 @@
 package app.wikaiwalk.photo
 
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.graphics.Bitmap
+import android.media.ExifInterface
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.MediaStore
+import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -13,23 +22,26 @@ import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.photo.Guess
 import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.Sound
+import app.wikaiwalk.core.photo.SoundFiles
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.HttpAnswer
 import java.io.File
+import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowContentResolver
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [31, 37], application = TestApplication::class)
@@ -81,6 +93,23 @@ class PhotoViewModelTest {
         model.forCamera(null)
         model.onCamera(isTaken = true)
         waitUntil { app.photos.all.value.size == 2 }
+    }
+
+    @Test
+    fun `another photo instead of one with a sound leaves no recording behind`() {
+        val model = started()
+        model.forCamera(null)
+        model.onCamera(isTaken = true)
+        waitUntil { app.photos.all.value.isNotEmpty() }
+        val first = app.photos.all.value.single()
+        val recorded = app.soundFiles.new(SoundFiles.RECORDED)!!.apply { writeText("waves") }
+        app.photos.giveSound(first.address, Sound(recorded.name, 3, now))
+        model.takeAnother(app.photos.all.value.single())
+        model.forCamera(null)
+        now += 60_000
+        model.onCamera(isTaken = true)
+        waitUntil { app.photos.all.value.singleOrNull()?.let { it.id != first.id } == true }
+        waitUntil { !recorded.exists() }
     }
 
     @Test
@@ -178,6 +207,47 @@ class PhotoViewModelTest {
         assertNull(files.hold(listOf(hidden)).single().spot)
         resolver.registerInputStreamSupplier(MediaStore.setRequireOriginal(hidden)) { photo.inputStream() }
         assertNotNull(files.hold(listOf(hidden)).single().spot)
+    }
+
+    /** Answers only for the columns it knows, and refuses all others, as some lists of photos do. */
+    private class ListOfPhotos(private val known: Map<String, Long>) : ContentProvider() {
+        override fun onCreate() = true
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
+            val column = projection!!.single()
+            return MatrixCursor(arrayOf(column)).apply { addRow(arrayOf(requireNotNull(known[column]) { "No column $column" })) }
+        }
+        override fun getType(uri: Uri): String? = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+    }
+
+    @Test
+    fun `a photo has the date written in it, or that of the gallery, or that of its file`() {
+        val files = AndroidPhotoFiles(app) { 1_800_000_000_000 }
+        val written = File(app.cacheDir, "written.jpg")
+        createBitmap(8, 8).let { picture -> written.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+        ExifInterface(written).apply {
+            setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, "2024:05:06 10:20:30")
+            setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, "+09:00")
+            saveAttributes()
+        }
+        fun dateOf(name: String, photo: ByteArray, vararg known: Pair<String, Long>): NewPhoto {
+            ShadowContentResolver.registerProviderInternal(name, ListOfPhotos(known.toMap()))
+            val address = "content://$name/1".toUri()
+            shadowOf(app.contentResolver).registerInputStreamSupplier(address) { photo.inputStream() }
+            return files.hold(listOf(address)).single()
+        }
+        val empty = byteArrayOf(1, 2, 3)
+        val gallery = MediaStore.MediaColumns.DATE_TAKEN to 1_600_000_000_000
+        val document = DocumentsContract.Document.COLUMN_LAST_MODIFIED to 1_500_000_000_000
+        val seconds = MediaStore.MediaColumns.DATE_MODIFIED to 1_400_000_000L
+        assertEquals(Instant.parse("2024-05-06T01:20:30Z").toEpochMilli(), dateOf("a", written.readBytes(), gallery, document).takenAtMillis)
+        assertEquals(1_600_000_000_000, dateOf("b", empty, gallery, document).takenAtMillis)
+        assertEquals(1_500_000_000_000, dateOf("c", empty, document).takenAtMillis)
+        assertEquals(1_400_000_000_000, dateOf("d", empty, seconds).takenAtMillis)
+        val unknown = dateOf("e", empty)
+        assertEquals(1_800_000_000_000 to true, unknown.takenAtMillis to unknown.isUndated)
     }
 
     @Test

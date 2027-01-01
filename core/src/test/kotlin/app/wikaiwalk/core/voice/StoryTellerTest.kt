@@ -297,7 +297,7 @@ class StoryTellerTest {
         assertEquals("de", narrator.played.single().language)
         advanceTimeBy(1000)
         assertEquals(listOf("Schaut mal!", "Zwei große Würfel.", "Und das Meer."), narrator.played.single().parts.toList())
-        assertEquals(AiState(isRetold = true, profile = settings.user.value.chosen, firstWordsMillis = 2000, usage = Usage(5000, 700), writer = "Claude, fake"), teller.ai.value)
+        assertEquals(AiState(isRetold = true, profile = settings.user.value.chosen, firstWordsMillis = 2000, usage = Usage(5000, 700), writer = "Claude, fake"), teller.ai.value.copy(manner = null))
     }
 
     @Test
@@ -474,5 +474,68 @@ class StoryTellerTest {
         assertEquals(StoryState.Preparing(kursaal), teller.state.value)
         advanceTimeBy(2001)
         assertEquals(StoryState.Speaking(kursaal), teller.state.value, "the next story doesn't wait")
+    }
+
+    @Test
+    fun `a story that was set aside goes on with the sentence that was cut, without asking the AI again`() = runTest {
+        addKey()
+        http.otherwise = { FakeHttpClient.saved("text-kursaal-en") }
+        val teller = teller()
+        model.answer {
+            emit(AiPiece.Text("Two cubes of glass stand here. They shine at night. The sea is near them."))
+            emit(AiPiece.Done(Usage(1, 1)))
+        }
+        teller.tell(kursaal)
+        runCurrent()
+        val before = teller.whole.value
+        narrator.progress = 0.7f
+        val aside = teller.setAside()!!
+        teller.tell(other) { flowOf(StoryPiece.Start("de", false, Profile(2)), StoryPiece.Text("Hallo."), StoryPiece.End(Usage(1, 2))) }
+        runCurrent()
+        narrator.finish()
+        runCurrent()
+        assertEquals(null, teller.setAside())
+        val asked = model.prompts.size
+        teller.goOn(aside)
+        runCurrent()
+        assertEquals(StoryState.Speaking(kursaal), teller.state.value)
+        assertEquals(listOf("They shine at night.", "The sea is near them."), teller.parts.value.drop(teller.part.value))
+        assertEquals("en", narrator.played.last().language)
+        assertEquals(asked, model.prompts.size)
+        assertEquals(before, teller.whole.value)
+        assertTrue(teller.ai.value.isRetold)
+    }
+
+    @Test
+    fun `a story that was set aside before all of it was written begins again`() = runTest {
+        addKey()
+        http.otherwise = { FakeHttpClient.saved("text-kursaal-en") }
+        val teller = teller()
+        model.answer {
+            emit(AiPiece.Text("The first sentence is here. The next one ha"))
+            delay(5_000)
+        }
+        teller.tell(kursaal)
+        advanceTimeBy(1_000)
+        val aside = teller.setAside()!!
+        teller.stop()
+        model.answer {
+            emit(AiPiece.Text("All of it."))
+            emit(AiPiece.Done(Usage(1, 1)))
+        }
+        teller.goOn(aside)
+        runCurrent()
+        assertEquals(listOf("All of it."), teller.parts.value)
+        assertEquals(0, teller.part.value)
+    }
+
+    @Test
+    fun `the guess of what was heard never leaves out the sentence that was cut`() {
+        val part = "One is here. Two is here. Three is here."
+        assertEquals("" to part, SpeakableText.heard(part, 0f))
+        assertEquals("" to part, SpeakableText.heard(part, 0.33f))
+        assertEquals("One is here." to "Two is here. Three is here.", SpeakableText.heard(part, 0.5f))
+        assertEquals("One is here. Two is here." to "Three is here.", SpeakableText.heard(part, 1f))
+        assertEquals("" to "", SpeakableText.heard("", 0.5f))
     }
 }

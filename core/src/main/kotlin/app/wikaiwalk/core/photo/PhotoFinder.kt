@@ -157,11 +157,12 @@ class PhotoFinder(
     }
 
     /** These signs mean something else in a question to Wikipedia. */
-    private fun clean(name: String) = name.replace(Regex("[|#<>\\[\\]{}\\s]+"), " ").trim().take(LONGEST_NAME)
+    private fun clean(name: String) = name.replace(NOT_IN_A_NAME, " ").trim().take(LONGEST_NAME)
 
     private companion object {
         const val LONGEST_REASON = 300
         const val LONGEST_NAME = 120
+        private val NOT_IN_A_NAME = Regex("[|#<>\\[\\]{}\\s]+")
         const val LONGEST_SIGN = 1_500
         const val SHORTEST_PART_OF_NAME = 4
         const val MOST_LANGUAGES = 3

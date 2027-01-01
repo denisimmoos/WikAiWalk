@@ -24,7 +24,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -248,6 +248,25 @@ class PlacePostcardInAppTest {
         share()
         assertEquals("image/jpeg", sent().type)
         // It was spoken once, and never again.
+        assertEquals(2, app.phoneVoice.spoken.size)
+    }
+
+    @Test
+    fun `after hearing it, the user sends it with the voice, also at the second try on a full phone`() {
+        open()
+        wasHeard()
+        startSharing()
+        tap("Without a picture")
+        tap("Listen to it")
+        waitUntil("its length") { isThere("0:01. The same words you have heard") }
+        app.photoFiles.hasSpaceForPostcards = false
+        share()
+        waitFor("Try again")
+        app.photoFiles.hasSpaceForPostcards = true
+        tap("Try again")
+        waitUntil("no message") { !isThere("Try again") }
+        share()
+        assertEquals("video/mp4", sent().type)
         assertEquals(2, app.phoneVoice.spoken.size)
     }
 
