@@ -36,6 +36,7 @@ import app.wikaiwalk.R
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.walk.Tour
+import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.map.TourMap
 import app.wikaiwalk.map.clockText
 import app.wikaiwalk.photo.AndroidPhotoFiles
@@ -87,6 +88,12 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
 
     private fun draw() {
         activity.askForWarnings()
+        // A tour that was just stopped still waits for an undo, and its way with it. The user wants to go on
+        // on the map now, so its last page stays closed. The tour is in the history.
+        if (app.tour.state.value.phase == TourPhase.Stopped) {
+            app.tour.end()
+            app.tour.close()
+        }
         app.way.start()
         WayService.start(activity)
         tours.askForSteps()
