@@ -228,7 +228,7 @@ class StoryService : LifecycleService() {
 
     /** Android 12 shows these buttons. Newer versions take theirs from the media session. */
     private fun storyNotification(story: StoryState): Notification = notification(
-        (story as? StoryState.About)?.article?.title ?: getString(R.string.app_name),
+        (story as? StoryState.About)?.let { app.ownNames.names.value.of(it.article) } ?: getString(R.string.app_name),
         isPaused = story is StoryState.Paused,
         canSkip = tour.state.value.isOn,
     )

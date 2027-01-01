@@ -44,7 +44,7 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         when (story) {
             is StoryState.Speaking -> ActionButton(stringResource(R.string.story_pause), tap(model.teller::pause), R.drawable.ic_pause, Brand.Yellow, onHold = onHold)
             is StoryState.Paused -> ActionButton(stringResource(R.string.story_resume), tap(model.teller::resume), R.drawable.ic_listen, Brand.Yellow, onHold = onHold)
-            is StoryState.Preparing -> ActionButton(stringResource(R.string.story_stop), tap(model.teller::stop), icon = null, Brand.Yellow)
+            is StoryState.Preparing -> ActionButton(stringResource(R.string.story_stop), tap(model.teller::stop), icon = null, Brand.Yellow, onHold = onHold)
             else -> begins(::tap)
         }
     }

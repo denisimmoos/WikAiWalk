@@ -31,3 +31,7 @@ description: How to build WikAiWalk screens in the look of the app. Use when add
 - What is open stays open when the phone is turned. Another layout may forget it.
 - Texts live in `strings.xml`, in simple English.
 - A new global setting is a row in one of the topics and shows its value there. "Reset all" asks first and keeps profiles and keys.
+
+## Nothing comes and goes
+
+A button that can't be used for a moment turns grey and stays where it is. Hiding it makes the others move below the finger, and Denis took the missing feet for an error. A short message never lies on an "Undo".

@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -131,11 +132,15 @@ fun BoxScope.UndoLine(text: String, onUndo: () -> Unit, onGone: () -> Unit) {
 
 private const val UNDO_MILLIS = 5_000L
 
+/** With a usual font. */
+private val UNDO_HEIGHT = 56.dp
+
 /** A short news above everything, which goes away by itself. */
 @Composable
-fun BoxScope.ToastLine(text: String) = Text(
+fun BoxScope.ToastLine(text: String, isAboveUndo: Boolean = false) = Text(
     text,
-    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp).softShadow()
+    Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+        .padding(bottom = if (isAboveUndo) UNDO_HEIGHT * LocalDensity.current.fontScale.coerceAtLeast(1f) else 0.dp).padding(24.dp).softShadow()
         .background(Brand.Navy, CircleShape).padding(horizontal = 20.dp, vertical = 12.dp)
         .semantics { liveRegion = LiveRegionMode.Polite },
     color = Color.White,

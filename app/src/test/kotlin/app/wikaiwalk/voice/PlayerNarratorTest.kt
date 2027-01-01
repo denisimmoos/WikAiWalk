@@ -48,7 +48,8 @@ class PlayerNarratorTest {
     private val voice = SilentVoice()
     private var chosenVoice: String? = null
     private val picture = CompletableDeferred<ByteArray?>()
-    private val narrator by lazy { PlayerNarrator(app, voice, folder.root, scope, { chosenVoice }) { picture.await() } }
+    private var ownName: String? = null
+    private val narrator by lazy { PlayerNarrator(app, voice, folder.root, scope, { chosenVoice }, { ownName ?: it.title }) { picture.await() } }
 
     private fun story(parts: Int, id: Long = 1) =
         Story(Article(id, "en", "Kursaal", 0.0, 0.0, "https://x", 1), "en", List(parts) { "Part $it." }.asFlow())
@@ -382,6 +383,14 @@ class PlayerNarratorTest {
         buttons.refresh()
         buttons.seekToNext()
         assertEquals(listOf("repeat", "stop", "pause", "play", "skip"), pressed)
+    }
+
+    @Test
+    fun `the lock screen shows the name that the user has given to the place`() {
+        ownName = "The casino"
+        narrator.play(story(parts = 1))
+        waitFor<NarratorState.Speaking>()
+        assertEquals("The casino", narrator.player.mediaMetadata.title)
     }
 
     @Test

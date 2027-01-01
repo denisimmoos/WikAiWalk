@@ -414,7 +414,7 @@ open class WikAiWalkApplication : Application() {
     }
 
     val narrator: PlayerNarrator by lazy {
-        PlayerNarrator(this, voice, File(cacheDir, "voice"), scope, ::voiceFor) { article ->
+        PlayerNarrator(this, voice, File(cacheDir, "voice"), scope, ::voiceFor, { ownNames.names.value.of(it) }) { article ->
             article.thumbnailUrl()?.let { images.get(it) }
         }.also { narrator -> scope.launch { settings.effective.collect { narrator.onVoiceChanged() } } }
     }

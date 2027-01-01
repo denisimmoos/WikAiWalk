@@ -69,6 +69,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
@@ -219,19 +220,21 @@ fun SelectPhotosScreen(groups: List<GalleryGroup>, chosen: Set<Long>, isPreparin
                         { actions.onShare(wanted) },
                         Modifier.weight(1f), Brand.Yellow, Brand.Navy, enabled = wanted.isNotEmpty() && !isPreparing, icon = R.drawable.ic_share,
                     )
-                    if (wanted.isNotEmpty() && !isPreparing) RoundButton(
-                        R.drawable.ic_delete, pluralStringResource(R.plurals.photos_remove, wanted.size, wanted.size), { actions.onRemove(wanted) },
-                        color = Brand.Red, size = 52.dp,
+                    // Grey instead of gone, so that nothing moves below the finger.
+                    val mayRemove = wanted.isNotEmpty() && !isPreparing
+                    RoundButton(
+                        R.drawable.ic_delete,
+                        if (wanted.isEmpty()) stringResource(R.string.photo_remove) else pluralStringResource(R.plurals.photos_remove, wanted.size, wanted.size),
+                        { if (mayRemove) actions.onRemove(wanted) }, Modifier.semantics { if (!mayRemove) disabled() },
+                        color = if (mayRemove) Brand.Red else Brand.Bubble, iconColor = if (mayRemove) Color.White else Brand.SecondText, size = 52.dp,
                     )
                 }
-                if (wanted.isNotEmpty()) {
-                    val hasPostcard = wanted.any { it.hasPostcard() }
-                    BigButton(
-                        stringResource(R.string.postcard_share), { actions.onPostcard(wanted) }, Modifier.fillMaxWidth(),
-                        Brand.BlueSoft, Brand.BlueText, enabled = hasPostcard && !isPreparing, icon = R.drawable.ic_photos,
-                    )
-                    if (!hasPostcard) SmallText(stringResource(R.string.postcard_none))
-                }
+                val hasPostcard = wanted.any { it.hasPostcard() }
+                BigButton(
+                    stringResource(R.string.postcard_share), { actions.onPostcard(wanted) }, Modifier.fillMaxWidth(),
+                    Brand.BlueSoft, Brand.BlueText, enabled = hasPostcard && !isPreparing, icon = R.drawable.ic_photos,
+                )
+                if (wanted.isNotEmpty() && !hasPostcard) SmallText(stringResource(R.string.postcard_none))
             }
         },
     ) {

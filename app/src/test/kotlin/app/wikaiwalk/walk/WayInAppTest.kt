@@ -320,6 +320,22 @@ class WayInAppTest {
     }
 
     @Test
+    fun `a new way after a tour is never lost to its last page`() {
+        startTour()
+        app.tour.end()
+        waitFor("That was your tour!")
+        // From there to a place, and with the feet on the map to a new way.
+        tap("Sight 43300 -1900")
+        waitUntil("the map") { has("Draw my way") }
+        icon("Draw my way").performClick()
+        waitUntil("the new way") { app.way.state.value.isByHand }
+        screen.onNodeWithContentDescription("Back").performClick()
+        waitFor("Places around you")
+        assertFalse(isThere("That was your tour!"))
+        assertTrue(app.way.state.value.isByHand)
+    }
+
+    @Test
     fun `holding the feet right after a tour was stopped starts a new one`() {
         startTour()
         icon("Your way is being drawn").performTouchInput { longClick() }

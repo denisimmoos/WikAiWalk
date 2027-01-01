@@ -104,6 +104,8 @@ class TourInAppTest {
     private fun waitFor(text: String) = waitUntil(text) { isThere(text) }
     private fun isThere(text: String) = screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
     private fun waitForStory(title: String) = waitUntil("story $title") { (app.storyTeller.state.value as? StoryState.Speaking)?.article?.title == title }
+    /** The words are on the screen before the voice has them. A longer voice for the story would make the guide speak for a minute. */
+    private fun waitForGuideVoice() = waitUntil("the voice of the guide") { app.phoneVoice.spoken.isNotEmpty() }
     private fun has(label: String) = screen.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
     private fun icon(label: String) = screen.onNodeWithContentDescription(label, substring = true)
     private fun finishStory() {
@@ -426,6 +428,9 @@ class TourInAppTest {
         assertEquals(TourPhase.Running, app.tour.state.value.phase)
         icon("Your way is being drawn").performTouchInput { longClick() }
         waitFor("Automatic tour stopped")
+        // The hint is still there, and doesn't lie on the undo.
+        val hint = screen.onNodeWithText("Hold the two feet to stop the tour").fetchSemanticsNode().boundsInRoot
+        assertTrue(hint.bottom <= screen.onNodeWithText("Undo").fetchSemanticsNode().boundsInRoot.top)
         screen.onNodeWithText("Undo").performClick()
         waitForStory("Sight 43300 -1900")
         icon("Your way is being drawn").assertIsDisplayed()
@@ -467,6 +472,7 @@ class TourInAppTest {
         waitFor(said)
         assertEquals(StoryState.Idle, app.storyTeller.state.value)
         screen.onNodeWithText("Weather data provided by OpenWeather").performScrollTo().assertIsDisplayed()
+        waitForGuideVoice()
         app.phoneVoice.millisPerPart = SilentVoice.LONG
         waitForStory("Sight 43300 -1900")
     }
@@ -482,6 +488,7 @@ class TourInAppTest {
         waitFor("The guide says")
         waitFor(app.guide.text.value)
         assertEquals(StoryState.Idle, app.storyTeller.state.value)
+        waitForGuideVoice()
         app.phoneVoice.millisPerPart = SilentVoice.LONG
         waitForStory("Sight 43300 -1900")
     }
