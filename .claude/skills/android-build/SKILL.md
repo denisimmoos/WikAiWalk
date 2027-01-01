@@ -26,7 +26,7 @@ python3 tools/check-android-12.py   # calls in core that Android 12 doesn't have
 
 ## Checks on GitHub
 
-`.github/workflows/checks.yml` runs the same commands for every pull request and every change on `development` and `main`. It offers no APK. `security.yml` looks for risky code, unsafe libraries and keys after each change on `development` and every Monday. Dependabot proposes new library versions every week in one pull request; merge it only with green checks, and after trying the small APK, see `emulator-testing`.
+`.github/workflows/checks.yml` runs the same commands for every pull request and every change on `development` and `main`. When only texts change (`*.md`, `.claude`, `docs`), nothing runs, and nobody waits for it (Denis, 1 January 2027). It offers no APK. `security.yml` looks for risky code, unsafe libraries and keys after each change on `development` and every Monday. Dependabot proposes new library versions every week in one pull request; merge it only with green checks, and after trying the small APK, see `emulator-testing`.
 
 ## Rules
 

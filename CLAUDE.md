@@ -14,7 +14,7 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 - A new request is tried once with the real service. Tests with made-up answers don't show what it really sends: the skill `test-coverage`.
 - No failure may stop a story without a message or crash the app. Each one has a defined fallback in `docs/ARCHITECTURE.md`.
 - Never commit, log or show an API key. Tests use fakes, never a real key.
-- Work goes to the branch `development` through pull requests, merged only when the checks are green and Denis, after trying the test app, has said that it is good. Only a guide in `docs/guides` may be corrected there directly. `main` holds released versions: merge `development` into it only when Denis releases one.
+- Work goes to the branch `development` through pull requests, merged only when the checks are green (none run for texts alone) and Denis, after trying the test app, has said that it is good. Only a guide in `docs/guides` may be corrected there directly. `main` holds released versions: merge `development` into it only when Denis releases one.
 - Never rename or delete a file in `docs/guides`, or delete the branch `development`: installed apps open the guides there.
 - This repository is public. No private details in files, commits or issues: the skill `privacy`. New pictures for the README are shown to Denis before they go online.
 - No APK on GitHub. Denis gets each version in the chat, with a test plan: the skill `test-plans`.
