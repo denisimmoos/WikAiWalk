@@ -855,7 +855,8 @@ class PhotosInAppTest {
         openGallery()
         screen.onNodeWithText("Select").performClick()
         waitFor("Select photos")
-        screen.onNodeWithContentDescription("Remove", substring = true).assertDoesNotExist()
+        // It stands there already, so that nothing moves with the first tick.
+        screen.onNodeWithContentDescription("Remove").assertIsNotEnabled().performClick()
         screen.onAllNodes(hasText("Select all"))[0].performClick()
         waitForButton("Remove 3 photos").performClick()
         waitFor("Remove 3 photos?")

@@ -88,12 +88,10 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
 
     private fun draw() {
         activity.askForWarnings()
-        // A tour that was just stopped still waits for an undo, and its way with it. The user wants to go on
-        // on the map now, so its last page stays closed. The tour is in the history.
-        if (app.tour.state.value.phase == TourPhase.Stopped) {
-            app.tour.end()
-            app.tour.close()
-        }
+        // A tour that was just stopped still waits for an undo, and its way with it. Its last page stays closed
+        // too: the user goes on here, and "Walk on" there would throw the new way away. The tour is in the history.
+        if (app.tour.state.value.phase == TourPhase.Stopped) app.tour.end()
+        app.tour.close()
         app.way.start()
         WayService.start(activity)
         tours.askForSteps()

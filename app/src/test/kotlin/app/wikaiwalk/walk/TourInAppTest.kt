@@ -426,6 +426,9 @@ class TourInAppTest {
         assertEquals(TourPhase.Running, app.tour.state.value.phase)
         icon("Your way is being drawn").performTouchInput { longClick() }
         waitFor("Automatic tour stopped")
+        // The hint is still there, and doesn't lie on the undo.
+        val hint = screen.onNodeWithText("Hold the two feet to stop the tour").fetchSemanticsNode().boundsInRoot
+        assertTrue(hint.bottom <= screen.onNodeWithText("Undo").fetchSemanticsNode().boundsInRoot.top)
         screen.onNodeWithText("Undo").performClick()
         waitForStory("Sight 43300 -1900")
         icon("Your way is being drawn").assertIsDisplayed()

@@ -48,7 +48,9 @@ class PlayerNarrator(
     private val scope: CoroutineScope,
     /** The name of the voice for a language. If it is null or fails, the phone chooses one. */
     private val chosenVoice: suspend (language: String) -> String?,
-    /** For the notification and the lock screen. The voice doesn't wait for it. */
+    /** As the user calls the place, for the notification and the lock screen. */
+    private val nameOf: (Article) -> String = { it.title },
+    /** For the same. The voice doesn't wait for it. */
     private val picture: suspend (Article) -> ByteArray? = { null },
 ) : Narrator {
     val player: ExoPlayer = ExoPlayer.Builder(context)
@@ -175,7 +177,7 @@ class PlayerNarrator(
     }
 
     private fun details(story: Story) = MediaMetadata.Builder()
-        .setTitle(story.article.title)
+        .setTitle(nameOf(story.article))
         .setArtist("WikAiWalk")
         .setArtworkData(pictureBytes, MediaMetadata.PICTURE_TYPE_ILLUSTRATION)
         .build()

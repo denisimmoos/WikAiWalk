@@ -369,7 +369,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             if (chosen == null) return@LaunchedEffect
             map.visited = null
             // The tour goes on, so the message on its card would be gone too soon.
-            if (chosen.visit == TourVisit.Failed) options.toast = Toast(R.string.tour_visit_failed, chosen.article.title)
+            if (chosen.visit == TourVisit.Failed) options.toast = Toast(R.string.tour_visit_failed, app.ownNames.names.value.of(chosen.article))
             // Unless the user has opened something else meanwhile.
             if (map.tapped == null && (map.card == null || map.card?.place?.article?.key == told?.key)) map.follow()
         }

@@ -305,7 +305,9 @@ class MainActivity : ComponentActivity() {
         val way by app.way.state.collectAsStateWithLifecycle()
         way.thrown?.let { key(it.id) { Box(Modifier.fillMaxSize()) { UndoLine(stringResource(R.string.way_thrown), app.way::undoThrow, app.way::forgetThrown) } } }
         tours.removed?.let { key(it.id) { Box(Modifier.fillMaxSize()) { UndoLine(stringResource(R.string.tour_deleted), tours::undoRemove, tours::forgetRemoved) } } }
-        options.toast?.let { Box(Modifier.fillMaxSize()) { ToastLine(stringResource(it.text, it.name)) } }
+        // Above the undo, which is there only for a short time.
+        val hasUndo = tour.phase == TourPhase.Stopped || way.thrown != null || tours.removed != null || options.page == Page.Places && heard.removed != null
+        options.toast?.let { Box(Modifier.fillMaxSize()) { ToastLine(stringResource(it.text, it.name), isAboveUndo = hasUndo) } }
     }
 
     /** Android shows this question at most twice. Nothing waits for the answer. */
