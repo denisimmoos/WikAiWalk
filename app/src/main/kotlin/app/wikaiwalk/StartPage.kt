@@ -226,19 +226,19 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                     },
                                     onSkip = if (told == null) null else {
                                         {
-                                            if (isAsking) asked = null
                                             app.questions.stop()
                                             app.tour.skip()
                                         }
                                     },
                                     onEndVisit = if (told == null || !tour.isChosen(told)) null else {
                                         {
-                                            if (isAsking) asked = null
                                             app.questions.stop()
                                             app.tour.endVisit()
                                         }
                                     },
                                     onMore = app.tour::extend, onLess = app.tour::reduce),
+                                    // They would cover the answers. "Back" is there, and brings them back.
+                                    hasSmallButtons = !isAsking,
                                 )
                             } else if (card != null) {
                                 val hold = OnHold(stringResource(R.string.tour_start), ::startTour)

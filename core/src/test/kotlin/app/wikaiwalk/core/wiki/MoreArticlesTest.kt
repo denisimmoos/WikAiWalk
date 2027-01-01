@@ -53,6 +53,32 @@ class MoreArticlesTest {
     }
 
     @Test
+    fun `an article that shares only a common word with the place is not offered`() = runTest {
+        val place = kursaal.copy(id = 99, language = "de", title = "Haus zum Einhorn", latitude = 47.0, longitude = 8.0)
+        http.add(hits("Haus zum Seepferd", "Glashaus (Example)", "Haus Musterfrau"))
+        http.add(nothing)
+        assertEquals(FoundArticles(emptyList()), more.search(place, "Haus zum Einhorn"))
+        fun hit(latitude: Double) = HttpAnswer(200, """{"query":{"pages":[{"pageid":5,"index":1,"title":"Einhorn","extract":"Begin","fullurl":"https://x/5","lastrevid":1,"coordinates":[{"lat":$latitude,"lon":8.0}]}]}}""")
+        http.add(hit(52.0))
+        http.add(nothing)
+        assertEquals(emptyList(), more.search(place, "Haus zum Einhorn").articles, "the same name far away is another house")
+        http.add(hit(47.01))
+        http.add(text("Near."))
+        assertEquals(listOf("Einhorn"), more.search(place, "Haus zum Einhorn").articles.map { it.title })
+        http.add(hit(52.0))
+        http.add(text("Far."))
+        assertEquals(listOf("Einhorn"), more.search(place.copy(title = "Kursaal"), "Einhorn").articles.map { it.title }, "the user asked for it")
+    }
+
+    @Test
+    fun `short words count only at the beginning of a word`() {
+        assertEquals(false, fits("Rom", "Die Promenade"))
+        assertTrue(fits("Rom", "Die Römer in Rom"))
+        assertTrue(fits("old town hall", "The old town hall of Example"))
+        assertTrue(fits("architect Rafael Moneo", "Rafael Moneo is from Tudela"))
+    }
+
+    @Test
     fun `without a hit, the user's language and English are asked`() = runTest {
         repeat(3) { http.add(nothing) }
         assertEquals(FoundArticles(emptyList()), more.search(kursaal, "Nobody"))

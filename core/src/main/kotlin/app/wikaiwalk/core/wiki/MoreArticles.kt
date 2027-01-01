@@ -96,8 +96,9 @@ class MoreArticles(
                     found = client.searchObjects(settings, language, words, MOST_OFFERED)
                         // The AI has read this one. The same place in another language can say more.
                         .filter { it.intro.isNotBlank() && (it.article.id != article.id || language != article.language) }
-                        // The search also finds texts that have these words only somewhere. The first hit stays, because its name can be written in another way.
-                        .let { all -> all.filter { fits(words, "${it.article.title} ${it.intro}") }.ifEmpty { all.take(1) } }
+                        // The search also finds texts that have these words only somewhere. No article is better than one about something else (Denis).
+                        .filterNot { isNamesake(article, words, it.article) }
+                        .let { all -> all.filter { fits(words, "${it.article.title} ${it.intro}") }.ifEmpty { all.take(1).filter { isMisspelled(words, it.article.title) } } }
                 } catch (e: WikiException) {
                     isFailed = true
                     if (e.problem == WikiProblem.NoConnection) break
@@ -118,7 +119,16 @@ class MoreArticles(
         return FoundArticles(articles, isFailed = articles.isEmpty() && (isFailed || !isInTime), found.drop(MOST_READ).map { it.article.copy(isObject = false) })
     }
 
+    /** Whether the [words] are the name of the [place], and [hit] is another place far away that is called the same. */
+    private fun isNamesake(place: Article, words: String, hit: Article): Boolean {
+        val isOnMap = hit.latitude != 0.0 || hit.longitude != 0.0
+        return isOnMap && isNameOf(words, place.title) && hit.distanceFrom(place.latitude, place.longitude) > FURTHEST_METERS
+    }
+
     private companion object {
+        /** Further away, a place with the same name is another one. */
+        const val FURTHEST_METERS = 30_000.0
+
         /** The user is standing there and waits. */
         const val LONGEST_WAIT_MILLIS = 12_000L
         const val MOST_READ = 3
