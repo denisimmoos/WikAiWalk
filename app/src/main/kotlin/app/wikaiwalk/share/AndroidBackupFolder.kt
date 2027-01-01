@@ -8,11 +8,10 @@ import android.provider.DocumentsContract.Document
 import android.util.Log
 import androidx.core.net.toUri
 import app.wikaiwalk.core.share.BackupFolder
+import app.wikaiwalk.core.share.PHOTOS
+import app.wikaiwalk.core.share.isWrittenWell
 import java.io.InputStream
 import java.io.OutputStream
-import java.security.DigestInputStream
-import java.security.DigestOutputStream
-import java.security.MessageDigest
 
 /**
  * A folder from Android's file list, or the one [inside] it with this address. It can also be in a cloud, where every
@@ -60,23 +59,12 @@ class AndroidBackupFolder(private val context: Context, folder: String, private 
     override fun write(name: String, content: (OutputStream) -> Unit): Boolean {
         val file = attempt("make a file") { DocumentsContract.createDocument(resolver, parent(), FILE_TYPE, name) } ?: return false
         val isThere = attempt("write a file") {
-            val written = resolver.openOutputStream(file, "wt")?.let { DigestOutputStream(it, sum()) }?.use {
-                content(it)
-                it.messageDigest
-            }
-            val read = resolver.openInputStream(file)?.let { DigestInputStream(it, sum()) }?.use {
-                val piece = ByteArray(64 * 1024)
-                do { val count = it.read(piece) } while (count >= 0)
-                it.messageDigest
-            }
-            written != null && read != null && written.digest().contentEquals(read.digest())
+            isWrittenWell({ resolver.openOutputStream(file, "wt") }, { resolver.openInputStream(file) }, content)
         }
         // Half a backup would only look like one.
         if (isThere != true) remove(file) else known = known?.plus(name to file)
         return isThere == true
     }
-
-    private fun sum() = MessageDigest.getInstance("SHA-256")
 
     override fun <T : Any> read(name: String, use: (InputStream) -> T?): T? =
         find(name)?.let { file -> attempt("read a file") { resolver.openInputStream(file)?.use(use) } }
@@ -122,7 +110,6 @@ class AndroidBackupFolder(private val context: Context, folder: String, private 
     }
 
     private companion object {
-        const val PHOTOS = "WikAiWalk photos"
         const val MOST_LOOKS = 10
     }
 }

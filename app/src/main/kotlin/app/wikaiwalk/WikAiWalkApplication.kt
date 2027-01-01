@@ -1,6 +1,7 @@
 package app.wikaiwalk
 
 import android.app.Application
+import android.os.Environment
 import android.os.SystemClock
 import app.wikaiwalk.ai.AiNotice
 import app.wikaiwalk.ai.AndroidKeySource
@@ -70,8 +71,10 @@ import app.wikaiwalk.core.settings.AddressCheck
 import app.wikaiwalk.core.settings.GuidedStart
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.share.BackupFolder
+import app.wikaiwalk.core.share.BackupPlan
 import app.wikaiwalk.core.share.BackupProblem
 import app.wikaiwalk.core.share.Backups
+import app.wikaiwalk.core.share.OwnBackupFolder
 import app.wikaiwalk.core.share.PhotoBackup
 import app.wikaiwalk.core.share.PhotoReturn
 import app.wikaiwalk.core.share.Sharing
@@ -359,8 +362,11 @@ open class WikAiWalkApplication : Application() {
 
     val sharing: Sharing by lazy { Sharing(settings, keys, yourPlaces, heard, ownNames, areas, tours) }
     val sharedFiles: SharedFiles by lazy { SharedFiles(this) }
-    val backups: Backups by lazy { Backups(safeStore, KeyCipher(keySource), sharing, photoBackup, wallClock, isComplete = { !safeStore.isIncomplete }, folderOf = ::backupFolder) }
-    open fun backupFolder(address: String): BackupFolder = AndroidBackupFolder(this, address)
+    val backups: Backups by lazy { Backups(safeStore, KeyCipher(keySource), sharing, photoBackup, wallClock, isComplete = { !safeStore.isIncomplete }, appName = getString(R.string.app_name), folderOf = ::backupFolder) }
+    open fun backupFolder(address: String): BackupFolder = if (address == BackupPlan.OWN_FOLDER) OwnBackupFolder(ownBackupFolder) else AndroidBackupFolder(this, address)
+
+    /** Android lets every app make a folder in the documents, without a permission. It stays when the app is removed. */
+    val ownBackupFolder: File get() = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), Backups.FOLDER)
 
     /** Its name, or null when the app may not go on using it after the next start of the phone. */
     open fun keepBackupFolder(address: String): String? = AndroidBackupFolder(this, address).run { if (keep()) title() else null }

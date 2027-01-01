@@ -20,7 +20,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
@@ -132,7 +131,7 @@ class MainActivity : ComponentActivity() {
     internal val areas: AreaViewModel by viewModels { AreaViewModel.Factory }
     internal val reports: ReportViewModel by viewModels { ReportViewModel.Factory }
     internal val sharing: SharingViewModel by viewModels { SharingViewModel.Factory }
-    internal val fileQuestion = registerForActivityResult(OpenDocument()) { if (it != null) sharing.openFile(it) }
+    internal val fileQuestion = registerForActivityResult(OtherApps.OpenBackup { app.ownBackupFolder.isDirectory }) { if (it != null) sharing.openFile(it) }
     internal val folderQuestion = registerForActivityResult(OpenDocumentTree()) { sharing.onFolder(it) }
 
     internal val photos: PhotoViewModel by viewModels { PhotoViewModel.Factory }

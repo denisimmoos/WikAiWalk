@@ -16,6 +16,7 @@ import app.wikaiwalk.core.photo.FakeSoundPlayer
 import app.wikaiwalk.core.photo.FakeSoundRecorder
 import app.wikaiwalk.core.photo.FakeSoundWorkshop
 import app.wikaiwalk.core.settings.storeOfEarlierVersion
+import app.wikaiwalk.core.share.BackupPlan
 import app.wikaiwalk.core.share.FakeBackupFolder
 import app.wikaiwalk.core.translate.FakeTranslator
 import app.wikaiwalk.core.walk.FakeSteps
@@ -75,6 +76,9 @@ open class TestApplication : WikAiWalkApplication() {
     override val vibrator = FakeVibrator()
     override fun phoneLanguage() = "en"
     val backupFolder = FakeBackupFolder()
-    override fun backupFolder(address: String) = backupFolder
+
+    /** The one that the app makes by itself. */
+    val ownFolder = FakeBackupFolder()
+    override fun backupFolder(address: String) = if (address == BackupPlan.OWN_FOLDER) ownFolder else backupFolder
     override fun keepBackupFolder(address: String) = "Documents"
 }

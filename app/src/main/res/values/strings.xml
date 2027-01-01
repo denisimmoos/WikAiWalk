@@ -887,8 +887,10 @@
     <string name="backup_last">Last backup: %1$s</string>
     <string name="backup_none">No backup yet</string>
     <string name="backup_daily">Daily backup</string>
-    <string name="backup_folder">Folder</string>
-    <string name="backup_folder_none">Choose</string>
+    <string name="backup_folder">Your backups are in</string>
+    <string name="backup_folder_own" translatable="false">Documents/WikAiWalk</string>
+    <string name="backup_folder_own_text">On this phone. The app makes it by itself.</string>
+    <string name="backup_folder_chosen">The folder that you chose</string>
     <string name="backup_keep">Keep the latest</string>
     <string name="backup_fewer">Keep fewer</string>
     <string name="backup_more">Keep more</string>

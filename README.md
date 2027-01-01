@@ -333,8 +333,11 @@ The app counts the amounts itself. DeepSeek also tells how much credit you have 
 **Password**\
 6 to 32 characters. A longer one is safer. Nobody can open a backup when it is forgotten.
 
+**Your backups are in**\
+The folder **Documents/WikAiWalk** on your phone. The app makes it by itself, and the backups stay there when you remove the app. **Change** takes another folder, also one on the internet.
+
 **Daily backup**\
-Goes into the folder that you choose. The latest 7 are kept, or as many as you set.
+Runs once a day. The latest 7 are kept, or as many as you set.
 
 **Include photos**\
 Off at first. **Smaller** looks good on a phone, **Original** keeps every detail, and the page shows how much space each needs. The photos lie beside the backups in the folder **WikAiWalk photos**, each only once and locked. The sounds of the photos are saved there too. Keep this folder together with the backups. If your folder is on the internet, photos go there only over Wi-Fi.
