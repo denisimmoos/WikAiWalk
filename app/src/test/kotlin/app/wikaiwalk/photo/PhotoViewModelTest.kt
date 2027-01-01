@@ -22,6 +22,8 @@ import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.photo.Guess
 import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Photos
+import app.wikaiwalk.core.photo.Sound
+import app.wikaiwalk.core.photo.SoundFiles
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.places.YourPlace
@@ -91,6 +93,23 @@ class PhotoViewModelTest {
         model.forCamera(null)
         model.onCamera(isTaken = true)
         waitUntil { app.photos.all.value.size == 2 }
+    }
+
+    @Test
+    fun `another photo instead of one with a sound leaves no recording behind`() {
+        val model = started()
+        model.forCamera(null)
+        model.onCamera(isTaken = true)
+        waitUntil { app.photos.all.value.isNotEmpty() }
+        val first = app.photos.all.value.single()
+        val recorded = app.soundFiles.new(SoundFiles.RECORDED)!!.apply { writeText("waves") }
+        app.photos.giveSound(first.address, Sound(recorded.name, 3, now))
+        model.takeAnother(app.photos.all.value.single())
+        model.forCamera(null)
+        now += 60_000
+        model.onCamera(isTaken = true)
+        waitUntil { app.photos.all.value.singleOrNull()?.let { it.id != first.id } == true }
+        waitUntil { !recorded.exists() }
     }
 
     @Test
