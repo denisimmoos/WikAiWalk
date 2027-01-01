@@ -67,8 +67,11 @@ class SearchWish {
         text.append(new)
         // The mark can come in pieces, so its possible beginning has to wait.
         val beginning = MARKS.maxOf { mark -> (mark.length - 1 downTo 0).first { text.endsWith(mark.take(it)) } }
-        return give(text.length - beginning)
+        return give(withoutStars(text.length - beginning))
     }
+
+    /** Signs for bold letters may belong to a mark that comes after them. */
+    private fun withoutStars(end: Int): Int = (end downTo 1).firstOrNull { text[it - 1] != '*' } ?: 0
 
     /** What was held back and is no mark after all. */
     fun end(): String = give(text.length)
@@ -81,7 +84,7 @@ class SearchWish {
         val to: Int
         if (mark == null || !text.substring(0, mark).isBare()) {
             from = 0
-            to = mark ?: end
+            to = mark?.let(::withoutStars) ?: end
         } else {
             // The wish came first. The line after it asks the user to wait, and more isn't wanted.
             from = sentenceAfter(mark) ?: return ""

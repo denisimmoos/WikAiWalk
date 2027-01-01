@@ -1400,4 +1400,60 @@ class QuestionsTest {
         runCurrent()
         assertTrue("we go on with our tour" in model.prompts.last().rules)
     }
+
+    @Test
+    fun `a question is about the place on the screen, also when the story has changed in the meantime`() = runTest {
+        start()
+        isOpen.value = true
+        questions.open(kursaal)
+        val mill = Article(2, "en", "Mill", 0.0, 0.0, "https://x/2", 1)
+        // The phone was in the pocket, and the tour went on.
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer("This is a mill.")
+        teller.tell(mill)
+        runCurrent()
+        assertEquals(kursaal, questions.state.value.article)
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer("Moneo.")
+        questions.ask("Who built it?", kursaal)
+        runCurrent()
+        assertEquals(kursaal to "Moneo.", questions.state.value.run { article to talk.single().answer })
+        assertFalse("This is a mill." in model.prompts.last().material)
+        // Whatever the talk was about before, the place on the screen counts.
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer("A miller.")
+        questions.ask("Who lived here?", mill)
+        runCurrent()
+        assertEquals(mill to "A miller.", questions.state.value.run { article to talk.single().answer })
+        assertTrue("This is a mill." in model.prompts.last().material)
+    }
+
+    @Test
+    fun `when the story is skipped or stopped while the user reads an answer, the answer stays, and a tour doesn't wait for ever`() = runTest {
+        start()
+        answerWhileOpen()
+        teller.stop()
+        runCurrent()
+        assertEquals(kursaal to "A miller.", questions.state.value.run { article to talk.single().answer })
+        assertEquals(Quiet.No, questions.quiet.value)
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer("Two cubes.")
+        tour = TourPhase.Running
+        teller.tell(kursaal)
+        runCurrent()
+        questions.open(kursaal)
+        teller.stop()
+        runCurrent()
+        assertEquals(Quiet.Reminded, questions.quiet.value)
+        questions.onSilence()
+        assertEquals("Back to the tour.", questions.state.value.says)
+        // Nobody sees them any more.
+        questions.stop()
+        isOpen.value = false
+        teller.tell(kursaal)
+        runCurrent()
+        teller.stop()
+        runCurrent()
+        assertNull(questions.state.value.article)
+    }
 }

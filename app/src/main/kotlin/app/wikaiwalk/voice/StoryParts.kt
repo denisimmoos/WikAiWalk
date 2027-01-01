@@ -78,11 +78,13 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
     /** What the user has asked about the [article] of this page, and the answers. */
     @Composable
     fun Talk(article: Article, name: String, chosen: Profile, @StringRes example: Int = R.string.question_example) {
-        val talk by app.questions.state.collectAsStateWithLifecycle()
+        val current by app.questions.state.collectAsStateWithLifecycle()
+        // Never the words about another place.
+        val talk = current.takeIf { it.article?.key == article.key } ?: QuestionState(article)
         val topics = app.questions.topics
         fun tell(one: ReadArticle) = speak { app.questions.tell(one) }
         QuestionSection(
-            name, talk, activity.touch.collectAsStateWithLifecycle().value.count, ::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, questionReport(article), example,
+            name, talk, activity.touch.collectAsStateWithLifecycle().value.count, { ask(article, it) }, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, questionReport(article), example,
             TopicActions(
                 onTell = ::tell,
                 onOpen = { apps.openLink(it.url) },
@@ -185,8 +187,8 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         { reports.open(isAnswer = true, it.answer, article.title, it.writer) }
     }
 
-    fun ask(question: String) {
-        app.questions.ask(question)
+    fun ask(article: Article, question: String) {
+        app.questions.ask(question, article)
         StoryService.start(activity)
     }
 

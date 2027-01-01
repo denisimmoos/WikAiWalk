@@ -274,7 +274,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 },
                 footer = if (article == null || !isAsking || options.isPanelFolded) null else {
                     {
-                        QuestionField(article.key, user.effective(options.phoneLanguage()).language, activity::onWriting, app.questions::begin, stories::ask)
+                        QuestionField(article.key, user.effective(options.phoneLanguage()).language, activity::onWriting, app.questions::begin) { stories.ask(article, it) }
                     }
                 },
                 below = { activity.tourPages.FeetButton(::startTour, tour.isOn) },
