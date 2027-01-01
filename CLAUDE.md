@@ -26,8 +26,8 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 | When | Skill |
 |---|---|
 | Always | `token-budget`, `privacy`, `easier-for-users` |
-| Working on an issue | `implement-issue`, `github-issues`, `branches` |
-| Code | `story-playback`, `tour-and-weather`, `photos-and-postcards`, `wikipedia-api`, `ai-stories`, `app-screens` |
+| Working on an issue | `wish-to-version`, `implement-issue`, `github-issues`, `branches` |
+| Code | `story-playback`, `tour-and-weather`, `photos-and-postcards`, `wikipedia-api`, `ai-stories`, `ask-questions`, `separate-profiles`, `backups-and-data`, `app-screens` |
 | Checking | `android-build`, `android-review`, `test-coverage`, `duplicate-code`, `battery`, `emulator-testing`, `keep-reviews` |
 | For Denis | `test-plans` |
 | Texts | `docs-style`, `readme-pictures` |
