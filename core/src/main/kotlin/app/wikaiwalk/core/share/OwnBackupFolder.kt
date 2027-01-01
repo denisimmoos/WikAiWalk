@@ -1,7 +1,7 @@
 package app.wikaiwalk.core.share
 
+import app.wikaiwalk.core.storage.tryFile
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.DigestInputStream
@@ -14,33 +14,25 @@ import java.security.MessageDigest
  */
 class OwnBackupFolder(private val folder: File) : BackupFolder {
     /** A folder that isn't there yet is as good as an empty one. */
-    override fun names(): List<String>? = if (!folder.exists()) emptyList() else attempt { folder.list()?.toList() }
+    override fun names(): List<String>? = if (!folder.exists()) emptyList() else tryFile { folder.list()?.toList() }
 
     override fun write(name: String, content: (OutputStream) -> Unit): Boolean {
         val file = File(folder, name)
-        val isThere = attempt {
+        val isThere = tryFile {
             (folder.isDirectory || folder.mkdirs()) && isWrittenWell({ file.outputStream() }, { file.inputStream() }, content)
         } == true
         if (!isThere) delete(name)
         return isThere
     }
 
-    override fun <T : Any> read(name: String, use: (InputStream) -> T?): T? = attempt { File(folder, name).inputStream().use(use) }
+    override fun <T : Any> read(name: String, use: (InputStream) -> T?): T? = tryFile { File(folder, name).inputStream().use(use) }
 
     override fun delete(name: String) {
-        attempt { File(folder, name).delete() }
+        tryFile { File(folder, name).delete() }
     }
 
     override fun photos(isNeeded: Boolean): BackupFolder? =
-        File(folder, PHOTOS).takeIf { attempt { it.isDirectory || isNeeded && it.mkdirs() } == true }?.let(::OwnBackupFolder)
-
-    private fun <T : Any> attempt(how: () -> T?): T? = try {
-        how()
-    } catch (_: IOException) {
-        null
-    } catch (_: SecurityException) {
-        null
-    }
+        File(folder, PHOTOS).takeIf { tryFile { it.isDirectory || isNeeded && it.mkdirs() } == true }?.let(::OwnBackupFolder)
 }
 
 /** Beside the backups. */

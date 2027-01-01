@@ -1,9 +1,9 @@
 package app.wikaiwalk.core.ai
 
+import app.wikaiwalk.core.englishNameOf
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.wiki.Article
 import java.time.LocalDate
-import java.util.Locale
 
 /** Puts together what the AI is asked. Position, route and the user's name are never part of it. */
 object StoryPrompt {
@@ -36,7 +36,7 @@ object StoryPrompt {
         askedAt: Article? = null,
     ): Prompt {
         val words = seconds * WORDS_PER_MINUTE / 60
-        val languageName = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
+        val languageName = englishNameOf(language)
         val wishes = profile.words.trim()
         val blocks = listOfNotNull(
             PromptBlock(BlockKind.Instructions, if (instructions == null) GLOBAL else "$instructions\n\n$FACTS"),
@@ -90,7 +90,7 @@ object StoryPrompt {
         opening: String = Opening.Look.text,
     ): Prompt {
         val words = seconds * WORDS_PER_MINUTE / 60
-        val languageName = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
+        val languageName = englishNameOf(language)
         val wishes = profile.words.trim()
         val blocks = listOfNotNull(
             PromptBlock(BlockKind.Place, if (article.isObject) OBJECT else PLACE),
@@ -167,7 +167,7 @@ object StoryPrompt {
         /** The names of the found articles that the app can offer. The AI says which of them fit. */
         offers: List<String> = emptyList(),
     ): Prompt {
-        val languageName = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
+        val languageName = englishNameOf(language)
         val wishes = profile.words.trim()
         val blocks = listOfNotNull(
             PromptBlock(
@@ -180,7 +180,7 @@ object StoryPrompt {
                     "I may also ask because I did not understand something in the story. Then explain it in simpler words.",
             ),
             instructions?.let { PromptBlock(BlockKind.Instructions, "What I want from you in general, in stories and answers:\n$it") },
-            PromptBlock(BlockKind.Rules, whenUnknown(help, wiki, offers.isNotEmpty() && mentionsButtons, isPlainObject = article.isObject && article.facts != null, articleLanguage = Locale.forLanguageTag(article.language).getDisplayLanguage(Locale.ENGLISH), moment, languageName)),
+            PromptBlock(BlockKind.Rules, whenUnknown(help, wiki, offers.isNotEmpty() && mentionsButtons, isPlainObject = article.isObject && article.facts != null, articleLanguage = englishNameOf(article.language), moment, languageName)),
             if (offers.isEmpty()) null else PromptBlock(BlockKind.Rules, WHICH_FIT),
             today?.let { PromptBlock(BlockKind.Rules, "Today is $it.") },
             if (current.isEmpty()) null else PromptBlock(

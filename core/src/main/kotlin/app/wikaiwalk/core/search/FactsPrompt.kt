@@ -2,9 +2,9 @@ package app.wikaiwalk.core.search
 
 import app.wikaiwalk.core.ai.Prompt
 import app.wikaiwalk.core.ai.PromptKind
+import app.wikaiwalk.core.englishNameOf
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
-import java.util.Locale
 
 enum class FactKind { Hours, Info, Nice }
 
@@ -23,7 +23,7 @@ data class Facts(
 /** Lets the AI pick the current facts out of the pages that a search has found. */
 object FactsPrompt {
     fun of(title: String, town: String, website: String?, pages: List<WebPage>, words: String, language: String, today: LocalDate, wantsSummary: Boolean = false): Prompt {
-        val languageName = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
+        val languageName = englishNameOf(language)
         val own = website?.let(::hostOf)
         val summary = if (wantsSummary) {
             "\n            SUMMARY [1, 3] What this place is and what it offers, for somebody who thinks about going in. Two to four sentences in one line, to be read aloud. No exact opening hours or prices, because they have their own lines. No opinions of single guests, no praise that only the place itself gives."

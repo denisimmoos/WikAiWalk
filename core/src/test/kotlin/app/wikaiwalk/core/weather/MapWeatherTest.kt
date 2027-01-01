@@ -6,6 +6,8 @@ import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.location.Direction
+import app.wikaiwalk.core.location.directionOf
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.storage.MemoryTextStore
@@ -185,7 +187,7 @@ class MapWeatherTest {
         with(view.report) {
             assertEquals(298.74, feelsLike)
             assertEquals(0.62, windMetersPerSecond)
-            assertEquals(WindDirection.North, windFrom)
+            assertEquals(Direction.North, windFrom)
             assertEquals(64, humidity)
             assertEquals(1661834187000, sunriseMillis)
             assertEquals(1661882248000, sunsetMillis)
@@ -316,8 +318,8 @@ class MapWeatherTest {
     @Test
     fun `where the wind comes from`() {
         assertEquals(
-            listOf(WindDirection.North, WindDirection.NorthEast, WindDirection.South, WindDirection.West, WindDirection.NorthWest, WindDirection.North),
-            listOf(0.0, 23.0, 190.0, 270.0, 337.0, 360.0).map(WindDirection::of),
+            listOf(Direction.North, Direction.NorthEast, Direction.South, Direction.West, Direction.NorthWest, Direction.North),
+            listOf(0.0, 23.0, 190.0, 270.0, 337.0, 360.0).map(::directionOf),
         )
     }
 

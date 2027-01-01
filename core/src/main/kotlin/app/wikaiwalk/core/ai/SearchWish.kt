@@ -45,7 +45,7 @@ class SearchWish {
     val article: String? get() = after(WIKI)
 
     /** The numbers of the found articles that have to do with the question or the place. Null when the AI says nothing about them. */
-    val fitting: List<Int>? get() = after(FITS)?.let { line -> Regex("""\d{1,3}""").findAll(line).map { it.value.toInt() }.toList() }
+    val fitting: List<Int>? get() = after(FITS)?.let { line -> NUMBER.findAll(line).map { it.value.toInt() }.toList() }
 
     /** It wants to look somewhere. What follows only asks the user to wait. */
     val isWish: Boolean get() = MARK in text || WIKI in text
@@ -116,6 +116,7 @@ class SearchWish {
         const val OVER = "THE-END:"
         const val FITS = "FITTING:"
         private val MARKS = listOf(MARK, WIKI, OVER, FITS)
+        private val NUMBER = Regex("""\d{1,3}""")
         private const val LONGEST_WORDS = 200
     }
 }

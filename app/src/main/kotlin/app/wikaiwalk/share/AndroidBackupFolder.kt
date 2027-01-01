@@ -5,11 +5,11 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
-import android.util.Log
 import androidx.core.net.toUri
 import app.wikaiwalk.core.share.BackupFolder
 import app.wikaiwalk.core.share.PHOTOS
 import app.wikaiwalk.core.share.isWrittenWell
+import app.wikaiwalk.storage.attempt
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -97,17 +97,7 @@ class AndroidBackupFolder(private val context: Context, folder: String, private 
 
     private fun parent() = DocumentsContract.buildDocumentUriUsingTree(tree, id())
 
-    /** The folder belongs to another app, which may throw whatever it likes. */
-    private fun <T : Any> attempt(what: String, how: () -> T?): T? = try {
-        how()
-    } catch (e: Exception) {
-        Log.w("BackupFolder", "Can't $what", e)
-        null
-    } catch (e: OutOfMemoryError) {
-        // A photo can be larger than what is free.
-        Log.w("BackupFolder", "Can't $what", e)
-        null
-    }
+    private fun <T : Any> attempt(what: String, how: () -> T?): T? = attempt("BackupFolder", what, how)
 
     private companion object {
         const val MOST_LOOKS = 10

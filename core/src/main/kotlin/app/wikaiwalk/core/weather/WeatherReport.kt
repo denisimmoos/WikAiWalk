@@ -1,19 +1,19 @@
 package app.wikaiwalk.core.weather
 
+import app.wikaiwalk.core.location.Direction
 import app.wikaiwalk.core.photo.Spot
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** The weather of now in detail. What OpenWeather doesn't say is null. */
 data class WeatherReport(
     val weather: Weather,
     val feelsLike: Double? = null,
     val windMetersPerSecond: Double? = null,
-    val windFrom: WindDirection? = null,
+    val windFrom: Direction? = null,
     /** In percent. */
     val humidity: Int? = null,
     val sunriseMillis: Long? = null,
@@ -23,16 +23,6 @@ data class WeatherReport(
     /** What OpenWeather calls the place. Null far away from everything. */
     val town: String? = null,
 )
-
-/** Where the wind comes from. */
-enum class WindDirection {
-    North, NorthEast, East, SouthEast, South, SouthWest, West, NorthWest,
-    ;
-
-    companion object {
-        fun of(degrees: Double): WindDirection = entries[(degrees / 45).roundToInt().mod(entries.size)]
-    }
-}
 
 /** From the best to the worst, as OpenWeather counts them from 1 to 5. */
 enum class Air { Good, Fair, Moderate, Poor, VeryPoor }

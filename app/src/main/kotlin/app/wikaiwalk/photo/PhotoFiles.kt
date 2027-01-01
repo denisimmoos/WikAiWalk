@@ -15,7 +15,6 @@ import android.os.Process
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.MediaStore.Images.Media
-import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
@@ -27,6 +26,7 @@ import app.wikaiwalk.core.photo.PhotoDate
 import app.wikaiwalk.core.photo.PhotoGallery
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.photo.galleryNumber
+import app.wikaiwalk.storage.attempt
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -258,17 +258,7 @@ class AndroidPhotoFiles(private val context: Context, private val clock: WallClo
 
     private fun numberOf(address: String): Long? = galleryNumber(address, user)
 
-    /** Camera, gallery and photo picker are other apps, which may throw whatever they like. */
-    private fun <T : Any> attempt(what: String, how: () -> T?): T? = try {
-        how()
-    } catch (e: Exception) {
-        Log.w("PhotoFiles", "Can't $what", e)
-        null
-    } catch (e: OutOfMemoryError) {
-        // A photo can be larger than what is free.
-        Log.w("PhotoFiles", "Can't $what", e)
-        null
-    }
+    private fun <T : Any> attempt(what: String, how: () -> T?): T? = attempt("PhotoFiles", what, how)
 
     companion object {
         /** Twelve million points, as most cameras of phones take them. */

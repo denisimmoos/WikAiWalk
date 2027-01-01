@@ -2,7 +2,6 @@ package app.wikaiwalk.core.weather
 
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiException
-import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.photo.Photos
@@ -35,7 +34,7 @@ class PhotoWeather(
                 return
             } catch (e: AiException) {
                 mutableProblem.value = e
-                if (e.problem !in PASSING || pause == null) return
+                if (!e.problem.isPassing || pause == null) return
             }
             delay(pause)
             // Android can stop the app for hours in between.
@@ -44,7 +43,6 @@ class PhotoWeather(
     }
 
     companion object {
-        private val PASSING = setOf(AiProblem.NoConnection, AiProblem.TooSlow, AiProblem.ServiceDown, AiProblem.TooManyRequests)
         private val PAUSES_MILLIS = listOf(20_000L, 120_000L, 600_000L)
         private const val STILL_THE_SAME_MILLIS = 15 * 60_000L
     }

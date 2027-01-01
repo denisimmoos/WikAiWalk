@@ -31,6 +31,9 @@ data class Sight(
     val address: String? = null,
     val town: String? = null,
 ) {
+    /** Address and town, as far as they are known. */
+    val where: String get() = listOfNotNull(address, town).joinToString(", ")
+
     /** For a place that has no article. The facts are its text. */
     fun toArticle() = Article(
         id = -id,
@@ -55,7 +58,7 @@ fun readableHours(hours: String): List<String> {
     return hours.split(';').map { it.trim() }.filter { it.isNotEmpty() }.map { rule ->
         // Text in quotes was written by people for people.
         rule.split('"').mapIndexed { index, part ->
-            if (index % 2 == 1) part else WORDS.replace(part) { READABLE.getValue(it.value) }.replace(Regex(",(?=\\S)"), ", ")
+            if (index % 2 == 1) part else WORDS.replace(part) { READABLE.getValue(it.value) }.replace(COMMA, ", ")
         }.joinToString("")
     }
 }
@@ -64,4 +67,5 @@ private val READABLE = mapOf(
     "Mo" to "Mon", "Tu" to "Tue", "We" to "Wed", "Th" to "Thu", "Fr" to "Fri", "Sa" to "Sat", "Su" to "Sun",
     "PH" to "Public holidays", "SH" to "School holidays", "off" to "closed",
 )
+private val COMMA = Regex(",(?=\\S)")
 private val WORDS = Regex(READABLE.keys.joinToString("|", "\\b(", ")\\b"))

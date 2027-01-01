@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.places
 
+import app.wikaiwalk.core.SPACES
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
@@ -7,6 +8,7 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
 import app.wikaiwalk.core.ai.Prompt
 import app.wikaiwalk.core.ai.PromptKind
+import app.wikaiwalk.core.englishNameOf
 import app.wikaiwalk.core.search.KnownNames
 import app.wikaiwalk.core.search.PlaceNames
 import app.wikaiwalk.core.search.WebFacts
@@ -17,7 +19,6 @@ import app.wikaiwalk.core.wiki.Article
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.withContext
@@ -134,7 +135,7 @@ private fun nameKey(name: String) = plain(name).ifEmpty { name }
 /** Asks what a place is called today. The AI gets names and texts, but never a position. */
 internal object NamePrompt {
     fun of(title: String, town: String, names: List<String>, text: String, pages: List<WebPage>, language: String, today: LocalDate): Prompt {
-        val languageName = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
+        val languageName = englishNameOf(language)
         val rules = """
             A place can get a new name, and Wikipedia may still have the old one as its title. Find out what this very place is called today. Today is $today.
             You get its title, other names that are known for it, the beginning of its article and maybe pages that an internet search has found. A page only counts if it is clearly about this very place. Another place with a similar name does not count.
@@ -178,7 +179,7 @@ internal object NamePrompt {
         return NameAdvice(name, line(read.why, LONGEST_REASON), page?.url, notes)
     }
 
-    private fun line(text: String, longest: Int) = text.replace(Regex("\\s+"), " ").trim().take(longest).trim()
+    private fun line(text: String, longest: Int) = text.replace(SPACES, " ").trim().take(longest).trim()
 
     private fun letters(text: String) = text.lowercase().filter(Char::isLetterOrDigit)
 

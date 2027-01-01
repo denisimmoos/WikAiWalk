@@ -30,6 +30,10 @@ jobs:
       - name: Tests, lint and build
         run: ./gradlew :core:test :app:testDebugUnitTest lint :app:assembleDebug :app:assembleRelease --continue
 
+      # Lint doesn't look at the core module.
+      - name: Core works on Android 12
+        run: python3 tools/check-android-12.py
+
       - name: Keep the reports when something failed
         if: failure()
         uses: actions/upload-artifact@v7

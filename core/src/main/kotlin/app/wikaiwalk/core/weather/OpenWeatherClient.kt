@@ -5,17 +5,17 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.KeyTester
+import app.wikaiwalk.core.ai.askService
+import app.wikaiwalk.core.ai.refusal
+import app.wikaiwalk.core.location.directionOf
 import app.wikaiwalk.core.storage.Meter
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.usage.Allowance
 import app.wikaiwalk.core.usage.takeOrFail
-import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.HttpClient
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.io.IOException
 import java.net.URLEncoder
 import java.time.ZoneOffset
 import java.util.Locale
@@ -44,7 +44,7 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
             weather.first().with(main.temp),
             feelsLike = main.feelsLike,
             windMetersPerSecond = wind?.speed,
-            windFrom = wind?.deg?.let(WindDirection::of),
+            windFrom = wind?.deg?.let(::directionOf),
             humidity = main.humidity?.roundToInt(),
             // There is none where the sun stays up or down all day.
             sunriseMillis = sys?.sunrise?.takeIf { it > 0 }?.let { it * 1000 },
@@ -82,14 +82,9 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
         meter.takeOrFail(1, allowance)
         // Two decimals are about 1 km. The weather is the same there, and more is nobody's business.
         val here = String.format(Locale.ROOT, "lat=%.2f&lon=%.2f", latitude, longitude)
-        val answer = try {
-            withTimeoutOrNull(LONGEST_WAIT_MILLIS) { http.get("$ADDRESS/$what?$here&units=metric&appid=${URLEncoder.encode(key.secret, "UTF-8")}") }
-                ?: throw AiException(AiProblem.TooSlow)
-        } catch (_: IOException) {
-            throw AiException(AiProblem.NoConnection) // Without the cause, which could contain the address with the key.
-        }
+        val answer = askService { http.get("$ADDRESS/$what?$here&units=metric&appid=${URLEncoder.encode(key.secret, "UTF-8")}") }
         // A refused question may count there too, so it stays in the count.
-        if (answer.status != 200) throw problem(answer, key)
+        if (answer.status != 200) throw refusal<Failure>(answer, key) { message }
         return answer.body
     }
 
@@ -99,15 +94,6 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
         null
     } catch (e: AiException) {
         e
-    }
-
-    private fun problem(answer: HttpAnswer, key: ApiKey): AiException {
-        val message = try {
-            tolerantJson.decodeFromString<Failure>(answer.body).message
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-        return AiException(AiProblem.of(answer.status), key.hideIn(message))
     }
 
     @Serializable
@@ -150,6 +136,5 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
     companion object {
         const val ADDRESS = "https://api.openweathermap.org/data/2.5"
         const val SITE = "https://openweathermap.org"
-        private const val LONGEST_WAIT_MILLIS = 20_000L
     }
 }

@@ -81,7 +81,7 @@ class WebFacts(
      */
     suspend fun summarize(place: Place) {
         val sight = place.sight ?: return
-        val where = listOfNotNull(sight.address, sight.town).joinToString(", ")
+        val where = sight.where
         if (!isOn) return
         val known = withContext(background) { saved(TAPPED + place.article.key)?.found(style()) }
             ?: FactsState.Found(Facts(emptyList()), clock.epochMillis()).takeIf { where.isEmpty() }
@@ -120,7 +120,7 @@ class WebFacts(
     suspend fun pages(place: Place, neighbours: List<String>, beforeSearch: () -> Unit): Pages = withContext(background) {
         val key = TAPPED + place.article.key
         val sight = place.sight
-        val where = listOfNotNull(sight?.address, sight?.town).joinToString(", ")
+        val where = sight?.where.orEmpty()
         // The card may be searching for the same place right now.
         withTimeoutOrNull(LONGEST_WAIT_MILLIS) { states.first { it[place.article.key] !is FactsState.Searching } }
         (saved(key) ?: saved(WIKIPEDIA + key))?.let { return@withContext Pages(it.town, it.pages, it.foundAtMillis) }

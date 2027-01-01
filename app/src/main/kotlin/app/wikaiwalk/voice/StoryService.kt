@@ -23,7 +23,6 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaStyleNotificationHelper
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
-import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.WikAiWalkApplication
 import app.wikaiwalk.core.voice.AnswerPhase
@@ -34,6 +33,7 @@ import app.wikaiwalk.core.voice.TopicPhase
 import app.wikaiwalk.core.walk.AutoTour
 import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.TourState
+import app.wikaiwalk.ui.openApp
 import app.wikaiwalk.walk.minutesLeft
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -313,13 +313,6 @@ class StoryService : LifecycleService() {
         icon,
         label,
         PendingIntent.getService(this, 0, Intent(this, StoryService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE),
-    )
-
-    private fun openApp(): PendingIntent = PendingIntent.getActivity(
-        this,
-        0,
-        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
     private inner class SessionCallback : MediaSession.Callback {

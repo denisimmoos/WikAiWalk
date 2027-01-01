@@ -2,7 +2,6 @@ package app.wikaiwalk.core.weather
 
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiException
-import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.photo.Spot
 import app.wikaiwalk.core.photo.metersTo
@@ -68,7 +67,7 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
     suspend fun keepFresh(minutes: Int, spot: () -> Spot?) {
         while (true) {
             forgetOld()
-            val pause = if (state.value.problem?.problem in PASSING) minOf(minutes, MINUTES_AFTER_FAILURE) else minutes
+            val pause = if (state.value.problem?.problem?.isPassing == true) minOf(minutes, MINUTES_AFTER_FAILURE) else minutes
             val left = leftUntilNext(pause)
             if (left > 0) {
                 // Not longer, so that weather that is too old leaves the map in time.
@@ -161,6 +160,5 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
         private const val AGAIN_AFTER_TAP_MILLIS = MINUTE
         private const val OLDEST_SHOWN_MILLIS = 120 * MINUTE
         private const val OLDEST_FORECAST_MILLIS = 180 * MINUTE
-        private val PASSING = setOf(AiProblem.NoConnection, AiProblem.TooSlow, AiProblem.ServiceDown, AiProblem.TooManyRequests)
     }
 }

@@ -6,12 +6,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
-import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.WikAiWalkApplication
 import app.wikaiwalk.core.places.Walk
@@ -20,6 +17,9 @@ import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.walk.WalkWatch
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.ui.openApp
+import app.wikaiwalk.ui.showWithPosition
+import app.wikaiwalk.ui.startWhileVisible
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,7 +57,7 @@ class WalkService : LifecycleService() {
             return START_NOT_STICKY
         }
         watch.onUsed()
-        if (!isWatching && show()) {
+        if (!isWatching && showWithPosition(NOTIFICATION, notification(null))) {
             isWatching = true
             watch()
         }
@@ -114,34 +114,11 @@ class WalkService : LifecycleService() {
         super.onDestroy()
     }
 
-    /** False when Android doesn't allow it, for example because the permission is gone. */
-    private fun show(): Boolean = try {
-        startForeground(NOTIFICATION, notification(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-        true
-    } catch (e: SecurityException) {
-        fail(e)
-    } catch (e: IllegalStateException) {
-        fail(e)
-    }
-
-    private fun fail(e: Exception): Boolean {
-        Log.w(TAG, "Android doesn't allow the service now", e)
-        stopSelf()
-        return false
-    }
-
     private fun notification(sight: String?): Notification = NotificationCompat.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.ic_back_to_me)
         .setContentTitle(if (sight == null) getString(R.string.walk_title) else getString(R.string.walk_near, sight))
         .setContentText(getString(if (sight == null) R.string.walk_text else R.string.walk_near_text))
-        .setContentIntent(
-            PendingIntent.getActivity(
-                this,
-                0,
-                Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            ),
-        )
+        .setContentIntent(openApp())
         .addAction(
             android.R.drawable.ic_menu_close_clear_cancel,
             getString(R.string.walk_stop),
@@ -152,7 +129,6 @@ class WalkService : LifecycleService() {
         .build()
 
     companion object {
-        private const val TAG = "WalkService"
         private const val CHANNEL = "walk"
         private const val NOTIFICATION = 3
         private const val LOOK_MILLIS = 60_000L
@@ -160,12 +136,6 @@ class WalkService : LifecycleService() {
         private const val ACTION_STOP = "app.wikaiwalk.STOP_WALK"
 
         /** Call it only while the app is visible. Later, Android gives a new service no position. */
-        fun start(context: Context) {
-            try {
-                context.startService(Intent(context, WalkService::class.java))
-            } catch (e: IllegalStateException) {
-                Log.w(TAG, "The app is no longer visible", e)
-            }
-        }
+        fun start(context: Context) = context.startWhileVisible<WalkService>()
     }
 }

@@ -3,7 +3,6 @@ package app.wikaiwalk.photo
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,7 +31,6 @@ import app.wikaiwalk.legal.README
 import app.wikaiwalk.map.MapCredits
 import app.wikaiwalk.sound.lengthText
 import java.io.File
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -262,7 +260,7 @@ class PlacePostcardViewModel(private val app: WikAiWalkApplication, private val 
                 TextSource.OpenStreetMap -> R.string.postcard_from_map.takeIf { map == null }
                 null -> null
             }?.let(context::getString),
-            if (map == null) null else context.getString(R.string.tour_card_map, (if (app.settings.effective.value.mapLanguage == null) MapCredits.Pictures else MapCredits.Drawn).line),
+            if (map == null) null else context.getString(R.string.tour_card_map, MapCredits.of(app.settings.effective.value).line),
             if (text.isTranslated || wish.told?.isTranslated == true) context.getString(R.string.postcard_translated) else null,
             if (hasWeather) context.getString(R.string.postcard_weather) else null,
         ).joinToString("\n")
@@ -356,20 +354,7 @@ class PlacePostcardViewModel(private val app: WikAiWalkApplication, private val 
     }
 
     private suspend fun trying(what: suspend () -> Unit) {
-        try {
-            what()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: RuntimeException) {
-            fail(e)
-        } catch (e: OutOfMemoryError) {
-            fail(e)
-        }
-    }
-
-    private fun fail(e: Throwable) {
-        Log.w("PlacePostcard", "The postcard can't be made", e)
-        hasFailed = true
+        if (!canDraw("PlacePostcard", what)) hasFailed = true
     }
 
     /** The links, because nobody can tap one inside of a picture. */

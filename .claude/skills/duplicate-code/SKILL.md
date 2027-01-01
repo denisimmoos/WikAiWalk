@@ -11,7 +11,9 @@ One place for each behaviour, so that a fix can't miss a forgotten copy.
 - Buttons, stars and small texts: `ui/Controls.kt`. Messages and questions: `ui/Message.kt`. Dates: `ui/Dates.kt`.
 - Rows and pages of the settings: `settings/SettingParts.kt`, `settings/SettingRows.kt`. Long lists with a search: `settings/ListSearch.kt`.
 - Rows with a place: `PlaceItem` in `wiki/NearbySection.kt`.
-- Saved files and answers of services: `storage/Saved.kt` in `core`. Errors of services: `AiProblem.of`.
+- Saved files and answers of services: `storage/Saved.kt` in `core`. Files that may be gone: `tryFile` there, and `attempt` in the app's `storage` for everything that belongs to other apps.
+- A question to a service with a key: `askService` and `refusal` in `ai/Service.kt`. Errors of services: `AiProblem.of`.
+- Services of Android and the tap on a notification: `ui/Services.kt`. Drawing a postcard: `canDraw`. Small texts in `core`: `Texts.kt`.
 
 ## Find
 

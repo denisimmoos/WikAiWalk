@@ -14,6 +14,7 @@ Ask for each point: does the change touch it, and is it right on Android 12, 14 
 - **Notifications** (13): can be refused. The story still plays.
 - **Phone turned, large font, TalkBack, small screen.** Orientation can't be locked on large screens (16).
 - **Android ends the app** at any time. What the user has chosen is saved before that.
+- **Newer Java in `core`.** Lint looks only at `app`, and the tests run on a newer Java. `readNBytes` passed both and would have ended the app on Android 12. `tools/check-android-12.py` finds such calls, after the classes were built.
 - **Jobs of Android** that run at the same time must not share one place in memory.
 - **Sharing:** Android advises against mixing pictures and sound in one share. Some chat apps are said to drop or repeat a text sent with several pictures.
 

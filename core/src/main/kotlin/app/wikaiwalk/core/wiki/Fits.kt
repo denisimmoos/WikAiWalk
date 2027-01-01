@@ -34,8 +34,10 @@ private val COMMON = """
 /** In most articles there is one of them. */
 private val YEAR = setOf("jahr", "year", "any", "année", "annee", "año", "ano", "anno", "jaar")
 
+private val ONLY_YEAR = Regex("""(\d{1,4}(er|s)?|(\p{L}{2,7} )?\d{3,4}|\d{3,4}er Jahre)""")
+
 /** Whether an article with this [title] is about a year or some years, and not about anything one can see. */
-fun isYear(title: String): Boolean = Regex("""(\d{1,4}(er|s)?|(\p{L}{2,7} )?\d{3,4}|\d{3,4}er Jahre)""").matches(title.trim()) &&
+fun isYear(title: String): Boolean = ONLY_YEAR.matches(title.trim()) &&
     (title.trim().first().isDigit() || title.plain().substringBefore(' ') in YEAR)
 
 /** Whether [words] name nothing but a year. Thousands of articles have it, and hardly one is about the place. */

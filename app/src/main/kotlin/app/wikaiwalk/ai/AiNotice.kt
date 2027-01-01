@@ -2,11 +2,8 @@ package app.wikaiwalk.ai
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import androidx.core.app.NotificationCompat
-import app.wikaiwalk.MainActivity
 import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
@@ -18,6 +15,7 @@ import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.StoryProblem
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.share.textOf
+import app.wikaiwalk.ui.openApp
 import app.wikaiwalk.usage.AlertText
 import app.wikaiwalk.ui.dateText
 import java.time.Instant
@@ -97,20 +95,13 @@ class AiNotice(private val context: Context) {
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setContentIntent(openApp())
+                .setContentIntent(context.openApp())
                 .setAutoCancel(true)
                 .build(),
         )
     }
 
     private fun idOf(service: AiService, kind: AlertKind) = FIRST_USAGE_NOTIFICATION + service.ordinal * AlertKind.entries.size + kind.ordinal
-
-    private fun openApp(): PendingIntent = PendingIntent.getActivity(
-        context,
-        0,
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
 
     private companion object {
         const val CHANNEL = "warnings"

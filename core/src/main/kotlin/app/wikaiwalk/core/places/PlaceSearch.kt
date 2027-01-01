@@ -65,7 +65,8 @@ class PlaceSearch(
                 var problem: WikiProblem? = null
                 suspend fun ask(how: suspend (language: String) -> List<FoundPlace>) {
                     for (language in languages) {
-                        if (problem == WikiProblem.TooManyRequests) return
+                        // The other language is on the same servers.
+                        if (problem == WikiProblem.TooManyRequests || problem == WikiProblem.NoConnection) return
                         try {
                             answers += how(language)
                         } catch (e: WikiException) {

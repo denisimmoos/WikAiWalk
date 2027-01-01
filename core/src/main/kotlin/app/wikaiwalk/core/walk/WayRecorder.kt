@@ -289,7 +289,7 @@ class WayRecorder(
     private fun onPosition(position: Position) {
         rest.onPosition(position)
         val hasGrown = tracker.on(position)
-        val town = state.value.tour?.town ?: tracker.way.spots.firstOrNull()?.let(townAt)
+        val town = state.value.tour?.town ?: tracker.way.lines.firstOrNull()?.firstOrNull()?.let(townAt)
         if (hasGrown || town != state.value.tour?.town) change { copy(way = tracker.way, meters = tracker.meters, town = town) }
     }
 
@@ -328,7 +328,9 @@ class WayRecorder(
     }
 
     private fun write() {
-        val tour = state.value.tour ?: return
+        var tour = state.value.tour ?: return
+        // Without a story, nothing is kept of a tour. But this way was wanted before the tour, so it must ask.
+        if (wasByHand && tour.stops.isEmpty()) tour = tour.copy(isAutomatic = false)
         store.writeSoon(FILE) { Json.encodeToString(tour) }
     }
 

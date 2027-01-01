@@ -54,6 +54,7 @@ import app.wikaiwalk.R
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.location.Direction
 import app.wikaiwalk.core.location.Distances
 import app.wikaiwalk.core.weather.Air
 import app.wikaiwalk.core.weather.Degrees
@@ -63,7 +64,6 @@ import app.wikaiwalk.core.weather.WeatherDay
 import app.wikaiwalk.core.weather.WeatherStep
 import app.wikaiwalk.core.weather.WeatherView
 import app.wikaiwalk.core.weather.Wet
-import app.wikaiwalk.core.weather.WindDirection
 import app.wikaiwalk.map.clockText
 import app.wikaiwalk.photo.OpenWeatherLogo
 import app.wikaiwalk.photo.OpenWeatherSource
@@ -301,15 +301,15 @@ private fun nameOf(air: Air): Int = when (air) {
 }
 
 @StringRes
-private fun nameOf(direction: WindDirection): Int = when (direction) {
-    WindDirection.North -> R.string.wind_north
-    WindDirection.NorthEast -> R.string.wind_north_east
-    WindDirection.East -> R.string.wind_east
-    WindDirection.SouthEast -> R.string.wind_south_east
-    WindDirection.South -> R.string.wind_south
-    WindDirection.SouthWest -> R.string.wind_south_west
-    WindDirection.West -> R.string.wind_west
-    WindDirection.NorthWest -> R.string.wind_north_west
+private fun nameOf(direction: Direction): Int = when (direction) {
+    Direction.North -> R.string.wind_north
+    Direction.NorthEast -> R.string.wind_north_east
+    Direction.East -> R.string.wind_east
+    Direction.SouthEast -> R.string.wind_south_east
+    Direction.South -> R.string.wind_south
+    Direction.SouthWest -> R.string.wind_south_west
+    Direction.West -> R.string.wind_west
+    Direction.NorthWest -> R.string.wind_north_west
 }
 
 private const val HOURS = 5

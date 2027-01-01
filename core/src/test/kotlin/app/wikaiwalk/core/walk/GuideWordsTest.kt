@@ -74,14 +74,30 @@ class GuideWordsTest {
     }
 
     @Test
-    fun `without an answer, or with half of one, there is only the English text for the screen`() = runTest {
+    fun `without an answer there is only the English text for the screen`() = runTest {
         words { throw AiException(AiProblem.NoKey) }.prepareTour()
         val words = words { "Nice: Wie schön!" }
         words.prepareTour()
-        val said = words.wordsFor(GuideLine(Kind.Nice))
+        val said = words.wordsFor(GuideLine(Kind.Bye))
         assertFalse(said.canBeSaid)
         assertEquals("en", said.language)
         assertEquals(8, asked)
+    }
+
+    @Test
+    fun `half of an answer is used, and only the rest is asked for and paid again`() = runTest {
+        words { "Nice: Wie schön!\nFive: Ohne die Zahl." }.prepareTour()
+        var again = ""
+        val words = GuideWords(store, { language }, { audience }, Random(1), hour = { hour }) {
+            again += it.material
+            answer
+        }
+        assertEquals(GuideWords.Words("Wie schön!", "de", canBeSaid = true), words.wordsFor(GuideLine(Kind.Nice)))
+        words.prepareTour()
+        assertTrue("Bye: " in again && "Five: " in again)
+        assertFalse("Nice: " in again || "RainSoon" in again, again)
+        assertEquals("Danke fürs Mitgehen!", words.wordsFor(GuideLine(Kind.Bye)).text)
+        assertEquals("Wie schön!", words.wordsFor(GuideLine(Kind.Nice)).text)
     }
 
     @Test

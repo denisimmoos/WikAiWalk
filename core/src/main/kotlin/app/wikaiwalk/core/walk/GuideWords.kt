@@ -5,11 +5,11 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.Audience
 import app.wikaiwalk.core.ai.GroupSize
 import app.wikaiwalk.core.ai.Prompt
+import app.wikaiwalk.core.englishNameOf
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
 import app.wikaiwalk.core.walk.GuideLine.Kind
 import java.time.LocalTime
-import java.util.Locale
 import kotlin.random.Random
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -114,14 +114,16 @@ class GuideWords(
     private suspend fun writeMissing(language: String, audience: Audience, parts: List<Part> = Part.entries) = writing.withLock {
         for (part in parts) {
             val name = part.keyOf(language, audience)
-            if (part.isKnown(language, audience)) continue
+            val missing = part.sentences.filter { it.name !in known[name].orEmpty() }
+            if (missing.isEmpty()) continue
             val answer = try {
-                write(promptFor(language, part, audience))
+                write(promptFor(language, part, audience, missing))
             } catch (_: AiException) {
                 return@withLock
             }
-            val sentences = read(answer).filterKeys { found -> part.sentences.any { it.name == found } }
-            if (sentences.size < part.sentences.size) continue
+            // What is right is paid for and stays. Only the rest is asked for the next time.
+            val sentences = read(answer).filterKeys { found -> missing.any { it.name == found } }
+            if (sentences.isEmpty()) continue
             // Those of an older version spoke of sunshine at night.
             known = known.filterKeys { ' ' !in it || it.endsWith(" $VERSION") } + (name to known[name].orEmpty() + sentences)
             store.writeSoon(FILE) { Json.encodeToString(known) }
@@ -354,27 +356,26 @@ class GuideWords(
         private val LINK_MOODS = listOf("light-hearted", "calm", "curious", "playful", "warm", "matter-of-fact")
 
         internal fun linkPrompt(language: String, place: String, heard: String, audience: Audience, mood: String) = Prompt(
-            rules = "You are a friendly walking guide and speak ${languageName(language)} ($language). ${audience.agesText} ${audience.sizeText}",
+            rules = "You are a friendly walking guide and speak ${englishNameOf(language)} ($language). ${audience.agesText} ${audience.sizeText}",
             material = "Your story is about: $place\nYour last words, cut at the end: $heard",
             task = "I stopped you for a question, but then asked nothing. Say one short, $mood sentence of at most 15 words that leads back to your story, " +
                 "and name in a few words what it was just about. The story goes on right after it, so tell nothing new, repeat none of your last words in full, " +
                 "ask me nothing and don't greet. Answer only with this sentence, without quotation marks.",
         )
 
-        private fun languageName(language: String) = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
         private const val ASKING_MINUTES = (AutoTour.ASKING_MILLIS / 60_000).toInt()
 
-        internal fun promptFor(language: String, part: Part, audience: Audience): Prompt {
-            val name = languageName(language)
+        internal fun promptFor(language: String, part: Part, audience: Audience, sentences: List<Sentence> = part.sentences): Prompt {
+            val name = englishNameOf(language)
             return Prompt(
                 rules = "You are a warm, friendly walking guide. You write what you say aloud between two stories, in $name ($language). " +
                     "Each sentence is short, natural and spoken. No names of places, no emojis, no quotation marks." +
                     // Those about the end are kept for everybody.
                     if (part != Part.End) " ${audience.agesText} ${audience.sizeText}" else "",
-                material = part.sentences.joinToString("\n", prefix = "The moments:\n") {
+                material = sentences.joinToString("\n", prefix = "The moments:\n") {
                     "${it.name}: ${it.task}." + it.mark?.let { mark -> " Write $mark exactly like that, once, as it stands for ${if (mark == BUTTON) "the name of a button" else "a number"}." }.orEmpty()
                 },
-                task = "Write ${part.each} different ones for each moment, each at most 25 words long. ${part.wishes} Answer only with ${part.sentences.size * part.each} lines, " +
+                task = "Write ${part.each} different ones for each moment, each at most 25 words long. ${part.wishes} Answer only with ${sentences.size * part.each} lines, " +
                     "each with the name of the moment as above, a colon and the words. Keep the names of the moments in English.",
             )
         }
