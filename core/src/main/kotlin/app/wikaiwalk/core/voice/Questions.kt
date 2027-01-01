@@ -128,6 +128,7 @@ class Questions(
     private val tour: () -> TourPhase = { TourPhase.Off },
     /** Whether the user sees the talk. Only then the story waits a moment after an answer, until [onSilence]. */
     private val isOpen: StateFlow<Boolean> = MutableStateFlow(false),
+    private val waits: () -> AskWaits = { AskWaits() },
     /** Makes the one who tells such an article, from where its story comes. */
     tellerOfTopics: ((suspend (Article) -> Flow<StoryPiece>?) -> StoryTeller)? = null,
 ) {
@@ -339,7 +340,7 @@ class Questions(
     fun stopTopic() {
         endTopic()
         silence()
-        goBack()
+        if (waits().goesOn) goBack() else letRead { goBack() }
     }
 
     private fun endTopic() {
@@ -425,7 +426,7 @@ class Questions(
     /** No question after all, or no more of the answer. */
     fun cancel() {
         silence()
-        leadBack()
+        if (waits().goesOn) leadBack() else letRead(::leadBack)
     }
 
     /** When no answer has done it. An article that was interrupted simply goes on. */
@@ -453,8 +454,9 @@ class Questions(
         mutableState.value = QuestionState(
             article, before + Exchange(asked, ""), AnswerPhase.Thinking, topic = now.topic, topicPhase = now.topicPhase, heard = now.heard,
         )
+        val goesOn = waits().goesOn
         work = scope.launch {
-            val isOver = answer(article, before, asked)
+            val isOver = answer(article, before, asked, goesOn)
             mutableState.update { it.copy(phase = resting()) }
             if (isOver && isTopicWaiting) {
                 isTopicWaiting = false
@@ -463,6 +465,9 @@ class Questions(
                 isStoryWaiting = false
                 teller.finish()
             } else if (state.value.problem != null) {
+                letRead(::leadBack)
+            } else if (!goesOn) {
+                // The answer has not said that the story goes on, so the guide says it when the user taps "Back".
                 letRead(::leadBack)
             } else if (isStoryWaiting || isTopicWaiting) {
                 letRead(::goOn)
@@ -490,7 +495,7 @@ class Questions(
     }
 
     /** True when the answer has said goodbye, and the story has nothing more to tell. */
-    private suspend fun answer(place: Article, talk: List<Exchange>, question: String): Boolean {
+    private suspend fun answer(place: Article, talk: List<Exchange>, question: String, goesOn: Boolean): Boolean {
         val topic = state.value.topic
         val article = topic ?: place
         val lastTold = talk.lastOrNull { it.topic != null }
@@ -506,6 +511,7 @@ class Questions(
         var nextMoment = Moment.after(moment)
         val title = (teller.state.value as? StoryState.About)?.article?.title
         val wayOn = when {
+            !goesOn -> WayOn.Nothing
             isTopicWaiting -> topics?.wayOn() ?: WayOn.Nothing
             isTopicOpen() -> WayOn.Nothing
             !isStoryWaiting -> if (tour() == TourPhase.Running) WayOn.Tour else WayOn.Nothing

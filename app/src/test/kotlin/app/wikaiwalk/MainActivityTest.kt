@@ -71,6 +71,7 @@ import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.usage.AlertKind
 import app.wikaiwalk.core.voice.AnswerPhase
+import app.wikaiwalk.core.voice.AskWaits
 import app.wikaiwalk.core.voice.TopicPhase
 import app.wikaiwalk.core.voice.Quiet
 import app.wikaiwalk.core.voice.StoryState
@@ -1458,6 +1459,44 @@ class MainActivityTest {
         screen.onNodeWithText("Ask").assertExists()
         waitForStory("Old mill")
         screen.onNodeWithText("Back").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the times from the settings count in Ask, and switched off the story waits for Back`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
+        app.settings.change { copy(global = global.copy(askWaits = AskWaits(goesOn = false))) }
+        openMap(millisPerPart = 15_000)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        screen.onNodeWithText("Ask").performClick()
+        waitForStory("Old mill", isPaused = true)
+        app.phoneVoice.millisPerPart = 200
+        screen.mainClock.advanceTimeBy(60_000)
+        assertEquals(null, app.questions.state.value.says)
+        app.phoneVoice.shortTexts += "A miller."
+        app.storyModel.answer("A miller.")
+        screen.onNode(hasSetTextAction()).performTextInput("Who lived here?")
+        screen.onNodeWithContentDescription("Send").performClick()
+        waitFor("A miller.")
+        waitForReading()
+        screen.mainClock.advanceTimeBy(60_000)
+        assertTrue(app.isAsking.value)
+        assertTrue(app.storyTeller.state.value is StoryState.Paused)
+        screen.onNodeWithText("Back").performClick()
+        waitForStory("Old mill")
+        // Now with an own time.
+        app.settings.change { copy(global = global.copy(askWaits = AskWaits(noHurrySeconds = 30))) }
+        screen.onNodeWithText("Ask").performClick()
+        waitForStory("Old mill", isPaused = true)
+        screen.mainClock.advanceTimeBy(28_000)
+        assertEquals(null, app.questions.state.value.says)
+        screen.mainClock.advanceTimeBy(3_000)
+        assertFalse(app.questions.state.value.says == null || app.questions.state.value.isGoingBack)
     }
 
     @Test

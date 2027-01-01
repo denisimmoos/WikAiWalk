@@ -74,6 +74,7 @@ class QuestionsTest {
     }
     private var tour = TourPhase.Off
     private val isOpen = MutableStateFlow(false)
+    private var waits = AskWaits()
     private val model = FakeStoryModel()
     private val store = MemoryTextStore()
     private val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
@@ -111,7 +112,7 @@ class QuestionsTest {
         keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         val stories = AiStories({ model }, keys, store, settings, today = { LocalDate.of(2026, 12, 30) })
         teller = StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, storyNarrator, { currentTime }, scope)
-        questions = Questions(teller, stories, narrator, scope, search = search, more = more, wordsBack = words, tour = { tour }, isOpen = isOpen) { story ->
+        questions = Questions(teller, stories, narrator, scope, search = search, more = more, wordsBack = words, tour = { tour }, isOpen = isOpen, waits = { waits }) { story ->
             StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, topicNarrator, { currentTime }, scope, ready = story)
         }
         http.add(FakeHttpClient.saved("text-kursaal-en"))
@@ -1129,6 +1130,58 @@ class QuestionsTest {
         assertFalse(storyNarrator.isAtCut)
         assertNull(questions.state.value.says)
         assertEquals(Quiet.No, questions.quiet.value)
+    }
+
+    @Test
+    fun `when the story doesn't go on by itself, the guide only answers and waits for Back`() = runTest {
+        waits = AskWaits(goesOn = false)
+        start()
+        answerWhileOpen()
+        assertNull(waits.millis(questions.quiet.value))
+        // Stopping an answer isn't "Back" either.
+        model.answer("In 1900.")
+        questions.ask("And when?")
+        runCurrent()
+        questions.cancel()
+        runCurrent()
+        assertIs<StoryState.Paused>(teller.state.value)
+        assertNull(questions.state.value.says)
+        questions.close()
+        assertEquals("Where were we?", questions.state.value.says)
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+    }
+
+    @Test
+    fun `between two stories of a tour it waits for Back too`() = runTest {
+        waits = AskWaits(goesOn = false)
+        start()
+        storyNarrator.finish()
+        runCurrent()
+        tour = TourPhase.Running
+        answerWhileOpenWithoutStory()
+        assertEquals(Quiet.Answered, questions.quiet.value)
+        questions.close()
+        assertEquals(true, questions.state.value.isGoingBack)
+    }
+
+    private fun TestScope.answerWhileOpenWithoutStory() {
+        isOpen.value = true
+        questions.open(kursaal)
+        model.answer("A miller.")
+        questions.ask("Who lived here?")
+        runCurrent()
+        narrator.finish()
+        runCurrent()
+    }
+
+    @Test
+    fun `each moment has its own time, and a problem can be read for at least 10 seconds`() {
+        val times = AskWaits(afterAnswerSeconds = 3, noHurrySeconds = 20, moreSeconds = 30)
+        assertEquals(listOf(3_000L, 20_000L, 20_000L, 30_000L), listOf(Quiet.Answered, Quiet.Waiting, Quiet.NoStory, Quiet.Reminded).map { times.millis(it) })
+        assertEquals(10_000L, times.millis(Quiet.Answered, hasNews = true))
+        assertEquals(15_000L, times.copy(afterAnswerSeconds = 15).millis(Quiet.Answered, hasNews = true))
     }
 
     @Test
