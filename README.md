@@ -465,7 +465,7 @@ A tour starts with the map that follows you and turns with you. The arrow puts n
 
 ## 👣 Your way and your tours
 
-An automatic tour draws your way on the map and saves it by itself. You don't want to keep it? Tap the red bin on the page at its end. On any other walk, tap the **two feet** on the map. A second tap asks if you want to keep the way.
+An automatic tour draws your way on the map and saves it by itself. You don't want to keep it? Tap **Delete tour** on the page at its end. On any other walk, tap the **two feet** on the map. A second tap asks if you want to keep the way.
 
 <img src="docs/screenshots/way.jpg" width="240" alt="The way as a blue line on the map, with 0.5 km and 486 steps beside the stop button" /> <img src="docs/screenshots/tours.jpg" width="240" alt="The Tours tab: a map with the way and three numbered places, and below it the tour with its times" /> <img src="docs/screenshots/tour-postcard.jpg" width="240" alt="The postcard of an automatic tour with its map and places, and what to leave out" />
 
