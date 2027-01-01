@@ -44,6 +44,9 @@ object Brand {
     val Green = Color(0xFF17803F)
     val GreenSoft = Color(0xFFE7F5EC)
 
+    /** Only for the sign of the toilets, as it is black and white everywhere. */
+    val Black = Color(0xFF111111)
+
     val Card = Color(0xFFF7F8FB)
     val Bubble = Color(0xFFF0F3F9)
     val Close = Color(0xFFF4F6FA)

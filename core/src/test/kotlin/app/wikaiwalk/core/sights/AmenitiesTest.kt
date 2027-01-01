@@ -1,0 +1,188 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
+package app.wikaiwalk.core.sights
+
+import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.location.distanceMeters
+import app.wikaiwalk.core.search.MapsLink
+import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.usage.FakeAllowance
+import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.core.wiki.HttpAnswer
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class AmenitiesTest {
+    private val http = FakeHttpClient()
+    private val store = MemoryTextStore()
+    private val allowance = FakeAllowance(CreditMeter.LIMIT)
+    private var key: ApiKey? = ApiKey.of("not-a-real-key-1234")
+
+    private fun TestScope.time() = WallClock { 1_800_000_000_000 + currentTime }
+    private fun TestScope.nearby() = NearbyAmenities(GeoapifyClient(http, CreditMeter(store, time()), allowance, time()), store, time()) { key }
+    private suspend fun NearbyAmenities.here(north: Double = 0.0) = around(LATITUDE + north / 111_195, LONGITUDE)
+
+    @Test
+    fun `finds the nearest of each kind for one credit each, and asks for no names`() = runTest {
+        http.otherwise = FakeHttpClient::amenities
+        val state = nearby().here()
+        assertEquals(listOf(AmenityKind.Bench, AmenityKind.Water, AmenityKind.Toilet), state.listed(null, LATITUDE, LONGITUDE).map { it.kind })
+        assertEquals(3, http.requests.size)
+        assertEquals(3, CreditMeter(store, time()).also { it.refresh() }.used.value)
+        assertTrue(http.requests.all { "circle%3A-1.9821%2C43.3172%2C1000" in it && "named" !in it && "limit=20" in it }, "${http.requests}")
+        assertNull(state.problem)
+    }
+
+    @Test
+    fun `says what a toilet costs and who can use it, and leaves out private ones`() = runTest {
+        http.otherwise = FakeHttpClient::amenities
+        val toilets = nearby().here().listed(AmenityKind.Toilet, LATITUDE, LONGITUDE)
+        assertEquals(listOf(true, false, null), toilets.map { it.isFree })
+        assertEquals(listOf(WheelchairAccess.Yes, WheelchairAccess.No, null), toilets.map { it.wheelchair })
+        assertEquals(listOf(null, "Mo-Su 09:00-21:00", null), toilets.map { it.openingHours })
+        assertEquals(listOf(false, false, true), toilets.map { it.isForCustomers })
+    }
+
+    @Test
+    fun `the nearest is the nearest from where the user is now`() = runTest {
+        http.otherwise = FakeHttpClient::amenities
+        val state = nearby().here()
+        val (first, second) = state.listed(AmenityKind.Toilet, LATITUDE, LONGITUDE)
+        assertEquals(second, state.listed(AmenityKind.Toilet, second.latitude, second.longitude).first())
+        assertEquals(first, state.listed(null, LATITUDE, LONGITUDE).last())
+    }
+
+    @Test
+    fun `in the same area nothing is asked again for 30 days, until one that is nearer could be missing`() = runTest {
+        http.otherwise = FakeHttpClient::amenities
+        nearby().here()
+        advanceTimeBy(29 * 24 * 3_600_000L)
+        // The next toilet is 220 m away, and everything within 600 m of here is known.
+        val further = nearby().here(north = 400.0)
+        assertEquals(3, http.requests.size)
+        assertEquals(180.0, distanceMeters(LATITUDE, LONGITUDE, further.listed(AmenityKind.Toilet, LATITUDE + 400 / 111_195.0, LONGITUDE).first().latitude, LONGITUDE), 1.0)
+        nearby().here(north = 700.0)
+        assertEquals(6, http.requests.size)
+        // The first answer is too old now, and the second one still covers this spot.
+        advanceTimeBy(2 * 24 * 3_600_000L)
+        nearby().here()
+        assertEquals(6, http.requests.size)
+        advanceTimeBy(29 * 24 * 3_600_000L)
+        nearby().here()
+        assertEquals(9, http.requests.size)
+    }
+
+    @Test
+    fun `behind a full answer there can be more, so it counts for a smaller area`() = runTest {
+        // 20 benches, 10 to 200 m south.
+        val benches = (1..20).joinToString(",") { """{"properties":{"lat":${LATITUDE - it * 10 / 111_195.0},"lon":$LONGITUDE}}""" }
+        http.otherwise = { HttpAnswer(200, """{"features":[$benches]}""") }
+        suspend fun at(south: Double) = nearby().around(LATITUDE - south / 111_195, LONGITUDE, kinds = listOf(AmenityKind.Bench))
+        at(0.0)
+        at(150.0)
+        assertEquals(1, http.requests.size)
+        at(-120.0)
+        assertEquals(2, http.requests.size)
+    }
+
+    @Test
+    fun `without internet, older answers from around here help`() = runTest {
+        http.otherwise = FakeHttpClient::amenities
+        nearby().here()
+        advanceTimeBy(30 * 24 * 3_600_000L)
+        http.otherwise = { null }
+        val state = nearby().here(north = 500.0)
+        assertEquals(3 to null, state.found.size to state.problem)
+        assertEquals(AiProblem.NoConnection, nearby().here(north = 5_000.0).problem)
+    }
+
+    @Test
+    fun `when one kind fails, the others show, and the next tap asks only for that one`() = runTest {
+        http.otherwise = { if ("drinking_water" in it) HttpAnswer(503, "<html>") else FakeHttpClient.amenities(it) }
+        val state = nearby().here()
+        assertEquals(setOf(AmenityKind.Toilet, AmenityKind.Bench), state.found.keys)
+        assertEquals(AiProblem.ServiceDown, state.problem)
+        assertTrue(state.missing(null).isEmpty(), "nobody knows if there is water")
+        http.otherwise = FakeHttpClient::amenities
+        assertEquals(3, nearby().here().found.size)
+        assertEquals(4, http.requests.size)
+    }
+
+    @Test
+    fun `what is missing can be looked for further away, and only that`() = runTest {
+        val nothing = HttpAnswer(200, """{"type":"FeatureCollection","features":[]}""")
+        http.otherwise = { if ("amenity.toilet" in it && "%2C1000" in it) nothing else FakeHttpClient.amenities(it) }
+        val near = nearby().here()
+        assertEquals(listOf(AmenityKind.Toilet), near.missing(null))
+        assertEquals(listOf(AmenityKind.Toilet), near.widenable(AmenityKind.Toilet))
+        assertTrue(near.widenable(AmenityKind.Bench).isEmpty())
+        val far = nearby().around(LATITUDE, LONGITUDE, NearbyAmenities.FAR_METERS, near.widenable(null), near)
+        assertEquals(4, http.requests.size)
+        assertEquals(3, far.listed(null, LATITUDE, LONGITUDE).size)
+        assertTrue(far.missing(null).isEmpty())
+
+        http.otherwise = { nothing }
+        val empty = nearby().around(LATITUDE + 1, LONGITUDE, NearbyAmenities.FAR_METERS)
+        assertEquals(AmenityKind.FIRST to emptyList(), empty.missing(null) to empty.widenable(null))
+        // "Nothing" is remembered too, also for a smaller circle.
+        nearby().around(LATITUDE + 1, LONGITUDE)
+        assertEquals(7, http.requests.size)
+    }
+
+    @Test
+    fun `accessible toilets are asked for on their own, and one of which it isn't known is left out`() = runTest {
+        http.otherwise = FakeHttpClient::amenities
+        val near = nearby().here()
+        assertTrue(http.requests.none { "conditions" in it })
+        val state = nearby().around(LATITUDE, LONGITUDE, kinds = listOf(AmenityKind.AccessibleToilet), known = near)
+        assertEquals(4, http.requests.size)
+        assertTrue("categories=amenity.toilet&" in http.requests.last() && "conditions=wheelchair.yes" in http.requests.last())
+        val found = state.listed(AmenityKind.AccessibleToilet, LATITUDE, LONGITUDE)
+        assertEquals(listOf(WheelchairAccess.Yes, WheelchairAccess.Yes), found.map { it.wheelchair })
+        assertEquals(near.listed(null, LATITUDE, LONGITUDE), state.listed(null, LATITUDE, LONGITUDE), "they don't come twice")
+    }
+
+    @Test
+    fun `a missing key and used up credits have a reason, and nothing is asked`() = runTest {
+        key = null
+        assertEquals(AiProblem.NoKey, nearby().here().problem)
+        key = ApiKey.of("not-a-real-key-1234")
+        CreditMeter(store, time()).take(CreditMeter.LIMIT, CreditMeter.LIMIT)
+        assertEquals(AiProblem.LimitReached, nearby().here().problem)
+        assertTrue(http.requests.isEmpty())
+    }
+
+    @Test
+    fun `a broken file only costs new requests`() = runTest {
+        store.texts[NearbyAmenities.FILE] = "[{"
+        http.otherwise = FakeHttpClient::amenities
+        assertEquals(3, nearby().here().found.size)
+    }
+
+    @Test
+    fun `Google Maps leads there on foot, also with a comma as the decimal sign of the phone`() {
+        val before = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.GERMANY)
+            val link = MapsLink.walkTo(43.3172, -1.98214)
+            assertEquals("google.navigation:q=43.31720,-1.98214&mode=w", link.app)
+            assertEquals("https://www.google.com/maps/dir/?api=1&destination=43.31720%2C-1.98214&travelmode=walking", link.web)
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+    }
+
+    private companion object {
+        const val LATITUDE = 43.3172
+        const val LONGITUDE = -1.9821
+    }
+}

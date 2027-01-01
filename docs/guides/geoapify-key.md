@@ -23,5 +23,5 @@ We have not walked through these pages ourselves, so a button may have another n
 ## Good to know
 
 - Opening hours are only as good as OpenStreetMap. The app shows when it asked, but not when somebody last checked them. Look at the door or the website before you go a long way.
-- Geoapify gets the point that you tap, and that of the place when you open a photo of it. If the AI doesn't know the place on a photo, it gets the point where you took it, and the app shows the name of the street. With small sights switched on, it also gets your position, to within about 10 m.
+- Geoapify gets the point that you tap, and that of the place when you open a photo of it. If the AI doesn't know the place on a photo, it gets the point where you took it, and the app shows the name of the street. With small sights switched on, or when you tap the button for toilets, drinking water and benches, it also gets your position, to within about 10 m.
 - Never send the key to anybody. The app keeps it encrypted on your phone.

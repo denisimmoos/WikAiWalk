@@ -58,7 +58,11 @@ import app.wikaiwalk.core.search.WebFacts
 import app.wikaiwalk.core.search.WebLink
 import app.wikaiwalk.core.search.webLink
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.sights.AmenitiesState
+import app.wikaiwalk.core.sights.Amenity
+import app.wikaiwalk.core.sights.AmenityKind
 import app.wikaiwalk.core.sights.HoursState
+import app.wikaiwalk.core.sights.NearbyAmenities
 import app.wikaiwalk.core.sights.OpeningHours
 import app.wikaiwalk.core.translate.Translation
 import app.wikaiwalk.core.translate.Translations
@@ -118,6 +122,18 @@ data class CardState(
     val isWidePictureOpen get() = isPictureOpen && image?.isWide == true
 }
 
+/** Toilets, drinking water and benches, in place of the places. */
+data class AmenitiesPage(
+    val state: AmenitiesState = AmenitiesState(isAsking = true),
+    /** Null for the nearest of each. */
+    val kind: AmenityKind? = null,
+    /** Its sign on the map was tapped. */
+    val chosen: Amenity? = null,
+    /** What was asked for last, and how far away. */
+    val asked: List<AmenityKind> = AmenityKind.FIRST,
+    val radiusMeters: Int = NearbyAmenities.NEAR_METERS,
+)
+
 class MapViewModel(
     private val tiles: WebFiles,
     private val images: WebFiles,
@@ -135,6 +151,7 @@ class MapViewModel(
     private val translations: Translations,
     private val yourPlaces: YourPlaces,
     private val compass: CompassSource,
+    private val nearbyAmenities: NearbyAmenities,
 ) : ViewModel() {
     init {
         viewModelScope.launch(Dispatchers.Default) {
@@ -195,6 +212,7 @@ class MapViewModel(
             else -> null
         } ?: return
         position = now
+        if (lookingForAmenities == null && amenities?.state?.isAsking == true) askForAmenities()
         walking.on(now)
         walksTo = if (surroundings.location is LocationStatus.Found) walking.fresh(now.timeMillis) else null
         if (!isFollowing) sort()
@@ -518,6 +536,91 @@ class MapViewModel(
     fun clearTapped() {
         asking?.cancel()
         tapped = null
+        closeAmenities()
+    }
+
+    /** Null while they are closed. The open place stays below them, and is there again afterwards. */
+    var amenities by mutableStateOf<AmenitiesPage?>(null)
+        private set
+
+    /** The card that the user sees. */
+    val openCard: CardState? get() = card.takeIf { amenities == null }
+    private var lookingForAmenities: Job? = null
+
+    /** They are looked for around the user, wherever the map is. */
+    fun openAmenities() {
+        clearTapped()
+        if (!isFollowing && position != null) follow()
+        taps++
+        amenities = AmenitiesPage()
+        // Without a position, it waits for the first one.
+        if (position != null || !isFollowing) askForAmenities()
+    }
+
+    fun closeAmenities() {
+        lookingForAmenities?.cancel()
+        lookingForAmenities = null
+        amenities = null
+    }
+
+    /** What wasn't found nearby is looked for further away, and so is what has failed before. */
+    fun lookFurtherForAmenities() {
+        amenities = amenities?.run { copy(asked = AmenityKind.FIRST - state.found.keys + state.widenable(kind), radiusMeters = NearbyAmenities.FAR_METERS) }
+        askForAmenities()
+    }
+
+    /** Also once more after a failure. What did arrive was saved and isn't paid again. */
+    fun askForAmenities() {
+        val page = amenities ?: return
+        val from = amenitiesFrom() ?: return
+        lookingForAmenities?.cancel()
+        amenities = page.copy(state = page.state.copy(isAsking = true, problem = null, detail = null))
+        lookingForAmenities = viewModelScope.launch {
+            val state = nearbyAmenities.around(from.first, from.second, page.radiusMeters, page.asked, page.state)
+            amenities = amenities?.copy(state = state)
+            showNearestAmenities()
+        }
+    }
+
+    fun chooseAmenities(kind: AmenityKind?) {
+        val page = amenities?.copy(kind = kind, chosen = null) ?: return
+        amenities = page
+        // The accessible ones are only asked for when somebody wants them. What is still missing is asked for with them.
+        if (kind != null && kind !in page.state.found && kind !in page.asked) {
+            val isOpen = page.state.isAsking || page.state.problem != null
+            amenities = if (isOpen) page.copy(asked = page.asked + kind) else page.copy(asked = listOf(kind), radiusMeters = NearbyAmenities.NEAR_METERS)
+            askForAmenities()
+        } else {
+            showNearestAmenities()
+        }
+    }
+
+    fun chooseAmenity(amenity: Amenity) {
+        taps++
+        amenities = amenities?.copy(chosen = amenity)
+    }
+
+    /** Of the list, with what was tapped on the map at the top. */
+    fun listedAmenities(page: AmenitiesPage): List<Amenity> {
+        val from = amenitiesFrom() ?: return emptyList()
+        val all = page.state.listed(page.kind, from.first, from.second)
+        return listOfNotNull(page.chosen) + (all - setOfNotNull(page.chosen))
+    }
+
+    fun amenitiesOnMap(): List<Amenity> {
+        val from = amenitiesFrom() ?: return emptyList()
+        return amenities?.run { state.onMap(kind, from.first, from.second) }.orEmpty()
+    }
+
+    fun placeOf(amenity: Amenity): Place = (position ?: Position(amenity.latitude, amenity.longitude, 0.0, 0)).let { amenity.seenFrom(it.latitude, it.longitude) }
+
+    /** Without a position, where the user looks. */
+    private fun amenitiesFrom(): Pair<Double, Double>? = position?.let { it.latitude to it.longitude } ?: view?.let { it.latitude to it.longitude }
+
+    private fun showNearestAmenities() {
+        val page = amenities ?: return
+        val now = screen ?: return
+        for (one in listedAmenities(page).take(AmenityKind.of(page.kind).size)) view = view?.showing(one.latitude, one.longitude, now)
     }
 
     private var summarizing: Job? = null
@@ -539,6 +642,7 @@ class MapViewModel(
 
     /** The user may have added a key or changed a switch. */
     fun onReturn() {
+        if (amenities?.state?.problem != null) askForAmenities()
         if (asking?.isActive == true) return // The rest is still coming.
         loadHours()
         summarize()
@@ -743,7 +847,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.styles, app.languageMaps, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces, app.compass)
+                MapViewModel(app.tiles, app.images, app.styles, app.languageMaps, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces, app.compass, app.nearbyAmenities)
             }
         }
     }

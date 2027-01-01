@@ -82,6 +82,9 @@ In the **Global settings** under **Languages**, **Names on the map**. As on the 
 **A name on the map**\
 A restaurant or a shop without a pin can be tapped too. This needs a [free key from Geoapify](docs/guides/geoapify-key.md).
 
+**Toilets, drinking water and benches**\
+The white button with the man and the woman, below the search, shows the nearest ones. A tap on the wheelchair shows only accessible toilets. Tap one in the list, and Google Maps leads you there. The button appears with a [free key from Geoapify](docs/guides/geoapify-key.md).
+
 **Vibrate near a sight**\
 Has its own card in the **Global settings**, behind the red button. The phone vibrates within 50 m of a sight, also with the screen off. Choose short, twice, long or off, and how soon the same sight may vibrate again: after 5 minutes at first. While you stay there, it keeps still.
 
@@ -361,7 +364,7 @@ There is no account, no advertising and no server of ours. Profiles, places, tou
 | OpenFreeMap | The part of the map you see, also around a photo, and the areas you save |
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. When you ask it for the name of a place, the names and the first sentences about it. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
-| Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m. When you save an area with opening hours, where it is |
+| Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, or after a tap on the button for toilets, drinking water and benches, also your position, to within about 10 m. When you save an area with opening hours, where it is |
 | OpenWeather | Only with a key: your position to within about 1 km, when you take a photo with the app, and every 10 to 30 minutes while the map is open and shows the weather. On an automatic tour every 15 minutes, also with the screen off. The position of a place, not yours, when you have searched for it or moved the map there, for a postcard of it or of a tour, and when you hear it on a tour |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |

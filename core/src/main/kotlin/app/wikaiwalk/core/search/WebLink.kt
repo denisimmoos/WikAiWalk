@@ -42,6 +42,15 @@ data class MapsLink(val app: String, val web: String) {
         /** For a place of which nobody knows the point, in the browser or in the app if it takes such links. */
         fun search(words: String): String = "https://www.google.com/maps/search/?api=1&query=${encoded(words)}"
 
+        /**
+         * Leads the user there on foot. The app begins
+         * [at once](https://developers.google.com/maps/documentation/urls/android-intents#launch-turn-by-turn-navigation), the browser shows the way.
+         */
+        fun walkTo(latitude: Double, longitude: Double): MapsLink {
+            val point = String.format(Locale.ROOT, "%.5f,%.5f", latitude, longitude)
+            return MapsLink("google.navigation:q=$point&mode=w", "https://www.google.com/maps/dir/?api=1&destination=${encoded(point)}&travelmode=walking")
+        }
+
         /** [name] is null while nobody knows what is there. */
         fun of(latitude: Double, longitude: Double, name: String?, where: List<String> = emptyList()): MapsLink {
             val point = String.format(Locale.ROOT, "%.5f,%.5f", latitude, longitude)
