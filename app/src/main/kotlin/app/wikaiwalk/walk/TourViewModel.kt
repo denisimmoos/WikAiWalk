@@ -22,6 +22,7 @@ import app.wikaiwalk.core.photo.metersTo
 import app.wikaiwalk.core.photo.spotOf
 import app.wikaiwalk.core.walk.NamedPlace
 import app.wikaiwalk.core.walk.Tour
+import app.wikaiwalk.core.walk.TourState
 import app.wikaiwalk.core.walk.linksText
 import app.wikaiwalk.core.walk.photosForCard
 import app.wikaiwalk.core.walk.spot
@@ -74,22 +75,29 @@ class TourViewModel(private val app: WikAiWalkApplication) : ViewModel() {
         else if (app.settings.user.value.global.countsSteps == null && app.mayCountSteps.value) isAskingSteps = true
     }
 
+    /** What the page at the end of an automatic tour showed, for an undo. */
+    private var closed: TourState? = null
+
     fun remove(tour: Tour) {
+        closed = app.tour.state.value.takeIf { it.savedId == tour.id }
         removed = app.tours.remove(tour.id)
         if (opened == tour.id) opened = null
         if (chosen == tour.id) chosen = null
-        // It shows this tour, and after an undo it is in the history again.
-        if (app.tour.state.value.savedId == tour.id) app.tour.close()
+        if (closed != null) app.tour.close()
     }
 
     fun undoRemove() {
         removed?.let(app.tours::put)
         chosen = removed?.id
         removed = null
+        // "Walk on" there would throw away a way that the user has begun to draw in the meantime.
+        if (app.way.state.value.tour == null) closed?.let(app.tour::reopen)
+        closed = null
     }
 
     fun forgetRemoved() {
         removed = null
+        closed = null
     }
 
     fun rename(name: String) {

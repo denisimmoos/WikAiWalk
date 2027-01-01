@@ -433,6 +433,11 @@ class AutoTour(
         mutableState.value = TourState()
     }
 
+    /** Takes [close] back, with what its state was before. Not over a tour that has begun in the meantime. */
+    fun reopen(closed: TourState) {
+        if (closed.phase == TourPhase.Over && state.value.phase == TourPhase.Off) mutableState.value = closed
+    }
+
     /** What is known of the story counts, but the story itself is left alone. Gives the number of the saved tour. */
     private fun forget(): Long? {
         val wasOn = state.value.isOn || state.value.phase == TourPhase.Stopped
