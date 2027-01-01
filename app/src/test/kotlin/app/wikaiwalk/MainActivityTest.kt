@@ -1340,7 +1340,10 @@ class MainActivityTest {
         // Away from the place, its articles are gone.
         assertTrue(app.questions.state.value.talk.isNotEmpty())
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        screen.waitUntil(5_000) { app.questions.state.value.talk.isEmpty() }
+        screen.waitUntil(5_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            app.questions.state.value.talk.isEmpty()
+        }
         app.questions.stop()
         app.storyTeller.stop()
     }
