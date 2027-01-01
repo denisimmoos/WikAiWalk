@@ -34,11 +34,12 @@ class GuideWordsTest {
     """.trimIndent()
 
     private var audience = Audience()
+    private var wishes = ""
     private val skyAnswer = GuideWords.Part.Sky.sentences.joinToString("\n") { "${it.name}: ${it.name} ${it.mark.orEmpty()} eins\n${it.name}: ${it.name} {falsch}" }
 
     private val startAnswer = (Part.Start.sentences + Part.Both.sentences + Part.Walk.sentences + Part.Back.sentences + Part.Wait.sentences).joinToString("\n") { "${it.name}: ${listOfNotNull(it.name, it.mark, "drei").joinToString(" ")}" }
 
-    private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }, Random(1), hour = { hour }) {
+    private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }, Random(1), { wishes }, hour = { hour }) {
         asked++
         if ("RainSoon" in it.material) sky else if ("RainStays" in it.material || "ColdDry" in it.material || "NightWalk" in it.material || "OnWithTour" in it.material || "NoQuestion" in it.material) startAnswer else write()
     }
@@ -71,6 +72,46 @@ class GuideWordsTest {
         assertEquals("Gleich ist Schluss. Ein Tipp auf das Plus gibt uns 10 Minuten.", words.wordsFor(GuideLine(Kind.Ask, 2, 10)).text)
         // One without the number is left out.
         assertEquals("Die Zeit ist um. Mit dem Plus gibt es 10 Minuten mehr.", words.wordsFor(GuideLine(Kind.AskLast, 0, 10)).text)
+    }
+
+    @Test
+    fun `each profile has its sentences in its own tone, written once, and never those of another one`() = runTest {
+        language = "en"
+        wishes = "Talk like a pirate."
+        val words = words { answer.replace("Bye: Danke fürs Mitgehen!", "Bye: Arr, farewell!") }
+        fun bye() = words.wordsFor(GuideLine(Kind.Bye)).text
+        assertTrue(words.isReady, "until then, the usual ones are there")
+        assertNotEquals("Arr, farewell!", bye())
+        words.prepareTour()
+        assertEquals(7, asked)
+        repeat(2) { assertEquals("Arr, farewell!", bye()) }
+        words().prepareTour()
+        assertEquals(7, asked, "they are kept")
+        wishes = ""
+        repeat(5) { assertNotEquals("Arr, farewell!", bye()) }
+        words.prepareTour()
+        assertEquals(7, asked, "the usual ones come with the app")
+        wishes = "Talk like a poet."
+        repeat(5) { assertNotEquals("Arr, farewell!", bye()) }
+        words.prepare()
+        assertEquals(9, asked, "a question needs only two parts")
+        wishes = "Talk like a pirate."
+        assertEquals("Arr, farewell!", bye())
+        for (prompt in listOf(GuideWords.promptFor("en", Part.End, audience, wishes = wishes), GuideWords.linkPrompt("en", "Mill", "It is old.", audience, "calm", wishes))) assertTrue(wishes in prompt.rules)
+    }
+
+    @Test
+    fun `old wishes are forgotten, and an AI that answers nonsense isn't paid again and again`() = runTest {
+        for (number in 1..14) {
+            wishes = "Wish $number"
+            words().prepare()
+        }
+        assertEquals(12, Regex("wishes-?\\d+ 2\"").findAll(store.read(GuideWords.FILE)!!).count())
+        asked = 0
+        wishes = "New"
+        val words = GuideWords(store, { language }, { audience }, Random(1), { wishes }) { asked++; "Here you are." }
+        repeat(5) { words.prepare() }
+        assertEquals(4, asked, "two parts, twice each")
     }
 
     @Test

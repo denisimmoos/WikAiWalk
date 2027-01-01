@@ -37,19 +37,27 @@ interface WordsBack {
 }
 
 /**
- * The few sentences of the guide between two stories. In English they come with the app. In another language the AI
- * writes them once, and they are kept, so that a tour costs nothing more and needs no internet for them.
+ * The few sentences of the guide between two stories. In English they come with the app. In another language, and for the special
+ * wishes of a profile (Denis), the AI writes them once, and they are kept, so that a tour costs nothing more and needs no internet for them.
+ * Until they are there, the guide says the usual ones, and never those of another profile.
  */
 class GuideWords(
     private val store: TextStore,
     private val language: () -> String,
     private val audience: () -> Audience = { Audience() },
     private val random: Random = Random,
+    /** How the profile of now wants to hear the guide, in the user's words. */
+    private val wishes: () -> String = { "" },
     /** Of the day, from 0 to 23, where the user is. */
     private val hour: () -> Int = { LocalTime.now().hour },
     private val write: suspend (Prompt) -> String,
 ) : WordsBack {
-    /** By language and [keyOf] the audience, and then by [Sentence]. */
+    /** For whom the sentences are. Without [wishes] they are the usual ones. */
+    private data class Listener(val language: String, val audience: Audience, val wishes: String = "")
+
+    private fun listener() = Listener(language(), audience(), wishes().trim())
+
+    /** By [keyOf] the listener, and then by [Sentence]. */
     private var known: Map<String, Map<String, List<String>>> = store.saved<Map<String, Map<String, List<String>>>>(FILE).orEmpty()
 
     /** A story and a tour can begin together, and nothing should be paid twice. */
@@ -61,18 +69,20 @@ class GuideWords(
      * One [Part] at a time, so that sentences that came with a newer version don't replace the others.
      */
     suspend fun prepareTour() {
-        val language = language()
-        if (language.isEnglish) return
-        val audience = audience()
+        val listener = listener()
+        if (listener.hasAll) return
         try {
-            writeMissing(language, audience)
+            writeMissing(listener)
         } finally {
-            triedFor = language to audience
+            triedFor = listener
         }
     }
 
     /** Only those around the questions, for a story without a tour. */
-    override suspend fun prepare(): Unit = language().let { if (!it.isEnglish) writeMissing(it, audience(), listOf(Part.Back, Part.Wait)) }
+    override suspend fun prepare(): Unit = listener().let { if (!it.hasAll) writeMissing(it, listOf(Part.Back, Part.Wait)) }
+
+    /** They come with the app. */
+    private val Listener.hasAll get() = language.isEnglish && wishes.isEmpty()
 
     override fun back(isOnTour: Boolean): Words? =
         say(if (isOnTour) Sentence.OnWithTour else Sentence.OnWithStory, mark = null, language()).takeIf { it.canBeSaid }
@@ -87,7 +97,7 @@ class GuideWords(
         if (heard.isBlank()) return null
         val language = language()
         val answer = try {
-            write(linkPrompt(language, place, heard, audience(), LINK_MOODS.random(random)))
+            write(linkPrompt(language, place, heard, audience(), LINK_MOODS.random(random), wishes().trim()))
         } catch (_: AiException) {
             return null
         }
@@ -97,35 +107,51 @@ class GuideWords(
     }
 
     /** The last ones for whom [prepareTour] has done what it could. */
-    private var triedFor: Pair<String, Audience>? = null
+    private var triedFor: Listener? = null
 
-    /** False while they are still being written. */
+    /** How often something was missing in an answer since the app runs. Each one costs money. */
+    private val incomplete = mutableMapOf<String, Int>()
+
+    /** False while they are still being written and there are no usual ones either. */
     val isReady: Boolean get() {
-        val language = language()
-        val audience = audience()
-        return language.isEnglish || triedFor == language to audience || Part.entries.all { it.isKnown(language, audience) }
+        val listener = listener()
+        val usual = listener.copy(wishes = "")
+        return usual.hasAll || triedFor == listener || Part.entries.all { it.isKnown(listener) || it.isKnown(usual) }
     }
 
-    private fun Part.isKnown(language: String, audience: Audience) = known[keyOf(language, audience)]?.keys.orEmpty().containsAll(sentences.map { it.name })
+    private fun Part.isKnown(listener: Listener) = known[keyOf(listener)]?.keys.orEmpty().containsAll(sentences.map { it.name })
 
     /** Older versions wrote only the end of the tour, for everybody. */
-    private fun Part.keyOf(language: String, audience: Audience) = if (this == Part.End) language else "$language ${audience.ages} ${audience.size} $VERSION"
+    private fun Part.keyOf(listener: Listener) = listener.run {
+        when {
+            wishes.isNotEmpty() -> "$language ${audience.ages} ${audience.size} $WISHES${wishes.hashCode()} $VERSION"
+            this@keyOf == Part.End -> language
+            else -> "$language ${audience.ages} ${audience.size} $VERSION"
+        }
+    }
 
-    private suspend fun writeMissing(language: String, audience: Audience, parts: List<Part> = Part.entries) = writing.withLock {
+    /** Each change of the wishes leaves some behind, so only the newest stay. */
+    private fun Map<String, Map<String, List<String>>>.withoutOld(): Map<String, Map<String, List<String>>> {
+        val old = keys.filter { " $WISHES" in it }.dropLast(MOST_WISHES).toSet()
+        return filterKeys { it !in old && (' ' !in it || it.endsWith(" $VERSION")) }
+    }
+
+    private suspend fun writeMissing(listener: Listener, parts: List<Part> = Part.entries) = writing.withLock {
         for (part in parts) {
-            val name = part.keyOf(language, audience)
+            val name = part.keyOf(listener)
             val missing = part.sentences.filter { it.name !in known[name].orEmpty() }
-            if (missing.isEmpty()) continue
+            if (missing.isEmpty() || incomplete.getOrDefault(name + part, 0) >= MOST_TRIES) continue
             val answer = try {
-                write(promptFor(language, part, audience, missing))
+                write(promptFor(listener.language, part, listener.audience, missing, listener.wishes))
             } catch (_: AiException) {
                 return@withLock
             }
             // What is right is paid for and stays. Only the rest is asked for the next time.
             val sentences = read(answer).filterKeys { found -> missing.any { it.name == found } }
+            if (sentences.size < missing.size) incomplete.merge(name + part, 1, Int::plus)
             if (sentences.isEmpty()) continue
             // Those of an older version spoke of sunshine at night.
-            known = known.filterKeys { ' ' !in it || it.endsWith(" $VERSION") } + (name to known[name].orEmpty() + sentences)
+            known = (known - name + (name to known[name].orEmpty() + sentences)).withoutOld()
             store.writeSoon(FILE) { Json.encodeToString(known) }
         }
     }
@@ -193,7 +219,9 @@ class GuideWords(
 
     private fun say(sentence: Sentence, mark: Any?, language: String): Words {
         val audience = audience()
-        val own = known[Part.entries.first { sentence in it.sentences }.keyOf(language, audience)]?.get(sentence.name)
+        val part = Part.entries.first { sentence in it.sentences }
+        val listener = Listener(language, audience, wishes().trim())
+        val own = known[part.keyOf(listener)]?.get(sentence.name) ?: known[part.keyOf(listener.copy(wishes = ""))]?.get(sentence.name)
         val choice = own ?: english(sentence, audience)
         val before = recent[sentence].orEmpty()
         val chosen = (choice - before.toSet()).ifEmpty { choice }.random(random)
@@ -340,6 +368,13 @@ class GuideWords(
 
         /** Of all sentences but those about the end. A new one has them written again. */
         private const val VERSION = "2"
+        private const val WISHES = "wishes"
+        private const val MOST_WISHES = 12
+        private const val MOST_TRIES = 2
+
+        /** The words of a profile are about stories, so they only count for how it sounds. */
+        private fun toneOf(wishes: String) = if (wishes.isEmpty()) "" else "\nHow I want to hear you, in my own words:\n$wishes\n" +
+            "These words decide your tone and your vocabulary here. They change neither what the sentences say nor their length, nor the form of your answer."
         private const val MORE = "{more}"
         private const val MINUTES = "{minutes}"
         private const val BUTTON = "{button}"
@@ -355,8 +390,8 @@ class GuideWords(
         /** One of them goes along each time, because the AI doesn't know what it said before. */
         private val LINK_MOODS = listOf("light-hearted", "calm", "curious", "playful", "warm", "matter-of-fact")
 
-        internal fun linkPrompt(language: String, place: String, heard: String, audience: Audience, mood: String) = Prompt(
-            rules = "You are a friendly walking guide and speak ${englishNameOf(language)} ($language). ${audience.agesText} ${audience.sizeText}",
+        internal fun linkPrompt(language: String, place: String, heard: String, audience: Audience, mood: String, wishes: String = "") = Prompt(
+            rules = "You are a friendly walking guide and speak ${englishNameOf(language)} ($language). ${audience.agesText} ${audience.sizeText}${toneOf(wishes)}",
             material = "Your story is about: $place\nYour last words, cut at the end: $heard",
             task = "I stopped you for a question, but then asked nothing. Say one short, $mood sentence of at most 15 words that leads back to your story, " +
                 "and name in a few words what it was just about. The story goes on right after it, so tell nothing new, repeat none of your last words in full, " +
@@ -365,13 +400,13 @@ class GuideWords(
 
         private const val ASKING_MINUTES = (AutoTour.ASKING_MILLIS / 60_000).toInt()
 
-        internal fun promptFor(language: String, part: Part, audience: Audience, sentences: List<Sentence> = part.sentences): Prompt {
+        internal fun promptFor(language: String, part: Part, audience: Audience, sentences: List<Sentence> = part.sentences, wishes: String = ""): Prompt {
             val name = englishNameOf(language)
             return Prompt(
                 rules = "You are a warm, friendly walking guide. You write what you say aloud between two stories, in $name ($language). " +
                     "Each sentence is short, natural and spoken. No names of places, no emojis, no quotation marks." +
-                    // Those about the end are kept for everybody.
-                    if (part != Part.End) " ${audience.agesText} ${audience.sizeText}" else "",
+                    // Without wishes, those about the end are kept for everybody.
+                    (if (part != Part.End || wishes.isNotEmpty()) " ${audience.agesText} ${audience.sizeText}" else "") + toneOf(wishes),
                 material = sentences.joinToString("\n", prefix = "The moments:\n") {
                     "${it.name}: ${it.task}." + it.mark?.let { mark -> " Write $mark exactly like that, once, as it stands for ${if (mark == BUTTON) "the name of a button" else "a number"}." }.orEmpty()
                 },

@@ -137,7 +137,9 @@ class MadeUpWorld : HttpClient {
             """{"results":[{"title":"Sight","url":"https://sight.example/","content":"${"Open daily. ".repeat(200)}"}]}"""
         "geoapify" in url -> """{"features":[{"properties":{"name":"Other","lat":43.3,"lon":-1.9,"place_id":"1","street":"Street","city":"Town","categories":["catering.cafe"],"datasource":{"raw":{}}}}]}"""
         "anthropic" in url -> claude(
-            if ("sight.example" in body) {
+            if ("The moments:" in body) {
+                "Bye: Goodbye, my friend!"
+            } else if ("sight.example" in body) {
                 "SUMMARY [1] A quiet place.\nHOURS [1] Daily.\nNICE [1] Quiet in the morning."
             } else {
                 "Story ${stories.incrementAndGet()}. " + "Look at this old sight, my friend. ".repeat(60)

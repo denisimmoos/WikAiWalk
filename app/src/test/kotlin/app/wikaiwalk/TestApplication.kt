@@ -53,7 +53,7 @@ open class TestApplication : WikAiWalkApplication() {
     protected fun reallySoon(work: () -> Unit) = super.soon(work)
     override val keySource = MemoryKeySource()
     override val storyModel = FakeStoryModel()
-    public override val quickModel = FakeStoryModel()
+    public override val quickModel = FakeStoryModel().apply { refusesGuideLines = true }
     override val compass = FakeCompass()
     override val network = FakeNetworkSource()
     override val photoFiles = FakePhotoFiles()

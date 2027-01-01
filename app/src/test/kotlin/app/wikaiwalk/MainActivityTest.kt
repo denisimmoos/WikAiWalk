@@ -1043,7 +1043,8 @@ class MainActivityTest {
         app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.settings.change { choose(3) }
         app.storyModel.answer("Schaut mal, ", "ein Garten! Hier hat ein Maler gewohnt.")
-        // In another language, the sentences around the questions are written with the first story: the ways back, and the patience.
+        // The sentences around the questions are written with the first story: the ways back, and the patience.
+        app.quickModel.refusesGuideLines = false
         repeat(2) { app.quickModel.answer("") }
         app.http.add(FakeHttpClient.saved("ocean-en"))
         app.http.add(FakeHttpClient.saved("giverny-en"))
@@ -1542,6 +1543,7 @@ class MainActivityTest {
         app.storyModel.answer("A miller.")
         screen.onNodeWithText("Ask").performClick()
         waitForStory("Old mill", isPaused = true)
+        assertTrue(app.settings.user.value.chosen.words in app.quickModel.guidePrompts.first().rules, "its lines are in the style of the profile")
         // The guide says that the story goes on.
         app.phoneVoice.millisPerPart = 200
         screen.onNodeWithText("Back").performClick()

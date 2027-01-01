@@ -578,7 +578,7 @@ open class WikAiWalkApplication : Application() {
     /** What people use where the phone is from. */
     open val usualDistances: Distances get() = phoneDistances()
 
-    private val guideWords by lazy { GuideWords(safeStore, { settings.effective.value.language }, { settings.effective.value.audience }) { stories.sumUp(it) } }
+    private val guideWords by lazy { GuideWords(safeStore, { settings.effective.value.language }, { settings.effective.value.audience }, wishes = { settings.user.value.chosen.words }) { stories.sumUp(it) } }
 
     val guide: SpokenGuide by lazy {
         SpokenGuide(
