@@ -521,14 +521,16 @@ class MapViewModel(
     }
 
     private var summarizing: Job? = null
-    private var summarized: String? = null
+    private var summarized: List<Any>? = null
 
     /** Only for what the user has tapped on the map, and also after the user has switched the search on. */
     private fun summarize() {
         val now = card?.takeIf { it.isTappedPoint } ?: return
         val before = summarizing
-        if (before?.isActive == true && summarized == now.place.article.key) return
-        summarized = now.place.article.key
+        // One that is being written for another profile would show its style.
+        val wanted = listOf(now.place.article.key, settings.user.value.chosen.words, settings.effective.value.let { it.language to it.audience })
+        if (before?.isActive == true && summarized == wanted) return
+        summarized = wanted
         summarizing = viewModelScope.launch {
             before?.cancelAndJoin()
             webFacts.summarize(now.place)
