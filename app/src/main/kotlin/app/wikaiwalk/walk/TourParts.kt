@@ -3,22 +3,28 @@ package app.wikaiwalk.walk
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +42,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -59,12 +68,15 @@ import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.walk.AutoTour
 import app.wikaiwalk.core.walk.NearSights
+import app.wikaiwalk.core.walk.SkyWatch
 import app.wikaiwalk.core.walk.Tour
 import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.TourState
 import app.wikaiwalk.core.walk.TourStop
 import app.wikaiwalk.core.walk.TourVisit
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.photo.OpenWeatherSource
+import app.wikaiwalk.photo.degreesText
 import app.wikaiwalk.settings.MinutesSlider
 import app.wikaiwalk.settings.SwitchRow
 import app.wikaiwalk.ui.BigButton
@@ -100,7 +112,16 @@ private fun rememberNow(tour: TourState, clock: Clock): Long {
     return now
 }
 
-class TourButtonActions(val onTap: () -> Unit, val onStop: () -> Unit, /** Null while nothing is told. */ val onSkip: (() -> Unit)?, val onMore: () -> Unit, val onLess: () -> Unit)
+class TourButtonActions(
+    val onTap: () -> Unit,
+    val onStop: () -> Unit,
+    /** Null while nothing is told. */
+    val onSkip: (() -> Unit)?,
+    /** Null unless a place is told that the user has tapped. */
+    val onEndVisit: (() -> Unit)?,
+    val onMore: () -> Unit,
+    val onLess: () -> Unit,
+)
 
 /**
  * In place of "Listen" while a tour is on: a clock whose hand goes round once in the time of the tour. What is
@@ -138,6 +159,9 @@ fun TourButton(tour: TourState, clock: Clock, step: Int, actions: TourButtonActi
         Row(
             Modifier.align(if (hasThree) Alignment.BottomEnd else Alignment.BottomCenter).offset(y = SKIP_BELOW).wrapContentWidth(if (hasThree) Alignment.End else Alignment.CenterHorizontally, unbounded = true),
         ) {
+            // On a very narrow screen, four would cover the button at the left. "Skip" does nearly the same then.
+            val isGuideThere = actions.onEndVisit != null && !(hasThree && LocalConfiguration.current.screenWidthDp < 360)
+            if (isGuideThere) actions.onEndVisit?.let { EndVisitButton(it) }
             actions.onSkip?.let { RoundButton(R.drawable.ic_skip, stringResource(R.string.tour_skip), it, iconColor = Brand.Navy, size = 40.dp, isRaised = true, iconSize = 20.dp) }
             if (tour.canAdd) {
                 val canReduce = tour.addedMinutes > 0
@@ -148,6 +172,27 @@ fun TourButton(tour: TourState, clock: Clock, step: Int, actions: TourButtonActi
                 )
                 RoundButton(R.drawable.ic_plus, stringResource(R.string.tour_more, step), actions.onMore, color = Brand.Yellow, iconColor = Brand.Navy, size = 40.dp, isRaised = true, iconSize = 20.dp)
             }
+            // As wide as the guide, so that the others stay where they are when it comes and goes.
+            if (isGuideThere && !hasThree) Spacer(Modifier.width(LocalMinimumInteractiveComponentSize.current))
+        }
+    }
+}
+
+/** The guide with a stop sign: enough of the place that the user has tapped. */
+@Composable
+private fun EndVisitButton(onClick: () -> Unit) {
+    val label = stringResource(R.string.tour_end_visit)
+    Box(Modifier.minimumInteractiveComponentSize().clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick).semantics { contentDescription = label }) {
+        Box(Modifier.size(40.dp).softShadow().background(Color.White, CircleShape).padding(2.dp).clip(CircleShape).background(Brand.Yellow)) {
+            // Only the head, as there is no room for more.
+            Image(painterResource(R.drawable.guide_calm), contentDescription = null, Modifier.fillMaxSize().graphicsLayer {
+                scaleX = HEAD_SCALE
+                scaleY = HEAD_SCALE
+                translationY = size.height * 0.13f
+            })
+        }
+        Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp).size(16.dp).background(Color.White, CircleShape).padding(2.dp).background(Brand.Red, CircleShape), Alignment.Center) {
+            Box(Modifier.size(5.dp).background(Color.White))
         }
     }
 }
@@ -165,9 +210,9 @@ fun lastMinutesText(tour: TourState, clock: Clock, step: Int): String {
 
 /** Draws the way of a walk. While it does, it shows how long the way of the [drawn] walk is. */
 @Composable
-fun WayButton(drawn: Tour?, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+fun WayButton(drawn: Tour?, onHold: OnHold, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     if (drawn == null) {
-        RoundButton(R.drawable.ic_feet, stringResource(R.string.way_start), onClick, color = Brand.Blue, border = 3.dp, isRaised = true, iconSize = 26.dp)
+        RoundButton(R.drawable.ic_feet, stringResource(R.string.way_start), onClick, color = Brand.Blue, border = 3.dp, isRaised = true, onHold = onHold, iconSize = 26.dp)
         return@Row
     }
     val text = listOfNotNull(walkedText(drawn.meters), drawn.steps?.let { pluralStringResource(R.plurals.steps, it, it) }).joinToString(" · ")
@@ -177,8 +222,16 @@ fun WayButton(drawn: Tour?, onClick: () -> Unit) = Row(verticalAlignment = Align
             color = Color.White, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium,
         )
     }
-    RoundButton(R.drawable.ic_stop, stringResource(R.string.way_stop), onClick, color = Brand.Navy, border = 3.dp, isRaised = true, iconSize = 20.dp)
+    RoundButton(R.drawable.ic_stop, stringResource(R.string.way_stop), onClick, color = Brand.Navy, border = 3.dp, isRaised = true, onHold = onHold, iconSize = 20.dp)
 }
+
+/** The number and its °C stay on one line, as there is little room beside the picture. */
+fun noteOf(heard: String, weather: String?) = listOfNotNull(heard, weather?.replace(" °", "\u00A0°")).joinToString(", ")
+
+/** During an automatic tour. */
+@Composable
+fun TourFeetButton(onHold: OnHold, onClick: () -> Unit) =
+    RoundButton(R.drawable.ic_feet, stringResource(R.string.tour_feet), onClick, color = Brand.Blue, border = 3.dp, isRaised = true, onHold = onHold, iconSize = 26.dp)
 
 /** [left] goes from 1 to 0. */
 private fun DrawScope.drawClock(left: Float, isPaused: Boolean) {
@@ -213,6 +266,8 @@ fun TourWalk(
     thumbnail: suspend (Article) -> ImageBitmap?,
     onMore: () -> Unit,
     onNoMore: () -> Unit,
+    /** In words, for example "Cloudy, 12 °C". */
+    weatherOf: (Article) -> String?,
     // The small buttons below the clock reach into the panel.
 ) = Column(Modifier.padding(horizontal = 20.dp).padding(top = if (tour.canAdd) 52.dp else 0.dp), Arrangement.spacedBy(12.dp)) {
     tour.says?.let { line ->
@@ -247,8 +302,10 @@ fun TourWalk(
             walked?.let { SmallText(it, Modifier.alignByBaseline()) }
         }
         // The last one is what the user has just heard.
-        Stops(tour.stops.asReversed(), placeOf, onSelect, thumbnail)
+        Stops(tour.stops.asReversed(), placeOf, onSelect, thumbnail, weatherOf)
     }
+    // Once for all of it.
+    if (tour.says?.kind?.usesWeather == true || tour.stops.any { weatherOf(it.article) != null }) OpenWeatherSource(Brand.SecondText)
 }
 
 @Composable
@@ -281,14 +338,15 @@ fun TourOver(tour: TourState, placeOf: (Article) -> Place, onSelect: (Place) -> 
     }
 
 @Composable
-private fun Stops(stops: List<TourStop>, placeOf: (Article) -> Place, onSelect: (Place) -> Unit, thumbnail: suspend (Article) -> ImageBitmap?) {
+private fun Stops(stops: List<TourStop>, placeOf: (Article) -> Place, onSelect: (Place) -> Unit, thumbnail: suspend (Article) -> ImageBitmap?, weatherOf: (Article) -> String? = { null }) {
     for (stop in stops) key(stop.article.key) {
         val note = when (stop.visit) {
             TourVisit.Now, TourVisit.Told -> R.string.tour_told
+            TourVisit.Waiting -> R.string.tour_waiting
             TourVisit.Skipped -> R.string.tour_skipped
             TourVisit.Failed -> R.string.tour_failed
         }
-        PlaceItem(placeOf(stop.article), onSelect, thumbnail, note = stringResource(note), imageSize = SMALL_PICTURE) {
+        PlaceItem(placeOf(stop.article), onSelect, thumbnail, note = noteOf(stringResource(note), weatherOf(stop.article)), imageSize = SMALL_PICTURE) {
             if (stop.visit == TourVisit.Told) Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(24.dp), tint = Brand.Green)
         }
     }
@@ -302,6 +360,7 @@ fun TourSetting(global: GlobalSettings, hasStepCounter: Boolean, countsSteps: Bo
     SmallText(stringResource(if (hasStepCounter) R.string.steps_count_text else R.string.steps_missing))
     SmallText(stringResource(R.string.tour_about, lengthText(NearSights.NEAR_METERS)))
     SmallText(stringResource(R.string.tour_about_time))
+    SmallText(stringResource(R.string.tour_about_sky, degreesText(LocalContext.current, SkyWatch.HOT_CELSIUS.toDouble(), global.degrees)))
     SmallText(stringResource(R.string.tour_about_costs))
     SmallText(stringResource(R.string.tour_about_battery))
 }
@@ -312,4 +371,7 @@ private val SMALL_PICTURE = DpSize(76.dp, 56.dp)
 
 /** Round enough for a finger, and clear of the clock. */
 internal val SKIP_BELOW = 50.dp
+
+/** The guide without the shoulders. */
+private const val HEAD_SCALE = 1.36f
 private const val STEP_MILLIS = 1_000L

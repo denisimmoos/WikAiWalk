@@ -39,9 +39,11 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | Error 429 | `error 429 waits as long as asked`, `error 429 without a time waits 5 seconds`, `a very long wait is handed to the caller` | |
 | An answer the app can't read | `broken answers are reported and not repeated`, `without internet the saved places stay, and the app tries again after a pause` | |
 | A story or the position fails on an automatic tour | `a story that fails is not tried again, and the tour goes on`, `an old position starts no story`, `without the exact position, no tour begins` | |
+| The guide has no sentences in the language of the profile | `a guide without words in the language of the profile writes them, and the tour still ends`, `a guide that has only words for the screen doesn't hold up the tour`, `without an answer to a question that was only written, the tour still ends` | |
 | The guide can't speak, or no position while the way is drawn | `without an answer, or with half of one, there is only the English text for the screen`, `without a position for a while there is a gap that doesn't count` | A real walk |
 | GPS weak or off | `without any position the search is called lost after a minute`, `lost position is said`, `switched off location shows a message and recovers` | |
 | Phone call or other audio | `a call pauses the story, and it goes on afterwards`, `after a call of a quarter of an hour, the story still goes on` | A real call |
+| The player hasn't moved for a while | `a player that was stuck for a moment goes on, and the story isn't lost`, `it goes on twice from the same spot, and again as often once the story has moved` | |
 | Headphones removed | `removed headphones pause the story` | Real headphones |
 | The phone is full, and a change can't be saved | `on a full phone the changes wait with a message, and are saved when there is room`, `a full phone has a message on the start screen until the changes are saved` | A really full phone |
 | The phone is full, and costs can't be counted | `a full phone is never called a reached budget, by none of the six services` | |
@@ -56,7 +58,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | A report can't be sent | `a report has its six fields, and counts only with a receipt`, `with a key the AI tells the story, in the language of the profile` | |
 | No introduction or image | `without the map and Wikipedia, a place can still be heard from its card` | |
 | A question gets no answer | `without an answer there is a reason, and the story goes on`, `an answer that breaks off is spoken as far as it goes` | |
-| Other articles for a question can't be read | `when Wikipedia fails and there is no internet search, a line says so and the AI still answers`, `a slow or busy Wikipedia doesn't let the user wait for long`, `without another article, the internet is asked at once` | |
+| Other articles for a question can't be read | `an article that can't be read doesn't take the other one away`, `when Wikipedia fails and there is no internet search, a line says so and the AI still answers`, `a slow or busy Wikipedia doesn't let the user wait for long`, `without another article, the internet is asked at once` | |
 | The beginning of the cut sentence isn't found | `a sentence without a pause before it belongs to the one before`, `odd files don't break it` | |
 | No app for speech | `a typed question is answered, and the story goes on` | Speaking a question |
 | A voice names its country in an unusual way | `a voice that names its country in the old way is still offered` | |
@@ -67,11 +69,11 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | The AI can't be asked about a photo | `each problem of the AI has its message, and the photo stays`, `without a key, the user chooses the place or adds the key, and comes back to the photo` | |
 | The place on a photo has no article | `a place far from here without an article can be looked up elsewhere`, `a place without an article has its name, here with a card and elsewhere for a search` | |
 | A photo was deleted in the phone | `a photo that is gone says so, and a cancelled camera changes nothing` | |
-| The phone doesn't let the app delete a photo | `photos are kept by place, and can be looked at and removed` | |
+| The phone doesn't let the app delete a photo | `photos are kept by place, and can be looked at and removed`, `a photo from the phone is deleted there too, once Android has asked`, `of several photos, Android asks only about those of other apps, and a no keeps all of them` | Android's own question |
 | A photo has no position, or the phone keeps it back | `zeros and impossible numbers are no position`, `the position is read from the file, also when only the original has it` | The switch in Android's photo picker |
 | Wikipedia knows nothing around the photo or doesn't answer | `without sights around the photo or without Wikipedia, the AI can still help` | |
 | No weather for a photo | `without internet it tries again, but not when the weather may have changed`, `a refused key is asked once and never shown`, `without the weather, a photo is as before, and one from the phone never asks for it` | A real key |
-| No new weather for the map | `without internet the last weather stays for a while and then goes`, `a refused key is not asked every few minutes`, `without internet the window shows the last weather, and tries again`, `a refused key is explained in the window`, `without the forecast the window says so`, `without a key, or switched off, nothing is on the map and nobody is asked` | A real key |
+| No new weather for the map | `without internet the last weather stays for a while and then goes`, `a refused key is not asked every few minutes`, `a new key instead of a refused one is tried at once`, `without internet the window shows the last weather, and tries again`, `a refused key is explained in the window`, `without the forecast the window says so`, `without a key, or switched off, nothing is on the map and nobody is asked` | A real key |
 | The AI doesn't know a thing | `an unknown object asks for its sign, or is kept without a name` | Real photos |
 | A photo can't be copied for sharing | `several photos can be ticked and shared, also of several places` | Android's list of apps |
 | Photos can't all be saved with a backup | `a full folder is a problem of the photos only, and is solved by itself when there is room`, `photos go into the backup in the chosen size, and a full folder can be tried again` | A real full folder |
@@ -85,6 +87,7 @@ Each row belongs to the same row in "When something fails" in [ARCHITECTURE.md](
 | The phone is full while photos come back | `a full phone stops, and it goes on from there` | |
 | Nothing can be recorded, or the recording is interrupted | `each way in which nothing is recorded has its message, and the photo is as before`, `a call or leaving the app keeps what was heard until then`, `what was recorded until Android ended the app is still there` | A real microphone |
 | A video with a sound can't be made | `a phone that can't make the video sends the photo and says so` | A real video |
+| A postcard can't be written, because the phone is full | `after hearing it, the user sends it with the voice, also at the second try on a full phone`, `the postcard of a tour goes to other apps with its links` | |
 | A sound is missing in a backup | `a photo comes back without its sound, and the sound follows when the folder has it` | |
 | The translator fails, or doesn't know a language | `what can't be translated says so`, `without internet or when it takes too long, loading ends`, `card and story load a language together, and the story doesn't wait for ever` | The real translator |
 | A shared file or a backup can't be read | `damaged, foreign and newer files are told apart`, `values that somebody has typed into a file can't break the app`, `a shared profile can't lead the app to another server` | |

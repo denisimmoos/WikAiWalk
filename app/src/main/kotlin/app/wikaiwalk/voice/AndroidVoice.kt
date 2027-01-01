@@ -31,19 +31,25 @@ class AndroidVoice(private val context: Context) : Voice {
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
 
     override suspend fun options(language: String): List<VoiceOption> = oneAtATime.withLock {
-        val engine = engine ?: start()
-        installedVoices(engine, language).map {
+        val used = engine
+        var voices = installedVoices(used ?: start(), language)
+        if (voices.isEmpty() && used != null) {
+            shutDown() // An engine that Android has ended knows no voices either.
+            voices = installedVoices(start(), language)
+        }
+        voices.map {
             VoiceOption(it.name, it.locale.country, it.quality, it.isNetworkConnectionRequired)
         }
     }
 
     override suspend fun speakToFile(text: String, language: String, file: File, voice: String?): VoiceResult = oneAtATime.withLock {
+        val used = engine != null
         var result = trySpeak(text, language, file, voice)
         // A chosen voice gets one try only. Without internet, the listener would wait too long.
-        if (result == VoiceResult.Failed && voice == null) {
-            // A fresh engine helps when Android has ended the old one.
+        if (result == VoiceResult.Failed && voice == null || result == VoiceResult.NoVoice && used) {
+            // A fresh engine helps when Android has ended the old one, which then knows no voice at all.
             shutDown()
-            result = trySpeak(text, language, file, null)
+            result = trySpeak(text, language, file, voice)
         }
         result
     }

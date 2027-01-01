@@ -90,6 +90,26 @@ data class AiState(
     val writer: String = "",
 )
 
+/** A story that waits while another one is told, see [StoryTeller.setAside]. */
+class StoryAside internal constructor(
+    val article: Article,
+    internal val guide: (() -> Flow<StoryPiece>)?,
+    /** Null when not all of it was written yet. Then it is told anew. */
+    internal val rest: Rest?,
+) {
+    internal class Rest(
+        val teller: Long?,
+        val language: String,
+        val ai: AiState,
+        val text: String,
+        val parts: List<String>,
+        val originals: List<String>,
+        val whole: ToldStory?,
+        /** The first of the [parts] that is not heard yet. */
+        val from: Int,
+    )
+}
+
 /**
  * Lets the AI retell an article, makes the text speakable and lets the [narrator] read it, while
  * the rest is still being written. When the AI can't help, the plain article is read.
@@ -128,6 +148,7 @@ class StoryTeller(
     /** Before the first words are there, the narrator knows nothing that it could pause. */
     private var isGiven = false
     private var isHeld = false
+    private var language = ""
 
     /** No more [parts] will come. */
     private var isWritten = false
@@ -177,6 +198,50 @@ class StoryTeller(
             } catch (_: WikiException) {
                 mutableState.value = StoryState.Failed(article, StoryProblem.NoText, emptyList())
             }
+        }
+    }
+
+    /**
+     * What is told now, to go on with it by [goOn] after another story. It goes on with the sentence that is cut now.
+     * Follow it with the other story at once. Null when nothing is told.
+     */
+    fun setAside(): StoryAside? {
+        val article = when (val now = state.value) {
+            is StoryState.Preparing, is StoryState.Speaking, is StoryState.Paused -> (now as StoryState.About).article
+            StoryState.Idle, is StoryState.Finished, is StoryState.Failed -> return null
+        }
+        if (!isGiven || !isWritten) return StoryAside(article, guide, rest = null)
+        var parts = parts.value
+        var from = narrator.part.value.coerceIn(0, parts.lastIndex)
+        // The originals stand beside their parts, so those can't be divided.
+        if (originals.value.isEmpty()) {
+            val (heard, left) = SpeakableText.heard(parts[from], narrator.progress())
+            if (heard.isNotEmpty()) {
+                parts = parts.take(from) + heard + left + parts.drop(from + 1)
+                from++
+            }
+        }
+        return StoryAside(article, guide, StoryAside.Rest(teller, language, ai.value, text, parts, originals.value, whole.value, from))
+    }
+
+    /** The rest of a story that was [setAside]. */
+    fun goOn(story: StoryAside) {
+        val rest = story.rest ?: return tell(story.article, story.guide)
+        silence()
+        guide = story.guide
+        teller = rest.teller
+        isWritten = true
+        text = rest.text
+        // Its problem was already told.
+        mutableAi.value = rest.ai.copy(isNews = false)
+        mutableParts.value = rest.parts
+        mutableOriginals.value = rest.originals
+        mutableWhole.value = rest.whole
+        mutableState.value = StoryState.Preparing(story.article)
+        val tapped = clock.nowMillis()
+        work = scope.launch {
+            give(Story(story.article, rest.language, rest.parts.asFlow()), rest.from)
+            follow(story.article, rest.language, mutableParts, tapped)
         }
     }
 
@@ -304,9 +369,10 @@ class StoryTeller(
         }.collect { mutableState.value = it }
     }
 
-    private fun give(story: Story) {
+    private fun give(story: Story, from: Int = 0) {
         isGiven = true
-        narrator.play(story)
+        language = story.language
+        narrator.play(story, from)
         if (isHeld) narrator.pause()
     }
 

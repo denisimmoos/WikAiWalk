@@ -1,11 +1,16 @@
 package app.wikaiwalk.photo
 
+import android.app.PendingIntent
+import android.content.Intent
+import android.content.IntentSender
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
+import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.photo.NewPhoto
 import app.wikaiwalk.core.photo.Spot
+import app.wikaiwalk.core.photo.galleryNumber
 import java.io.File
 import java.util.Collections
 
@@ -50,4 +55,17 @@ class FakePhotoFiles : PhotoFiles {
     override fun forVideo(share: Long, number: Int): NewVideo? = if (isFull) null else NewVideo(File("video-$number"), "content://app/video-$number".toUri())
 
     override fun delete(address: String) = (!refusesToDelete && address !in undeletable).also { if (it) gallery -= address }
+
+    /** What Android has asked the user to delete. */
+    val asked: MutableList<List<String>> = Collections.synchronizedList(mutableListOf())
+    var canAsk = true
+
+    override fun mayAskToDelete(address: String) = galleryNumber(address, user = 0) != null
+
+    override fun deleteQuestion(addresses: List<String>): IntentSender? = if (!canAsk) null else {
+        asked += addresses
+        PendingIntent.getActivity(ApplicationProvider.getApplicationContext(), 1, Intent("delete"), PendingIntent.FLAG_IMMUTABLE).intentSender
+    }
+
+    override fun isThere(address: String) = address in gallery
 }

@@ -514,6 +514,20 @@ class MainActivityTest {
     }
 
     @Test
+    fun `when only the profile has the internet search off, the card leads to the profile`() {
+        app.settings.change { copy(global = global.copy(searchesInternet = true)).save(chosen.copy(searchesInternet = false)) }
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        openMap()
+        app.http.otherwise = { url -> if ("geoapify" in url) FakeHttpClient.restaurant() else HttpAnswer(404, "") }
+        tapRestaurant()
+        waitFor("Switch it on in your profile")
+        // It is on there already.
+        screen.onNodeWithText("Switch it on in the global settings").assertDoesNotExist()
+        screen.onNodeWithText("Switch it on in your profile").performScrollTo().performClick()
+        screen.onNodeWithText("Current profile").assertExists()
+    }
+
+    @Test
     fun `the AI guide tells about a place without an article, and only a tap asks`() {
         app.phoneVoice.millisPerPart = SilentVoice.LONG
         for (service in listOf(AiService.Tavily, AiService.Geoapify)) app.keys.save(service.name, null, ApiKey.of("not-a-real-key-1234")!!)

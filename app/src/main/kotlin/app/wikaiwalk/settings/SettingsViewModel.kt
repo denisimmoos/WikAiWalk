@@ -137,15 +137,18 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
         page = Page.Profile
     }
 
+    /** Whoever changes a profile wants to hear it, so it is the chosen one from then on. */
     fun save() {
         val saved = draft.copy(name = draft.name.trim(), words = draft.words.trim())
-        settings.change { save(saved) }
+        settings.change { save(saved).choose(saved.id) }
         if (isProfileFromStart) toast = Toast(R.string.toast_saved, saved.name)
         page = if (isProfileFromStart) Page.Start else Page.Profiles
     }
 
     /** From wherever the user is, back to the map or to the page before. */
     fun close() {
+        // Also without saving. A new one that isn't saved doesn't exist, and changes nothing.
+        if (page == Page.Profile) settings.change { choose(draft.id) }
         page = when (page) {
             Page.Profile -> if (isProfileFromStart) Page.Start else Page.Profiles
             Page.Instructions, Page.Prompt -> Page.StorySettings

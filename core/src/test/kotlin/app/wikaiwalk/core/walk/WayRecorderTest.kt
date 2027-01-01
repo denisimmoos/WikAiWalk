@@ -6,6 +6,9 @@ import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.photo.Photo
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.core.photo.Spot
+import app.wikaiwalk.core.weather.Weather
+import kotlinx.coroutines.delay
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,11 +31,12 @@ class WayRecorderTest {
     private val steps = FakeSteps()
     private val countsSteps = MutableStateFlow(true)
     private var forgotten = 0
+    private var sky: suspend (Spot) -> Weather? = { null }
     private val kursaal = Article(1, "en", "Kursaal", 0.0, 0.0, "https://x/1", 1)
     private val square = Article(2, "en", "Square", 0.001, 0.0, "https://x/2", 1)
 
     private fun TestScope.recorder(tours: Tours = this@WayRecorderTest.tours) = WayRecorder(
-        positions, steps, countsSteps, store, tours, { currentTime }, { START + currentTime }, backgroundScope, { "Florence" }, { forgotten++ },
+        positions, steps, countsSteps, store, tours, { currentTime }, { START + currentTime }, backgroundScope, { "Florence" }, { forgotten++ }, { sky(it) },
     )
 
     private suspend fun TestScope.walk(from: Int, to: Int) {
@@ -233,5 +237,52 @@ class WayRecorderTest {
 
     private companion object {
         const val START = 1_800_000_000_000
+    }
+
+    @Test
+    fun `each place keeps the weather there of the moment when its story began`() = runTest {
+        val church = kursaal.copy(id = 3, title = "Church", latitude = 0.002)
+        val asked = mutableListOf<Double>()
+        sky = { spot ->
+            asked += spot.latitude
+            // The second answer comes after the story is over.
+            if (spot.latitude < 0.0015) delay(5_000)
+            Weather(800, 20.0 + spot.latitude * 1_000)
+        }
+        val recorder = recorder()
+        recorder.onStart()
+        recorder.onRun()
+        recorder.onStory(square)
+        recorder.onStory(church)
+        recorder.onStory(church)
+        runCurrent()
+        recorder.onTold(square)
+        recorder.onTold(church)
+        assertEquals(null, recorder.state.value.tour!!.stops.first().weather)
+        advanceTimeBy(5_001)
+        runCurrent()
+        assertEquals(listOf(0.001, 0.002), asked)
+        recorder.onEnd()
+        assertEquals(listOf(21.0, 22.0), Tours(store).all.value.single().stops.map { it.weather?.celsius })
+    }
+
+    @Test
+    fun `a late weather doesn't get into the next tour`() = runTest {
+        sky = {
+            delay(5_000)
+            Weather(800, 20.0)
+        }
+        val recorder = recorder()
+        recorder.onStart()
+        recorder.onStory(square)
+        runCurrent()
+        recorder.onEnd()
+        sky = { null }
+        advanceTimeBy(1_000)
+        recorder.onStart()
+        recorder.onStory(square)
+        recorder.onTold(square)
+        advanceTimeBy(5_000)
+        assertEquals(null, recorder.state.value.tour!!.stops.single().weather)
     }
 }

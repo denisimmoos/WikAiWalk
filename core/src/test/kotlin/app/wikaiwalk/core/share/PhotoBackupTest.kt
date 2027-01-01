@@ -302,6 +302,26 @@ class PhotoBackupTest {
     }
 
     @Test
+    fun `a photo with another date comes back with it, and an older backup doesn't bring it twice`() {
+        phone.take("a", 5_000, mill)
+        phone.backUp()
+        phone.photos.giveDate(phone.photos.all.value.single().id, 2_000)
+        phone.import()
+        assertEquals(listOf(2_000L), phone.photos.all.value.map { it.takenAtMillis })
+        oneDay()
+        phone.backUp()
+        val other = Phone(folder, clock)
+        other.take("other", 5_000)
+        other.import()
+        assertEquals(listOf(2_000L), other.photos.all.value.map { it.takenAtMillis })
+        other.photos.giveDate(other.photos.all.value.single().id, 3_000)
+        other.import()
+        assertEquals(listOf(3_000L), other.photos.all.value.map { it.takenAtMillis })
+        other.import(replacesAll = true)
+        assertEquals(listOf(2_000L), other.photos.all.value.map { it.takenAtMillis })
+    }
+
+    @Test
     fun `without the right folder they wait, and what is missing is told`() {
         repeat(3) { phone.take("$it", it.toLong()) }
         phone.backUp()

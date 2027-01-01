@@ -11,7 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
@@ -26,10 +26,14 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.WorldApplication
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.TourVisit
+import app.wikaiwalk.core.weather.Degrees
+import app.wikaiwalk.map.MapViewModel
 import app.wikaiwalk.openSettings
 import app.wikaiwalk.voice.SilentVoice
 import java.time.Duration
@@ -100,6 +104,7 @@ class TourInAppTest {
     private fun waitFor(text: String) = waitUntil(text) { isThere(text) }
     private fun isThere(text: String) = screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
     private fun waitForStory(title: String) = waitUntil("story $title") { (app.storyTeller.state.value as? StoryState.Speaking)?.article?.title == title }
+    private fun has(label: String) = screen.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
     private fun icon(label: String) = screen.onNodeWithContentDescription(label, substring = true)
     private fun finishStory() {
         fun spoken() = (app.storyTeller.state.value as? StoryState.Speaking)?.article?.key
@@ -109,14 +114,25 @@ class TourInAppTest {
         waitUntil("the end") { spoken() == null || spoken() != finished }
     }
 
-    private fun begin() {
+    /** [withWeather]: the guide speaks of it first. */
+    private fun begin(withWeather: Boolean = false) {
         open()
         walkTo(-1.9)
         waitFor("Sight 43300 -1900")
         screen.onNodeWithText("Sight 43300 -1900").performScrollTo().performClick()
         waitFor("Hold Listen for an automatic tour.")
+        // The guide has only one sentence.
+        if (withWeather) app.phoneVoice.millisPerPart = 5_000
         screen.onNodeWithText("Listen").performTouchInput { longClick() }
+        if (withWeather) {
+            // The card of the place is still open, so the screen doesn't show it.
+            waitUntil("the guide") { app.tour.state.value.isSpeaking }
+            waitUntil("the end of its words") { !app.tour.state.value.isSpeaking }
+            app.phoneVoice.millisPerPart = SilentVoice.LONG
+        }
         waitForStory("Sight 43300 -1900")
+        // With a key, it begins a moment later. The card only closes after a story that the screen has shown.
+        waitUntil("the button to skip it") { screen.onAllNodesWithContentDescription("Skip this story").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -218,6 +234,18 @@ class TourInAppTest {
     }
 
     @Test
+    fun `a guide without words in the language of the profile writes them, and the tour still ends`() {
+        app.settings.change { copy(global = global.copy(tourMinutes = 15)) }
+        begin()
+        // Nobody can write its sentences, because there is no AI.
+        app.settings.change { copy(profiles = profiles.map { it.copy(language = "de") }) }
+        finishStory()
+        waitFor("Walk where you like")
+        shadowOf(app.mainLooper).idleFor(Duration.ofMinutes(30))
+        waitFor("That was your tour!")
+    }
+
+    @Test
     fun `a new tour tells a place again that was heard before`() {
         begin()
         finishStory()
@@ -293,7 +321,7 @@ class TourInAppTest {
             !isPrecise && isThere("Listen")
         }
         screen.onNodeWithText("Listen").performTouchInput { longClick() }
-        waitFor("The automatic tour needs your location")
+        waitFor("The automatic tour needs your exact location")
         assertEquals(TourPhase.Off, app.tour.state.value.phase)
         assertEquals(StoryState.Idle, app.storyTeller.state.value)
     }
@@ -307,5 +335,182 @@ class TourInAppTest {
         icon("Longest tour: 60 min").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(90f) }
         waitFor("Longest tour: 90 min")
         assertEquals(90, app.settings.user.value.global.tourMinutes)
+    }
+
+    private fun map(block: (MapViewModel) -> Unit) = scenario!!.onActivity { block(it.map) }
+
+    private fun isFollowing(): Boolean {
+        var isFollowing = false
+        map { isFollowing = it.isFollowing }
+        return isFollowing
+    }
+
+    /** As with a finger: the map is moved, and then a pin is tapped. */
+    private fun tapPin(title: String) {
+        map { it.look() }
+        waitUntil("the pin $title") {
+            var isThere = false
+            map { isThere = it.places.any { place -> place.article.title == title } }
+            isThere
+        }
+        map { model -> model.select(model.places.first { it.article.title == title }) }
+    }
+
+    @Test
+    fun `a tapped place is told at once, then the map comes back and the story before goes on`() {
+        begin()
+        tapPin("Sight 43300 -1899")
+        waitForStory("Sight 43300 -1899")
+        assertFalse(isFollowing())
+        assertEquals(listOf(TourVisit.Waiting, TourVisit.Now), app.tour.state.value.stops.map { it.visit })
+        finishStory()
+        waitForStory("Sight 43300 -1900")
+        waitUntil("the own position") { isFollowing() }
+        waitUntil("its card") { isThere("Sight 43300 -1900") && !isThere("Sight 43300 -1899") }
+        finishStory()
+        waitFor("Walk where you like")
+        waitUntil("both on the tour") { app.way.state.value.tour?.stops?.map { it.article.title } == listOf("Sight 43300 -1900", "Sight 43300 -1899") }
+        // It was heard, so another tap only opens it. Closing it brings the map back too.
+        tapPin("Sight 43300 -1899")
+        waitUntil("its card") { !isThere("Walk where you like") && isThere("Sight 43300 -1899") }
+        assertFalse(app.storyTeller.state.value is StoryState.Speaking)
+        screen.onAllNodesWithContentDescription("Back").onFirst().performClick()
+        waitUntil("the own position") { isFollowing() }
+        waitFor("Walk where you like")
+    }
+
+    @Test
+    fun `the guide beside skip is only there for a tapped place, and a tap on it ends that one`() {
+        begin()
+        val guide = "Stop telling about this place"
+        assertFalse(has(guide))
+        tapPin("Sight 43300 -1899")
+        waitForStory("Sight 43300 -1899")
+        waitUntil("the guide") { has(guide) }
+        icon(guide).performClick()
+        waitForStory("Sight 43300 -1900")
+        waitUntil("no guide") { !has(guide) }
+        waitUntil("the own position") { isFollowing() }
+        assertEquals(listOf(TourVisit.Now, TourVisit.Told), app.tour.state.value.stops.map { it.visit })
+    }
+
+    @Test
+    fun `during a pause a tapped place only opens, and the clock tells it`() {
+        begin()
+        icon("left. Pause").performClick()
+        waitFor("Paused. The clock waits too.")
+        tapPin("Sight 43300 -1899")
+        waitFor("Paused. Tap the clock to hear this place.")
+        assertTrue(app.storyTeller.state.value is StoryState.Paused)
+        icon("Automatic tour, paused").performClick()
+        waitForStory("Sight 43300 -1899")
+        finishStory()
+        waitForStory("Sight 43300 -1900")
+    }
+
+    @Test
+    fun `a tapped place comes also before a question that is still being written`() {
+        begin()
+        screen.onNodeWithText("Ask").performClick()
+        waitUntil("the clock waits") { app.tour.state.value.phase == TourPhase.Paused }
+        tapPin("Sight 43300 -1899")
+        waitForStory("Sight 43300 -1899")
+        assertFalse(app.isAsking.value)
+    }
+
+    @Test
+    fun `the two feet stay during a tour, a tap only says how to stop, and holding them stops it with an undo`() {
+        begin()
+        icon("Your way is being drawn").performClick()
+        waitFor("Hold the two feet to stop the tour")
+        assertEquals(TourPhase.Running, app.tour.state.value.phase)
+        icon("Your way is being drawn").performTouchInput { longClick() }
+        waitFor("Automatic tour stopped")
+        screen.onNodeWithText("Undo").performClick()
+        waitForStory("Sight 43300 -1900")
+        icon("Your way is being drawn").assertIsDisplayed()
+    }
+
+    @Test
+    fun `with a key, each place of the tour shows its weather, during the tour and in the history`() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.settings.change { copy(global = global.copy(degrees = Degrees.Celsius)) }
+        begin(withWeather = true)
+        finishStory()
+        waitFor("Walk where you like")
+        waitFor("Heard, Overcast, 11\u00A0°C")
+        waitFor("Weather data provided by OpenWeather")
+        app.tour.end()
+        waitFor("That was your tour!")
+        waitUntil("the weather on the last page") { screen.onAllNodes(hasText(", Overcast, 11\u00A0°C", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        screen.onAllNodesWithContentDescription("Close").onFirst().performClick()
+        waitFor("Places around you")
+        icon("Your places").performClick()
+        waitUntil("the tabs") { screen.onAllNodes(hasText("Tours", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        screen.onAllNodes(hasText("Tours", substring = true)).onFirst().performClick()
+        waitUntil("the weather in the history") { screen.onAllNodesWithContentDescription("Overcast, 11 °C").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun `with a key, the guide warns of rain before the first story, and says where that comes from`() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.world.firstRain = 1
+        open()
+        // The guide has only one sentence.
+        app.phoneVoice.millisPerPart = 5_000
+        walkTo(-1.9)
+        waitFor("Sight 43300 -1900")
+        icon("Draw my way").performTouchInput { longClick() }
+        waitFor("The guide says")
+        val said = app.guide.text.value
+        assertTrue(Regex("[Rr]ain|wet").containsMatchIn(said), said)
+        waitFor(said)
+        assertEquals(StoryState.Idle, app.storyTeller.state.value)
+        screen.onNodeWithText("Weather data provided by OpenWeather").performScrollTo().assertIsDisplayed()
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        waitForStory("Sight 43300 -1900")
+    }
+
+    @Test
+    fun `with a key and dry weather, the guide says at the start what is coming`() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        open()
+        app.phoneVoice.millisPerPart = 2_000
+        walkTo(-1.9)
+        waitFor("Sight 43300 -1900")
+        icon("Draw my way").performTouchInput { longClick() }
+        waitFor("The guide says")
+        waitFor(app.guide.text.value)
+        assertEquals(StoryState.Idle, app.storyTeller.state.value)
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        waitForStory("Sight 43300 -1900")
+    }
+
+    @Test
+    fun `how long before the guide speaks of rain and sun is a setting`() {
+        app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        open()
+        walkTo(-1.9)
+        screen.openSettings("Weather")
+        val sun = "On a tour, speak of sunrise and sunset 20 min before"
+        waitFor(sun)
+        icon(sun).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(47f) }
+        waitFor("On a tour, speak of sunrise and sunset 47 min before")
+        val rain = "On a tour, speak of rain, snow and thunderstorms 15 min before"
+        icon(rain).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
+        waitFor("On a tour, speak of rain, snow and thunderstorms 30 min before")
+        assertEquals(47, app.settings.user.value.global.sunMinutes)
+        assertEquals(30, app.settings.user.value.global.rainMinutes)
+    }
+
+    @Test
+    fun `without a key, there is no word about rain`() {
+        app.world.firstRain = 1
+        begin()
+        finishStory()
+        waitFor("Walk where you like")
+        walkTo(-1.8993)
+        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(5))
+        assertFalse(isThere("The guide says"))
     }
 }

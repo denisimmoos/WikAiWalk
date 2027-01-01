@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -101,6 +100,7 @@ import app.wikaiwalk.ui.Tick
 import app.wikaiwalk.ui.momentText
 import app.wikaiwalk.ui.name
 import app.wikaiwalk.wiki.distanceText
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** Photos that stand together in the gallery. */
@@ -287,7 +287,11 @@ private fun PhotoGrid(
 internal fun Photo.title() = thing?.let { it.name.ifEmpty { stringResource(R.string.object_no_name) } } ?: place?.article?.name() ?: stringResource(R.string.photo_no_place)
 
 @Composable
-private fun Photo.label() = stringResource(R.string.photo_label, title(), momentText(takenAtMillis))
+private fun Photo.label() = stringResource(R.string.photo_label, title(), dateText())
+
+/** When it was taken, or that nobody knows it. */
+@Composable
+internal fun Photo.dateText() = if (isUndated) stringResource(R.string.photo_no_date) else momentText(takenAtMillis)
 
 /** A small photo. Only what is on the screen is loaded. What a tap does is in the [modifier]. */
 @Composable
@@ -354,6 +358,10 @@ class PhotoActions(
     /** Opens the sheet for the name of its place. */
     val onChangeName: (Article) -> Unit,
     val onName: (Article, String) -> Unit,
+    /** Opens the sheet for the name of a photo that nobody else knows. */
+    val onNameByHand: (Photo) -> Unit,
+    /** Opens the sheet for its date. */
+    val onChangeDate: (Photo) -> Unit,
     val onClose: () -> Unit,
 )
 
@@ -397,7 +405,8 @@ fun PhotoScreen(
     val scope = rememberCoroutineScope()
     // The last one was removed, or another one was chosen elsewhere.
     LaunchedEffect(index, photos.size) { if (!pager.isScrollInProgress && pager.currentPage != index) pager.scrollToPage(index) }
-    LaunchedEffect(photos) { snapshotFlow { pager.settledPage }.collect { page -> photos.getOrNull(page)?.let(actions.onShown) } }
+    // Only a change counts. On a slow phone, this can start late, and then the first page is that of a photo that was just deleted.
+    LaunchedEffect(photos) { snapshotFlow { pager.settledPage }.drop(1).collect { page -> photos.getOrNull(page)?.let(actions.onShown) } }
 
     @Composable
     fun top() = Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -425,7 +434,12 @@ fun PhotoScreen(
     @Composable
     fun below() = Column(Modifier.fillMaxWidth()) {
         val article = current.place?.article?.takeIf { current.thing == null }
-        PhotoFacts(current, degrees, article?.let { { actions.onChangeName(it) } }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
+        val onPencil: (() -> Unit)? = when {
+            article != null -> { { actions.onChangeName(article) } }
+            current.isUnknown -> { { actions.onNameByHand(current) } }
+            else -> null
+        }
+        PhotoFacts(current, degrees, onPencil, { actions.onChangeDate(current) }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
         if (article != null && newName != null) NewNameHint(article.title, newName, { actions.onName(article, it) }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
         current.sound?.let { SoundBar(it, playing, { actions.onPlay(current) }, { actions.onRemoveSound(current) }, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) }
         FlowRow(
@@ -441,7 +455,7 @@ fun PhotoScreen(
             val place = current.place
             DarkButton(R.drawable.ic_share, stringResource(if (isPreparing) R.string.photos_preparing else R.string.share), Modifier.weight(1f)) { actions.onShare(current) }
             val thing = current.thing
-            if (current.isOpen || thing?.name == "") {
+            if (current.isUnknown) {
                 DarkButton(R.drawable.ic_search, stringResource(R.string.object_find), Modifier.weight(1f)) { actions.onFindPlace(current) }
             } else if (thing != null) {
                 DarkButton(R.drawable.ic_guide_book, stringResource(R.string.object_open), Modifier.weight(1f)) { actions.onOpenObject(current) }
@@ -471,13 +485,13 @@ fun PhotoScreen(
 
 /** What is known about the photo. The rest is left out. */
 @Composable
-private fun PhotoFacts(photo: Photo, degrees: Degrees?, /** Null for what isn't a place. */ onChangeName: (() -> Unit)?, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(3.dp)) {
+private fun PhotoFacts(photo: Photo, degrees: Degrees?, /** Null for what the AI has named. */ onChangeName: (() -> Unit)?, onChangeDate: () -> Unit, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(3.dp)) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             photo.title(), Modifier.weight(1f, fill = false).semantics { heading() },
             color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall,
         )
-        if (onChangeName != null) RoundButton(R.drawable.ic_pencil, stringResource(R.string.name_change), onChangeName, color = Brand.DarkButton, size = 40.dp)
+        if (onChangeName != null) RoundButton(R.drawable.ic_pencil, stringResource(if (photo.isUnknown) photo.nameAction else R.string.name_change), onChangeName, color = Brand.DarkButton, size = 40.dp)
     }
     // So that nobody wonders why the article has another title.
     val title = photo.place?.article?.takeIf { photo.thing == null && it.facts == null }?.title
@@ -485,7 +499,10 @@ private fun PhotoFacts(photo: Photo, degrees: Degrees?, /** Null for what isn't 
     // The title is the thing, or else the place itself.
     val where = if (photo.thing != null) photo.place?.article?.name() else photo.place?.sight?.let { listOfNotNull(it.address, it.town).joinToString(", ").ifEmpty { null } }
     if (where != null) Text(where, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-    Text(momentText(photo.takenAtMillis), color = Brand.DarkText, style = MaterialTheme.typography.bodyMedium)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(photo.dateText(), Modifier.weight(1f, fill = false), color = Brand.DarkText, style = MaterialTheme.typography.bodyMedium)
+        if (photo.mayChangeDate) RoundButton(R.drawable.ic_calendar, stringResource(R.string.photo_date_change), onChangeDate, color = Brand.DarkButton, size = 40.dp)
+    }
     photo.weather?.let { WeatherLine(it, degrees, Modifier.padding(top = 3.dp), color = Color.White, sourceColor = Brand.DarkText) }
 }
 

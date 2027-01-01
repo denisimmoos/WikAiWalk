@@ -11,7 +11,7 @@ data class PostcardPlan(
     /** All that would do, the first picked one first. The others are for when it is gone from the phone. */
     val photos: List<Photo>,
     val title: String,
-    /** What to describe. Null when the [note] is all there is. */
+    /** What to describe. Null when the [note], if any, is all there is. */
     val article: Article?,
     /** What the AI or the sign said about an object without an article. */
     val note: String?,
@@ -25,7 +25,7 @@ data class PostcardPlan(
 fun postcardsOf(picked: List<Photo>, names: Names = Names()): List<PostcardPlan> {
     val groups = mutableListOf<MutableList<Photo>>()
     for (photo in picked) {
-        if (photo.isOpen || photo.thing?.article == null && photo.thing != null) continue
+        if (photo.isOpen || photo.thing?.name?.isEmpty() == true) continue
         (groups.firstOrNull { it.first().isSameSubjectAs(photo) } ?: mutableListOf<Photo>().also(groups::add)) += photo
     }
     return groups.map { planOf(it, names) }
@@ -35,8 +35,9 @@ fun postcardsOf(picked: List<Photo>, names: Names = Names()): List<PostcardPlan>
 fun Photo.hasPostcard() = postcardsOf(listOf(this)).isNotEmpty()
 
 private fun Photo.isSameSubjectAs(other: Photo): Boolean {
-    val mine = thing?.article ?: return other.thing == null && other.place?.let(::isOf) == true
-    return mine.key == other.thing?.article?.key
+    if (thing == null) return other.thing == null && other.place?.let(::isOf) == true
+    // Two with the same name from the user are the same thing.
+    return thing.article?.key == other.thing?.article?.key && (thing.article != null || thing.name == other.thing?.name)
 }
 
 private fun planOf(photos: List<Photo>, names: Names): PostcardPlan {
@@ -45,7 +46,8 @@ private fun planOf(photos: List<Photo>, names: Names): PostcardPlan {
     if (thing != null) return PostcardPlan(
         photos, thing.name,
         article = thing.article.takeIf { thing.isFromWikipedia },
-        note = thing.line.ifBlank { thing.about }.ifBlank { null },
+        // The user has named it because the AI didn't know it, so its guess says nothing.
+        note = if (thing.article == null) null else thing.line.ifBlank { thing.about }.ifBlank { null },
         // Without an article, the position of an object is that of the photo, and that is nobody's business.
         mapLink = mapLinkOf(photo) ?: thing.article?.takeIf { thing.isFromWikipedia }?.let { linkTo(it) },
         country = photo.place?.let(::spotIn),

@@ -150,6 +150,25 @@ class MapWeatherTest {
     }
 
     @Test
+    fun `a new key instead of a refused one is tried at once`() = runTest {
+        http.otherwise = { HttpAnswer(401, """{"cod":401, "message":"Invalid API key"}""") }
+        val weather = weather()
+        val before = launch { weather.keepFresh(30) { spot } }
+        wait(1)
+        before.cancel()
+        // The user goes to the settings and comes back.
+        key = ApiKey.of("not-a-real-key-5678")
+        http.otherwise = ::answer
+        val after = launch { weather.keepFresh(30) { spot } }
+        runCurrent()
+        weather.view()
+        assertNull(weather.state.value.problem)
+        wait(29)
+        assertEquals(2, http.requests.size)
+        after.cancel()
+    }
+
+    @Test
     fun `a tap asks at once for everything, and several taps in a row are one`() = runTest {
         http.otherwise = ::answer
         val weather = weather()

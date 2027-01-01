@@ -51,7 +51,8 @@ interface Narrator {
     /** How much of this part is already spoken, from 0 to 1. */
     fun progress(): Float
 
-    fun play(story: Story)
+    /** Begins with the part [from], when the ones before were already heard. */
+    fun play(story: Story, from: Int = 0)
     fun pause()
     fun resume()
 

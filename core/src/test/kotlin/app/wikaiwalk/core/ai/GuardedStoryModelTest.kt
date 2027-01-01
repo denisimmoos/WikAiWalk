@@ -5,7 +5,6 @@ import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.usage.AiMeters
 import app.wikaiwalk.core.usage.AlertKind
 import app.wikaiwalk.core.usage.FakeAllowance
-import app.wikaiwalk.core.wiki.FakeHttpClient
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList

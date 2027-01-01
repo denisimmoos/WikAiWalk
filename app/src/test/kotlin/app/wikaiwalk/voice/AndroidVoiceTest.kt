@@ -22,6 +22,9 @@ import java.io.File
 import java.time.Duration
 import java.util.Locale
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class AndroidVoiceTest {
@@ -58,6 +61,19 @@ class AndroidVoiceTest {
     @Test
     fun `a language without a voice is reported`() {
         assertEquals(VoiceResult.NoVoice, speak("de"))
+    }
+
+    @Test
+    fun `an engine in use that knows no voice is started afresh, as Android may have ended it`() {
+        speak("de")
+        val first = ShadowTextToSpeech.getLastTextToSpeechInstance()
+        assertFalse(shadowOf(first).isShutdown)
+        assertEquals(VoiceResult.NoVoice, speak("de"))
+        val second = ShadowTextToSpeech.getLastTextToSpeechInstance()
+        assertTrue(shadowOf(first).isShutdown)
+        assertNotSame(first, second)
+        ask { voice.options("de") }
+        assertTrue(shadowOf(second).isShutdown)
     }
 
     @Test

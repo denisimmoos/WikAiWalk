@@ -28,9 +28,15 @@ fun photosForCard(photos: List<Photo>, most: Int = 3): List<Photo> {
 }
 
 /** The nearest town around there, for the first name of a tour. */
-fun townNear(articles: List<Article>, spot: Spot): String? = articles.filter { it.isBroad }
-    .mapNotNull { town -> Spot.of(town.latitude, town.longitude)?.let { town.title to it.metersTo(spot) } }
+fun townNear(articles: List<Article>, spot: Spot): String? = articles
+    // A battle can have its point in the middle of the town.
+    .filter { it.isTown || it.isBroad && it.placeType !in NO_TOWN && !NAMES_OF_BATTLES.containsMatchIn(it.title) }
+    .mapNotNull { town -> Spot.of(town.latitude, town.longitude)?.let { town to it.metersTo(spot) } }
     .filter { it.second <= TOWN_METERS }
-    .minByOrNull { it.second }?.first
+    .minWithOrNull(compareBy({ !it.first.isTown }, { it.second }))?.first?.title
 
 private const val TOWN_METERS = 15_000.0
+private val NO_TOWN = setOf("event", "country", "state", "adm1st", "adm2nd")
+
+/** For those that aren't marked as an event. */
+private val NAMES_OF_BATTLES = Regex("""schlacht|gefecht|belagerung|krieg|\b(battle|siege|war|bataille|siège|guerre|battaglia|assedio|guerra|batalla|asedio)\b""", RegexOption.IGNORE_CASE)

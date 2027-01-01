@@ -11,10 +11,13 @@ class FakeNarrator : Narrator {
     /** As during a phone call, when Android gives no sound to other apps. */
     var isBlocked = false
 
-    override fun progress() = 0f
+    /** How much of the part was spoken. */
+    var progress = 0f
+    override fun progress() = progress
 
-    override fun play(story: Story) {
+    override fun play(story: Story, from: Int) {
         played += story
+        part.value = from
         state.value = if (isBlocked) NarratorState.Paused(story) else NarratorState.Speaking(story)
     }
 

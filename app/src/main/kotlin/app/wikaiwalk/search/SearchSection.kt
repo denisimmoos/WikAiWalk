@@ -100,16 +100,15 @@ fun SearchSetting(keys: KeysViewModel, global: GlobalSettings, onChange: (Global
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SwitchRow(stringResource(R.string.search_switch), global.searchesInternet) { onChange(global.copy(searchesInternet = it)) }
         Text(stringResource(R.string.search_text, global.searchService.title), style = MaterialTheme.typography.bodySmall)
-        if (global.searchesInternet) {
-            Text(stringResource(R.string.search_service))
-            Column {
-                for (service in AiService.FOR_SEARCHES) {
-                    val name = if (service == AiService.DeepSeek) R.string.search_deepseek else R.string.search_tavily
-                    Choice(stringResource(name), service == global.searchService) { onChange(global.copy(searchService = service)) }
-                }
+        // Also while it is off. Questions, the AI guide and a profile that has it on need the service and its key too.
+        Text(stringResource(R.string.search_service))
+        Column {
+            for (service in AiService.FOR_SEARCHES) {
+                val name = if (service == AiService.DeepSeek) R.string.search_deepseek else R.string.search_tavily
+                Choice(stringResource(name), service == global.searchService) { onChange(global.copy(searchService = service)) }
             }
-            KeySetting(keys, profile = null)
         }
+        KeySetting(keys, profile = null)
     }
 }
 
@@ -178,13 +177,13 @@ fun Details(hours: HoursState?, facts: FactsState?) {
     }
 }
 
-/** What the internet says about a place that has no article, and where. */
+/** What the internet says about a place that has no article, and where. With [isOffInProfile], the switch is in the profile. */
 @Composable
-fun Summary(facts: FactsState?, onSwitchOn: (() -> Unit)?, onListen: () -> Unit) {
+fun Summary(facts: FactsState?, isOffInProfile: Boolean, onSwitchOn: (() -> Unit)?, onListen: () -> Unit) {
     if (onSwitchOn != null) {
         Column {
             Text(stringResource(R.string.summary_off), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            TextButton(onSwitchOn) { Text(stringResource(R.string.summary_switch_on)) }
+            TextButton(onSwitchOn) { Text(stringResource(if (isOffInProfile) R.string.summary_switch_on_profile else R.string.summary_switch_on)) }
         }
     }
     if (facts is FactsState.Searching && facts.pages.isNotEmpty()) {

@@ -1,6 +1,7 @@
 package app.wikaiwalk.photo
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.IntentSenderRequest
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
@@ -44,7 +45,6 @@ import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FullPicture
 import app.wikaiwalk.ui.LocalNames
-import app.wikaiwalk.ui.momentText
 import app.wikaiwalk.voice.QuestionField
 import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StoryBar
@@ -142,10 +142,12 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                     onShowOnMap = ::showOnMap,
                     onChangeName = { photos.openSheet(PhotoSheet.Name(it, newName)) },
                     onName = photos::giveName,
+                    onNameByHand = { photos.openSheet(PhotoSheet.OwnName(it)) },
+                    onChangeDate = { photos.openSheet(PhotoSheet.Date(it)) },
                     onClose = photos::close,
                 ),
             )
-            photos.full?.takeIf { it.id == photo.id }?.let { FullPicture(it.picture, photo.title(), momentText(photo.takenAtMillis), { photos.sharpPicture(photo) }, photos::closeFull) }
+            photos.full?.takeIf { it.id == photo.id }?.let { FullPicture(it.picture, photo.title(), photo.dateText(), { photos.sharpPicture(photo) }, photos::closeFull) }
             return
         }
         fun back() = photos.leaveQuestion(photo)
@@ -177,7 +179,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 photo.isOwn -> PhotoSpot.NotNeeded
                 else -> PhotoSpot.Unknown
             },
-            photos.service, hasKey(photos.service), photo.weather, user.global.degrees, map::thumbnail,
+            photos.service, hasKey(photos.service), photo.ownName, photo.weather, user.global.degrees, map::thumbnail,
             WhichPlaceActions(
                 onAsk = { photos.askAi(photo, places, activity.foundPosition()) },
                 onChooseYourself = photos::chooseYourself,
@@ -343,6 +345,15 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         postcard.mapLink?.let { activity.getString(R.string.postcard_on_map, it) },
         activity.getString(R.string.postcard_made_with, README),
     ).joinToString("\n")
+
+    /** Android's question whether photos may be deleted. */
+    @Composable
+    fun DeleteQuestion() = LaunchedEffect(photos.deleteQuestion) {
+        photos.deleteQuestion?.let {
+            photos.onDeleteQuestionShown()
+            activity.deleteQuestion.launch(IntentSenderRequest.Builder(it).build())
+        }
+    }
 
     /** The share menu of the phone, once the copies are ready. */
     @Composable

@@ -1,5 +1,6 @@
 package app.wikaiwalk.photo
 
+import android.content.IntentSender
 import android.net.Uri
 import android.util.LruCache
 import androidx.annotation.StringRes
@@ -95,6 +96,9 @@ class FullPhoto(val id: Long, val picture: ImageBitmap)
 /** The sights around the spot where a photo was taken, the nearest first. */
 data class AroundPhoto(val places: List<Place> = emptyList(), val isSearching: Boolean = true, val isFailed: Boolean = false)
 
+/** From the user. Null while it has none. */
+internal val Photo.ownName get() = thing?.takeIf { isUnknown }?.name?.ifEmpty { null }
+
 /** What the AI says about the name of a place. */
 sealed interface NameHelp {
     data object NotAsked : NameHelp
@@ -123,6 +127,10 @@ sealed interface PhotoSheet {
     ) : PhotoSheet
     /** The [found] name is that of OpenStreetMap, if it has another one. */
     data class Name(val article: Article, val found: String?) : PhotoSheet
+    /** The user names a photo that nobody else knows. */
+    data class OwnName(val photo: Photo) : PhotoSheet
+    /** The user says when it was taken. */
+    data class Date(val photo: Photo) : PhotoSheet
     data class Problem(@param:StringRes val title: Int, @param:StringRes val text: Int) : PhotoSheet
 }
 
@@ -521,6 +529,18 @@ class PhotoViewModel(
         closeSheet()
     }
 
+    /** It is saved on the phone, so it works without internet. */
+    fun giveName(photo: Photo, name: String) {
+        photos.nameByHand(photo.id, name)
+        closeSheet()
+    }
+
+    fun giveDate(photo: Photo, millis: Long) {
+        // The list is sorted by date, and the photo must stay open when it moves there.
+        photos.giveDate(photo.id, millis)
+        closeSheet()
+    }
+
     /** For the sheet with the name, what Wikidata knows. */
     var otherNames by mutableStateOf(emptyList<String>())
         private set
@@ -601,9 +621,9 @@ class PhotoViewModel(
         show(PhotoPage(photo.id, PhotoPart.Object))
     }
 
-    /** Among the objects, with [what] the AI has seen. */
+    /** Among the objects, with [what] the AI has seen. A name from the user stays. */
     fun keepWithoutName(photo: Photo, what: String) {
-        photos.name(photo.id, Thing(about = what))
+        photos.name(photo.id, Thing(photo.ownName.orEmpty(), about = what))
         keep()
     }
 
@@ -614,31 +634,60 @@ class PhotoViewModel(
         news = Toast(R.string.toast_photo_saved)
     }
 
+    /** Those that can be deleted from the phone too. Android asks the user before it deletes one that another app has made. */
+    fun mayDelete(photo: Photo): Boolean = photo.isOwn || files.mayAskToDelete(photo.address)
+
+    /** Android's question whether photos may be deleted. It waits until the screen shows it. */
+    var deleteQuestion by mutableStateOf<IntentSender?>(null)
+        private set
+
+    fun onDeleteQuestionShown() {
+        deleteQuestion = null
+    }
+
     /**
-     * Only those that were taken with the app can be deleted from the phone too. The others leave just the app. One that
-     * the phone doesn't let go stays here as well, and stays ticked.
+     * Those that can't be deleted from the phone leave just the app. One that the phone doesn't let go stays here as well,
+     * and stays ticked.
      */
     fun remove(wanted: List<Photo>, isDeletedFromPhone: Boolean) {
         sheet = null
         viewModelScope.launch {
-            // What is deleted from the phone must leave the list too, also when the user closes the app meanwhile.
-            withContext(NonCancellable) {
-                val gone = if (!isDeletedFromPhone) wanted else withContext(Dispatchers.IO) { wanted.filter { !it.isOwn || files.delete(it.address) } }
-                val ids = gone.map { it.id }.toSet()
-                gone.firstOrNull { it.id == page?.id }?.let { leave(it, ids) }
-                withContext(background) {
-                    photos.remove(ids)
-                    sounds.forget(gone)
-                }
-                gone.forEach { small.remove(it.address) }
-                chosen?.let { before -> choose((before - ids).ifEmpty { null }) }
-                when {
-                    gone.size == wanted.size -> news = Toast(if (isDeletedFromPhone) R.string.toast_photo_deleted else R.string.toast_photo_removed)
-                    wanted.size == 1 -> sheet = PhotoSheet.Problem(R.string.photo_not_deleted_title, R.string.photo_not_deleted)
-                    else -> sheet = PhotoSheet.Problem(R.string.photos_not_deleted_title, R.string.photos_not_deleted)
-                }
-            }
+            // Also one that can't be opened. It may still be on the phone, and nobody should think that it was deleted.
+            val asked = if (isDeletedFromPhone) wanted.filter { !it.isOwn && mayDelete(it) } else emptyList()
+            if (asked.isEmpty()) return@launch finishRemoving(wanted, isDeletedFromPhone)
+            val question = withContext(Dispatchers.IO) { files.deleteQuestion(asked.map { it.address }) } ?: return@launch tellNotDeleted(wanted.size)
+            // Nothing leaves before the answer, and Android may end the app while it asks.
+            memory[DELETING] = wanted.map { it.id }.toLongArray()
+            deleteQuestion = question
         }
+    }
+
+    /** The user has answered Android's question. Without a yes, everything stays as it was. */
+    fun onDeleteAnswer(isYes: Boolean) {
+        val ids = memory.remove<LongArray>(DELETING) ?: return
+        val wanted = all.value.filter { it.id in ids }
+        if (wanted.isEmpty()) return
+        if (isYes) viewModelScope.launch { finishRemoving(wanted, isDeletedFromPhone = true) } else news = Toast(R.string.toast_photo_not_removed)
+    }
+
+    /** What is deleted from the phone must leave the list too, also when the user closes the app meanwhile. */
+    private suspend fun finishRemoving(wanted: List<Photo>, isDeletedFromPhone: Boolean) = withContext(NonCancellable) {
+        val gone = if (!isDeletedFromPhone) wanted else withContext(Dispatchers.IO) { wanted.filter { if (it.isOwn) files.delete(it.address) else !mayDelete(it) || !files.isThere(it.address) } }
+        val ids = gone.map { it.id }.toSet()
+        gone.firstOrNull { it.id == page?.id }?.let { leave(it, ids) }
+        withContext(background) {
+            photos.remove(ids)
+            sounds.forget(gone)
+        }
+        gone.forEach { small.remove(it.address) }
+        chosen?.let { before -> choose((before - ids).ifEmpty { null }) }
+        if (gone.size < wanted.size) tellNotDeleted(wanted.size)
+        else news = Toast(if (isDeletedFromPhone && wanted.any(::mayDelete)) R.string.toast_photo_deleted else R.string.toast_photo_removed)
+    }
+
+    private fun tellNotDeleted(wanted: Int) {
+        sheet = if (wanted == 1) PhotoSheet.Problem(R.string.photo_not_deleted_title, R.string.photo_not_deleted)
+        else PhotoSheet.Problem(R.string.photos_not_deleted_title, R.string.photos_not_deleted)
     }
 
     /** The photos stay, and only what was to be heard goes. */
@@ -694,6 +743,7 @@ class PhotoViewModel(
         private const val CHOSEN = "photos-chosen"
         private const val TARGET = "photo-target"
         private const val REPLACED = "photo-replaced"
+        private const val DELETING = "photos-deleting"
 
         /** Enough to read a sign, and small enough for a slow network. */
         private const val AI_SIDE = 1400

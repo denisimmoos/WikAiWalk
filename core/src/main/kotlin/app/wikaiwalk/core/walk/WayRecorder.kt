@@ -8,6 +8,7 @@ import app.wikaiwalk.core.places.YourPlace
 import app.wikaiwalk.core.storage.TextStore
 import app.wikaiwalk.core.storage.saved
 import app.wikaiwalk.core.wiki.Article
+import app.wikaiwalk.core.weather.Weather
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -81,6 +82,8 @@ class WayRecorder(
     private val townAt: (Spot) -> String? = { null },
     /** The user has been in one place for long, so GPS rests. */
     private val onForgotten: () -> Unit = {},
+    /** The weather of now. It may take a while. */
+    private val weatherAt: suspend (Spot) -> Weather? = { null },
 ) : TourLog {
     private val mutableState = MutableStateFlow(WayState())
     val state: StateFlow<WayState> = mutableState
@@ -96,6 +99,9 @@ class WayRecorder(
 
     /** When the story about a place began, by its key. */
     private val begun = mutableMapOf<String, Long>()
+
+    /** The weather there then, by the key of the place. Null until it is known. */
+    private val skies = mutableMapOf<String, Weather?>()
 
     init {
         // Android has ended the app on the way.
@@ -199,6 +205,17 @@ class WayRecorder(
 
     override fun onStory(article: Article) {
         begun.getOrPut(article.key) { wallClock.epochMillis() }
+        if (article.key in skies) return
+        val spot = Spot.of(article.latitude, article.longitude) ?: return
+        val id = state.value.tour?.id
+        skies[article.key] = null
+        scope.launch {
+            val weather = weatherAt(spot) ?: return@launch
+            // Another tour may have begun meanwhile.
+            if (state.value.tour?.id != id) return@launch
+            skies[article.key] = weather
+            change { copy(stops = stops.map { if (it.article.key == article.key) it.copy(weather = weather) else it }) }
+        }
     }
 
     override fun onTold(article: Article) = add(article)
@@ -232,6 +249,7 @@ class WayRecorder(
         // The number must be new, also after a clock was set back.
         val id = generateSequence(now) { it + 1 }.first { id -> tours.all.value.none { it.id == id } }
         begun.clear()
+        skies.clear()
         set(Tour(id, isAutomatic, startedAtMillis = now))
     }
 
@@ -281,8 +299,10 @@ class WayRecorder(
     }
 
     private fun add(article: Article) = change {
-        val place = YourPlace(article, isTappedPoint = article.facts != null, heardAtMillis = begun[article.key] ?: wallClock.epochMillis())
-        if (stops.any { it.isAbout(article) }) this else copy(stops = stops + place)
+        val place = YourPlace(article, isTappedPoint = article.facts != null, heardAtMillis = begun[article.key] ?: wallClock.epochMillis(), weather = skies[article.key])
+        if (stops.any { it.isAbout(article) }) this
+        // One that was interrupted by another ends after it, but came first.
+        else copy(stops = (stops + place).sortedBy { it.heardAtMillis ?: 0 })
     }
 
     private fun change(how: Tour.() -> Tour) = mutableState.update { it.copy(tour = it.tour?.how()) }

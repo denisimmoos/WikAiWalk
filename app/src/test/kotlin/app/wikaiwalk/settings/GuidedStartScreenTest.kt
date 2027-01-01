@@ -8,9 +8,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription

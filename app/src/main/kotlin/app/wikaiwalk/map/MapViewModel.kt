@@ -335,7 +335,21 @@ class MapViewModel(
     var taps by mutableIntStateOf(0)
         private set
 
-    fun select(place: Place) = select(place, isTappedPoint = false)
+    /** What the user has just chosen, on the map or in a list. An automatic tour tells it, and takes it away here. */
+    var picked by mutableStateOf<Place?>(null)
+        private set
+
+    fun forgetPicked() {
+        picked = null
+    }
+
+    /** The place that the user has chosen on an automatic tour, by the key of its article. After it, the map comes back to the user. */
+    var visited by mutableStateOf<String?>(null)
+
+    fun select(place: Place) {
+        select(place, isTappedPoint = false)
+        picked = place
+    }
 
     private fun select(place: Place, isTappedPoint: Boolean, step: Step = Step.Whole) {
         // The late answer is not a new tap, so the card doesn't move.
@@ -475,6 +489,7 @@ class MapViewModel(
             loadingHours?.cancel()
             card = card?.copy(hours = problem?.let { HoursState.Failed(it.problem, it.detail) } ?: HoursState.Unknown(false))
         }
+        picked = place
     }
 
     fun clearTapped() {
@@ -530,6 +545,7 @@ class MapViewModel(
     /** One of "Your places", which can be far away. Then the map goes there and shows what is around it. */
     fun show(saved: YourPlace) {
         val place = placeOf(saved)
+        picked = place
         if (position != null && places.any { it.article.key == saved.article.key }) return selectFromList(place)
         look()
         view = (view ?: MapView.of(saved.article.latitude, saved.article.longitude)).centredOn(saved.article.latitude, saved.article.longitude)

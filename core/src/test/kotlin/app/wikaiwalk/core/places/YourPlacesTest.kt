@@ -1,6 +1,5 @@
 package app.wikaiwalk.core.places
 
-import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.storage.MemoryTextStore

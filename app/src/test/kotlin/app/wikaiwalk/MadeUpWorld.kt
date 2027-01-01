@@ -60,9 +60,9 @@ open class WorldApplication : WikAiWalkApplication() {
     }
 }
 
-/** The forecast of OpenWeather: 40 steps of 3 hours, and rain from the third on for 6 hours. */
-fun weatherSteps(from: Long): String = (1..40).joinToString(",", """{"list":[""", "]}") {
-    val (code, chance) = if (it in 3..4) 500 to 0.7 else if (it % 8 < 4) 801 to 0.2 else 803 to 0.0
+/** The forecast of OpenWeather: 40 steps of 3 hours, and rain from the third one, or from [firstRain], to the fourth. */
+fun weatherSteps(from: Long, firstRain: Int = 3): String = (1..40).joinToString(",", """{"list":[""", "]}") {
+    val (code, chance) = if (it in firstRain..4) 500 to 0.7 else if (it % 8 < 4) 801 to 0.2 else 803 to 0.0
     """{"dt":${from / 1000 + it * 10_800},"weather":[{"id":$code,"icon":"10d"}],"main":{"temp":${12 + it % 8}},"pop":$chance}"""
 }
 
@@ -71,6 +71,10 @@ class MadeUpWorld : HttpClient {
     /** Says what goes wrong with a request, if anything does. */
     @Volatile
     var trouble: () -> Trouble? = { null }
+
+    /** See [weatherSteps]. */
+    @Volatile
+    var firstRain = 3
 
     val stories = AtomicInteger()
 
@@ -133,7 +137,7 @@ class MadeUpWorld : HttpClient {
             },
         )
         "frankfurter" in url -> """[{"date":"2026-12-24","base":"USD","quote":"EUR","rate":0.9}]"""
-        "openweathermap" in url && "forecast" in url -> weatherSteps(WorldApplication.START)
+        "openweathermap" in url && "forecast" in url -> weatherSteps(WorldApplication.START, firstRain)
         "openweathermap" in url && "air_pollution" in url -> """{"list":[{"main":{"aqi":1}}]}"""
         "openweathermap" in url -> """{"weather":[{"id":804,"icon":"04n"}],"main":{"temp":11.2}}"""
         else -> "{}"

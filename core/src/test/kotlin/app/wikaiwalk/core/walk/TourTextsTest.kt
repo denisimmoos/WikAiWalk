@@ -42,6 +42,14 @@ class TourTextsTest {
         val towns = listOf(place(1, "Florence", 43.77, isBroad = true), place(2, "Fiesole", 43.80, isBroad = true), place(3, "Dome", 43.771))
         assertEquals("Florence", townNear(towns, Spot(43.772, 11.25)))
         assertNull(townNear(towns, Spot(44.5, 11.25)))
+        // Marked as an event, or not marked at all.
+        val battle = place(4, "Schlacht bei Musterstadt (1678)", 43.772, isBroad = true)
+        val town = place(5, "Musterstadt", 43.78, isBroad = true)
+        val canton = place(6, "Musterkanton", 43.772, isBroad = true).copy(placeType = "adm1st")
+        assertEquals("Musterstadt", townNear(listOf(battle, battle.copy(title = "Unruhen", placeType = "event"), canton, town), Spot(43.772, 11.25)))
+        assertNull(townNear(listOf(battle), Spot(43.772, 11.25)))
+        // What is marked as a town comes before a diocese or a district without a mark.
+        assertEquals("Musterstadt", townNear(listOf(place(7, "Bistum Muster", 43.772, isBroad = true), town.copy(placeType = "city")), Spot(43.772, 11.25)))
     }
 
     @Test

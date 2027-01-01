@@ -98,6 +98,8 @@ import app.wikaiwalk.core.voice.ToldStories
 import app.wikaiwalk.core.voice.Voice
 import app.wikaiwalk.core.voice.isGoogleVoice
 import app.wikaiwalk.core.walk.AutoTour
+import app.wikaiwalk.core.walk.SkyTimes
+import app.wikaiwalk.core.walk.SkyWatch
 import app.wikaiwalk.core.walk.GuideWords
 import app.wikaiwalk.core.walk.NearSights
 import app.wikaiwalk.core.walk.StepSource
@@ -108,6 +110,7 @@ import app.wikaiwalk.core.walk.townNear
 import app.wikaiwalk.core.weather.MapWeather
 import app.wikaiwalk.core.weather.OpenWeatherClient
 import app.wikaiwalk.core.weather.PhotoWeather
+import app.wikaiwalk.core.weather.PlaceWeather
 import app.wikaiwalk.core.weather.Weather
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleTexts
@@ -331,6 +334,16 @@ open class WikAiWalkApplication : Application() {
     val openWeather: OpenWeatherClient by lazy { OpenWeatherClient(http, usage.weather, usage.allowance(AiService.OpenWeather)) }
     val photoWeather: PhotoWeather by lazy { PhotoWeather(openWeather, photos, wallClock) { keys.key(AiService.OpenWeather.name, null)?.takeIf { settings.user.value.global.savesWeather } } }
     val mapWeather: MapWeather by lazy { MapWeather(openWeather, wallClock) { keys.key(AiService.OpenWeather.name, null) } }
+    /** For the places of a tour. */
+    private val placeWeather: PlaceWeather by lazy {
+        PlaceWeather(wallClock, { mapWeather.state.value.view }) { spot -> settings.user.value.global.run { showsWeather || savesWeather }.let { isWanted -> if (isWanted) weatherAt(spot) else null } }
+    }
+    /** For the hints of the guide on an automatic tour. */
+    private val skyWatch: SkyWatch by lazy {
+        SkyWatch(openWeather, wallClock, scope, { settings.user.value.global.run { SkyTimes(sunMinutes, rainMinutes) } }, { isOn(AiService.OpenWeather) && keys.has(AiService.OpenWeather.name, null) }) {
+            withContext(background) { keys.key(AiService.OpenWeather.name, null) }
+        }
+    }
     fun noteWeather(photo: Photo, spot: Spot?) {
         scope.launch(background) { photoWeather.note(photo, spot) }
     }
@@ -509,6 +522,7 @@ open class WikAiWalkApplication : Application() {
             combine(settings.user, mayCountSteps) { user, isAllowed -> isAllowed && user.global.countsSteps == true }.distinctUntilChanged(),
             safeStore, tours, clock, wallClock, scope,
             townAt = { townNear(surroundings.lastArticles, it) },
+            weatherAt = { placeWeather.at(it) },
         )
     }
     val distances: Distances get() = settings.user.value.global.distances ?: usualDistances
@@ -518,7 +532,7 @@ open class WikAiWalkApplication : Application() {
 
     val guide: SpokenGuide by lazy {
         SpokenGuide(
-            GuideWords(safeStore, { settings.effective.value.language }) { stories.sumUp(it) },
+            GuideWords(safeStore, { settings.effective.value.language }, { settings.effective.value.audience }) { stories.sumUp(it) },
             narrator = { PlayerNarrator(this, voice, File(cacheDir, "guide"), scope, ::voiceFor) },
             { vibrator }, { settings.effective.value }, getString(R.string.tour_title),
         )
@@ -535,6 +549,7 @@ open class WikAiWalkApplication : Application() {
             longestMinutes = { settings.user.value.global.tourMinutes },
             addsMinutes = { settings.user.value.global.tourAddsMinutes },
             guide, way,
+            skyWatch,
         ) { article -> scope.launch { noteHeard(article) } }.also { tour ->
             // Long before the guide needs them.
             scope.launch { tour.state.map { it.isOn }.distinctUntilChanged().collect { if (it) guide.prepare() } }

@@ -194,6 +194,11 @@ class PlacePostcardViewModel(private val app: WikAiWalkApplication, private val 
         wish = wish?.copy(hasStory = isWanted)
     }
 
+    /** Of sending it too, when the picture itself is there. */
+    fun forgetFailure() {
+        hasFailed = false
+    }
+
     /** Draws what the user wishes now. Cancel it when that changes. */
     suspend fun draw(context: Context, mapPicture: suspend (MapView, Int, Int, Float) -> Bitmap) {
         val wanted = wish ?: return

@@ -1,5 +1,6 @@
 package app.wikaiwalk.core.weather
 
+import app.wikaiwalk.core.photo.Spot
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -32,7 +33,7 @@ enum class WindDirection {
 enum class Air { Good, Fair, Moderate, Poor, VeryPoor }
 
 /** The weather at one time of the forecast. The [chance] of rain or snow is from 0 to 1, for the 3 hours before. */
-data class WeatherStep(val atMillis: Long, val weather: Weather, val chance: Double)
+data class WeatherStep(val atMillis: Long, val weather: Weather, val chance: Double, val feelsLike: Double? = null)
 
 /** One day of the forecast, with the weather that matters most. Of today, only what is still to come. */
 data class WeatherDay(val date: LocalDate, val weather: Weather, val coldest: Double, val warmest: Double, val chance: Double, val isToday: Boolean = false)
@@ -54,6 +55,8 @@ data class WeatherView(
     val atMillis: Long,
     val steps: List<WeatherStep> = emptyList(),
     val air: Air? = null,
+    /** Where it is. */
+    val spot: Spot? = null,
 ) {
     fun nextHours(now: Long): List<WeatherStep> = steps.filter { it.atMillis > now }.take(HOURS_SHOWN)
 

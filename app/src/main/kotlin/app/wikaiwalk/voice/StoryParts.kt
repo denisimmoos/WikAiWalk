@@ -141,6 +141,17 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         speak { model.teller.tell(place.article) { app.placeGuide.about(place, neighbours) } }
     }
 
+    /** On an automatic tour, a place that the user has chosen comes in between. False when it isn't told. */
+    fun visit(place: Place): Boolean {
+        val article = place.article
+        if (!app.tour.state.value.canVisit(article)) return false
+        app.questions.stop()
+        val neighbours = map.neighboursOf(place)
+        speak { app.tour.visit(article) { model.teller.tell(article, if (article.facts == null) null else { { app.placeGuide.about(place, neighbours) } }) } }
+        map.visited = article.key
+        return true
+    }
+
     /** No story of an automatic tour begins while the user writes a question. */
     @Composable
     fun Asking(isAsking: Boolean) = DisposableEffect(isAsking) {
@@ -148,21 +159,23 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         onDispose { app.isAsking.value = false }
     }
 
-    /** At the place of the open card, which has an article or not. */
-    fun startTour(place: Place) {
+    /** At the place of the open card, which has an article or not. Without a card, where the user is. False when it can't start. */
+    fun startTour(place: Place?): Boolean {
         if (model.state.value.permission != LocationPermission.Precise) {
             options.toast = Toast(R.string.tour_needs_location)
-            return activity.askForLocation()
+            activity.askForLocation()
+            return false
         }
-        val article = place.article
-        val neighbours = map.neighboursOf(place)
         app.questions.stop()
-        speak {
+        if (place == null) speak(app.tour::start) else speak {
+            val article = place.article
+            val neighbours = map.neighboursOf(place)
             app.tour.start(article) {
                 model.teller.tell(article, if (article.facts == null) null else { { app.placeGuide.about(place, neighbours) } })
             }
         }
         activity.tours.askForSteps()
+        return true
     }
 
     private fun speak(start: () -> Unit) {

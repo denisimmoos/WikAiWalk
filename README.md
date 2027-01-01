@@ -32,7 +32,7 @@ It works without an account and without a key. Your phone's voice then reads the
 <img src="docs/screenshots/start.jpg" width="240" alt="First screen of the guided start, with import, language and guide" /> <img src="docs/screenshots/start-key.jpg" width="240" alt="Guided start, the step for the key of an AI" />
 
 > [!TIP]
-> **Hold it!** Some things in WikAiWalk are behind a long press: on **Listen**, on a picture, on the camera, on a profile. Be curious and try it. Holding **Listen** starts an [automatic tour](#-automatic-tour).
+> **Hold it!** Some things in WikAiWalk are behind a long press: on **Listen**, on the two feet, on a picture, on the camera, on a profile. Be curious and try it. Holding **Listen** or the **two feet** starts an [automatic tour](#-automatic-tour).
 
 ## Contents
 
@@ -42,7 +42,7 @@ Tap a feature to open it.
 |---|---|---|
 | [Map and places](#map-and-places) | See what is around you, and the weather. | [OpenWeather](docs/guides/openweather-key.md) |
 | [Stories](#stories) | An AI retells the article, a voice reads it. | [Keys for the AI](docs/guides/README.md) |
-| [Automatic tour](#-automatic-tour) | Hold **Listen**, walk, and the next story starts by itself. | |
+| [Automatic tour](#-automatic-tour) | Hold **Listen** or the two feet on the map, walk, and the next story starts by itself. | |
 | [Your way and your tours](#-your-way-and-your-tours) | See where you walked, and send it as a postcard. | |
 | [Your guide](#your-guide) | Facts, history or a bunny for children. | |
 | [Questions](#questions) | Interrupt the guide and ask. | |
@@ -204,7 +204,10 @@ Take the photo while the place is open, and tap **Save it to** with its name. **
 Shows all your photos by place, with a camera for another one. **Add a photo** takes one or chooses one from your phone. Things have their own row, **Objects**. Swipe through the photos, change their place or remove them. To remove several, tap **Select** or hold a photo, tick them and tap the red button: only from the app, or from the phone too.
 
 **Another name for a place**\
-Open a photo and tap the pencil next to the name. The new name then stands on all photos of this place, on the map and on postcards. Choose from the names in the list, type your own, or tap **Ask the AI** for the name of today. If OpenStreetMap already has a newer name than Wikipedia, the app offers it. This needs a [free key from Geoapify](docs/guides/geoapify-key.md), the pencil doesn't.
+Open a photo and tap the pencil next to the name. The new name then stands on all photos of this place, on the map and on postcards. Choose from the names in the list, type your own, or tap **Ask the AI** for the name of today. If OpenStreetMap already has a newer name than Wikipedia, the app offers it. This needs a [free key from Geoapify](docs/guides/geoapify-key.md), the pencil doesn't. A photo with **No name yet** or **No place yet** has the pencil too. Type a name, also without internet. **Find out** stays there for later.
+
+**The right date**\
+A photo from your phone keeps the date that is written in it. If it has none, it gets the date of its file. Is it wrong? Open the photo and tap the calendar next to the date, choose the day and the time, and tap **Save**. The photo in the gallery of your phone keeps its own date. A photo that you took with the app has the right date already.
 
 **On the full screen**\
 Hold an open photo. Two fingers enlarge it, and a wide one turns with the phone. The **X** leads back.
@@ -348,7 +351,7 @@ There is no account, no advertising and no server of ours. Profiles, places, tou
 | The AI you choose | The article, or the name and town of a place without one, your profile and your questions. When you ask it about a photo, that photo, without the time and the position in it, and the names of the places around you or the photo. When you ask it for the name of a place, the names and the first sentences about it. Never your exact position |
 | Google | With a key for its voice, the text it reads. From the translator and the reader of map names, technical data such as the model of your phone |
 | Geoapify | Only with a key: the place you tap, the place on a photo you open, and where you took a photo if the AI doesn't know the place. With **small sights** switched on, also your position, to within about 10 m. When you save an area with opening hours, where it is |
-| OpenWeather | Only with a key: your position to within about 1 km, when you take a photo with the app, and every 10 to 30 minutes while the map is open and shows the weather. The position of a place, not yours, for a postcard of it or of a tour |
+| OpenWeather | Only with a key: your position to within about 1 km, when you take a photo with the app, and every 10 to 30 minutes while the map is open and shows the weather. On an automatic tour every 15 minutes, also with the screen off. The position of a place, not yours, for a postcard of it or of a tour, and when you hear it on a tour |
 | Internet search, Tavily or DeepSeek | Only with a key: name, address and town of a place. For a question that Wikipedia can't answer, search words made from it |
 | Frankfurter | Nothing about you. It sends the exchange rates |
 
@@ -419,13 +422,16 @@ For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md),
 
 ## 🚶 Automatic tour
 
-Hold **Listen** at a place, put the phone away and walk. The next story starts by itself when you are within 50 m of a new place, but never while another one is running.
+Hold **Listen** at a place, or the **two feet** on the map, put the phone away and walk. The next story starts by itself when you are within 50 m of a new place, but never while another one is running.
 
 <img src="docs/screenshots/tour.jpg" width="240" alt="A story on an automatic tour: Listen has become a clock with 48 minutes left, with the small skip button below it" /> <img src="docs/screenshots/tour-walk.jpg" width="240" alt="Between two stories: the way walked on the map, places around, and the places already on this tour" /> <img src="docs/screenshots/tour-last-minutes.jpg" width="240" alt="The last five minutes: a yellow + beside the skip button, below the clock" />
 
 - **Tap the clock** for a pause. The time waits too.
-- **Hold the clock** to stop. **Undo** brings the tour back.
+- **Hold the clock** or the **two feet** to stop. **Undo** brings the tour back.
 - **The small button below it** skips a story.
+- **Tap any place on the map** to hear it at once, also a far one. It belongs to your tour then. Afterwards the map comes back to you, and the story before goes on. Heard enough of it? Tap the little guide beside the skip button.
+- **Each place keeps its weather** from the moment you heard it, if you have a key for OpenWeather.
+- **The guide looks at the sky.** Between two stories, it tells you when the sun rises or sets soon and, with a key for OpenWeather, when rain, snow or a thunderstorm is likely. Each time in other words. At the start it says what weather is coming, with a remark that fits it, and from 27 °C on it reminds you of sun cream and of drinking enough. How many minutes before is in the **Global settings** under **Weather**.
 - **The length** is in the **Global settings** under **Tours**: from 15 minutes to 3 hours, 60 minutes at first.
 
 Five minutes before the end, a **+** appears below the clock, and the guide asks if you want to walk on. The guide never interrupts a story for that. Each tap on **+** adds 10 minutes, and **−** takes them away again. In the settings, a tap can give up to 30.
@@ -448,7 +454,7 @@ You see the distance while you walk. With **Count my steps**, also the steps. Yo
 All your tours, the newest first. The map shows the way and the places, each with the time when its story began. Tap a place to open it again.
 
 **Send this tour**\
-A postcard with the map, up to three photos and the places. It says in which country, on which day and at what time you began, and how the weather was. The text below it has a link to each place. You can leave out the photos, the links or the way. The single places have no times.
+A postcard with the map and the places. The postcard of a walk with the two feet can also have up to three of your photos. It says in which country, on which day and at what time you began, and how the weather was. The text below it has a link to each place. You can leave out the links or the way. The single places have no times.
 
 **Kilometres or miles**\
 In the **Global settings** under **Places and internet**, for the whole app.
