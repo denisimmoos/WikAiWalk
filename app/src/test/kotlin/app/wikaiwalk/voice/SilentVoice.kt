@@ -25,9 +25,11 @@ class SilentVoice(var millisPerPart: Int = 200, var result: (part: Int) -> Voice
     override suspend fun speakToFile(text: String, language: String, file: File, voice: String?): VoiceResult {
         beforePart(spoken.size)
         val answer = result(spoken.size)
+        // Before the test hears of it, and perhaps changes the length for the next one.
+        val millis = if (text in shortTexts) 200 else millisPerPart
         spoken += text
         voices += voice
-        if (answer == VoiceResult.Done) file.writeBytes(silence(if (text in shortTexts) 200 else millisPerPart))
+        if (answer == VoiceResult.Done) file.writeBytes(silence(millis))
         return answer
     }
 
