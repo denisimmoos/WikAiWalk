@@ -287,7 +287,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             val isTourShown = card == null && map.tapped == null && map.looked == null && (tour.phase == TourPhase.Over || tour.isOn && told == null)
             val placeOf = { stop: Article -> map.placeOf(YourPlace(stop)) }
             when {
-                card != null -> Card(card, story, tour, isAsking, { asked = card.place.article.key }, ::closeAndReturn, fold, ::unfold)
+                card != null -> Card(card, story, tour, isAsking, ::closeAndReturn, fold, ::unfold)
                 map.tapped != null -> map.tapped?.let {
                     TappedSection(it, map::choose, apps::openMaps, { options.open(SettingsRow.Sights) }, ::closeAndReturn, fold, ::unfold)
                 }
@@ -445,7 +445,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
     }
 
     @Composable
-    private fun ColumnScope.Card(card: CardState, story: StoryState.About?, tour: TourState, isAsking: Boolean, onAsking: () -> Unit, onBack: () -> Unit, fold: PanelFold, onUnfold: () -> Unit) {
+    private fun ColumnScope.Card(card: CardState, story: StoryState.About?, tour: TourState, isAsking: Boolean, onBack: () -> Unit, fold: PanelFold, onUnfold: () -> Unit) {
         val user by options.user.collectAsStateWithLifecycle()
         val facts by map.facts.collectAsStateWithLifecycle()
         val saved by map.saved.collectAsStateWithLifecycle()
@@ -484,7 +484,6 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             },
             notices = {
                 if (story != null) stories.StoryProblems(story, user.chosen)
-                stories.Found(article, onTell = onAsking)
             },
             story = if (story == null || story is StoryState.Failed) null else {
                 { stories.Told(story, ai, user.chosen, card.hours, facts[article.key], stories.storyReport(article, ai)) }

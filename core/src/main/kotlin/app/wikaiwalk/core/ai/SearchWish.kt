@@ -32,7 +32,7 @@ enum class WikiHelp {
 /**
  * The AI writes [WIKI] or [MARK] and search words when the article doesn't answer the question. They stand first, before the
  * sentence that asks the user to wait, so that the AI doesn't begin with half an answer. At the end they count too. It ends with
- * [OVER] when its goodbye replaces the one of the story. This takes them out of the text while it is still growing, so that nobody hears or sees them.
+ * [OVER] when its goodbye replaces the one of the story, and with [FITS] and the numbers of the articles that the user can hear. This takes them out of the text while it is still growing, so that nobody hears or sees them.
  */
 class SearchWish {
     private val text = StringBuilder()
@@ -44,12 +44,15 @@ class SearchWish {
     /** The other article of Wikipedia that the AI wants to read. Null when it wants none. */
     val article: String? get() = after(WIKI)
 
+    /** The numbers of the found articles that have to do with the question or the place. Null when the AI says nothing about them. */
+    val fitting: List<Int>? get() = after(FITS)?.let { line -> Regex("""\d{1,3}""").findAll(line).map { it.value.toInt() }.toList() }
+
     /** It wants to look somewhere. What follows only asks the user to wait. */
     val isWish: Boolean get() = MARK in text || WIKI in text
 
     private fun after(mark: String): String? =
         text.indexOf(mark).takeIf { it >= 0 }?.let { at ->
-            text.substring(at + mark.length).lineSequence().map { it.trim(' ', '"', '*', '.') }.firstOrNull { it.isNotEmpty() }.orEmpty().take(LONGEST_WORDS)
+            text.substring(at + mark.length).lineSequence().takeWhile { line -> MARKS.none { it in line } }.map { it.trim(' ', '"', '*', '.') }.firstOrNull { it.isNotEmpty() }.orEmpty().take(LONGEST_WORDS)
         }
 
     /** Whether there was anything for the user. */
@@ -82,7 +85,9 @@ class SearchWish {
         } else {
             // The wish came first. The line after it asks the user to wait, and more isn't wanted.
             from = sentenceAfter(mark) ?: return ""
-            to = listOfNotNull(markAt(from), text.indexOf("\n", from).takeIf { it >= 0 }, end).min()
+            // Only its numbers came too early, and all the rest is the answer.
+            val isAnswer = text.startsWith(FITS, mark)
+            to = listOfNotNull(markAt(from), text.indexOf("\n", from).takeIf { it >= 0 && !isAnswer }, end).min()
         }
         val start = maxOf(from, given)
         if (to <= start) return ""
@@ -109,7 +114,8 @@ class SearchWish {
         const val MARK = "SEARCH:"
         const val WIKI = "WIKIPEDIA:"
         const val OVER = "THE-END:"
-        private val MARKS = listOf(MARK, WIKI, OVER)
+        const val FITS = "FITTING:"
+        private val MARKS = listOf(MARK, WIKI, OVER, FITS)
         private const val LONGEST_WORDS = 200
     }
 }

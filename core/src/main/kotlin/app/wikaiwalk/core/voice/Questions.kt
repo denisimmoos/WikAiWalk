@@ -20,6 +20,7 @@ import app.wikaiwalk.core.wiki.ArticleSearch
 import app.wikaiwalk.core.wiki.FoundArticle
 import app.wikaiwalk.core.walk.WordsBack
 import app.wikaiwalk.core.wiki.WikiException
+import app.wikaiwalk.core.wiki.fits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -359,6 +360,16 @@ class Questions(
         var waiting: Job? = null
         val questionScope = CoroutineScope(currentCoroutineContext())
 
+        // What was found, each with the words that found it. The user sees only what fits.
+        val found = mutableListOf<Pair<ReadArticle, String>>()
+
+        /** The AI knows best what has to do with the question (Denis). When it says nothing, the name has to fit. */
+        fun offer(fitting: List<Int>?) {
+            val offered = fitting?.mapNotNull { found.getOrNull(it - 1)?.first } ?: found.filter { (one, words) -> fits(words, one.title) }.map { it.first }
+            if (offered.isNotEmpty()) hinted += place.key
+            mutableState.update { it.copy(talk = it.talk.dropLast(1) + it.talk.last().copy(articles = offered.distinctBy(ReadArticle::url))) }
+        }
+
         fun speak(new: List<String>) {
             if (new.isEmpty()) return
             new.forEach(parts::trySend)
@@ -392,6 +403,7 @@ class Questions(
                 said = state.value.talk.last().answer.trim(),
                 askedAt = place.takeIf { topic != null },
                 mentionsButtons = place.key !in hinted,
+                offers = if (topics == null) emptyList() else found.map { it.first.title },
                 aboutPlace = {
                     try {
                         if (topic == null) emptyList() else teller.plain(place)
@@ -409,7 +421,6 @@ class Questions(
                     is StoryPiece.End -> take(wish.end())
                 }
             }
-            if (articles.isNotEmpty() && !wish.isWish) hinted += place.key
             isOver = wayOn is WayOn.Ends && wish.isOver
             return wish
         }
@@ -437,7 +448,7 @@ class Questions(
             }
         }
 
-        fun found(change: (Exchange) -> Exchange) =
+        fun endSearch(change: (Exchange) -> Exchange) =
             mutableState.update { it.copy(isSearching = false, isInWikipedia = false, talk = it.talk.dropLast(1) + change(it.talk.last())) }
 
         try {
@@ -453,13 +464,14 @@ class Questions(
                 nextMoment = Moment.after(moment)
                 startSearch(isInWikipedia = true)
                 val words = step.words
-                val found = withContext(background) { checkNotNull(more).search(article, words) }
-                val new = found.articles.filter { one -> read.none { it.url == one.url } }
+                val hits = withContext(background) { checkNotNull(more).search(article, words) }
+                val new = hits.articles.filter { one -> read.none { it.url == one.url } }
                 read += new
-                val offered = found.articles.map { ReadArticle(it.title, it.url, it.article.takeIf { topics != null }) } +
-                    if (topics == null) emptyList() else found.others.map { ReadArticle(it.title, it.url, it) }
-                found { it.copy(articles = (it.articles + offered).distinctBy(ReadArticle::url)) }
-                mutableState.update { it.copy(isWikipediaFailed = read.isEmpty() && found.isFailed) }
+                val all = hits.articles.map { ReadArticle(it.title, it.url, it.article.takeIf { topics != null }) } +
+                    if (topics == null) emptyList() else hits.others.map { ReadArticle(it.title, it.url, it) }
+                found += all.filter { one -> found.none { it.first.url == one.url } }.map { it to words }
+                endSearch { it }
+                mutableState.update { it.copy(isWikipediaFailed = read.isEmpty() && hits.isFailed) }
                 step = steps.afterReading(new.mapNotNull { it.article }, new.isNotEmpty(), wish) ?: run {
                     wish = tell(steps, articles = read.map { "${it.title}\n${it.text}" })
                     steps.after(wish).also { if (it !is AnswerStep.Wikipedia && it !is AnswerStep.Internet) write(wait) }
@@ -467,20 +479,23 @@ class Questions(
             }
             if (step is AnswerStep.Internet) {
                 startSearch(isInWikipedia = false)
-                val found = checkNotNull(search).search(step.about, step.words)
-                // The articles stay, so that the user can still tap them.
-                found { it.copy(pages = found.pages.map { page -> page.url }, foundAtMillis = found.foundAtMillis) }
+                val result = checkNotNull(search).search(step.about, step.words)
+                endSearch { it.copy(pages = result.pages.map { page -> page.url }, foundAtMillis = result.foundAtMillis) }
                 mutableState.update { state ->
-                    state.copy(searchFailure = found.failure?.let { SearchFailure(it.problem, it.detail, found.service ?: AiService.Tavily) })
+                    state.copy(searchFailure = result.failure?.let { SearchFailure(it.problem, it.detail, result.service ?: AiService.Tavily) })
                 }
-                val last = tell(steps, found.pages.map { "${it.url}\n${it.title}\n${it.text}" })
+                val last = tell(steps, result.pages.map { "${it.url}\n${it.title}\n${it.text}" })
+                wish = last
                 // Nothing more can be searched, so a wish instead of an answer would be silence.
                 if (!last.hasText) throw AiException(AiProblem.NoAnswer)
             } else if (step is AnswerStep.KeyMissing) {
                 mutableState.update { it.copy(isSearchMissing = !it.isWikipediaFailed) }
             }
+            // The articles stay, also after a search of the internet, so that the user can tap them.
+            if (found.isNotEmpty()) offer(wish.fitting)
             speak(stream.end(isCut = false))
         } catch (e: AiException) {
+            if (found.isNotEmpty()) offer(null)
             speak(stream.end(isCut = true))
             mutableState.update { it.copy(problem = e.problem, detail = e.detail, service = stories.service) }
         } catch (_: WikiException) {

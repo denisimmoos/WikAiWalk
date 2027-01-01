@@ -250,6 +250,8 @@ class AiStories(
         askedAt: Article? = null,
         aboutPlace: suspend () -> List<String> = { emptyList() },
         mentionsButtons: Boolean = true,
+        /** The names of the found articles that the app can offer. */
+        offers: List<String> = emptyList(),
         paragraphs: suspend () -> List<String>,
     ): Flow<StoryPiece> = flow {
         val model = model()
@@ -271,6 +273,7 @@ class AiStories(
             askedAt,
             aboutPlace(),
             mentionsButtons,
+            offers,
         )
         emit(StoryPiece.Start(language, isSaved = false, profile, writer = model.writer))
         var isEmpty = true

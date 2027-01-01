@@ -1235,7 +1235,7 @@ class MainActivityTest {
         screen.onNodeWithText("Listen").performClick()
         waitForStory("Old mill")
         app.storyModel.answer("I will look it up.\nWIKIPEDIA: Rafael Moneo")
-        app.storyModel.answer("He was born in Tudela.")
+        app.storyModel.answer("He was born in Tudela.\nFITTING: 1, 2, 3, 4, 5")
         app.http.add(FakeHttpClient.saved("search-moneo-ca"))
         app.http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":116633,"extract":"Born in Tudela."}]}}"""))
         screen.onNodeWithText("Ask").performClick()
@@ -1295,7 +1295,7 @@ class MainActivityTest {
         waitForStory("Old mill")
         app.phoneVoice.shortTexts += setOf("I will look it up.", "He was born in Tudela.")
         app.storyModel.answer("I will look it up.\nWIKIPEDIA: Rafael Moneo")
-        app.storyModel.answer("He was born in Tudela.")
+        app.storyModel.answer("He was born in Tudela.\nFITTING: 1, 2, 3, 4, 5")
         app.http.add(FakeHttpClient.saved("search-moneo-ca"))
         app.http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":116633,"extract":"Born in Tudela."}]}}"""))
         screen.onNodeWithText("Ask").performClick()
@@ -1318,12 +1318,14 @@ class MainActivityTest {
         screen.onNode(hasSetTextAction()).assertExists()
         screen.mainClock.advanceTimeBy(5_500)
         // Then its text is there again, from the top.
-        waitFor("Found in Wikipedia: 5 articles")
+        waitFor("Ask")
         screen.onNodeWithText("Old mill").assertIsDisplayed()
+        screen.onNodeWithText("Found in Wikipedia", substring = true).assertDoesNotExist()
         waitForStory("Old mill")
         screen.onNode(hasSetTextAction()).assertDoesNotExist()
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         app.storyModel.answer(List(200) { "He draws a house." }.joinToString("\n"))
+        screen.onNodeWithText("Ask").performClick()
         screen.onNodeWithText("Found in Wikipedia: 5 articles").performScrollTo().performClick()
         screen.onNodeWithContentDescription("Open Rafael Moneo in Wikipedia").assertExists()
         // The box first, and then the button in it.
@@ -1340,8 +1342,10 @@ class MainActivityTest {
         // Away from the place, its articles are gone.
         assertTrue(app.questions.state.value.talk.isNotEmpty())
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        screen.waitUntil(5_000) {
+        screen.waitUntil(15_000) {
             shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            // Without it, the screen may not notice for seconds that the place is closed.
+            screen.waitForIdle()
             app.questions.state.value.talk.isEmpty()
         }
         app.questions.stop()

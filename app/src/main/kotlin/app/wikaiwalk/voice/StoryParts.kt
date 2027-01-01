@@ -39,7 +39,6 @@ import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.OnHold
-import app.wikaiwalk.wiki.FoundArticles
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -232,18 +231,6 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
                 onLeave()
             }
         }
-    }
-
-    /** On the page of the [article], the other articles that were found for the last questions about it. They open with a tap, so that the text stays in view. */
-    @Composable
-    fun Found(article: Article, /** Its text and its buttons are between the questions. */ onTell: () -> Unit) {
-        val talk by app.questions.state.collectAsStateWithLifecycle()
-        val found = talk.talk.lastOrNull { it.articles.isNotEmpty() }?.articles.orEmpty().filter { it.article != null }
-        if (app.questions.topics == null || talk.article?.key != article.key || found.isEmpty()) return
-        FoundArticles(article.key, found, talk.heard, { one ->
-            onTell()
-            speak { app.questions.tell(one) }
-        }) { apps.openLink(it.url) }
     }
 
     /** At the place of the open card, which has an article or not. Without a card, where the user is. False when it can't start. */

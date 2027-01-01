@@ -373,7 +373,7 @@ class QuestionsTest {
         start(moneo)
         model.answer("WIKIPEDIA: Rafael Moneo\nOne moment.")
         model.answer("WIKIPEDIA: Tudela\nLet me think.")
-        model.answer("Tudela has 37,000 people.")
+        model.answer("Tudela has 37,000 people.\nFITTING: 1, 2, 9")
         questions.ask("How large is the town of the architect?")
         testScheduler.advanceTimeBy(2001)
         runCurrent()
@@ -386,8 +386,33 @@ class QuestionsTest {
         assertTrue("He was born in Tudela." in prompt.material && "A town." in prompt.material)
         assertTrue("WIKIPEDIA:" !in prompt.rules && "SEARCH:" in prompt.rules, "twice is enough")
         val said = questions.state.value.talk.single()
-        assertEquals("One moment.\n\nTudela has 37,000 people.", said.answer)
+        assertEquals("One moment.\n\nTudela has 37,000 people.", said.answer.trim())
         assertEquals(listOf("Rafael Moneo", "Tudela"), said.articles.map { it.title })
+    }
+
+    @Test
+    fun `only articles that the AI calls fitting are offered, and without a word from it those with a fitting name`() = runTest {
+        start(moneo)
+        val berlin = Article(9, "en", "List of cinemas in Example", 0.0, 0.0, "https://x/list", 1)
+        moneo.found = moneo.found.copy(others = listOf(berlin))
+        suspend fun offered(answer: String): List<String> {
+            model.answer("WIKIPEDIA: Rafael Moneo")
+            model.answer(answer)
+            questions.ask("Where was the architect born?")
+            testScheduler.advanceTimeBy(2001)
+            runCurrent()
+            val said = questions.state.value.talk.last()
+            assertEquals("In Tudela.", said.answer.trim())
+            narrator.finish()
+            runCurrent()
+            return said.articles.map { it.title }
+        }
+        assertEquals(listOf("List of cinemas in Example", "Rafael Moneo"), offered("In Tudela.\nFITTING: 2, 1"))
+        val prompt = model.prompts.last()
+        assertTrue("1. Rafael Moneo\n2. List of cinemas in Example" in prompt.material && "FITTING:" in prompt.rules)
+        assertEquals(emptyList(), offered("In Tudela.\nFITTING: 0"))
+        assertEquals(listOf("Rafael Moneo"), offered("FITTING: 1\nIn Tudela."))
+        assertEquals(listOf("Rafael Moneo"), offered("In Tudela."))
     }
 
     @Test
