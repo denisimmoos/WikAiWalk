@@ -254,7 +254,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                         QuestionField(article.key, user.effective(options.phoneLanguage()).language, app.questions::listen, stories::ask)
                     }
                 },
-                below = { if (tour.phase != TourPhase.Stopped) activity.tourPages.FeetButton(::startTour, tour.isOn) },
+                below = { activity.tourPages.FeetButton(::startTour, tour.isOn) },
             ),
             isFolded = options.isPanelFolded,
             onFold = {

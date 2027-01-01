@@ -302,6 +302,38 @@ class WayInAppTest {
     }
 
     @Test
+    fun `the feet stay after a tour was stopped, and a tap draws a new way`() {
+        startTour()
+        icon("Your way is being drawn").performTouchInput { longClick() }
+        waitFor("Automatic tour stopped")
+        assertTrue(has("Draw my way"))
+        assertEquals(TourPhase.Stopped, app.tour.state.value.phase)
+        val stopped = app.way.state.value.tour!!.id
+        icon("Draw my way").performClick()
+        waitUntil("the new way") { app.way.state.value.isByHand && has("Stop drawing") }
+        assertTrue(app.way.state.value.tour!!.id != stopped)
+        assertTrue(app.tours.all.value.any { it.id == stopped })
+        assertFalse(isThere("Automatic tour stopped"))
+        // What is left of the undo doesn't end the new way.
+        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(31))
+        assertTrue(app.way.state.value.isByHand)
+    }
+
+    @Test
+    fun `holding the feet right after a tour was stopped starts a new one`() {
+        startTour()
+        icon("Your way is being drawn").performTouchInput { longClick() }
+        waitFor("Automatic tour stopped")
+        val stopped = app.way.state.value.tour!!.id
+        icon("Draw my way").performTouchInput { longClick() }
+        waitUntil("the new tour") { app.tour.state.value.phase == TourPhase.Running && app.storyTeller.state.value is StoryState.Speaking }
+        assertTrue(app.way.state.value.tour!!.id != stopped)
+        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(31))
+        assertEquals(TourPhase.Running, app.tour.state.value.phase)
+        app.tour.end()
+    }
+
+    @Test
     fun `during the last story, plus is there at once, and two taps give 20 minutes`() {
         startTour()
         assertFalse(has("10 more minutes"))

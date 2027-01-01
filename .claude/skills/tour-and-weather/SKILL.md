@@ -34,6 +34,7 @@ How it works is in `docs/ARCHITECTURE.md`: "How the automatic tour works", "How 
 - **After a pause or more time** the old weather was said again. Ask anew before each hint.
 - **Android 14 threw the notification away** when it lost its media controls. The tour has one of its own.
 - **At night the guide spoke of sunbeams**, and then of the cold in a second hint. The AI writes its sentences long before they are said, so its task must name all that can be true then. Saved sentences stay on the phone until `VERSION` in `GuideWords.kt` changes.
+- **The two feet went away** for 5 seconds after a stop, while the undo was there. Denis wants to see them always, so never hide them on the map.
 - **A tour was named after a battle**, because an article about an event stands at the town's point. See `BroadPlaces.kt`.
 
 ## Check
