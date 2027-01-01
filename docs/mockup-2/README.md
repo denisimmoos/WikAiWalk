@@ -177,6 +177,12 @@ Drawn on 31 December 2026 for [issue 164](https://github.com/denisimmoos/WikAiWa
 |---|---|---|
 | ![](screens/158-units-setting.png) The setting | ![](screens/159-units-walk.png) A tour in miles and feet | ![](screens/160-units-tours.png) The history |
 
+## Articles linked from a place
+
+Drawn on 1 January 2027, not built yet. The words of the guide are made up.
+
+![](screens/198-linked-articles.jpg)
+
 ## In the code
 
 The colours are in `ui/Theme.kt`, the icons in `res/drawable`.
