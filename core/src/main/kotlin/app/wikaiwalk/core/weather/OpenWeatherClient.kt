@@ -19,6 +19,7 @@ import java.io.IOException
 import java.net.URLEncoder
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Questions about the weather in a month. */
@@ -48,6 +49,8 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
             // There is none where the sun stays up or down all day.
             sunriseMillis = sys?.sunrise?.takeIf { it > 0 }?.let { it * 1000 },
             sunsetMillis = sys?.sunset?.takeIf { it > 0 }?.let { it * 1000 },
+            zone = timezone?.takeIf { abs(it) <= ZoneOffset.MAX.totalSeconds }?.let(ZoneOffset::ofTotalSeconds),
+            town = name?.ifBlank { null },
         )
     }
 
@@ -110,8 +113,9 @@ class OpenWeatherClient(private val http: HttpClient, private val meter: Weather
     @Serializable
     private data class Failure(val message: String? = null)
 
+    /** The [timezone] is in seconds from UTC. */
     @Serializable
-    private data class Answer(val weather: List<Condition>, val main: Numbers, val wind: Wind? = null, val sys: Sun? = null)
+    private data class Answer(val weather: List<Condition>, val main: Numbers, val wind: Wind? = null, val sys: Sun? = null, val timezone: Int? = null, val name: String? = null)
 
     /** The [icon] ends with "d" by day and with "n" by night. */
     @Serializable

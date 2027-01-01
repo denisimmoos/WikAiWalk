@@ -1316,7 +1316,7 @@
 
     <!-- Weather with a photo -->
     <string name="weather_title">Weather</string>
-    <string name="weather_text">The map asks only while it is open. An automatic tour asks every 15 minutes, also with the screen off, so that the guide can warn you of rain. A photo you take with WikAiWalk keeps the weather of its place and time. Each time, OpenWeather gets your position to within about %1$s. Photos from your phone get no weather. For a postcard of a place without a photo, or of a tour, and for each place you hear on a tour, it can get the position of the place, not yours.</string>
+    <string name="weather_text">The map asks only while it is open. An automatic tour asks every 15 minutes, also with the screen off, so that the guide can warn you of rain. A photo you take with WikAiWalk keeps the weather of its place and time. Each time, OpenWeather gets your position to within about %1$s. When you search for a place or move the map far away, it gets the position of that place. Photos from your phone get no weather. For a postcard of a place without a photo, or of a tour, and for each place you hear on a tour, it can get the position of the place, not yours.</string>
     <string name="weather_switch">Save the weather with new photos</string>
     <string name="weather_degrees_title">Degrees</string>
     <string name="weather_as_phone">As on the phone: %1$s</string>
@@ -1329,14 +1329,19 @@
     <string name="start_weather_on">On the map, and with each new photo</string>
     <string name="weather_map_switch">Show the weather on the map</string>
     <string name="weather_minutes">Ask for new weather every %1$s</string>
+    <string name="weather_distance">Show the weather there when the map has moved %1$s</string>
+    <string name="map_weather_middle">Middle of the map</string>
     <string name="weather_sun_before">On a tour, speak of sunrise and sunset %1$s before</string>
     <string name="weather_rain_before">On a tour, speak of rain, snow and thunderstorms %1$s before</string>
     <string name="weather_before_text">The guide waits until a story is over, so it can be a little later. The free forecast knows the chance of rain only for 3 whole hours, and the guide speaks before these hours begin. It does so again only if the weather has changed in between.</string>
     <string name="weather_map_problem">The map got no new weather.</string>
     <string name="map_weather">Weather here: %1$s</string>
+    <string name="map_weather_elsewhere">Weather, %1$s: %2$s</string>
     <string name="map_weather_open">show more</string>
     <string name="weather_degrees">%1$d°</string>
     <string name="weather_updated">Where you are, updated at %1$s</string>
+    <string name="weather_updated_elsewhere">Updated at %1$s</string>
+    <string name="weather_local_time">The times below are local. It is %1$s there now</string>
     <string name="weather_updating">Updating, last at %1$s</string>
     <string name="weather_last">Last updated at %1$s</string>
     <string name="weather_no_internet">No internet right now</string>

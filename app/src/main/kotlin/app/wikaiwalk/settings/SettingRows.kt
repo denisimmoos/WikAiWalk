@@ -146,20 +146,25 @@ fun SwitchRow(text: String, isOn: Boolean, onSwitch: (Boolean) -> Unit) = Row(
 /** The [title] has a place for the chosen minutes. */
 @Composable
 fun MinutesSlider(@StringRes title: Int, minutes: Int, choice: IntProgression, onChange: (Int) -> Unit) {
-    val text = stringResource(title, stringResource(R.string.tour_minutes, minutes))
+    NumberSlider(stringResource(title, stringResource(R.string.tour_minutes, minutes)), minutes, choice, onChange)
+}
+
+/** The [text] says what is chosen. */
+@Composable
+fun NumberSlider(text: String, number: Int, choice: IntProgression, onChange: (Int) -> Unit) {
     Text(text)
     // The saved value counts, so the slider always follows it.
     val slider = rememberSliderState(
-        value = minutes.toFloat(),
+        value = number.toFloat(),
         steps = (choice.last - choice.first) / choice.step - 1,
         trackRange = choice.first.toFloat()..choice.last.toFloat(),
     )
-    SideEffect { slider.value = minutes.toFloat() }
+    SideEffect { slider.value = number.toFloat() }
     Slider(
         state = slider,
         onValueChange = {
             val chosen = (it / choice.step).roundToInt() * choice.step
-            if (chosen != minutes) onChange(chosen)
+            if (chosen != number) onChange(chosen)
         },
         modifier = Modifier.semantics { contentDescription = text },
     )

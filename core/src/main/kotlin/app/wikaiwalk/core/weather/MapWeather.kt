@@ -5,6 +5,7 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.photo.Spot
+import app.wikaiwalk.core.photo.metersTo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -15,7 +16,33 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** The weather where the user is, for the map. It asks rarely by itself, and at once when the user wants to know more. */
+/**
+ * For which place the map shows the weather after the user has moved it to the [middle]. Null is where the [user] is.
+ * [shown] is the place until now. It changes only after [kilometers], so that a little look around asks nobody.
+ */
+fun weatherSpot(shown: Spot?, middle: Spot, user: Spot?, kilometers: Int): Spot? {
+    val fromUser = user?.metersTo(middle)
+    if (fromUser != null && fromUser <= PlaceWeather.SAME_METERS) return null
+    val before = shown ?: user
+    if (before != null && before.metersTo(middle) < kilometers * 1_000) return shown
+    return middle.takeIf { fromUser == null || fromUser >= kilometers * 1_000 }
+}
+
+/** The weather for the map: where the user is, and at the place that the user looks at elsewhere. */
+class MapWeathers(private val create: () -> MapWeather) {
+    /** It stays while the user looks elsewhere, and is there at once when the map comes back. */
+    val here: MapWeather = create()
+
+    private var elsewhere: Pair<Spot, MapWeather>? = null
+
+    /** Each place begins without weather, so that none is ever shown with that of another one. */
+    fun at(spot: Spot?): MapWeather {
+        if (spot == null) return here
+        return (elsewhere?.takeIf { it.first == spot } ?: (spot to create()).also { elsewhere = it }).second
+    }
+}
+
+/** The weather at one place, for the map. It asks rarely by itself, and at once when the user wants to know more. */
 class MapWeather(private val client: OpenWeatherClient, private val clock: WallClock, private val key: () -> ApiKey?) {
     data class State(
         /** Null as long as there is none, and when the last one is too old to be true. */
@@ -37,7 +64,7 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
     private var detailedAt: Long? = null
     private var forecastAt: Long? = null
 
-    /** Goes on as long as the map is open. [spot] is where the user is then. */
+    /** Goes on as long as the map is open. [spot] is the place then. */
     suspend fun keepFresh(minutes: Int, spot: () -> Spot?) {
         while (true) {
             forgetOld()
@@ -124,6 +151,10 @@ class MapWeather(private val client: OpenWeatherClient, private val clock: WallC
 
         /** OpenWeather has nothing newer more often than [every 10 minutes](https://old.openweathermap.org/appid). */
         val MINUTES = 10..30
+
+        /** How far the map must move for the weather of another place. */
+        val KILOMETERS = 10..100 step 5
+        const val USUAL_KILOMETERS = 30
         private const val MINUTE = 60_000L
         private const val MINUTES_AFTER_FAILURE = 5
         private const val LONGEST_NAP_MILLIS = 5 * MINUTE

@@ -47,9 +47,12 @@ import app.wikaiwalk.core.walk.Way
 import app.wikaiwalk.core.walk.spot
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.labelStyle
+import java.time.ZoneId
+import java.util.TimeZone
 
-/** For example "10:34", as the phone writes it. */
-fun Context.clockText(millis: Long): String = DateFormat.getTimeFormat(this).format(millis)
+/** For example "10:34", as the phone writes it, in its own time or that of another [zone]. */
+fun Context.clockText(millis: Long, zone: ZoneId? = null): String =
+    DateFormat.getTimeFormat(this).apply { if (zone != null) timeZone = TimeZone.getTimeZone(zone) }.format(millis)
 
 /** A still map with the way of a [tour] and its places, each with its number and the time when its story began. */
 @Composable
@@ -57,7 +60,7 @@ fun TourMap(model: MapViewModel, tour: Tour, language: String?, onOpenLicence: (
     val context = LocalContext.current
     val writer = rememberTextMeasurer()
     val label = MaterialTheme.typography.labelMedium
-    val times = remember(tour.stops) { tour.stops.map { stop -> stop.heardAtMillis?.let(context::clockText) } }
+    val times = remember(tour.stops) { tour.stops.map { stop -> stop.heardAtMillis?.let { context.clockText(it) } } }
     val description = pluralStringResource(R.plurals.tour_map, tour.stops.size, tour.stops.size)
     StillMap(model, language, onOpenLicence, modifier, viewOf = { tour.view(it) ?: MapView.of(0.0, 0.0, MapView.MIN_ZOOM) }, creditsStart) { view, screen ->
         Canvas(

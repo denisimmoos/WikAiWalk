@@ -4,6 +4,7 @@ import app.wikaiwalk.core.photo.Spot
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -17,6 +18,10 @@ data class WeatherReport(
     val humidity: Int? = null,
     val sunriseMillis: Long? = null,
     val sunsetMillis: Long? = null,
+    /** The time there, which can be another one than on the phone. */
+    val zone: ZoneOffset? = null,
+    /** What OpenWeather calls the place. Null far away from everything. */
+    val town: String? = null,
 )
 
 /** Where the wind comes from. */

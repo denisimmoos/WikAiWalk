@@ -189,6 +189,8 @@ class MapWeatherTest {
             assertEquals(64, humidity)
             assertEquals(1661834187000, sunriseMillis)
             assertEquals(1661882248000, sunsetMillis)
+            assertEquals(ZoneOffset.ofHours(2), zone)
+            assertEquals("Zocca", town)
         }
         // The tap was the last question, so the map waits from then on.
         wait(29)
@@ -277,6 +279,38 @@ class MapWeatherTest {
         assertEquals(800 to 0.1, days[2].run { weather.code to chance })
         assertTrue(days.drop(1).none { it.weather.isNight })
         assertEquals(emptyList(), WeatherView(WeatherReport(Weather(800, 1.0)), START).nextDays(START, ZoneOffset.UTC))
+    }
+
+    @Test
+    fun `the weather changes only when the map has moved far enough`() {
+        // A degree of latitude is 111 km.
+        val user = Spot(43.0, 0.0)
+        val near = Spot(43.2, 0.0)
+        val far = Spot(43.3, 0.0)
+        assertNull(weatherSpot(null, near, user, 30))
+        assertEquals(near, weatherSpot(null, near, user, 20))
+        assertEquals(far, weatherSpot(null, far, user, 30))
+        assertEquals(far, weatherSpot(far, Spot(43.5, 0.0), user, 30))
+        assertEquals(Spot(43.6, 0.0), weatherSpot(far, Spot(43.6, 0.0), user, 30))
+        // A town close by that was searched for stays, until the map is back.
+        assertEquals(near, weatherSpot(near, Spot(43.15, 0.0), user, 30))
+        assertNull(weatherSpot(near, Spot(43.01, 0.0), user, 30))
+        assertNull(weatherSpot(Spot(50.0, 0.0), near, user, 30))
+        // Nobody knows where the user is.
+        assertEquals(far, weatherSpot(null, far, null, 30))
+    }
+
+    @Test
+    fun `each place has its own weather, and that of the user stays`() = runTest {
+        http.otherwise = ::answer
+        val all = MapWeathers { weather() }
+        val cairo = Spot(30.044, 31.236)
+        all.at(null).refresh(spot!!)
+        assertNull(all.at(cairo).state.value.view)
+        all.at(cairo).refresh(cairo)
+        assertEquals(cairo, all.at(cairo).view().spot)
+        assertNull(all.at(Spot(48.2, 16.37)).state.value.view)
+        assertEquals(spot, all.at(null).view().spot)
     }
 
     @Test
