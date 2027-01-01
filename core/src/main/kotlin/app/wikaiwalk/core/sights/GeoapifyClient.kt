@@ -57,6 +57,23 @@ class GeoapifyClient(
     suspend fun at(latitude: Double, longitude: Double, radiusMeters: Int, key: ApiKey): List<Sight> =
         ask(latitude, longitude, PLACES_PER_CREDIT, key, ALL_CATEGORIES, radiusMeters, isExact = true)
 
+    /**
+     * The nearest ones of this [kind], the nearest first. They have no name, so none is asked for. It costs one credit.
+     * What only its owner may use is left out.
+     */
+    @Throws(AiException::class)
+    suspend fun amenities(kind: AmenityKind, latitude: Double, longitude: Double, radiusMeters: Int, key: ApiKey): AmenitiesFound {
+        val answer = properties(ADDRESS, around(latitude, longitude, PLACES_PER_CREDIT, kind.category, radiusMeters, isExact = false) + listOfNotNull(kind.condition?.let { "conditions" to it }), credits = 1, key)
+        val amenities = answer.mapNotNull { it.toAmenity(kind) }
+            // Nobody in a wheelchair may be sent to one of which that isn't known.
+            .filter { kind != AmenityKind.AccessibleToilet || it.wheelchair == WheelchairAccess.Yes }
+            .distinctBy { it.latitude to it.longitude }
+            .sortedBy { distanceMeters(latitude, longitude, it.latitude, it.longitude) }
+        // A full answer ends with the last one, and behind it there can be more.
+        val known = if (answer.size < PLACES_PER_CREDIT) radiusMeters else answer.maxOf { distanceMeters(latitude, longitude, it.lat, it.lon) }.toInt()
+        return AmenitiesFound(amenities, radiusMeters, known)
+    }
+
     /** Each is null when it isn't known. */
     data class Address(val street: String?, val town: String?)
 
@@ -107,17 +124,22 @@ class GeoapifyClient(
         categories: String = CATEGORIES,
         radiusMeters: Int = RADIUS_METERS,
         isExact: Boolean = false,
-    ): List<Sight> {
+    ): List<Sight> = ask(
+        ADDRESS,
+        around(latitude, longitude, most, categories, radiusMeters, isExact) + ("conditions" to "named"),
+        (most + PLACES_PER_CREDIT - 1L) / PLACES_PER_CREDIT,
+        key,
+    )
+
+    private fun around(latitude: Double, longitude: Double, most: Int, categories: String, radiusMeters: Int, isExact: Boolean): Map<String, String> {
         // Four decimals are about 10 m. More is nobody's business, unless a finger points at something.
         val here = String.format(Locale.ROOT, if (isExact) "%.5f,%.5f" else "%.4f,%.4f", longitude, latitude)
-        val parameters = mapOf(
+        return mapOf(
             "categories" to categories,
-            "conditions" to "named",
             "filter" to "circle:$here,$radiusMeters",
             "bias" to "proximity:$here",
             "limit" to "$most",
         )
-        return ask(ADDRESS, parameters, (most + PLACES_PER_CREDIT - 1L) / PLACES_PER_CREDIT, key)
     }
 
     private suspend fun ask(address: String, parameters: Map<String, String>, credits: Long, key: ApiKey): List<Sight> =
@@ -164,9 +186,35 @@ class GeoapifyClient(
         val datasource: Source? = null,
         @SerialName("wiki_and_media") val wiki: Wiki? = null,
     ) {
+        /** As somebody has written it into OpenStreetMap. */
+        private fun tag(name: String) = (datasource?.raw?.get(name) as? JsonPrimitive)?.content?.trim()?.ifEmpty { null }
+
+        fun toAmenity(kind: AmenityKind): Amenity? {
+            val access = tag("access")
+            if (access in CLOSED) return null
+            return Amenity(
+                kind = kind,
+                latitude = lat,
+                longitude = lon,
+                isFree = when (tag("fee")) {
+                    null -> if (tag("charge") != null) false else null
+                    "no" -> true
+                    // Some write the price there.
+                    else -> false
+                },
+                wheelchair = when (tag("wheelchair")) {
+                    "yes", "designated" -> WheelchairAccess.Yes
+                    "limited" -> WheelchairAccess.Limited
+                    "no" -> WheelchairAccess.No
+                    // Geoapify also puts its conditions there.
+                    else -> if ("wheelchair.yes" in categories) WheelchairAccess.Yes else null
+                },
+                isForCustomers = access == "customers",
+                openingHours = openingHours ?: tag("opening_hours"),
+            )
+        }
+
         fun toSight(now: Long): Sight? {
-            val raw = datasource?.raw.orEmpty()
-            fun tag(name: String) = (raw[name] as? JsonPrimitive)?.content?.trim()?.ifEmpty { null }
             // Small brass plates with the name of a person. In many towns there are hundreds of them.
             if (tag("memorial") == "stolperstein") return null
             val name = name?.trim()?.ifEmpty { null } ?: return null
@@ -232,6 +280,9 @@ class GeoapifyClient(
         private const val MOST_CLOSE = 40
         private const val CLOSE_METERS = 250
         private const val MOST_NAMES = 20
+        /** Nobody else may use these. */
+        private val CLOSED = setOf("private", "no", "permit", "residents", "employees", "members")
+
         private const val PLACES_PER_CREDIT = 20
         private const val CATEGORIES = "tourism.attraction,tourism.sights,heritage,entertainment.museum," +
             "entertainment.culture,entertainment.zoo,entertainment.aquarium,entertainment.planetarium"

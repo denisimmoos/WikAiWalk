@@ -66,6 +66,23 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
             ]}""",
         )
 
+        /** Made up in the format of Geoapify's documentation, for the kind in the [url]: a bench at 43 m, water at about 100 m, and toilets from 110 m on, of which one is private. */
+        fun amenities(url: String): HttpAnswer {
+            fun one(north: Double, raw: String = "") =
+                """{"type":"Feature","properties":{"lat":${43.3172 + north / 111_195},"lon":-1.9821,"place_id":"51aa","categories":["amenity"],"datasource":{"sourcename":"openstreetmap","raw":{"osm_id":7,"osm_type":"n"$raw}}}}"""
+            val all = when {
+                // The one without the word can't be trusted.
+                "conditions=wheelchair.yes" in url -> listOf(one(-700.0, ""","wheelchair":"yes" """), one(300.0), one(110.0, ""","fee":"no","wheelchair":"yes" """))
+                "amenity.toilet" in url -> listOf(
+                    one(-150.0, ""","fee":"0.50","wheelchair":"no","opening_hours":"Mo-Su 09:00-21:00" """), one(110.0, ""","fee":"no","wheelchair":"yes" """),
+                    one(50.0, ""","access":"private" """), one(60.0, ""","access":"employees" """), one(180.0, ""","access":"customers" """),
+                )
+                "amenity.drinking_water" in url -> listOf(one(100.0))
+                else -> listOf(one(43.0), one(-60.0))
+            }
+            return HttpAnswer(200, """{"type":"FeatureCollection","features":[${all.joinToString(",")}]}""")
+        }
+
         /** Made up in the format of Geoapify's documentation: a restaurant, and a bar next to it if [withBar]. */
         fun restaurant(withBar: Boolean = false): HttpAnswer {
             val bar = """,{"type":"Feature","properties":{"name":"Blue Bar","lat":43.3179,"lon":-1.9821,"categories":["catering","catering.bar"],
