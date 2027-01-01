@@ -211,7 +211,8 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     Row(Modifier.padding(bottom = if (it || told == null && !tour.canAdd) 0.dp else SKIP_BELOW), Arrangement.spacedBy(10.dp)) {
                         CameraButton(onClick = { apps.takePhoto(null) }, onHold = { apps.choosePhoto(null) })
                         if (card != null || tour.isOn) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
-                            if (tour.isOn) {
+                            // An article that is told comes before everything else, also on a tour.
+                            if (topic != null) stories.TopicButton(topic) else if (tour.isOn) {
                                 TourButton(
                                     tour, app.clock, step,
                                     TourButtonActions(onTap = {
@@ -239,7 +240,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                     },
                                     onMore = app.tour::extend, onLess = app.tour::reduce),
                                 )
-                            } else if (topic != null) stories.TopicButton(topic) else if (card != null) {
+                            } else if (card != null) {
                                 val hold = OnHold(stringResource(R.string.tour_start), ::startTour)
                                 // A tour that was just stopped keeps its story for a moment, but only for the undo.
                                 stories.StoryButton(story.takeIf { tour.phase != TourPhase.Stopped }, onTap = ::showStory, hold) {
@@ -271,8 +272,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             isFolded = options.isPanelFolded,
             onFold = {
                 options.isPanelFolded = it
-                // A whole article takes minutes, and the user may look at the map meanwhile.
-                if (it && isAsking && topic == null) closeQuestion()
+                if (it && isAsking) closeQuestion()
             },
             scroll = scroll,
         ) { fold ->

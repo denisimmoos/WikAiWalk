@@ -478,7 +478,7 @@ You see the distance while you walk. With **Count my steps**, also the steps. Yo
 **Your places, Tours**\
 All your tours, the newest first. The map shows the way and the places, each with the time when its story began. Open the tour to see also the weather at each place, if you have a key for OpenWeather. Tap a place to open it again.
 
-**Send this tour**\
+**Share as a postcard**\
 A postcard with the map and the places. It says in which country, on which day and at what time you began, and how the weather was. The text below it has a link to each place. You can leave out the links or the way. The single places have no times. On the postcard of a way that you drew yourself, up to three of your photos fit too.
 
 <img src="docs/screenshots/tour-large.jpg" width="240" alt="An open tour: the map, the minutes, kilometres and steps, and the places with their time and weather" />

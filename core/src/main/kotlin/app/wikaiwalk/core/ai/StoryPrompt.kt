@@ -162,6 +162,8 @@ object StoryPrompt {
         /** Where I am, when the [article] is another one that you have told me there. */
         askedAt: Article? = null,
         aboutPlace: List<String> = emptyList(),
+        /** The guide says that one can tap the other articles. Once is enough. */
+        mentionsButtons: Boolean = true,
     ): Prompt {
         val languageName = Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)
         val wishes = profile.words.trim()
@@ -176,7 +178,7 @@ object StoryPrompt {
                     "I may also ask because I did not understand something in the story. Then explain it in simpler words.",
             ),
             instructions?.let { PromptBlock(BlockKind.Instructions, "What I want from you in general, in stories and answers:\n$it") },
-            PromptBlock(BlockKind.Rules, whenUnknown(help, wiki, articles.isNotEmpty(), isPlainObject = article.isObject && article.facts != null, articleLanguage = Locale.forLanguageTag(article.language).getDisplayLanguage(Locale.ENGLISH), moment, languageName)),
+            PromptBlock(BlockKind.Rules, whenUnknown(help, wiki, articles.isNotEmpty() && mentionsButtons, isPlainObject = article.isObject && article.facts != null, articleLanguage = Locale.forLanguageTag(article.language).getDisplayLanguage(Locale.ENGLISH), moment, languageName)),
             today?.let { PromptBlock(BlockKind.Rules, "Today is $it.") },
             if (current.isEmpty()) null else PromptBlock(
                 BlockKind.Rules,
@@ -288,11 +290,11 @@ object StoryPrompt {
         is WayOn.GoesOn ->
             "Afterwards your story goes on. The voice speaks the sentence in which I interrupted you again, from its " +
                 "beginning. What comes after it in the story, I have not heard yet. " +
-                "So end with one short sentence in $languageName that leads back to the story: $wayBack. " +
+                "So end with one short sentence in $languageName that leads back to the story, in at most 8 words: $wayBack. " +
                 "Do not repeat or continue the story yourself. $OWN_TONE\n"
         is WayOn.GoesBack ->
             "Afterwards you go on with your story about another place, \"${wayOn.title}\", which I interrupted. So end with " +
-                "one short sentence in $languageName that leads back to it: $wayBack. $OWN_TONE\n"
+                "one short sentence in $languageName that leads back to it, in at most 8 words: $wayBack. $OWN_TONE\n"
         is WayOn.Ends ->
             "I interrupted you in the last sentence of your story. It is given as interrupted_sentence.\n" +
                 "- If it still tells something about the place, the voice speaks it again after your answer, and then the " +

@@ -44,6 +44,9 @@ class SearchWish {
     /** The other article of Wikipedia that the AI wants to read. Null when it wants none. */
     val article: String? get() = after(WIKI)
 
+    /** It wants to look somewhere. What follows only asks the user to wait. */
+    val isWish: Boolean get() = MARK in text || WIKI in text
+
     private fun after(mark: String): String? =
         text.indexOf(mark).takeIf { it >= 0 }?.let { at ->
             text.substring(at + mark.length).lineSequence().map { it.trim(' ', '"', '*', '.') }.firstOrNull { it.isNotEmpty() }.orEmpty().take(LONGEST_WORDS)

@@ -23,6 +23,8 @@ import app.wikaiwalk.core.wiki.WikiException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -116,6 +118,9 @@ class Questions(
 
     /** How the guide has last asked for a moment. */
     private var moment: Moment? = null
+
+    /** The places where the guide has said that other articles can be tapped. */
+    private val hinted = mutableSetOf<String>()
 
     /** What the last story was about. */
     private var told: String? = null
@@ -339,6 +344,12 @@ class Questions(
             else -> title?.let(WayOn::GoesBack) ?: WayOn.Nothing
         }
 
+        // At most one sentence asks the user to wait, and only when it takes long.
+        var wait = ""
+        var hasWaited = false
+        var waiting: Job? = null
+        val questionScope = CoroutineScope(currentCoroutineContext())
+
         fun speak(new: List<String>) {
             if (new.isEmpty()) return
             new.forEach(parts::trySend)
@@ -349,6 +360,7 @@ class Questions(
 
         fun write(text: String) {
             if (text.isEmpty()) return
+            waiting?.cancel()
             mutableState.update { it.copy(talk = it.talk.dropLast(1) + it.talk.last().run { copy(answer = answer + text) }) }
             speak(stream.add(text))
         }
@@ -356,10 +368,21 @@ class Questions(
         /** With what to search for, when the article doesn't have the answer. */
         suspend fun tell(steps: AnswerSteps, pages: List<String> = emptyList(), articles: List<String> = emptyList()): SearchWish {
             val wish = SearchWish()
+            var hasBegun = false
+            // Once an answer has begun, all of it is told.
+            fun take(text: String) {
+                if (wish.isWish && !hasBegun && steps.internet != SearchHelp.Done) {
+                    wait += text
+                } else if (text.isNotEmpty()) {
+                    hasBegun = true
+                    write(text)
+                }
+            }
             stories.answer(
                 article, if (topic != null) topics?.text.orEmpty().ifEmpty { lastTold?.answer.orEmpty() } else if (isTold) teller.text else "", before, question, wayOn, current(place), steps.internet, pages, if (steps.internet == SearchHelp.Done) WikiHelp.None else steps.wiki, articles, nextMoment,
                 said = state.value.talk.last().answer.trim(),
                 askedAt = place.takeIf { topic != null },
+                mentionsButtons = place.key !in hinted,
                 aboutPlace = {
                     try {
                         if (topic == null) emptyList() else teller.plain(place)
@@ -373,10 +396,11 @@ class Questions(
                         language = piece.language
                         mutableState.update { it.copy(talk = it.talk.dropLast(1) + it.talk.last().copy(writer = piece.writer)) }
                     }
-                    is StoryPiece.Text -> write(wish.add(piece.text))
-                    is StoryPiece.End -> write(wish.end())
+                    is StoryPiece.Text -> take(wish.add(piece.text))
+                    is StoryPiece.End -> take(wish.end())
                 }
             }
+            if (articles.isNotEmpty() && !wish.isWish) hinted += place.key
             isOver = wayOn is WayOn.Ends && wish.isOver
             return wish
         }
@@ -384,6 +408,19 @@ class Questions(
         /** What was said so far is spoken now, so that the wait isn't silent. */
         fun startSearch(isInWikipedia: Boolean) {
             speak(stream.end(isCut = false))
+            val words = wait.trim()
+            wait = ""
+            // What was said before the wish has filled the silence already.
+            if (state.value.talk.last().answer.isNotBlank()) hasWaited = true
+            if (!hasWaited && words.isNotEmpty() && waiting?.isActive != true) {
+                waiting = questionScope.launch {
+                    delay(LONGEST_SILENCE_MILLIS)
+                    hasWaited = true
+                    waiting = null
+                    write(words + "\n\n")
+                    speak(stream.end(isCut = false))
+                }
+            }
             mutableState.update { state ->
                 val last = state.talk.last()
                 val gap = if (last.answer.isBlank()) "" else "\n\n"
@@ -400,6 +437,8 @@ class Questions(
             val read = mutableListOf<FoundArticle>()
             var wish = tell(steps)
             var step = steps.after(wish)
+            // No search follows, so it was the answer.
+            if (step !is AnswerStep.Wikipedia && step !is AnswerStep.Internet) write(wait)
             while (step is AnswerStep.Wikipedia) {
                 moment = nextMoment
                 nextMoment = Moment.after(moment)
@@ -414,7 +453,7 @@ class Questions(
                 mutableState.update { it.copy(isWikipediaFailed = read.isEmpty() && found.isFailed) }
                 step = steps.afterReading(new.mapNotNull { it.article }, new.isNotEmpty(), wish) ?: run {
                     wish = tell(steps, articles = read.map { "${it.title}\n${it.text}" })
-                    steps.after(wish)
+                    steps.after(wish).also { if (it !is AnswerStep.Wikipedia && it !is AnswerStep.Internet) write(wait) }
                 }
             }
             if (step is AnswerStep.Internet) {
@@ -439,6 +478,7 @@ class Questions(
             // An older story can be there without its article.
             mutableState.update { it.copy(problem = AiProblem.NoConnection, service = stories.service) }
         } finally {
+            waiting?.cancel()
             parts.close()
             mutableState.update { it.copy(isSearching = false, isInWikipedia = false) }
         }
@@ -475,5 +515,8 @@ class Questions(
 
     private companion object {
         const val LONGEST_QUESTION = 1000
+
+        /** So long the user waits for an answer before the guide says something. The screen shows at once what goes on. */
+        const val LONGEST_SILENCE_MILLIS = 4_000L
     }
 }

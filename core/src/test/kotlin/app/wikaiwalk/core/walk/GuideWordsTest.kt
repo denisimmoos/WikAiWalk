@@ -40,7 +40,7 @@ class GuideWordsTest {
 
     private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }, Random(1), hour = { hour }) {
         asked++
-        if ("RainSoon" in it.material) sky else if ("RainStays" in it.material || "ColdDry" in it.material || "NightWalk" in it.material || "BackToTour" in it.material) startAnswer else write()
+        if ("RainSoon" in it.material) sky else if ("RainStays" in it.material || "ColdDry" in it.material || "NightWalk" in it.material || "OnWithTour" in it.material) startAnswer else write()
     }
 
     @Test
@@ -231,7 +231,7 @@ class GuideWordsTest {
         assertEquals(null, words.back(isOnTour = true), "nothing is known in German yet")
         words.prepare()
         assertEquals(1, asked, "without a tour, nothing else is written")
-        assertEquals("BackToTour drei" to "de", words.back(isOnTour = true)?.let { it.text to it.language })
+        assertEquals("OnWithTour drei" to "de", words.back(isOnTour = true)?.let { it.text to it.language })
         language = "en"
         val said = List(5) { words.back(isOnTour = false)!!.text }
         assertEquals(said.distinct(), said)

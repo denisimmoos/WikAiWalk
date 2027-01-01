@@ -153,7 +153,7 @@ class WayInAppTest {
         assertNull(app.way.state.value.tour)
         assertTrue(has("Draw my way"))
         history()
-        waitFor("Send this tour")
+        waitFor("Share as a postcard")
         assertTrue(has("Map of the tour"))
     }
 
@@ -458,15 +458,14 @@ class WayInAppTest {
         screen.onAllNodesWithContentDescription("Close").onFirst().performClick()
         waitFor("Places around you")
         history()
-        waitFor("Send this tour")
+        waitFor("Share as a postcard")
         icon("Delete").performClick()
         waitFor("Tour deleted")
         assertTrue(app.tours.all.value.isEmpty())
         screen.onNodeWithText("Undo").performClick()
-        waitFor("Send this tour")
-        icon("Map of the tour").performClick()
         waitFor("Share as a postcard")
-        assertTrue(screen.onAllNodes(hasText("Heard at", substring = true)).fetchSemanticsNodes().isNotEmpty())
+        icon("Map of the tour").performClick()
+        waitUntil("the page of the tour") { screen.onAllNodes(hasText("Heard at", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         icon("Change the name").assertIsDisplayed()
     }
 

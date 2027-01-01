@@ -87,8 +87,6 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
             TopicActions(
                 onTell = ::tell,
                 onOpen = { apps.openLink(it.url) },
-                onPause = app.questions::pauseTopic,
-                onResume = app.questions::resumeTopic,
                 onRepeat = app.questions::repeatTopic,
                 onStop = app.questions::stopTopic,
             ),

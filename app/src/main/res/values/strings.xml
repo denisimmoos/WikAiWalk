@@ -722,7 +722,6 @@
     <string name="tour_places">Places</string>
     <string name="tour_places_photos">Places and photos</string>
     <string name="tour_share">Share as a postcard</string>
-    <string name="tour_send">Send this tour</string>
     <string name="tour_open">Show it large</string>
     <string name="tour_rename">Change the name</string>
     <string name="tour_delete">Delete %1$s</string>

@@ -67,8 +67,6 @@ import kotlinx.coroutines.launch
 class TopicActions(
     val onTell: (ReadArticle) -> Unit,
     val onOpen: (ReadArticle) -> Unit,
-    val onPause: () -> Unit,
-    val onResume: () -> Unit,
     val onRepeat: () -> Unit,
     val onStop: () -> Unit,
 )
@@ -148,12 +146,11 @@ fun QuestionSection(place: String, state: QuestionState, /** How often the user 
     }
 }
 
+/** The round button above the panel has the pause. */
 @Composable
 private fun TopicControls(state: QuestionState, topics: TopicActions) = Column {
     if (state.topicPhase == TopicPhase.Preparing) SmallText(stringResource(R.string.story_preparing, state.topic?.title.orEmpty()))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.topicPhase == TopicPhase.Speaking) Pill(stringResource(R.string.story_pause), topics.onPause)
-        if (state.topicPhase == TopicPhase.Paused) Pill(stringResource(R.string.story_resume), topics.onResume, color = Brand.Yellow)
         if (state.topicPhase != TopicPhase.Preparing) Pill(stringResource(R.string.story_repeat), topics.onRepeat)
         Pill(stringResource(R.string.topic_stop), topics.onStop)
     }

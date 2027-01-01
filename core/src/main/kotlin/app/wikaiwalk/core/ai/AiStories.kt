@@ -249,6 +249,7 @@ class AiStories(
         /** Where the user is, when the [article] is another one that was told there. */
         askedAt: Article? = null,
         aboutPlace: suspend () -> List<String> = { emptyList() },
+        mentionsButtons: Boolean = true,
         paragraphs: suspend () -> List<String>,
     ): Flow<StoryPiece> = flow {
         val model = model()
@@ -269,6 +270,7 @@ class AiStories(
             said,
             askedAt,
             aboutPlace(),
+            mentionsButtons,
         )
         emit(StoryPiece.Start(language, isSaved = false, profile, writer = model.writer))
         var isEmpty = true

@@ -1234,7 +1234,7 @@ class MainActivityTest {
         screen.onNodeWithContentDescription("Send").performClick()
         waitFor("From other Wikipedia articles. Tap one to hear more:")
         waitFor("Rafael Moneo")
-        waitFor("I will look it up.\n\nHe was born in Tudela.")
+        waitFor("He was born in Tudela.")
         screen.onNodeWithContentDescription("Open Rafael Moneo in Wikipedia").assertExists()
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         app.storyModel.answer(List(200) { "He draws a house." }.joinToString("\n"))
@@ -1243,9 +1243,9 @@ class MainActivityTest {
         screen.onNodeWithText("Rafael Moneo").performScrollTo().performClick()
         waitForTopic(TopicPhase.Speaking)
         waitFor("Stop the story")
-        screen.onNode(hasText("Pause") and hasAnyAncestor(hasScrollAction())).performScrollTo().performClick()
+        screen.onNodeWithText("Pause").performClick()
         waitForTopic(TopicPhase.Paused)
-        screen.onNode(hasText("Go on") and !hasAnyAncestor(hasScrollAction())).performClick()
+        screen.onNodeWithText("Go on").performClick()
         waitForTopic(TopicPhase.Speaking)
         app.phoneVoice.shortTexts += "Yes, he is."
         app.storyModel.answer("Yes, he is.")
@@ -1263,7 +1263,7 @@ class MainActivityTest {
         screen.onNodeWithText("Back").performClick()
         waitFor("Ask")
         screen.onNodeWithText("Ask").performClick()
-        waitFor("I will look it up.\n\nHe was born in Tudela.")
+        waitFor("He was born in Tudela.")
         waitForStory("Old mill", isPaused = true)
         screen.onNodeWithText("Back").performClick()
         waitForStory("Old mill")
@@ -1291,7 +1291,7 @@ class MainActivityTest {
         touch(MotionEvent.ACTION_DOWN)
         screen.onNode(hasSetTextAction()).performTextInput("Where was the architect born?")
         screen.onNodeWithContentDescription("Send").performClick()
-        waitFor("I will look it up.\n\nHe was born in Tudela.")
+        waitFor("He was born in Tudela.")
         waitForStory("Old mill")
         // The user still scrolls while the story goes on already.
         screen.mainClock.advanceTimeBy(20_000)
@@ -1317,6 +1317,10 @@ class MainActivityTest {
         repeat(20) { screen.waitForIdle(); shadowOf(app.mainLooper).idleFor(Duration.ofMillis(200)) }
         assertEquals(TopicPhase.Speaking, app.questions.state.value.topicPhase)
         screen.onNode(hasSetTextAction()).assertExists()
+        // Folding the panel leaves the questions, also while an article is told.
+        grip(isFolded = false).performClick()
+        waitForPanel(isFolded = true)
+        assertEquals(null, app.questions.state.value.topicPhase)
         app.questions.stop()
         app.storyTeller.stop()
     }

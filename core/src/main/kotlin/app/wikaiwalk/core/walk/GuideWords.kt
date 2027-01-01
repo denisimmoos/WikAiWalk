@@ -58,7 +58,7 @@ class GuideWords(
     override suspend fun prepare(): Unit = language().let { if (!it.isEnglish) writeMissing(it, audience(), listOf(Part.Back)) }
 
     override fun back(isOnTour: Boolean): Words? =
-        say(if (isOnTour) Sentence.BackToTour else Sentence.BackToStory, mark = null, language()).takeIf { it.canBeSaid }
+        say(if (isOnTour) Sentence.OnWithTour else Sentence.OnWithStory, mark = null, language()).takeIf { it.canBeSaid }
 
     /** The last ones for whom [prepareTour] has done what it could. */
     private var triedFor: Pair<String, Audience>? = null
@@ -211,8 +211,8 @@ class GuideWords(
         DayWalk("the tour begins, and you are happy to guide the listeners on this day walk", mark = null),
         EveningWalk("the tour begins, and you are happy to guide the listeners on this evening walk", mark = null),
         NightWalk("the tour begins, and you are happy to guide the listeners on this night walk", mark = null),
-        BackToStory("you have told me about something else in between, and now you go back to the story that you had begun before", mark = null),
-        BackToTour("you have told me about something else in between, and now we go back to our tour", mark = null),
+        OnWithStory("you have told me about something else in between, and now you go back to the story that you had begun before", mark = null),
+        OnWithTour("you have told me about something else in between, and now we go back to our tour", mark = null),
         ;
 
         /** All others can be said in the dark or while it rains. */
@@ -274,8 +274,8 @@ class GuideWords(
 
         /** After an article that came up in an answer. */
         Back(
-            listOf(Sentence.BackToStory, Sentence.BackToTour), 8,
-            "Keep them at most 12 words long, and name neither a place nor a subject. Those of one moment differ clearly: some wonder aloud where you were, some " +
+            listOf(Sentence.OnWithStory, Sentence.OnWithTour), 8,
+            "Keep them very short, at most 6 words, and name neither a place nor a subject. Those of one moment differ clearly: some wonder aloud where you were, some " +
                 "simply say that it goes on, some are playful. Say nothing of what comes next, and do not greet.",
         ),
     }
@@ -341,25 +341,25 @@ class GuideWords(
         )
 
         private val ENGLISH = mapOf(
-            Sentence.BackToStory to listOf(
-                "So, where were we? Let's continue.",
+            Sentence.OnWithStory to listOf(
+                "So, where were we?",
                 "Now back to our story.",
-                "Where was I? Ah yes, let me go on.",
-                "That was a little detour. Back to where we stopped.",
-                "Good. Then let's pick up the thread again.",
-                "And now, on with the story.",
-                "Let me take you back to where I stopped.",
-                "Right, I still owe you the rest of the story.",
+                "Where was I? Ah yes.",
+                "Back to where we stopped.",
+                "Let's pick up the thread.",
+                "And on with the story.",
+                "On we go.",
+                "Now for the rest.",
             ),
-            Sentence.BackToTour to listOf(
-                "So, where were we? Back to the tour.",
-                "Now let's go on with our tour.",
-                "That was a little detour. On with our walk!",
-                "Good. Then let's continue our tour.",
-                "Back to the tour. Are you ready?",
+            Sentence.OnWithTour to listOf(
+                "So, back to the tour.",
+                "On with our tour.",
+                "And on with our walk!",
+                "Let's continue our tour.",
+                "Back to the tour. Ready?",
                 "And now, on we go.",
-                "Let's return to our walk.",
-                "Right, our tour is waiting for us.",
+                "Back to our walk.",
+                "Our tour is waiting.",
             ),
             Sentence.Five to listOf(
                 "Your tour ends in five minutes. Shall we walk on together? Tap the plus, and we have $MORE minutes more.",
