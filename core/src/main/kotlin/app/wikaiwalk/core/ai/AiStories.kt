@@ -61,6 +61,8 @@ data class Exchange(
     val writer: String = "",
     /** The other articles of Wikipedia that were read for the answer. */
     val articles: List<ReadArticle> = emptyList(),
+    /** See [AiStories.manner]. */
+    val manner: Int? = null,
     /** No question, but one of these articles that the user wants to hear. The answer is its story. */
     val topic: Article? = null,
 )
@@ -131,6 +133,12 @@ class AiStories(
         val stories = load().map { it.question.copy(revision = 0) }.toSet()
         return articles.filter { question(it, model).copy(revision = 0) in stories }.map { it.key }.toSet()
     }
+
+    /**
+     * How the guide speaks now: the wishes of the chosen profile, the general ones and the listeners. An AI goes on in the tone of what it reads,
+     * so it gets no text of the guide that was written in another manner.
+     */
+    val manner: Int get() = settings.effective.value.let { listOf(settings.user.value.chosen.words.trim(), it.instructions, it.audience).hashCode() }
 
     /** Changes with everything in the settings that changes the stories, and with nothing else. */
     val style: Int get() = Json.encodeToString(question(NOTHING, model())).hashCode()

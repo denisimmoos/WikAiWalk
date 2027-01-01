@@ -180,7 +180,7 @@ object StoryPrompt {
                     "I may also ask because I did not understand something in the story. Then explain it in simpler words.",
             ),
             instructions?.let { PromptBlock(BlockKind.Instructions, "What I want from you in general, in stories and answers:\n$it") },
-            PromptBlock(BlockKind.Rules, whenUnknown(help, wiki, offers.isNotEmpty() && mentionsButtons, isPlainObject = article.isObject && article.facts != null, articleLanguage = Locale.forLanguageTag(article.language).getDisplayLanguage(Locale.ENGLISH), moment, languageName)),
+            PromptBlock(BlockKind.Rules, whenUnknown(help, wiki, offers.isNotEmpty() && mentionsButtons, isPlainObject = article.isObject && article.facts != null, articleLanguage = Locale.forLanguageTag(article.language).getDisplayLanguage(Locale.ENGLISH), moment, languageName, wishes.isNotEmpty())),
             if (offers.isEmpty()) null else PromptBlock(BlockKind.Rules, WHICH_FIT),
             today?.let { PromptBlock(BlockKind.Rules, "Today is $it.") },
             if (current.isEmpty()) null else PromptBlock(
@@ -197,9 +197,9 @@ object StoryPrompt {
                     "or detailed answer, or for more about something, you may use up to ${if (askedAt == null) 200 else 100} words, but never fill them up with guesses.",
             ),
             if (said.isEmpty()) null else PromptBlock(BlockKind.Rules, ALREADY_SAID),
-            PromptBlock(BlockKind.Rules, closing(wayOn, wayBack, languageName) + "$SPOKEN\n$NOTHING_CURRENT" + lastLine(help, wiki, wayOn)),
+            PromptBlock(BlockKind.Rules, closing(wayOn, wayBack, languageName, wishes.isNotEmpty()) + "$SPOKEN\n$NOTHING_CURRENT" + lastLine(help, wiki, wayOn)),
         )
-        val talk = before.joinToString("") { "\nI asked: ${it.question}\nYou answered: ${it.answer}" }
+        val talk = before.joinToString("") { "\nI asked: ${it.question}\n" + if (it.answer.isBlank()) "(You have answered this.)" else "You answered: ${it.answer}" }
         val heard = listOfNotNull(
             // The pages or other articles count now. The beginning of the article still says what this place is.
             // One that was told is what I ask about, so all of it stays.
@@ -222,13 +222,13 @@ object StoryPrompt {
     }
 
     /** [isPlainObject] is a thing without an article, like a chair. The AI knows what it is for, and the few facts don't say it. */
-    private fun whenUnknown(help: SearchHelp, wiki: WikiHelp, hasArticles: Boolean, isPlainObject: Boolean, articleLanguage: String, moment: String, languageName: String) = when {
+    private fun whenUnknown(help: SearchHelp, wiki: WikiHelp, hasArticles: Boolean, isPlainObject: Boolean, articleLanguage: String, moment: String, languageName: String, hasWishes: Boolean) = when {
         wiki == WikiHelp.Ready ->
             (if (isPlainObject) OBJECT_FACTS else ONLY_THESE) + " When they do not answer all of my question, do not guess and $NO_ANSWER. " +
                 "The app then reads more for you. In that case write only these two lines, whatever else is said here about your answer:\n" +
                 "- first ${SearchWish.WIKI} followed by the title of the one other Wikipedia article that most likely has the " +
                 "answer, for example of the person, the event, the style or the town that I ask about. Write only this title, in $articleLanguage.\n" +
-                "- then one very short sentence in $languageName, spoken the way my own words want you to talk: $moment. Do not say where you look, " +
+                "- then one very short sentence in $languageName, spoken in ${tone(hasWishes)}: $moment. Do not say where you look, " +
                 "say nothing about the matter itself, and do not use a sentence from the talk so far.\n" +
                 (if (help == SearchHelp.Ready) {
                     "The internet is only for what Wikipedia never has: opening hours, prices, events and other things of today. Only when I ask for that, write instead:\n${internet(languageName)}\n"
@@ -292,33 +292,36 @@ object StoryPrompt {
     private const val ON_TOPIC = "Stay the guide that is described above, but do not use a standard introduction, and do not greet me again. " +
         "Begin with what the subject has to do with the place where I am, if the article says so."
 
-    private fun closing(wayOn: WayOn, wayBack: String, languageName: String) = when (wayOn) {
-        WayOn.Nothing -> "End with one short, friendly sentence in $languageName, in the tone that my own words above want.\n"
+    /** [hasWishes]: without them there is nothing "above", and the AI would look for a tone elsewhere. */
+    private fun closing(wayOn: WayOn, wayBack: String, languageName: String, hasWishes: Boolean) = when (wayOn) {
+        WayOn.Nothing -> "End with one short, friendly sentence in $languageName, in ${tone(hasWishes)}.\n"
         WayOn.Tour ->
             "Afterwards we go on with our tour. So end with one short sentence in $languageName that leads back to it, in at most 8 words: $wayBack. " +
-                "Name no next place. $OWN_TONE\n"
+                "Name no next place. ${ownTone(hasWishes)}\n"
         WayOn.Begins ->
             "I asked before your story about this place began, and it begins right after your answer. So end with one " +
-                "short sentence in $languageName that leads to it. Do not begin the story yourself. $OWN_TONE\n"
+                "short sentence in $languageName that leads to it. Do not begin the story yourself. ${ownTone(hasWishes)}\n"
         is WayOn.GoesOn ->
             "Afterwards your story goes on. The voice speaks the sentence in which I interrupted you again, from its " +
                 "beginning. What comes after it in the story, I have not heard yet. " +
                 "So end with one short sentence in $languageName that leads back to the story, in at most 8 words: $wayBack. " +
-                "Do not repeat or continue the story yourself. $OWN_TONE\n"
+                "Do not repeat or continue the story yourself. ${ownTone(hasWishes)}\n"
         is WayOn.GoesBack ->
             "Afterwards you go on with your story about another place, \"${wayOn.title}\", which I interrupted. So end with " +
-                "one short sentence in $languageName that leads back to it, in at most 8 words: $wayBack. $OWN_TONE\n"
+                "one short sentence in $languageName that leads back to it, in at most 8 words: $wayBack. ${ownTone(hasWishes)}\n"
         is WayOn.Ends ->
             "I interrupted you in the last sentence of your story. It is given as interrupted_sentence.\n" +
                 "- If it still tells something about the place, the voice speaks it again after your answer, and then the " +
                 "story is over. So end with one short sentence in $languageName that says that you only finish your last thought. " +
                 "Do not repeat the sentence yourself.\n" +
                 "- If it only says goodbye or wishes me something, it is not spoken again. So end with a short goodbye of " +
-                "your own in $languageName, and write ${SearchWish.OVER} on a line of its own at the very end, as a sign for the app.\n$OWN_TONE\n"
+                "your own in $languageName, and write ${SearchWish.OVER} on a line of its own at the very end, as a sign for the app.\n${ownTone(hasWishes)}\n"
     }
 
-    private const val OWN_TONE = "Say it the way my own words above want you to talk: a surfer says it differently than a professor. " +
-        "Never use the same sentence as in the talk so far."
+    private fun tone(hasWishes: Boolean) = if (hasWishes) "the tone that my own words above want" else "a natural, friendly tone that fits all that is said above"
+
+    /** Without an example, because the AI takes its tone from there. */
+    private fun ownTone(hasWishes: Boolean) = "Say it in ${tone(hasWishes)}. Never use the same sentence as in the talk so far."
 
     private fun material(article: Article, paragraphs: List<String>) =
         "<article title=\"${article.title.replace('"', '\'')}\">\n${shortened(paragraphs)}\n</article>"

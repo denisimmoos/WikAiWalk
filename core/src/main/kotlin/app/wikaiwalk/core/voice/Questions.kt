@@ -277,12 +277,16 @@ class Questions(
         mutableQuiet.value = Quiet.Reminded
         // While the user thinks, there is time to write it.
         val title = (teller.state.value as? StoryState.About)?.article?.title
-        if (title != null && isStoryWaiting && hasStoryBegun) linking = scope.launch {
+        // It would repeat the tone of another profile.
+        if (title != null && isStoryWaiting && hasStoryBegun && !isOther(teller.ai.value.manner)) linking = scope.launch {
             val heard = teller.lastHeard()
             link = withContext(background) { wordsBack?.link(title, heard) }
         }
         wordsBack?.noQuestion()?.let { say(place, it, isGoingBack = false) {} }
     }
+
+    /** Written for another profile, or before its wishes have changed. */
+    private fun isOther(manner: Int?) = manner != null && manner != stories.manner
 
     private fun endQuiet() {
         mutableQuiet.value = Quiet.No
@@ -305,7 +309,7 @@ class Questions(
         val before = now.talk.filter { it.answer.isNotEmpty() }.let { if (it.lastOrNull()?.topic?.key == article.key) it.dropLast(1) else it }
         val offered = now.talk.lastOrNull { read in it.articles }?.articles.orEmpty()
         mutableState.value = QuestionState(
-            place, before + Exchange(article.title, "", articles = offered, topic = article), AnswerPhase.Telling,
+            place, before + Exchange(article.title, "", articles = offered, manner = stories.manner, topic = article), AnswerPhase.Telling,
             topic = article, topicPhase = TopicPhase.Preparing, heard = now.heard,
         )
         prepareWords()
@@ -451,7 +455,7 @@ class Questions(
         val now = state.value
         val before = now.talk.filter { it.answer.isNotEmpty() || now.topicPhase != null && it.topic?.key == now.topic?.key }
         mutableState.value = QuestionState(
-            article, before + Exchange(asked, ""), AnswerPhase.Thinking, topic = now.topic, topicPhase = now.topicPhase, heard = now.heard,
+            article, before + Exchange(asked, "", manner = stories.manner), AnswerPhase.Thinking, topic = now.topic, topicPhase = now.topicPhase, heard = now.heard,
         )
         work = scope.launch {
             val isOver = answer(article, before, asked)
@@ -498,6 +502,7 @@ class Questions(
         // before it. Older ones would only cost money.
         val before = talk.filter { it.topic == null || topic == null && it === lastTold }
             .map { if (it.topic == null) it else it.copy(question = "Tell me more about \"${it.question}\".") }
+            .map { if (isOther(it.manner)) it.copy(answer = "") else it }
         val stream = SpeakableStream()
         val isTold = (teller.state.value as? StoryState.About)?.article?.key == article.key
         val parts = Channel<String>(Channel.UNLIMITED)
@@ -509,8 +514,15 @@ class Questions(
             isTopicWaiting -> topics?.wayOn() ?: WayOn.Nothing
             isTopicOpen() -> WayOn.Nothing
             !isStoryWaiting -> if (tour() == TourPhase.Running) WayOn.Tour else WayOn.Nothing
-            isTold -> teller.wayOn()
+            isTold -> teller.wayOn().let { if (it is WayOn.GoesOn && isOther(teller.ai.value.manner)) WayOn.GoesOn(null) else it }
             else -> title?.let(WayOn::GoesBack) ?: WayOn.Nothing
+        }
+
+        // Of another profile, only the facts of the article itself count.
+        val told = when {
+            topic != null -> topics?.text.orEmpty().takeUnless { isOther(topics?.ai?.value?.manner) }.orEmpty().ifEmpty { lastTold?.takeUnless { isOther(it.manner) }?.answer.orEmpty() }
+            isTold && !isOther(teller.ai.value.manner) -> teller.text
+            else -> ""
         }
 
         // At most one sentence asks the user to wait, and only when it takes long.
@@ -558,7 +570,7 @@ class Questions(
                 }
             }
             stories.answer(
-                article, if (topic != null) topics?.text.orEmpty().ifEmpty { lastTold?.answer.orEmpty() } else if (isTold) teller.text else "", before, question, wayOn, current(place), steps.internet, pages, if (steps.internet == SearchHelp.Done) WikiHelp.None else steps.wiki, articles, nextMoment,
+                article, told, before, question, wayOn, current(place), steps.internet, pages, if (steps.internet == SearchHelp.Done) WikiHelp.None else steps.wiki, articles, nextMoment,
                 said = state.value.talk.last().answer.trim(),
                 askedAt = place.takeIf { topic != null },
                 mentionsButtons = place.key !in hinted,

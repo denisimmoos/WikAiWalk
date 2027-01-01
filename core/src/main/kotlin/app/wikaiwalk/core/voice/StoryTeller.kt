@@ -88,6 +88,8 @@ data class AiState(
     val translatedFrom: String? = null,
     /** The service and model that wrote the story, for a report. */
     val writer: String = "",
+    /** In which one it is written, see [AiStories.manner]. Null for the plain article. */
+    val manner: Int? = null,
 )
 
 /** A story that waits while another one is told, see [StoryTeller.setAside]. */
@@ -262,6 +264,7 @@ class StoryTeller(
         val text = MutableStateFlow(emptyList<String>())
         var language = article.language
         val guide = guide
+        val manner = stories.manner
         // The guide has searched itself.
         if (guide == null) launch { search(article) }
 
@@ -283,7 +286,7 @@ class StoryTeller(
                 when (piece) {
                     is StoryPiece.Start -> {
                         language = piece.language
-                        mutableAi.update { it.copy(isSaved = piece.isSaved, profile = piece.profile, sources = piece.sources, writer = piece.writer) }
+                        mutableAi.update { it.copy(isSaved = piece.isSaved, profile = piece.profile, sources = piece.sources, writer = piece.writer, manner = manner) }
                     }
                     is StoryPiece.Text -> speak(stream.add(piece.text))
                     is StoryPiece.End -> {
