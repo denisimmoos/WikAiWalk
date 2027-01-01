@@ -68,8 +68,10 @@ class QuestionsTest {
     private class FakeSearch(var pages: List<WebPage>, val failure: AiException? = null) : QuestionSearch {
         override var isReady = true
         val asked = mutableListOf<String>()
+        val about = mutableListOf<String>()
         override suspend fun search(article: Article, words: String): WebFacts.Pages {
             asked += words
+            about += article.title
             delay(3000)
             return WebFacts.Pages("Town", pages, 5, failure, AiService.Tavily)
         }
@@ -267,7 +269,7 @@ class QuestionsTest {
         assertEquals(emptyList(), search.asked)
         val prompt = model.prompts.last()
         assertTrue("<other_article>\nRafael Moneo\nHe was born in Tudela.\n</other_article>" in prompt.material)
-        assertTrue("WIKIPEDIA:" !in prompt.rules, "once is enough")
+        assertTrue("reads once more in Wikipedia" in prompt.rules, "the internet is the last one")
         assertEquals(listOf("I will look it up.", "The article about Moneo says Tudela."), narrator.played.single().parts.toList())
         assertEquals(false to false, questions.state.value.let { it.isSearching to it.isInWikipedia })
         val said = questions.state.value.talk.single()
@@ -304,9 +306,9 @@ class QuestionsTest {
         model.answer("WIKIPEDIA: Tudela")
         model.answer("SEARCH: Tudela")
         questions.ask("How large is the town of the architect?")
-        testScheduler.advanceTimeBy(5001)
+        testScheduler.advanceTimeBy(7001)
         runCurrent()
-        assertEquals(listOf("Rafael Moneo") to listOf("Tudela How large is the town of the architect?"), moneo.asked to search.asked)
+        assertEquals(listOf("Rafael Moneo", "Tudela") to listOf("Tudela How large is the town of the architect?"), moneo.asked to search.asked)
         assertEquals(AiProblem.NoAnswer, questions.state.value.problem)
         narrator.finish()
         runCurrent()
@@ -325,8 +327,32 @@ class QuestionsTest {
         assertEquals(listOf("Moneo favourite food"), search.asked)
         val said = questions.state.value.talk.single()
         assertEquals("I will look it up.\n\nNow I look on the internet.\n\nparking.example says fish.", said.answer)
-        assertEquals(emptyList<ReadArticle>() to listOf("https://parking.example/kursaal"), said.articles to said.pages, "only what the answer is from")
+        val articles = listOf(ReadArticle("Rafael Moneo", "https://x/moneo", architect))
+        assertEquals(articles to listOf("https://parking.example/kursaal"), said.articles to said.pages, "what was found stays and can be tapped")
+        assertEquals(listOf("Rafael Moneo"), search.about, "the name of the place would find something else")
         assertEquals(4, model.prompts.size)
+    }
+
+    @Test
+    fun `a second article of Wikipedia comes before the internet, and both can be tapped`() = runTest {
+        start(moneo)
+        model.answer("WIKIPEDIA: Rafael Moneo\nOne moment.")
+        model.answer("WIKIPEDIA: Tudela\nLet me think.")
+        model.answer("Tudela has 37,000 people.")
+        questions.ask("How large is the town of the architect?")
+        testScheduler.advanceTimeBy(2001)
+        runCurrent()
+        val tudela = Article(8, "en", "Tudela", 0.0, 0.0, "https://x/tudela", 1)
+        moneo.found = FoundArticles(listOf(FoundArticle("Tudela", tudela.url, "A town.", tudela)), others = listOf(architect))
+        testScheduler.advanceTimeBy(2001)
+        runCurrent()
+        assertEquals(emptyList(), search.asked)
+        val prompt = model.prompts.last()
+        assertTrue("He was born in Tudela." in prompt.material && "A town." in prompt.material)
+        assertTrue("WIKIPEDIA:" !in prompt.rules && "SEARCH:" in prompt.rules, "twice is enough")
+        val said = questions.state.value.talk.single()
+        assertEquals("One moment.\n\nLet me think.\n\nTudela has 37,000 people.", said.answer)
+        assertEquals(listOf("Rafael Moneo", "Tudela"), said.articles.map { it.title })
     }
 
     @Test

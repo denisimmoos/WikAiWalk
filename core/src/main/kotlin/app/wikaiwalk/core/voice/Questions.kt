@@ -4,6 +4,8 @@ import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.AiStories
+import app.wikaiwalk.core.ai.AnswerStep
+import app.wikaiwalk.core.ai.AnswerSteps
 import app.wikaiwalk.core.ai.Exchange
 import app.wikaiwalk.core.ai.Moment
 import app.wikaiwalk.core.ai.ReadArticle
@@ -15,6 +17,7 @@ import app.wikaiwalk.core.ai.WikiHelp
 import app.wikaiwalk.core.search.QuestionSearch
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleSearch
+import app.wikaiwalk.core.wiki.FoundArticle
 import app.wikaiwalk.core.walk.WordsBack
 import app.wikaiwalk.core.wiki.WikiException
 import kotlinx.coroutines.CoroutineScope
@@ -131,8 +134,9 @@ class Questions(
                     val isRead = article != null && state.value.talk.isNotEmpty()
                     if (article?.key != state.value.article?.key && !isRead) mutableState.value = QuestionState(article)
                 } else if (story is StoryState.Speaking) {
-                    // The user has let the story go on, so nothing else may speak.
+                    // The user has let the story go on, so nothing else may speak, and questions are about its place again.
                     stop()
+                    mutableState.update { it.copy(topic = null) }
                 }
             }
         }
@@ -318,7 +322,7 @@ class Questions(
         val parts = Channel<String>(Channel.UNLIMITED)
         var language = article.language
         var isOver = false
-        val nextMoment = Moment.after(moment)
+        var nextMoment = Moment.after(moment)
         val title = (teller.state.value as? StoryState.About)?.article?.title
         val wayOn = when {
             isTopicWaiting -> topics?.wayOn() ?: WayOn.Nothing
@@ -343,10 +347,10 @@ class Questions(
         }
 
         /** With what to search for, when the article doesn't have the answer. */
-        suspend fun tell(help: SearchHelp, pages: List<String> = emptyList(), wiki: WikiHelp = WikiHelp.None, articles: List<String> = emptyList()): SearchWish {
+        suspend fun tell(steps: AnswerSteps, pages: List<String> = emptyList(), articles: List<String> = emptyList()): SearchWish {
             val wish = SearchWish()
             stories.answer(
-                article, if (topic != null) topics?.text.orEmpty().ifEmpty { lastTold?.answer.orEmpty() } else if (isTold) teller.text else "", before, question, wayOn, current(place), help, pages, wiki, articles, nextMoment,
+                article, if (topic != null) topics?.text.orEmpty().ifEmpty { lastTold?.answer.orEmpty() } else if (isTold) teller.text else "", before, question, wayOn, current(place), steps.internet, pages, if (steps.internet == SearchHelp.Done) WikiHelp.None else steps.wiki, articles, nextMoment,
                 said = state.value.talk.last().answer.trim(),
                 askedAt = place.takeIf { topic != null },
                 aboutPlace = {
@@ -385,43 +389,39 @@ class Questions(
 
         try {
             val canSearch = search != null && withContext(background) { search.isReady }
-            val help = if (canSearch) SearchHelp.Ready else SearchHelp.Missing
-            val wish = tell(help, wiki = if (more != null) WikiHelp.Ready else WikiHelp.None)
-            var words = wish.words
-            val title = wish.article
-            if (title != null && more != null) {
+            val steps = AnswerSteps(question, article, place, hasWikipedia = more != null, hasInternet = canSearch)
+            val read = mutableListOf<FoundArticle>()
+            var wish = tell(steps)
+            var step = steps.after(wish)
+            while (step is AnswerStep.Wikipedia) {
                 moment = nextMoment
+                nextMoment = Moment.after(moment)
                 startSearch(isInWikipedia = true)
-                val read = withContext(background) { more.search(article, title.ifEmpty { question }) }
-                val others = if (topics == null || read.articles.isEmpty()) emptyList() else read.others
-                found {
-                    it.copy(
-                        articles = read.articles.map { one -> ReadArticle(one.title, one.url, one.article.takeIf { topics != null }) } +
-                            others.map { one -> ReadArticle(one.title, one.url, one) },
-                    )
-                }
-                mutableState.update { it.copy(isWikipediaFailed = read.isFailed) }
-                words = if (read.articles.isEmpty() && canSearch) {
-                    // Asking the AI in between would only cost time and money.
-                    words?.ifEmpty { null } ?: "$title $question".trim()
-                } else {
-                    val second = tell(help, wiki = WikiHelp.Done, articles = read.articles.map { "${it.title}\n${it.text}" })
-                    // Once is enough. An AI that wants yet another article gets the internet.
-                    second.words ?: second.article?.let { "$it $question" }
+                val words = step.words
+                val found = withContext(background) { checkNotNull(more).search(article, words) }
+                val new = found.articles.filter { one -> read.none { it.url == one.url } }
+                read += new
+                val offered = found.articles.map { ReadArticle(it.title, it.url, it.article.takeIf { topics != null }) } +
+                    if (topics == null) emptyList() else found.others.map { ReadArticle(it.title, it.url, it) }
+                found { it.copy(articles = (it.articles + offered).distinctBy(ReadArticle::url)) }
+                mutableState.update { it.copy(isWikipediaFailed = read.isEmpty() && found.isFailed) }
+                step = steps.afterReading(new.mapNotNull { it.article }, new.isNotEmpty(), wish) ?: run {
+                    wish = tell(steps, articles = read.map { "${it.title}\n${it.text}" })
+                    steps.after(wish)
                 }
             }
-            if (words != null && canSearch) {
+            if (step is AnswerStep.Internet) {
                 startSearch(isInWikipedia = false)
-                val found = search.search(place, words.ifEmpty { question })
-                // Only what the answer is from is shown.
-                found { it.copy(pages = found.pages.map { page -> page.url }, foundAtMillis = found.foundAtMillis, articles = emptyList()) }
+                val found = checkNotNull(search).search(step.about, step.words)
+                // The articles stay, so that the user can still tap them.
+                found { it.copy(pages = found.pages.map { page -> page.url }, foundAtMillis = found.foundAtMillis) }
                 mutableState.update { state ->
                     state.copy(searchFailure = found.failure?.let { SearchFailure(it.problem, it.detail, found.service ?: AiService.Tavily) })
                 }
-                val last = tell(SearchHelp.Done, found.pages.map { "${it.url}\n${it.title}\n${it.text}" })
+                val last = tell(steps, found.pages.map { "${it.url}\n${it.title}\n${it.text}" })
                 // Nothing more can be searched, so a wish instead of an answer would be silence.
                 if (!last.hasText) throw AiException(AiProblem.NoAnswer)
-            } else if (words != null) {
+            } else if (step is AnswerStep.KeyMissing) {
                 mutableState.update { it.copy(isSearchMissing = !it.isWikipediaFailed) }
             }
             speak(stream.end(isCut = false))

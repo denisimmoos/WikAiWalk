@@ -20,8 +20,13 @@ enum class WikiHelp {
     /** The AI may ask for other articles. */
     Ready,
 
+    /** Some have been read, and the AI answers from them or asks for one more. */
+    More,
+
     /** They have been read, and the AI answers from them. */
-    Done,
+    Done;
+
+    val hasRead get() = this == More || this == Done
 }
 
 /**

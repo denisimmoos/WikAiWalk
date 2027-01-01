@@ -96,6 +96,8 @@ class MoreArticles(
                     found = client.searchObjects(settings, language, words, MOST_OFFERED)
                         // The AI has read this one. The same place in another language can say more.
                         .filter { it.intro.isNotBlank() && (it.article.id != article.id || language != article.language) }
+                        // The search also finds texts that have these words only somewhere. The first hit stays, because its name can be written in another way.
+                        .let { all -> all.filter { fits(words, "${it.article.title} ${it.intro}") }.ifEmpty { all.take(1) } }
                 } catch (e: WikiException) {
                     isFailed = true
                     if (e.problem == WikiProblem.NoConnection) break

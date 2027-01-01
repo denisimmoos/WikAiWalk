@@ -241,7 +241,7 @@ class AiStories(
         /** For [SearchHelp.Done], what was found for this question. */
         pages: List<String> = emptyList(),
         wiki: WikiHelp = WikiHelp.None,
-        /** For [WikiHelp.Done], what other articles say. */
+        /** For [WikiHelp.More] and [WikiHelp.Done], what other articles say. */
         articles: List<String> = emptyList(),
         moment: Moment = Moment.Think,
         /** What the voice has already said about this question. */

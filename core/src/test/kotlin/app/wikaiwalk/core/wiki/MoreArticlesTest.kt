@@ -42,6 +42,17 @@ class MoreArticlesTest {
     }
 
     @Test
+    fun `hits about something else are neither read nor offered`() = runTest {
+        http.add(hits("Abbey of Example", "Example Abbey", "Football in 1990", "Ábbeys of Éxample"))
+        http.add(text("Old."))
+        val found = more.search(kursaal.copy(id = 99), "Example Abbey")
+        assertEquals(listOf("Abbey of Example", "Example Abbey", "Ábbeys of Éxample"), (found.articles.map { it.title } + found.others.map { it.title }))
+        http.add(hits("Rafael Moneo", "Football in 1990"))
+        http.add(text("Old."))
+        assertEquals(listOf("Rafael Moneo"), more.search(kursaal.copy(id = 99), "Raffaele Monneo").articles.map { it.title }, "a name can be written in another way")
+    }
+
+    @Test
     fun `without a hit, the user's language and English are asked`() = runTest {
         repeat(3) { http.add(nothing) }
         assertEquals(FoundArticles(emptyList()), more.search(kursaal, "Nobody"))
