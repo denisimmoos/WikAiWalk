@@ -204,7 +204,7 @@ class SharingScreensTest {
         awaitText("The last backup didn’t work")
         screen.onNodeWithContentDescription("Global settings").performClick()
         tap("Backup")
-        screen.onNode(hasText("Daily backup") and isToggleable()).performClick()
+        screen.onNode(hasText("Daily backup") and isToggleable()).performScrollTo().performClick()
         assertNull(app.getSystemService(JobScheduler::class.java).getPendingJob(BackupJob.ID))
     }
 
