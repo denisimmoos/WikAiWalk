@@ -579,6 +579,8 @@ class MapViewModel(
             val state = nearbyAmenities.around(from.first, from.second, page.radiusMeters, page.asked, page.state)
             amenities = amenities?.copy(state = state)
             showNearestAmenities()
+            // Chosen in the meantime. What has just arrived is saved and costs nothing.
+            if (amenities?.asked != page.asked) askForAmenities()
         }
     }
 
@@ -589,7 +591,8 @@ class MapViewModel(
         if (kind != null && kind !in page.state.found && kind !in page.asked) {
             val isOpen = page.state.isAsking || page.state.problem != null
             amenities = if (isOpen) page.copy(asked = page.asked + kind) else page.copy(asked = listOf(kind), radiusMeters = NearbyAmenities.NEAR_METERS)
-            askForAmenities()
+            // Breaking off what is on its way would pay for it twice.
+            if (!page.state.isAsking) askForAmenities()
         } else {
             showNearestAmenities()
         }

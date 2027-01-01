@@ -114,7 +114,8 @@ internal fun AmenitiesSection(page: AmenitiesPage, listed: List<Amenity>, placeO
             }
         }
         for (one in listed) Line(one, placeOf(one), one == page.chosen, actions.onOpenMaps)
-        if (state.isAsking) SmallText(stringResource(asking), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        // Without a position, the message about it stands below.
+        if (state.isAsking && hasPosition) SmallText(stringResource(asking), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         val inMaps = (page.kind ?: AmenityKind.Toilet).names
         val openMaps = MessageAction(stringResource(inMaps.inMaps)) { actions.onOpenMaps(MapsLink("geo:0,0?q=" + inMaps.words.replace(" ", "+"), MapsLink.search(inMaps.words))) }
         Missing(page, listed.isEmpty(), openMaps, actions.onFurther)

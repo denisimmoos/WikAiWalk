@@ -31,6 +31,8 @@ import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import java.io.File
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -183,6 +185,45 @@ class AmenitiesInAppTest {
         choose("Water")
         waitFor("100 m, north")
         assertTrue(!has("Not everything could be looked up"))
+    }
+
+    @Test
+    fun `the wheelchair tapped while the others are on their way pays for nothing twice`() {
+        val isReady = CountDownLatch(1)
+        answer = { isReady.await(10, TimeUnit.SECONDS); FakeHttpClient.amenities(it) }
+        start()
+        screen.onNodeWithContentDescription(button).performClick()
+        waitFor("Looking around you…")
+        choose("Accessible toilets")
+        isReady.countDown()
+        waitFor("700 m, south")
+        assertEquals(4, asked.size)
+    }
+
+    @Test
+    @Config(sdk = [37], qualifiers = "w844dp-h390dp-xhdpi")
+    fun `with the phone turned everything is there`() {
+        start()
+        open()
+        draw("turned")
+        choose("Benches")
+        waitFor("60 m, south")
+    }
+
+    @Test
+    @Config(sdk = [31], qualifiers = "w320dp-h568dp-xhdpi")
+    fun `on a small phone with the largest font the choices stay in one line`() {
+        app.resources.configuration.fontScale = 2f
+        start()
+        // In the first seconds, the large note about the map lies over the buttons.
+        waitUntil("the note is gone") {
+            screen.mainClock.advanceTimeBy(1_000)
+            !has("OpenStreetMap contributors")
+        }
+        open()
+        draw("small")
+        choose("Benches")
+        waitFor("60 m, south")
     }
 
     @Test

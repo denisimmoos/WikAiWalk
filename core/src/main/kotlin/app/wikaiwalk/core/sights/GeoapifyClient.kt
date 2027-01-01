@@ -191,7 +191,7 @@ class GeoapifyClient(
 
         fun toAmenity(kind: AmenityKind): Amenity? {
             val access = tag("access")
-            if (access == "private" || access == "no") return null
+            if (access in CLOSED) return null
             return Amenity(
                 kind = kind,
                 latitude = lat,
@@ -280,6 +280,9 @@ class GeoapifyClient(
         private const val MOST_CLOSE = 40
         private const val CLOSE_METERS = 250
         private const val MOST_NAMES = 20
+        /** Nobody else may use these. */
+        private val CLOSED = setOf("private", "no", "permit", "residents", "employees", "members")
+
         private const val PLACES_PER_CREDIT = 20
         private const val CATEGORIES = "tourism.attraction,tourism.sights,heritage,entertainment.museum," +
             "entertainment.culture,entertainment.zoo,entertainment.aquarium,entertainment.planetarium"
