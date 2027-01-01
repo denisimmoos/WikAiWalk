@@ -42,6 +42,7 @@ Ask for each point: does the change touch it, and is it right on Android 12, 14 
 
 - Read the way through the whole app, not only the changed lines. What meets what: import with stars, languages with pins, budget with the month of the service.
 - **Review the fixes too** as if someone else had written them. The third review found mistakes in the fix of the second.
+- **Write it down** in `docs/reviews`, see `keep-reviews`. A review isn't finished before that.
 - Compare the privacy page, the README, the texts and `docs` with what the app does now.
 - A crash that can't be repeated: say what was tried, ask Denis which tap was the last, and don't search without end.
 

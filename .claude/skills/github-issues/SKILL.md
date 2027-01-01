@@ -13,8 +13,6 @@ What Denis asks for comes first. Then:
 3. Other bugs, those in the same place together
 4. Ideas that Denis has approved. One that says "Only filed" waits for a word from Denis
 
-Bugs are fixed right away without asking. Ask Denis only when it is a choice about how the app should behave.
-
 ## Write
 
 - Look for the same thing among open and closed issues first.
@@ -26,7 +24,7 @@ Bugs are fixed right away without asking. Ask Denis only when it is a choice abo
 
 ## Close
 
-When every line under "Done when" is true. Lines for a real phone wait for Denis.
+When every line under "Done when" is true. Lines that need a real phone stay open until someone has done them on one. Never tick them from an emulator or from reading the code.
 
 ## Other people
 
