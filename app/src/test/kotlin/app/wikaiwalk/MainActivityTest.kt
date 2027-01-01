@@ -88,6 +88,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.CompletableDeferred
 import java.io.ByteArrayOutputStream
 import org.junit.After
@@ -516,6 +517,30 @@ class MainActivityTest {
         assertEquals("Golden Fork. An Italian restaurant with a garden.", app.storyTeller.text)
         assertTrue(app.storyModel.prompts.isEmpty(), "no second cost")
         app.storyTeller.stop()
+    }
+
+    @Test
+    fun `a summary that is being written for one profile isn't shown to the next one`() {
+        for (service in listOf(AiService.Claude, AiService.Tavily, AiService.Geoapify)) app.keys.save(service.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.settings.change { copy(global = global.copy(searchesInternet = true)) }
+        app.quickModel.answer { awaitCancellation() }
+        app.quickModel.answer("SUMMARY [1] The place for the second profile.")
+        openMap()
+        app.http.otherwise = { url ->
+            when {
+                "geoapify" in url -> FakeHttpClient.restaurant()
+                "tavily" in url -> HttpAnswer(200, """{"results":[{"title":"Fork","url":"https://www.fork.example/","content":"Italian food, garden"}]}""")
+                else -> HttpAnswer(404, "")
+            }
+        }
+        tapRestaurant()
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            app.quickModel.prompts.size == 1
+        }
+        screen.onNodeWithContentDescription("Profiles").performClick()
+        screen.onNodeWithText("History fan").performClick()
+        waitFor("The place for the second profile.")
     }
 
     @Test
