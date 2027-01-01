@@ -202,6 +202,15 @@
     <string name="data_title">When to use the AI</string>
     <string name="data_all">On Wi-Fi and mobile data</string>
     <string name="data_wifi">Only on Wi-Fi</string>
+    <string name="topic_questions">Questions</string>
+    <string name="topic_questions_text">How long the guide waits in Ask</string>
+    <string name="ask_goes_on">Go on with the story by itself</string>
+    <string name="ask_after_answer">After an answer, go on after %1$d seconds</string>
+    <string name="ask_no_hurry">When nothing is asked, say “no hurry” after %1$d seconds</string>
+    <string name="ask_more">Then go on after %1$d more seconds</string>
+    <string name="ask_waits_text">The guide never goes on while you type, speak or scroll.</string>
+    <string name="ask_waits_off">The story waits until you tap Back. The guide only answers your questions.</string>
+    <string name="ask_usual">Use the usual times</string>
     <string name="topic_voice">Voice</string>
     <string name="topic_voice_text">Who reads, and how</string>
     <string name="topic_story">Stories</string>
@@ -258,7 +267,7 @@
     <string name="sources_map_reset">Use the usual map</string>
     <string name="settings_reset">Reset all settings</string>
     <string name="settings_reset_title">Reset all settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the length of tours and your steps, kilometres or miles, the names and the top of the map, budgets, switches, currency, the weather on the map, its degrees and how long before the guide speaks of it, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the length of tours and your steps, how long the guide waits in Ask, kilometres or miles, the names and the top of the map, budgets, switches, currency, the weather on the map, its degrees and how long before the guide speaks of it, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="wikis_title">Wikipedias</string>
     <string name="wikis_text">Where the app looks for places. The Wikipedia in your own language is always one of them.</string>

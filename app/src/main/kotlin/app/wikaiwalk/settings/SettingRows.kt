@@ -18,6 +18,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -35,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -146,13 +148,13 @@ fun SwitchRow(text: String, isOn: Boolean, onSwitch: (Boolean) -> Unit) = Row(
 /** The [title] has a place for the chosen minutes. */
 @Composable
 fun MinutesSlider(@StringRes title: Int, minutes: Int, choice: IntProgression, onChange: (Int) -> Unit) {
-    NumberSlider(stringResource(title, stringResource(R.string.tour_minutes, minutes)), minutes, choice, onChange)
+    NumberSlider(stringResource(title, stringResource(R.string.tour_minutes, minutes)), minutes, choice, onChange = onChange)
 }
 
 /** The [text] says what is chosen. */
 @Composable
-fun NumberSlider(text: String, number: Int, choice: IntProgression, onChange: (Int) -> Unit) {
-    Text(text)
+fun NumberSlider(text: String, number: Int, choice: IntProgression, isEnabled: Boolean = true, onChange: (Int) -> Unit) {
+    Text(text, color = if (isEnabled) Color.Unspecified else LocalContentColor.current.copy(alpha = 0.38f))
     // The saved value counts, so the slider always follows it.
     val slider = rememberSliderState(
         value = number.toFloat(),
@@ -166,6 +168,7 @@ fun NumberSlider(text: String, number: Int, choice: IntProgression, onChange: (I
             val chosen = (it / choice.step).roundToInt() * choice.step
             if (chosen != number) onChange(chosen)
         },
+        enabled = isEnabled,
         modifier = Modifier.semantics { contentDescription = text },
     )
 }

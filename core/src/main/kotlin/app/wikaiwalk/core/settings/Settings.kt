@@ -12,6 +12,7 @@ import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.usage.Budget
 import app.wikaiwalk.core.usage.Rates
+import app.wikaiwalk.core.voice.AskWaits
 import app.wikaiwalk.core.voice.VoiceGender
 import app.wikaiwalk.core.voice.VoiceSound
 import app.wikaiwalk.core.voice.genderOf
@@ -161,6 +162,7 @@ data class GlobalSettings(
     /** How long before the guide of an automatic tour speaks of the sun, one of [SkyWatch.SUN_MINUTES], and of rain, one of [SkyWatch.RAIN_MINUTES]. */
     val sunMinutes: Int = SkyWatch.USUAL_SUN_MINUTES,
     val rainMinutes: Int = SkyWatch.USUAL_RAIN_MINUTES,
+    val askWaits: AskWaits = AskWaits(),
 ) {
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
         AiService.Claude, AiService.ChatGpt, AiService.Gemini, AiService.DeepSeek -> when (aiLimitDollars) {
