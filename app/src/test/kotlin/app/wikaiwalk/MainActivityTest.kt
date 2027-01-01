@@ -1495,6 +1495,7 @@ class MainActivityTest {
         waitForStory("Old mill", isPaused = true)
         screen.mainClock.advanceTimeBy(28_000)
         assertEquals(null, app.questions.state.value.says)
+        app.quickModel.answer("Back to the old mill.")
         screen.mainClock.advanceTimeBy(3_000)
         assertFalse(app.questions.state.value.says == null || app.questions.state.value.isGoingBack)
     }

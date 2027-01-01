@@ -196,7 +196,7 @@ class QuestionsTest {
         narrator.finish()
         runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
-        assertEquals(AnswerPhase.None to listOf(Exchange("Who built it?", "Rafael Moneo built it. ", writer = "Claude, fake")), questions.state.value.let { it.phase to it.talk })
+        assertEquals(AnswerPhase.None to listOf(Exchange("Who built it?", "Rafael Moneo built it. ", writer = "Claude, fake")), questions.state.value.let { it.phase to it.talk.map { one -> one.copy(manner = null) } })
     }
 
     @Test
@@ -278,7 +278,7 @@ class QuestionsTest {
         assertEquals(false, state.isSearching)
         assertEquals(
             listOf(Exchange("What does parking cost?", "I will look on the internet.\n\nparking.example says 2 euros.", listOf("https://parking.example/kursaal"), 5, "Claude, fake")),
-            state.talk,
+            state.talk.map { it.copy(manner = null) },
         )
         narrator.finish()
         runCurrent()
@@ -1244,6 +1244,38 @@ class QuestionsTest {
         assertEquals("Tap Listen.", questions.state.value.says)
         questions.show(chair.copy(facts = listOf("A chair.", "It is old.")))
         assertEquals(2, questions.state.value.article?.facts?.size)
+    }
+
+    @Test
+    fun `after another profile is chosen, its guide reads nothing in the tone of the one before`() = runTest {
+        start()
+        settings.change { copy(profiles = profiles.map { if (it.id == 1L) it.copy(words = "Talk like a surfer.") else it.copy(words = "") }).choose(1) }
+        model.answer("Yo dude, two cubes of glass. Gnarly waves behind them. Sick view.")
+        teller.tell(kursaal)
+        runCurrent()
+        questions.open(kursaal)
+        model.answer("Dude, a miller.")
+        questions.ask("Who lived here?")
+        runCurrent()
+        model.answer("Dude, in 1900.")
+        questions.ask("And when?")
+        runCurrent()
+        assertTrue(model.prompts.last().material.let { "Gnarly waves" in it && "Dude, a miller." in it })
+        settings.change { choose(2) }
+        model.answer("With a boat.")
+        questions.ask("How did the miller come here?")
+        runCurrent()
+        val prompt = model.prompts.last()
+        for (tone in listOf("dude", "Gnarly", "Sick view", "surfer", "my own words")) assertFalse(tone.lowercase() in (prompt.rules + prompt.material).lowercase(), tone)
+        assertTrue("I asked: Who lived here?" in prompt.material)
+        assertEquals(3, questions.state.value.talk.size, "the screen keeps all of it")
+        // The same goes for the sentence that leads back.
+        narrator.finish()
+        runCurrent()
+        questions.open(kursaal)
+        questions.onSilence()
+        runCurrent()
+        assertEquals(emptyList(), linked)
     }
 
     @Test
