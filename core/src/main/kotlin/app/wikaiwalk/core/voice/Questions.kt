@@ -268,6 +268,15 @@ class Questions(
         if (isStoryWaiting) wordsBack?.let { scope.launch(background) { it.prepare() } }
     }
 
+    /** The user sees the page of [shown] now, or of no place at all. The talk about another one is over for good, and so are its articles (Denis). */
+    fun show(shown: Article?) {
+        val now = state.value
+        if (now.talk.isEmpty() || shown?.key == now.article?.key) return
+        // The guide may still say that the story goes on.
+        if (now.phase != AnswerPhase.None && now.says == null || isTopicOpen()) close()
+        mutableState.update { QuestionState(it.article, phase = it.phase, says = it.says) }
+    }
+
     /** Before the user speaks. Follow it with [ask] or [cancel]. */
     fun listen() {
         silence()

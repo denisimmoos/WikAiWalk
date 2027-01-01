@@ -31,10 +31,22 @@ private val COMMON = """
     het een van voor met bij wie wat oude nieuwe huis kerk kasteel toren brug straat plein gebouw geschiedenis tuin
 """.let { WORD.findAll(it.plain()).map { word -> word.value }.toSet() }
 
+/** In most articles there is one of them. */
+private val YEAR = setOf("jahr", "year", "any", "année", "annee", "año", "ano", "anno", "jaar")
+
+/** Whether an article with this [title] is about a year or some years, and not about anything one can see. */
+fun isYear(title: String): Boolean = Regex("""(\d{1,4}(er|s)?|(\p{L}{2,7} )?\d{3,4}|\d{3,4}er Jahre)""").matches(title.trim()) &&
+    (title.trim().first().isDigit() || title.plain().substringBefore(' ') in YEAR)
+
+/** Whether [words] name nothing but a year. Thousands of articles have it, and hardly one is about the place. */
+fun areOnlyYears(words: String): Boolean = WORD.findAll(words.plain()).map { it.value }.toList().let { all ->
+    all.any { it.first().isDigit() } && all.all { it.first().isDigit() || it in YEAR || it in COMMON || it.length < SHORTEST }
+}
+
 /** The ones of [words] that say what is meant. Only when there are no others, the common ones count too. */
 private fun telling(words: String): List<String> {
     val all = WORD.findAll(words.plain()).map { it.value }.filter { it.length >= SHORTEST }.distinct().toList()
-    return all.filter { it !in COMMON }.ifEmpty { all }
+    return all.filter { it !in COMMON && it !in YEAR && !it.all(Char::isDigit) }.ifEmpty { all }
 }
 
 private fun String.has(word: String) =

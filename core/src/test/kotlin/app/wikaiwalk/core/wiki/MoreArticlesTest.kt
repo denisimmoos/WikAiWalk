@@ -71,6 +71,17 @@ class MoreArticlesTest {
     }
 
     @Test
+    fun `articles about years are not offered, and a year alone finds nothing`() = runTest {
+        assertEquals(FoundArticles(emptyList()), more.search(kursaal, "1949"))
+        assertEquals(FoundArticles(emptyList()), more.search(kursaal, "im Jahr 1949"))
+        assertEquals(0, http.requests.size)
+        http.add(hits("1949", "Example election 1949", "Example Abbey", "1940er", "Any 1949"))
+        http.add(text("Old."))
+        assertEquals(listOf("Example Abbey"), more.search(kursaal.copy(id = 99), "Example Abbey 1949").articles.map { it.title })
+        assertEquals(listOf(true, true, true, false, false), listOf("1949", "1940er Jahre", "Any 1949", "Pier 39", "Studio 1949").map(::isYear))
+    }
+
+    @Test
     fun `short words count only at the beginning of a word`() {
         assertEquals(false, fits("Rom", "Die Promenade"))
         assertTrue(fits("Rom", "Die Römer in Rom"))

@@ -1337,6 +1337,10 @@ class MainActivityTest {
         grip(isFolded = false).performClick()
         waitForPanel(isFolded = true)
         assertEquals(null, app.questions.state.value.topicPhase)
+        // Away from the place, its articles are gone.
+        assertTrue(app.questions.state.value.talk.isNotEmpty())
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        screen.waitUntil(5_000) { app.questions.state.value.talk.isEmpty() }
         app.questions.stop()
         app.storyTeller.stop()
     }

@@ -134,7 +134,10 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             if ((tour.phase == TourPhase.Running || asked != null) && stories.visit(place)) asked = null
         }
         // Another place was tapped in the meantime.
-        LaunchedEffect(article?.key) { if (asked != null && asked != article?.key) closeQuestion() }
+        LaunchedEffect(article?.key) {
+            if (asked != null && asked != article?.key) closeQuestion()
+            app.questions.show(article)
+        }
         val told = followTour(tour, playing, isAsking)
         val way by app.way.state.collectAsStateWithLifecycle()
         val step = user.global.tourAddsMinutes

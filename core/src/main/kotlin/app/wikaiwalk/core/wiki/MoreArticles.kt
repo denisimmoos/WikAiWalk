@@ -85,6 +85,7 @@ class MoreArticles(
     }
 
     override suspend fun search(article: Article, words: String): FoundArticles {
+        if (areOnlyYears(words)) return FoundArticles(emptyList())
         val settings = settings()
         var found = emptyList<WikipediaClient.ObjectArticle>()
         var text: String? = null
@@ -97,7 +98,7 @@ class MoreArticles(
                         // The AI has read this one. The same place in another language can say more.
                         .filter { it.intro.isNotBlank() && (it.article.id != article.id || language != article.language) }
                         // The search also finds texts that have these words only somewhere. No article is better than one about something else (Denis).
-                        .filterNot { isNamesake(article, words, it.article) }
+                        .filterNot { isNamesake(article, words, it.article) || isYear(it.article.title) }
                         .let { all -> all.filter { fits(words, "${it.article.title} ${it.intro}") }.ifEmpty { all.take(1).filter { isMisspelled(words, it.article.title) } } }
                 } catch (e: WikiException) {
                     isFailed = true

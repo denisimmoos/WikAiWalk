@@ -131,6 +131,35 @@ class QuestionsTest {
     }
 
     @Test
+    fun `the talk about a place is over for good as soon as another one is shown`() = runTest {
+        start(moneo)
+        model.answer("I look.\nWIKIPEDIA: Rafael Moneo")
+        model.answer("In Tudela.")
+        questions.ask("Where was the architect born?")
+        testScheduler.advanceTimeBy(5000)
+        runCurrent()
+        narrator.finish()
+        runCurrent()
+        questions.show(kursaal)
+        assertEquals(1, questions.state.value.talk.single().articles.size)
+        val mill = Article(2, "en", "Mill", 0.0, 0.0, "https://x/2", 1)
+        questions.show(mill)
+        assertEquals(emptyList(), questions.state.value.talk)
+        assertIs<StoryState.Speaking>(teller.state.value)
+        questions.show(kursaal)
+        questions.open(kursaal)
+        assertEquals(emptyList(), questions.state.value.talk, "also after coming back")
+        // While the AI still thinks.
+        model.answer { delay(9000) }
+        questions.ask("Who built it?")
+        runCurrent()
+        questions.show(null)
+        testScheduler.advanceTimeBy(10_000)
+        runCurrent()
+        assertEquals(emptyList(), questions.state.value.talk)
+    }
+
+    @Test
     fun `the story waits for the answer and goes on afterwards`() = runTest {
         start()
         model.answer {

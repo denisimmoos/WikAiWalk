@@ -264,6 +264,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
             app.questions.close()
         }
         LaunchedEffect(isAsking) { scroll.scrollTo(0) }
+        LaunchedEffect(article.key) { app.questions.show(article) }
         fun back() {
             if (isAsking) return closeQuestion()
             // Its message belongs to this page.
