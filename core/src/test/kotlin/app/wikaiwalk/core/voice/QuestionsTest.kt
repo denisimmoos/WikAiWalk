@@ -48,6 +48,8 @@ class QuestionsTest {
     private val storyNarrator = FakeNarrator()
     private val narrator = FakeNarrator()
     private val kursaal = Article(1, "en", "Kursaal", 0.0, 0.0, "https://x/1", 1)
+    private val architect = Article(7, "en", "Rafael Moneo", 0.0, 0.0, "https://x/moneo", 1)
+    private val topicNarrator = FakeNarrator()
     private val model = FakeStoryModel()
     private val store = MemoryTextStore()
     private val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
@@ -76,14 +78,16 @@ class QuestionsTest {
         }
     }
 
-    private val moneo = FakeArticles(FoundArticles(listOf(FoundArticle("Rafael Moneo", "https://x/moneo", "He was born in Tudela."))))
+    private val moneo = FakeArticles(FoundArticles(listOf(FoundArticle("Rafael Moneo", "https://x/moneo", "He was born in Tudela.", architect))))
 
     /** A story about the Kursaal is playing. */
     private fun TestScope.start(more: ArticleSearch? = null) {
         keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         val stories = AiStories({ model }, keys, store, settings, today = { LocalDate.of(2026, 12, 30) })
         teller = StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, storyNarrator, { currentTime }, backgroundScope)
-        questions = Questions(teller, stories, narrator, backgroundScope, search = search, more = more)
+        questions = Questions(teller, stories, narrator, backgroundScope, search = search, more = more) { story ->
+            StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, topicNarrator, { currentTime }, backgroundScope, ready = story)
+        }
         http.add(FakeHttpClient.saved("text-kursaal-en"))
         model.answer("Two cubes of glass stand here.")
         teller.tell(kursaal)
@@ -260,7 +264,7 @@ class QuestionsTest {
         assertEquals(false to false, questions.state.value.let { it.isSearching to it.isInWikipedia })
         val said = questions.state.value.talk.single()
         assertEquals("I will look it up.\n\nThe article about Moneo says Tudela.", said.answer)
-        assertEquals(listOf(ReadArticle("Rafael Moneo", "https://x/moneo")) to emptyList(), said.articles to said.pages)
+        assertEquals(listOf(ReadArticle("Rafael Moneo", "https://x/moneo", architect)) to emptyList(), said.articles to said.pages)
         narrator.finish()
         runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
@@ -360,7 +364,7 @@ class QuestionsTest {
         testScheduler.advanceTimeBy(2001)
         runCurrent()
         assertTrue(questions.state.value.isSearchMissing)
-        assertEquals(listOf(ReadArticle("Rafael Moneo", "https://x/moneo")), questions.state.value.talk.single().articles)
+        assertEquals(listOf(ReadArticle("Rafael Moneo", "https://x/moneo", architect)), questions.state.value.talk.single().articles)
     }
 
     @Test
@@ -613,5 +617,116 @@ class QuestionsTest {
         questions.ask("Who built it?")
         runCurrent()
         assertTrue("last sentence" !in model.prompts.last().rules)
+    }
+
+    /** The answer is over, the story of the Kursaal goes on, and the article of its architect can be told. */
+    private fun TestScope.offer(): ReadArticle {
+        start(moneo)
+        model.answer("A moment.\nWIKIPEDIA: Rafael Moneo")
+        model.answer("He was born in Tudela.")
+        questions.ask("Where was the architect born?")
+        testScheduler.advanceTimeBy(2001)
+        runCurrent()
+        assertTrue("can tap one there to hear more" in model.prompts.last().rules)
+        narrator.finish()
+        runCurrent()
+        return questions.state.value.talk.single().articles.single()
+    }
+
+    @Test
+    fun `an article from an answer is told like a place, with the length and the words of the profile, and then the story goes on`() = runTest {
+        val read = offer()
+        settings.change { copy(profiles = profiles.map { it.copy(storySeconds = 180) }) }
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer("Moneo drew the two cubes. He was born in 1937.")
+        questions.tell(read)
+        runCurrent()
+        assertIs<StoryState.Paused>(teller.state.value)
+        val state = questions.state.value
+        assertEquals(AnswerPhase.Telling to TopicPhase.Speaking, state.phase to state.topicPhase)
+        assertEquals("Moneo drew the two cubes. He was born in 1937.", state.talk.last().answer)
+        assertEquals(setOf(architect.key), state.heard)
+        val rules = model.prompts.last().rules
+        for (rule in listOf("no longer than 180 seconds", "I am at \"Kursaal\"", "Write in English", settings.user.value.chosen.words)) assertTrue(rule in rules, rule)
+        topicNarrator.finish()
+        runCurrent()
+        assertEquals(AnswerPhase.None, questions.state.value.phase)
+        assertIs<StoryState.Speaking>(teller.state.value)
+        // Nothing is paid for twice.
+        val asked = model.prompts.size
+        questions.tell(read)
+        runCurrent()
+        assertEquals(asked, model.prompts.size)
+        assertEquals(TopicPhase.Speaking, questions.state.value.topicPhase)
+    }
+
+    @Test
+    fun `a question interrupts the article, is about it, and then it goes on before the story does`() = runTest {
+        val read = offer()
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer("Moneo drew the two cubes. He was born in 1937. He likes stones.")
+        questions.tell(read)
+        runCurrent()
+        questions.listen()
+        runCurrent()
+        assertEquals(TopicPhase.Paused, questions.state.value.topicPhase)
+        model.answer("Yes, he is.")
+        questions.ask("Is he alive?")
+        runCurrent()
+        val prompt = model.prompts.last()
+        assertTrue("told me about the article \"Rafael Moneo\"" in prompt.rules)
+        assertTrue("He likes stones." in prompt.material)
+        assertEquals(1, Regex("He likes stones").findAll(prompt.material).count(), "the long story is sent once")
+        assertEquals(AnswerPhase.Speaking, questions.state.value.phase)
+        narrator.finish()
+        runCurrent()
+        assertEquals(AnswerPhase.Telling to TopicPhase.Speaking, questions.state.value.let { it.phase to it.topicPhase })
+        assertIs<StoryState.Paused>(teller.state.value)
+        topicNarrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+        assertEquals(null, questions.state.value.topic, "the story goes on, so questions are about it again")
+    }
+
+    @Test
+    fun `the article can be paused, repeated and stopped, and a pause stays one after a question`() = runTest {
+        val read = offer()
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer("Moneo drew the two cubes.")
+        questions.tell(read)
+        runCurrent()
+        questions.pauseTopic()
+        runCurrent()
+        assertEquals(TopicPhase.Paused, questions.state.value.topicPhase)
+        model.answer("Yes.")
+        questions.ask("Is he alive?")
+        runCurrent()
+        narrator.finish()
+        runCurrent()
+        assertEquals(AnswerPhase.Telling to TopicPhase.Paused, questions.state.value.let { it.phase to it.topicPhase })
+        assertIs<StoryState.Paused>(teller.state.value)
+        questions.repeatTopic()
+        runCurrent()
+        assertEquals(TopicPhase.Speaking, questions.state.value.topicPhase)
+        questions.stopTopic()
+        runCurrent()
+        assertEquals(AnswerPhase.None to null, questions.state.value.let { it.phase to it.topicPhase })
+        assertIs<StoryState.Speaking>(teller.state.value)
+    }
+
+    @Test
+    fun `without the AI the plain article is read, and leaving the talk ends it`() = runTest {
+        val read = offer()
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.fail(AiProblem.Unpaid)
+        questions.tell(read)
+        runCurrent()
+        assertEquals(AiProblem.Unpaid to true, questions.topics!!.ai.value.let { it.problem to it.isNews })
+        assertTrue(questions.state.value.talk.last().answer.isNotEmpty())
+        questions.close()
+        runCurrent()
+        assertEquals(AnswerPhase.None, questions.state.value.phase)
+        assertEquals(NarratorState.Idle, topicNarrator.state.value)
+        assertIs<StoryState.Speaking>(teller.state.value)
     }
 }

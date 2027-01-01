@@ -1,5 +1,6 @@
 package app.wikaiwalk.voice
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.AiProblem
 import app.wikaiwalk.core.ai.Exchange
 import app.wikaiwalk.core.ai.KeyStatus
+import app.wikaiwalk.core.ai.ReadArticle
 import app.wikaiwalk.core.location.LocationPermission
 import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.search.FactsState
@@ -23,6 +25,7 @@ import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.voice.AiState
 import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.StoryState
+import app.wikaiwalk.core.voice.TopicPhase
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.map.ActionButton
 import app.wikaiwalk.settings.Page
@@ -46,6 +49,39 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
             is StoryState.Paused -> ActionButton(stringResource(R.string.story_resume), tap(model.teller::resume), R.drawable.ic_listen, Brand.Yellow, onHold = onHold)
             is StoryState.Preparing -> ActionButton(stringResource(R.string.story_stop), tap(model.teller::stop), icon = null, Brand.Yellow, onHold = onHold)
             else -> begins(::tap)
+        }
+    }
+
+    /** The same for another article that is told in the talk. Everything else waits for it. */
+    @Composable
+    fun TopicButton(phase: TopicPhase) = when (phase) {
+        TopicPhase.Speaking -> ActionButton(stringResource(R.string.story_pause), app.questions::pauseTopic, R.drawable.ic_pause, Brand.Yellow)
+        TopicPhase.Paused -> ActionButton(stringResource(R.string.story_resume), app.questions::resumeTopic, R.drawable.ic_listen, Brand.Yellow)
+        TopicPhase.Preparing -> ActionButton(stringResource(R.string.story_stop), app.questions::stopTopic, icon = null, Brand.Yellow)
+    }
+
+    /** What the user has asked about the [article] of this page, and the answers. */
+    @Composable
+    fun Talk(article: Article, name: String, chosen: Profile, @StringRes example: Int = R.string.question_example) {
+        val talk by app.questions.state.collectAsStateWithLifecycle()
+        val topics = app.questions.topics
+        fun tell(one: ReadArticle) = speak { app.questions.tell(one) }
+        QuestionSection(
+            name, talk, ::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, questionReport(article), example,
+            TopicActions(
+                onTell = ::tell,
+                onOpen = { apps.openLink(it.url) },
+                onPause = app.questions::pauseTopic,
+                onResume = app.questions::resumeTopic,
+                onRepeat = app.questions::repeatTopic,
+                onStop = app.questions::stopTopic,
+            ),
+        ) {
+            if (topics == null) return@QuestionSection
+            val story by topics.state.collectAsStateWithLifecycle()
+            val ai by topics.ai.collectAsStateWithLifecycle()
+            val topic = (story as? StoryState.About)?.article?.takeIf { it.key == talk.topic?.key } ?: return@QuestionSection
+            StoryNotices(story, ai, storyActions(chosen) { tell(ReadArticle(topic.title, topic.url, topic)) }, storyReport(topic, ai))
         }
     }
 
@@ -76,7 +112,13 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
     }
 
     @Composable
-    fun storyActions(chosen: Profile): StoryActions {
+    fun storyActions(
+        chosen: Profile,
+        onTellAgain: (Article) -> Unit = {
+            model.teller.tellAgain()
+            StoryService.start(activity)
+        },
+    ): StoryActions {
         val service = options.user.collectAsStateWithLifecycle().value.global.aiService
         val savedKeys by keysOf(service).state.collectAsStateWithLifecycle()
         return StoryActions(
@@ -85,10 +127,7 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
             onRepeat = model.teller::repeat,
             onStop = model.teller::stop,
             onSpeed = model::onSpeed,
-            onTellAgain = {
-                model.teller.tellAgain()
-                StoryService.start(activity)
-            },
+            onTellAgain = onTellAgain,
             onOpenKey = {
                 // The key that was used is the profile's own one, if it has one.
                 if (savedKeys.status(chosen.id) == KeyStatus.None) options.open(SettingsRow.Key) else options.edit(chosen)

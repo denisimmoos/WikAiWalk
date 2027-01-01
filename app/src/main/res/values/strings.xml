@@ -540,7 +540,11 @@
     <string name="guide">Guide</string>
     <string name="guide_text">There is no Wikipedia article about this place. Tap \"Guide\", and your guide finds out more and tells you.</string>
     <string name="question_pages">From the internet. Read for this answer:</string>
-    <string name="question_articles">From other Wikipedia articles. Read for this answer:</string>
+    <string name="question_articles">From other Wikipedia articles. Tap one to hear more:</string>
+    <string name="question_read">From other Wikipedia articles. Read for this answer:</string>
+    <string name="topic_next">Ask about this, or tap the next one:</string>
+    <string name="topic_stop">Stop the story</string>
+    <string name="topic_open">Open %1$s in Wikipedia</string>
     <string name="question_in_wikipedia">Reading more in Wikipedia…</string>
     <string name="question_wikipedia_failed">Wikipedia doesn\'t answer right now, so other articles couldn\'t be read.</string>
     <string name="question_no_search">Wikipedia doesn\'t say it. With a key for the internet search, the app can look there too. Tavily has free searches.</string>

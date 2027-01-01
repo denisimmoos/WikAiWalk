@@ -61,9 +61,16 @@ data class Exchange(
     val writer: String = "",
     /** The other articles of Wikipedia that were read for the answer. */
     val articles: List<ReadArticle> = emptyList(),
+    /** No question, but one of these articles that the user wants to hear. The answer is its story. */
+    val topic: Article? = null,
 )
 
-data class ReadArticle(val title: String, val url: String)
+data class ReadArticle(
+    val title: String,
+    val url: String,
+    /** To have all of it told. */
+    val article: Article? = null,
+)
 
 /** Lets the AI retell articles for the chosen profile, and keeps the stories so that none is paid for twice. */
 class AiStories(
@@ -94,6 +101,19 @@ class AiStories(
         val now = settings.effective.value
         tell(model, profile, question(article, model), isNew = isNew) {
             StoryPrompt.of(article, paragraphs(), profile, now.language, now.storySeconds, now.instructions, now.audience, nextOpening())
+        }
+    }
+
+    /** Tells an [article] that came up in an answer at the place [askedAt], in the same way as a place. Ends like [tell]. */
+    fun tellTopic(article: Article, askedAt: Article, paragraphs: suspend () -> List<String>): Flow<StoryPiece> = flow {
+        val model = model()
+        val profile = settings.user.value.chosen
+        val now = settings.effective.value
+        val place = question(article, model)
+        // Begins with what it has to do with the place, so it is another story at another one.
+        val question = place.copy(article = "topic:${askedAt.key}:${article.key}", promptVersion = place.promptVersion * 100 + StoryPrompt.TOPIC_VERSION)
+        tell(model, profile, question) {
+            StoryPrompt.of(article, paragraphs(), profile, now.language, now.storySeconds, now.instructions, now.audience, askedAt = askedAt)
         }
     }
 
@@ -226,6 +246,9 @@ class AiStories(
         moment: Moment = Moment.Think,
         /** What the voice has already said about this question. */
         said: String = "",
+        /** Where the user is, when the [article] is another one that was told there. */
+        askedAt: Article? = null,
+        aboutPlace: suspend () -> List<String> = { emptyList() },
         paragraphs: suspend () -> List<String>,
     ): Flow<StoryPiece> = flow {
         val model = model()
@@ -244,6 +267,8 @@ class AiStories(
             today(),
             moment.text,
             said,
+            askedAt,
+            aboutPlace(),
         )
         emit(StoryPiece.Start(language, isSaved = false, profile, writer = model.writer))
         var isEmpty = true

@@ -451,12 +451,50 @@ open class WikAiWalkApplication : Application() {
     val questions: Questions by lazy {
         val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)
         scope.launch { settings.effective.collect { answers.setSound(it.sound) } }
-        Questions(storyTeller, stories, answers, scope, background, current = { webFacts.lines(it) + placeGuide.lines(it) }, search = webFacts, more = moreArticles)
+        Questions(storyTeller, stories, answers, scope, background, current = { webFacts.lines(it) + placeGuide.lines(it) }, search = webFacts, more = moreArticles) { story ->
+            StoryTeller(
+                articleTexts,
+                stories,
+                topicNarrator,
+                clock,
+                scope,
+                background,
+                readsPlainArticle = { settings.effective.value.readsPlainArticle },
+                ready = story,
+                translation = { translations.of(it.language) },
+                profile = { settings.user.value.chosen.id },
+            ).also(::noteProblems)
+        }
     }
+
+    /** For other articles that came up in an answer. The story of the place keeps its own place meanwhile. */
+    val topicNarrator: PlayerNarrator by lazy {
+        PlayerNarrator(this, voice, File(cacheDir, "topics"), scope, ::voiceFor).also { narrator ->
+            scope.launch {
+                settings.effective.collect {
+                    narrator.setSound(it.sound)
+                    narrator.onVoiceChanged()
+                }
+            }
+        }
+    }
+
+    /** While nobody looks at the app. */
+    private fun noteProblems(teller: StoryTeller) {
+        scope.launch {
+            teller.ai.distinctUntilChangedBy { it.problem to it.isNews }.collect { ai ->
+                ai.problem?.takeIf { ai.isNews }?.let { notice.onProblem(it, ai, settings.effective.value.readsPlainArticle) }
+            }
+        }
+        scope.launch { teller.state.collect { if (it is StoryState.Failed) notice.onStoryFailed(it) } }
+    }
+
+    /** One for all, because it keeps its texts in one file. */
+    private val articleTexts by lazy { ArticleTexts(wikipedia, safeStore) { settings.effective.value } }
 
     val storyTeller: StoryTeller by lazy {
         StoryTeller(
-            ArticleTexts(wikipedia, safeStore) { settings.effective.value },
+            articleTexts,
             stories,
             narrator,
             clock,
@@ -468,11 +506,7 @@ open class WikAiWalkApplication : Application() {
             translation = { translations.of(it.language) },
             profile = { settings.user.value.chosen.id },
         ).also { teller ->
-            scope.launch {
-                teller.ai.distinctUntilChangedBy { it.problem to it.isNews }.collect { ai ->
-                    ai.problem?.takeIf { ai.isNews }?.let { notice.onProblem(it, ai, settings.effective.value.readsPlainArticle) }
-                }
-            }
+            noteProblems(teller)
             scope.launch {
                 // Only what the user can hear. It writes a file.
                 combine(teller.whole, teller.state) { story, state -> story.takeIf { state is StoryState.Speaking || state is StoryState.Paused || state is StoryState.Finished } }
@@ -480,7 +514,6 @@ open class WikAiWalkApplication : Application() {
             }
             scope.launch {
                 teller.state.collect {
-                    if (it is StoryState.Failed) notice.onStoryFailed(it)
                     // On a saved walk, the time of a place is that of the tap.
                     if (it is StoryState.Preparing) way.onTap(it.article)
                     if (it !is StoryState.Speaking) return@collect

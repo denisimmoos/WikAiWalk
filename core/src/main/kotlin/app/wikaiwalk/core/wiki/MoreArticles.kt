@@ -21,7 +21,13 @@ data class Mention(val title: String, val url: String, val text: String, val isA
 /** The best one first. [isFailed] when there are none because Wikipedia didn't answer. */
 data class FoundArticles(val articles: List<FoundArticle>, val isFailed: Boolean = false)
 
-data class FoundArticle(val title: String, val url: String, val text: String)
+data class FoundArticle(
+    val title: String,
+    val url: String,
+    val text: String,
+    /** To have all of it told. */
+    val article: Article? = null,
+)
 
 /** Reads the article that fits best, and how the next ones begin. It needs no key. */
 class MoreArticles(
@@ -101,7 +107,7 @@ class MoreArticles(
             true
         } ?: false
         val articles = found.mapIndexed { index, one ->
-            FoundArticle(one.article.title, one.article.url, text?.takeIf { index == 0 }?.take(LONGEST_TEXT) ?: one.intro.take(LONGEST_INTRO))
+            FoundArticle(one.article.title, one.article.url, text?.takeIf { index == 0 }?.take(LONGEST_TEXT) ?: one.intro.take(LONGEST_INTRO), one.article.copy(isObject = false))
         }
         return FoundArticles(articles, isFailed = articles.isEmpty() && (isFailed || !isInTime))
     }

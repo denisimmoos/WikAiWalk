@@ -70,7 +70,6 @@ import app.wikaiwalk.ui.name
 import app.wikaiwalk.ui.walkedText
 import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.QuestionField
-import app.wikaiwalk.voice.QuestionSection
 import app.wikaiwalk.voice.StoryBar
 import app.wikaiwalk.walk.SKIP_BELOW
 import app.wikaiwalk.walk.TourButton
@@ -110,10 +109,12 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val story = (playing as? StoryState.About)?.takeIf { it.article.key == article?.key }
         val isAsking = article != null && asked == article.key
         stories.Asking(isAsking)
+        /** Another article that the guide tells in the talk. */
+        val topic = app.questions.state.collectAsStateWithLifecycle().value.topicPhase.takeIf { isAsking }
         val tour by app.tour.state.collectAsStateWithLifecycle()
         fun closeQuestion() {
             asked = null
-            app.questions.cancel()
+            app.questions.close()
         }
         LaunchedEffect(map.picked) {
             val place = map.picked ?: return@LaunchedEffect
@@ -227,7 +228,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                     },
                                     onMore = app.tour::extend, onLess = app.tour::reduce),
                                 )
-                            } else if (card != null) {
+                            } else if (topic != null) stories.TopicButton(topic) else if (card != null) {
                                 val hold = OnHold(stringResource(R.string.tour_start), ::startTour)
                                 // A tour that was just stopped keeps its story for a moment, but only for the undo.
                                 stories.StoryButton(story.takeIf { tour.phase != TourPhase.Stopped }, onTap = { if (isAsking) asked = null }, hold) {
@@ -239,7 +240,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                 }
                             }
                             if (card != null) stories.AskButton(isAsking) {
-                                if (isAsking) closeQuestion() else {
+                                if (isAsking && options.isPanelFolded) options.isPanelFolded = false else if (isAsking) closeQuestion() else {
                                     asked = card.place.article.key
                                     // The text field needs room.
                                     options.isPanelFolded = false
@@ -249,7 +250,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                         }
                     }
                 },
-                footer = if (article == null || !isAsking) null else {
+                footer = if (article == null || !isAsking || options.isPanelFolded) null else {
                     {
                         QuestionField(article.key, user.effective(options.phoneLanguage()).language, app.questions::listen, stories::ask)
                     }
@@ -259,7 +260,8 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             isFolded = options.isPanelFolded,
             onFold = {
                 options.isPanelFolded = it
-                if (it && isAsking) closeQuestion()
+                // A whole article takes minutes, and the user may look at the map meanwhile.
+                if (it && isAsking && topic == null) closeQuestion()
             },
             scroll = scroll,
         ) { fold ->
@@ -433,7 +435,6 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val user by options.user.collectAsStateWithLifecycle()
         val facts by map.facts.collectAsStateWithLifecycle()
         val saved by map.saved.collectAsStateWithLifecycle()
-        val talk by app.questions.state.collectAsStateWithLifecycle()
         val ai by model.ai.collectAsStateWithLifecycle()
         val article = card.place.article
         PlaceSection(
@@ -465,7 +466,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             original = model.teller.originals.collectAsStateWithLifecycle().value,
             isToldInOriginal = story != null && story !is StoryState.Preparing && story !is StoryState.Failed && !ai.isRetold && ai.translatedFrom == null,
             talk = if (!isAsking) null else {
-                { QuestionSection(article.name(), talk, stories::ask, app.questions::cancel, { options.open(SettingsRow.AiSearch) }, stories.questionReport(article)) }
+                { stories.Talk(article, article.name(), user.chosen) }
             },
             notices = { if (story != null) stories.StoryProblems(story, user.chosen) },
             story = if (story == null || story is StoryState.Failed) null else {

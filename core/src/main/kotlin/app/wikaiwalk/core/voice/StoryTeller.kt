@@ -245,6 +245,9 @@ class StoryTeller(
         }
     }
 
+    /** The user has asked for the next story by itself, so an old problem is news again. */
+    internal fun forgetProblems() = told.clear()
+
     /** The same once more, for the profile of now. The user has asked for it, so an old problem is news again. */
     fun tellAgain() {
         told.clear()

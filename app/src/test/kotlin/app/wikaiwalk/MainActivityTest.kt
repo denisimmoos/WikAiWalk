@@ -34,6 +34,9 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -63,6 +66,7 @@ import app.wikaiwalk.core.places.YourPlaces
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.usage.AlertKind
 import app.wikaiwalk.core.voice.AnswerPhase
+import app.wikaiwalk.core.voice.TopicPhase
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.wiki.Countries
@@ -137,6 +141,11 @@ class MainActivityTest {
                 .map { it.config[SemanticsProperties.Text].joinToString() }
             throw AssertionError("No \"$text\", but $texts. The story is ${app.storyTeller.state.value}", e)
         }
+    }
+
+    private fun waitForTopic(phase: TopicPhase) = screen.waitUntil(15_000) {
+        shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+        app.questions.state.value.topicPhase == phase
     }
 
     private fun waitForStory(title: String, isPaused: Boolean = false) = screen.waitUntil(15_000) {
@@ -1196,7 +1205,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun `an answer from another article links it`() {
+    fun `an article from an answer is told on a tap, can be paused and stopped, and then the story goes on`() {
         app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
         openMap(millisPerPart = 15_000)
@@ -1213,9 +1222,22 @@ class MainActivityTest {
         screen.onNodeWithText("Ask").performClick()
         screen.onNode(hasSetTextAction()).performTextInput("Where was the architect born?")
         screen.onNodeWithContentDescription("Send").performClick()
-        waitFor("From other Wikipedia articles. Read for this answer:")
+        waitFor("From other Wikipedia articles. Tap one to hear more:")
         waitFor("Rafael Moneo")
         waitFor("I will look it up.\n\nHe was born in Tudela.")
+        screen.onNodeWithContentDescription("Open Rafael Moneo in Wikipedia").assertExists()
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        app.storyModel.answer(List(200) { "He draws a house." }.joinToString("\n"))
+        screen.onNodeWithText("Rafael Moneo").performScrollTo().performClick()
+        waitForTopic(TopicPhase.Speaking)
+        waitFor("Stop the story")
+        screen.onNode(hasText("Pause") and hasAnyAncestor(hasScrollAction())).performScrollTo().performClick()
+        waitForTopic(TopicPhase.Paused)
+        screen.onNode(hasText("Go on") and !hasAnyAncestor(hasScrollAction())).performClick()
+        waitForTopic(TopicPhase.Speaking)
+        screen.onNodeWithText("Stop the story").performScrollTo().performClick()
+        waitForStory("Old mill")
+        assertEquals(AnswerPhase.None, app.questions.state.value.phase)
     }
 
     @Test
