@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.ai.FakeNetworkSource
@@ -57,6 +58,8 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 import java.time.Duration
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
@@ -94,8 +97,15 @@ open class ReadmeApplication : WikAiWalkApplication() {
     override val usualDistances = Distances.Kilometres
     override fun phoneLanguage() = "en"
 
+    /** Always eleven in the morning, and it goes on with the made-up walk, so that the times of a tour fit. */
+    override val wallClock = WallClock { MORNING + SystemClock.elapsedRealtime() }
+
     /** The first start. */
     protected open val isNew get() = false
+
+    private companion object {
+        val MORNING = LocalDate.now().atTime(11, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() - SystemClock.elapsedRealtime()
+    }
 }
 
 class NewPhoneApplication : ReadmeApplication() {
@@ -220,6 +230,16 @@ class ReadmePictures {
         addPhotos()
         tap("Photos")
         save("photos")
+        // With its day behind the name, unlike the empty frame beside it.
+        click(screen.onAllNodes(hasContentDescription("Kursaal Congress Centre and Auditorium, ", substring = true)).onFirst())
+        save("photo")
+        icon("Change the date")
+        save("photo-date")
+        closeFront()
+        tap("Remove")
+        save("photo-remove")
+        closeFront()
+        closeFront()
         icon("Close")
 
         icon("Profiles")
@@ -229,7 +249,7 @@ class ReadmePictures {
         tap("Share")
         save("share")
         // The profiles behind it have a button to close, too.
-        click(screen.onAllNodes(hasContentDescription("Close")).onLast())
+        closeFront()
         icon("Edit Hoppy the Bunny")
         save("profile")
         back()
@@ -266,9 +286,7 @@ class ReadmePictures {
         start()
         locate(43.3238, -1.9842)
         tap("Plaza de la Constitución")
-        screen.onNode(hasText("Listen")).performTouchInput { longClick() }
-        settle()
-        tap("OK") // About the costs.
+        beginTour()
         app.storyTeller.finish()
         settle()
         shadowOf(app.mainLooper).idleFor(Duration.ofMinutes(12))
@@ -277,6 +295,29 @@ class ReadmePictures {
         app.storyTeller.finish()
         locate(43.3249, -1.9768)
         save("tour-walk")
+    }
+
+    /** The guide says what weather is coming, and then a place far away is tapped. */
+    @Test
+    fun drawTourStart() {
+        hasAllTexts = true
+        app.settings.change { copy(global = global.copy(countsSteps = false)) }
+        start()
+        screen.onAllNodes(hasContentDescription("Draw my way on the map")).onFirst().performTouchInput { longClick() }
+        settle()
+        save("tour-start")
+        locate(43.3238, -1.9842)
+        repeat(4) { settle() }
+        app.storyTeller.finish()
+        settle()
+        locate(43.3238, -1.9842)
+        repeat(4) { settle() }
+        scenario.onActivity { activity ->
+            activity.map.look()
+            activity.map.select(activity.map.places.first { it.article.title.startsWith("Kursaal") })
+        }
+        repeat(4) { settle() }
+        save("tour-tapped")
     }
 
     /** A way along the river with three places, as an automatic tour. */
@@ -298,9 +339,7 @@ class ReadmePictures {
 
         locate(43.3238, -1.9842)
         tap("Plaza de la Constitución")
-        screen.onNode(hasText("Listen")).performTouchInput { longClick() }
-        settle()
-        tap("OK")
+        beginTour()
         walk(43.3238 to -1.9842, 43.3240 to -1.9826, 43.3238 to -1.9810)
         app.storyTeller.finish()
         walk(43.3238 to -1.9810, 43.3241 to -1.9792)
@@ -369,7 +408,7 @@ class ReadmePictures {
         icon("Close")
         settle()
         screen.openSettings("Weather")
-        screen.onAllNodes(hasText("Remove key")).onFirst().performScrollTo()
+        screen.onAllNodes(hasText("Fahrenheit, °F")).onFirst().performScrollTo()
         settle()
         save("weather-setting")
     }
@@ -413,6 +452,17 @@ class ReadmePictures {
         app.photoFiles.shared.lastOrNull()?.let { card -> File(folder, "$name.jpg").outputStream().use { card.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
     }
 
+    /** The guide first says what weather is coming, and then the story begins. */
+    private fun beginTour() {
+        app.phoneVoice.millisPerPart = 5_000
+        screen.onNode(hasText("Listen")).performTouchInput { longClick() }
+        repeat(10) { if (!app.tour.state.value.isSpeaking) settle() }
+        repeat(10) { if (app.tour.state.value.isSpeaking) settle() }
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        repeat(3) { settle() }
+        tap("OK") // About the costs.
+    }
+
     private fun walk(vararg way: Pair<Double, Double>) {
         for ((from, to) in way.toList().zipWithNext()) for (part in 0..8) {
             locate(from.first + (to.first - from.first) * part / 8, from.second + (to.second - from.second) * part / 8)
@@ -424,7 +474,7 @@ class ReadmePictures {
     private fun addTourPhotos() {
         app.photoFiles.picture = { address -> picture(address).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
         val tour = app.tours.all.value.first()
-        app.tours.put(tour.copy(endedAtMillis = System.currentTimeMillis() + 60_000))
+        app.tours.put(tour.copy(endedAtMillis = app.wallClock.epochMillis() + 60_000))
         for (file in listOf("urgull", "square", "kursaal")) {
             app.photoFiles.gallery += "content://media/$file.jpg"
             app.photos.add(listOf(NewPhoto("content://media/$file.jpg", tour.startedAtMillis + 1_000, isOwn = true)), null)
@@ -466,11 +516,14 @@ class ReadmePictures {
         val names = listOf("Monte Urgull" to "urgull", "Plaza de la Constitución" to "square", "Kursaal Congress Centre and Auditorium" to "kursaal")
         app.photoFiles.picture = { address -> picture(address).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
         for ((name, file) in names) {
-            val address = "content://media/$file.jpg"
+            // From the gallery of the phone, so that Android can delete it there. Its picture is the usual one, the Kursaal.
+            val isOwn = file != "kursaal"
+            val address = if (isOwn) "content://media/$file.jpg" else "content://media/external/images/media/1"
             app.photoFiles.gallery += address
             val place = app.yourPlaces.places.value.first { it.article.title == name }
-            app.photos.add(listOf(NewPhoto(address, System.currentTimeMillis(), isOwn = true)), place)
-            app.photos.giveWeather(address, Weather(code = 801, celsius = 19.0))
+            // Only a photo from the phone has the calendar next to its date.
+            app.photos.add(listOf(NewPhoto(address, app.wallClock.epochMillis() - if (isOwn) 0 else Duration.ofDays(3).toMillis(), isOwn)), place)
+            if (isOwn) app.photos.giveWeather(address, Weather(code = 801, celsius = 19.0))
         }
         settle()
     }
@@ -566,6 +619,9 @@ class ReadmePictures {
         node.performClick()
         settle()
     }
+
+    /** What lies behind it can have the same button. */
+    private fun closeFront() = click(screen.onAllNodes(hasContentDescription("Close")).onLast())
 
     private fun back() {
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }

@@ -42,7 +42,7 @@ Tap a feature to open it.
 |---|---|---|
 | [Map and places](#map-and-places) | See what is around you, and the weather. | [OpenWeather](docs/guides/openweather-key.md) |
 | [Stories](#stories) | An AI retells the article, a voice reads it. | [Keys for the AI](docs/guides/README.md) |
-| [Automatic tour](#-automatic-tour) | Hold **Listen** or the two feet on the map, walk, and the next story starts by itself. | |
+| [Automatic tour](#-automatic-tour) | Hold the two feet on the map, walk, and each story starts by itself. The guide warns you of rain. | [OpenWeather](docs/guides/openweather-key.md) |
 | [Your way and your tours](#-your-way-and-your-tours) | See where you walked, and send it as a postcard. | |
 | [Your guide](#your-guide) | Facts, history or a bunny for children. | |
 | [Questions](#questions) | Interrupt the guide and ask. | |
@@ -121,7 +121,7 @@ Three profiles come with the app. Change them, or describe your own guide in you
 <summary><code>Profiles, listeners and the whole prompt</code></summary>
 
 **Green button**\
-Lists the profiles. Tap one to choose it. **Edit** opens it.
+Lists the profiles. Tap one to choose it. **Edit** opens it, and that guide is then the chosen one.
 
 **Describe your guide in your own words**\
 For example "I love old bridges" or "Talk like a sailor". Each profile can have its own language, voice and length.
@@ -186,7 +186,7 @@ The dark blue camera button takes a photo. Hold it to choose one from your phone
 <img src="docs/screenshots/photos.jpg" width="240" alt="Your photos, sorted by place, with room for new ones" />
 
 <details>
-<summary><code>Find a place or a thing, your gallery, sounds, weather, share photos</code></summary>
+<summary><code>Find a place or a thing, names and dates, sounds, weather, share, remove</code></summary>
 
 **Which place is this?**\
 Tap **Ask the AI**, or choose the place yourself. The AI only suggests, and you confirm. Then the place opens as usual, with its article, **Listen** or **Guide**. The AI needs your [key](docs/guides/README.md). Choosing yourself needs none.
@@ -201,13 +201,21 @@ The same **Ask the AI**. You get a short text at once, from Wikipedia if there i
 Take the photo while the place is open, and tap **Save it to** with its name. **Your photos of this place** on its card opens the ones you have.
 
 **Your places**, **Photos**\
-Shows all your photos by place, with a camera for another one. **Add a photo** takes one or chooses one from your phone. Things have their own row, **Objects**. Swipe through the photos, change their place or remove them. To remove several, tap **Select** or hold a photo, tick them and tap the red button: only from the app, or from the phone too.
+Shows all your photos by place, with a camera for another one. **Add a photo** takes one or chooses one from your phone. Things have their own row, **Objects**. Swipe through the photos, or change their place.
+
+**Remove a photo**\
+Open it and tap **Remove**. For several, tap **Select** or hold a photo, tick them and tap the red button. They go **Only from WikAiWalk** at first. Choose **Delete it from the phone too**, and they are gone from your gallery as well. For a photo that came from your phone, Android asks you once more.
 
 **Another name for a place**\
-Open a photo and tap the pencil next to the name. The new name then stands on all photos of this place, on the map and on postcards. Choose from the names in the list, type your own, or tap **Ask the AI** for the name of today. If OpenStreetMap already has a newer name than Wikipedia, the app offers it. This needs a [free key from Geoapify](docs/guides/geoapify-key.md), the pencil doesn't. A photo with **No name yet** or **No place yet** has the pencil too. Type a name, also without internet. **Find out** stays there for later.
+Open a photo and tap the pencil next to the name. The new name then stands on all photos of this place, on the map and on postcards. Choose from the names in the list, type your own, or tap **Ask the AI** for the name of today. If OpenStreetMap already has a newer name than Wikipedia, the app offers it. This needs a [free key from Geoapify](docs/guides/geoapify-key.md), the pencil doesn't.
+
+**A photo without a name**\
+**No name yet** and **No place yet** have the pencil too. Type a name, also without internet. **Find out** stays there for later.
 
 **The right date**\
-A photo from your phone keeps the date that is written in it. If it has none, it gets the date of its file. Is it wrong? Open the photo and tap the calendar next to the date, choose the day and the time, and tap **Save**. The photo in the gallery of your phone keeps its own date. A photo that you took with the app has the right date already.
+A photo from your phone keeps the date that is written in it. If it has none, it gets the date of its file. Is it wrong? Tap the calendar next to the date and choose the day and the time. It changes only in WikAiWalk.
+
+<img src="docs/screenshots/photo.jpg" width="240" alt="An open photo with its name, the pencil, the date, the calendar and the buttons below" /> <img src="docs/screenshots/photo-date.jpg" width="240" alt="Choosing the day and the time of a photo" /> <img src="docs/screenshots/photo-remove.jpg" width="240" alt="Removing a photo only from WikAiWalk, or from the phone too" />
 
 **On the full screen**\
 Hold an open photo. Two fingers enlarge it, and a wide one turns with the phone. The **X** leads back.
@@ -234,7 +242,7 @@ Leads from a photo to its spot on the map. **Back to the photo** returns.
 With a [free key from OpenWeather](docs/guides/openweather-key.md), a photo you take with the app keeps the weather of its place and time.
 
 **From your phone**\
-Photos that you have already can be added too. The app can remove these only from its own list, not from your phone.
+Photos that you have already can be added too. A photo that is only in a cloud can't be deleted from here, and the app says so.
 
 New photos are in the gallery of your phone, in the album **WikAiWalk**. The [backup](#backup) of the app can save them too. Sounds are only inside WikAiWalk, so remove a photo there and its sound is gone too.
 </details>
@@ -422,27 +430,44 @@ For the development: [requirements](docs/REQUIREMENTS.md), [plan](docs/PLAN.md),
 
 ## 🚶 Automatic tour
 
-Hold **Listen** at a place, or the **two feet** on the map, put the phone away and walk. The next story starts by itself when you are within 50 m of a new place, but never while another one is running.
+Hold the **two feet** on the map, or **Listen** at a place. Put the phone away and walk. The next story starts by itself when you are within 50 m of a new place, but never while another one is running.
 
-<img src="docs/screenshots/tour.jpg" width="240" alt="A story on an automatic tour: Listen has become a clock with 48 minutes left, with the small skip button below it" /> <img src="docs/screenshots/tour-walk.jpg" width="240" alt="Between two stories: the way walked on the map, places around, and the places already on this tour" /> <img src="docs/screenshots/tour-last-minutes.jpg" width="240" alt="The last five minutes: a yellow + beside the skip button, below the clock" />
+<img src="docs/screenshots/tour-start.jpg" width="240" alt="The start of a tour: the clock says 60 minutes, and the guide says what weather is coming" /> <img src="docs/screenshots/tour.jpg" width="240" alt="A story on an automatic tour: Listen has become a clock with 48 minutes left, with the small skip button below it" /> <img src="docs/screenshots/tour-walk.jpg" width="240" alt="Between two stories: the way walked on the map, places around, and the places already on this tour" />
 
 - **Tap the clock** for a pause. The time waits too.
 - **Hold the clock** or the **two feet** to stop. **Undo** brings the tour back.
 - **The small button below it** skips a story.
-- **Tap any place on the map** to hear it at once, also a far one. It belongs to your tour then. Afterwards the map comes back to you, and the story before goes on. Heard enough of it? Tap the little guide beside the skip button.
-- **Each place keeps its weather** from the moment you heard it, if you have a key for OpenWeather.
-- **The guide looks at the sky.** Between two stories, it tells you when the sun rises or sets soon and, with a key for OpenWeather, when rain, snow or a thunderstorm is likely. Each time in other words. At the start it says what weather is coming, with a remark that fits it, and from 27 °C on it reminds you of sun cream and of drinking enough. How many minutes before is in the **Global settings** under **Weather**.
-- **The length** is in the **Global settings** under **Tours**: from 15 minutes to 3 hours, 60 minutes at first.
+- **Tap any place on the map** to hear it at once.
 
-Five minutes before the end, a **+** appears below the clock, and the guide asks if you want to walk on. The guide never interrupts a story for that. Each tap on **+** adds 10 minutes, and **−** takes them away again. In the settings, a tap can give up to 30.
+<details>
+<summary><code>Tap a place, rain and sun, more minutes, how long</code></summary>
 
-No place comes twice on the same tour. A new tour tells it again. When the time is up, the last story is told to its end.
+**Tap a place on the way**\
+Also one that is far away. The guide tells it at once, and it belongs to your tour. Then the map comes back to you, and the story before goes on. Heard enough of it? Tap the little guide beside the skip button.
+
+**The weather that is coming**\
+At the start, the guide says what to expect, with a remark that fits it. From 27 °C on, it reminds you of sun cream and of drinking. This needs a [free key from OpenWeather](docs/guides/openweather-key.md).
+
+**Rain and sunset**\
+Between two stories, the guide tells you when the sun rises or sets soon. With the key, it also warns you when rain, snow or a thunderstorm is likely. Choose how many minutes before in the **Global settings** under **Weather**.
+
+**More minutes**\
+Five minutes before the end, a **+** appears below the clock, and the guide asks if you want to walk on. It never interrupts a story for that. Each tap on **+** adds 10 minutes, and **−** takes them away again.
+
+**How long**\
+In the **Global settings** under **Tours**: from 15 minutes to 3 hours, 60 minutes at first. There you also choose how much a tap on **+** adds, up to 30 minutes. When the time is up, the last story is told to its end.
+
+**The map**\
+A tour starts with the map that follows you and turns with you. The arrow puts north at the top. No place comes twice on the same tour. A new tour tells it again.
+
+<img src="docs/screenshots/tour-tapped.jpg" width="240" alt="A tapped place on a tour, with the little guide beside the skip button to end its story" /> <img src="docs/screenshots/tour-last-minutes.jpg" width="240" alt="The last five minutes: a yellow + beside the skip button, below the clock" /> <img src="docs/screenshots/weather-setting.jpg" width="240" alt="The settings of the weather: how long before the guide speaks of the sun and of rain" />
+</details>
 
 ## 👣 Your way and your tours
 
 An automatic tour draws your way on the map and saves it by itself. On any other walk, tap the **two feet** on the map. A second tap asks if you want to keep the way.
 
-<img src="docs/screenshots/way.jpg" width="240" alt="The way as a blue line on the map, with 0.5 km and 486 steps beside the stop button" /> <img src="docs/screenshots/tours.jpg" width="240" alt="The Tours tab: a map with the way and three numbered places, and below it the tour with its times" /> <img src="docs/screenshots/tour-postcard.jpg" width="240" alt="The postcard of a tour with map, photos and places, and what to leave out" />
+<img src="docs/screenshots/way.jpg" width="240" alt="The way as a blue line on the map, with 0.5 km and 486 steps beside the stop button" /> <img src="docs/screenshots/tours.jpg" width="240" alt="The Tours tab: a map with the way and three numbered places, and below it the tour with its times" /> <img src="docs/screenshots/tour-postcard.jpg" width="240" alt="The postcard of an automatic tour with its map and places, and what to leave out" />
 
 <details>
 <summary><code>Kilometres and steps, the history, a postcard of your tour</code></summary>
@@ -451,10 +476,12 @@ An automatic tour draws your way on the map and saves it by itself. On any other
 You see the distance while you walk. With **Count my steps**, also the steps. Your phone asks you once if the app may count them.
 
 **Your places, Tours**\
-All your tours, the newest first. The map shows the way and the places, each with the time when its story began. Tap a place to open it again.
+All your tours, the newest first. The map shows the way and the places, each with the time when its story began. Open the tour to see also the weather at each place, if you have a key for OpenWeather. Tap a place to open it again.
 
 **Send this tour**\
-A postcard with the map and the places. The postcard of a walk with the two feet can also have up to three of your photos. It says in which country, on which day and at what time you began, and how the weather was. The text below it has a link to each place. You can leave out the links or the way. The single places have no times.
+A postcard with the map and the places. It says in which country, on which day and at what time you began, and how the weather was. The text below it has a link to each place. You can leave out the links or the way. The single places have no times. On the postcard of a way that you drew yourself, up to three of your photos fit too.
+
+<img src="docs/screenshots/tour-large.jpg" width="240" alt="An open tour: the map, the minutes, kilometres and steps, and the places with their time and weather" />
 
 **Kilometres or miles**\
 In the **Global settings** under **Places and internet**, for the whole app.
