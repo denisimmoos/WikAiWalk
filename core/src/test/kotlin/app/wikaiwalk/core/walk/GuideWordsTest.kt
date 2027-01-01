@@ -8,6 +8,7 @@ import app.wikaiwalk.core.ai.GroupSize
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.walk.GuideLine.Kind
 import app.wikaiwalk.core.walk.GuideWords.Part
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,7 +38,7 @@ class GuideWordsTest {
 
     private val startAnswer = (Part.Start.sentences + Part.Both.sentences + Part.Walk.sentences + Part.Back.sentences).joinToString("\n") { "${it.name}: ${it.name} drei" }
 
-    private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }, hour = { hour }) {
+    private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }, Random(1), hour = { hour }) {
         asked++
         if ("RainSoon" in it.material) sky else if ("RainStays" in it.material || "ColdDry" in it.material || "NightWalk" in it.material || "BackToTour" in it.material) startAnswer else write()
     }
@@ -212,7 +213,8 @@ class GuideWordsTest {
                 words.wordsFor(GuideLine(Kind.Cloudy, isStart = true)).text
             }
             for (text in ends) assertTrue(Regex(name, RegexOption.IGNORE_CASE).containsMatchIn(text), "$at: $text")
-            assertTrue(ends.distinct().size >= 5, "$ends")
+            // The same may come back by chance, but not right away.
+            assertTrue(ends.distinct().size >= 3 && ends.zipWithNext().none { (one, next) -> one == next }, "$ends")
         }
         assertFalse("walk" in words.wordsFor(GuideLine(Kind.Rain, inMinutes = 15)).text)
         // Go inside, and then we walk on.
