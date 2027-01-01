@@ -1,5 +1,9 @@
 package app.wikaiwalk
 
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
+import android.speech.RecognizerIntent
+import android.app.Activity
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.content.Context
@@ -1480,6 +1484,47 @@ class MainActivityTest {
         waitFor("Thank you. We look at it.")
         assertEquals("A miller." to "Old mill", app.reportSender.reports.single().let { it.text to it.place })
         app.storyTeller.stop()
+    }
+
+    @Test
+    fun `a tap on the microphone replaces the words, holding it adds to them, and only Send asks`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        openMap(millisPerPart = 60_000)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        screen.onNodeWithText("Ask").performClick()
+        fun hears(words: String?) {
+            scenario!!.onActivity {
+                val asked = shadowOf(it).nextStartedActivityForResult
+                assertEquals(RecognizerIntent.ACTION_RECOGNIZE_SPEECH, asked.intent.action)
+                shadowOf(it).receiveResult(asked.intent, if (words == null) Activity.RESULT_CANCELED else Activity.RESULT_OK, words?.let { Intent().putStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS, arrayListOf(it)) })
+            }
+            screen.waitForIdle()
+        }
+        screen.onNodeWithContentDescription("Send").assertIsNotEnabled()
+        screen.onNodeWithContentDescription("Speak").performClick()
+        hears("Who built the old milk")
+        screen.onNodeWithText("Who built the old milk").assertExists()
+        screen.onNodeWithContentDescription("Send").assertIsEnabled()
+        screen.onNodeWithContentDescription("Speak again").performClick()
+        hears(null)
+        screen.onNodeWithText("Who built the old milk").assertExists()
+        screen.onNodeWithContentDescription("Speak again").performClick()
+        hears("Who built the old mill")
+        screen.onNodeWithText("Who built the old mill").assertExists()
+        screen.onNodeWithContentDescription("Speak again").performTouchInput { longClick() }
+        hears("and when")
+        screen.onNodeWithText("Who built the old mill and when").assertExists()
+        assertEquals(emptyList(), app.questions.state.value.talk)
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        app.storyModel.answer("A miller.")
+        screen.onNodeWithContentDescription("Send").performClick()
+        waitFor("A miller.")
+        assertEquals("Who built the old mill and when", app.questions.state.value.talk.single().question)
+        // The microphone is ready for the next one.
+        screen.onNodeWithContentDescription("Speak").assertExists()
+        app.questions.stop()
     }
 
     @Test

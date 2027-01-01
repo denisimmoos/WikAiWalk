@@ -57,9 +57,10 @@ fun RoundButton(
     isRaised: Boolean = false,
     onHold: OnHold? = null,
     iconSize: Dp = 22.dp,
+    enabled: Boolean = true,
 ) = Surface(
     modifier.minimumInteractiveComponentSize().then(if (isRaised) Modifier.softShadow() else Modifier).size(size).clip(CircleShape)
-        .combinedClickable(role = Role.Button, onLongClickLabel = onHold?.label, onLongClick = onHold?.action, onClick = onClick)
+        .combinedClickable(enabled, role = Role.Button, onLongClickLabel = onHold?.label, onLongClick = onHold?.action, onClick = onClick)
         .semantics { contentDescription = label },
     shape = CircleShape,
     color = color,

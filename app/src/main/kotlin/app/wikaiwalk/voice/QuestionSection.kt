@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -58,6 +59,7 @@ import app.wikaiwalk.legal.ReportLine
 import app.wikaiwalk.search.Source
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Message
+import app.wikaiwalk.ui.OnHold
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
@@ -173,12 +175,14 @@ fun QuestionField(place: String, language: String, onWriting: (Boolean) -> Unit,
     var question by rememberSaveable(place) { mutableStateOf("") }
     var isDeaf by rememberSaveable { mutableStateOf(false) }
     var isListening by rememberSaveable { mutableStateOf(false) }
+    /** What is spoken now comes after the words that are there, and doesn't replace them. */
+    var isAdding by rememberSaveable { mutableStateOf(false) }
     // The phone's own dialog listens, so this app needs no permission for the microphone.
     val microphone = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
         isListening = false
         val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        // The user sees the words first and can change them.
-        if (!heard.isNullOrBlank()) question = heard
+        // The user sees the words first and can change them. Without new ones, the old ones stay.
+        if (!heard.isNullOrBlank()) question = if (isAdding && question.isNotBlank()) "${question.trim()} $heard" else heard
     }
     // Also before the first letter, and while the microphone of the keyboard listens.
     val isKeyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -194,7 +198,8 @@ fun QuestionField(place: String, language: String, onWriting: (Boolean) -> Unit,
         onAsk(question)
         question = ""
     }
-    fun speak() {
+    fun speak(adds: Boolean) {
+        isAdding = adds
         isDeaf = false
         onBegin()
         isListening = true
@@ -216,7 +221,7 @@ fun QuestionField(place: String, language: String, onWriting: (Boolean) -> Unit,
     }
 
     Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp), Arrangement.spacedBy(4.dp)) {
-        if (isDeaf) SmallText(stringResource(R.string.question_deaf))
+        if (isDeaf) SmallText(stringResource(R.string.question_deaf)) else if (question.isNotBlank()) SmallText(stringResource(R.string.question_speak_hint))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = question,
@@ -231,11 +236,16 @@ fun QuestionField(place: String, language: String, onWriting: (Boolean) -> Unit,
                 keyboardActions = KeyboardActions(onSend = { send() }),
                 maxLines = 3,
             )
-            if (question.isBlank()) {
-                RoundButton(R.drawable.ic_microphone, stringResource(R.string.question_speak), ::speak, color = Brand.Red, size = 56.dp)
-            } else {
-                RoundButton(R.drawable.ic_send, stringResource(R.string.question_ask), ::send, color = Brand.Navy, size = 56.dp)
-            }
+            // Both stay where they are, so that words that were misunderstood can be spoken again (Denis).
+            val hasWords = question.isNotBlank()
+            RoundButton(
+                R.drawable.ic_microphone, stringResource(if (hasWords) R.string.question_speak_again else R.string.question_speak), { speak(adds = false) },
+                color = Brand.Red, size = 56.dp, onHold = if (hasWords) OnHold(stringResource(R.string.question_speak_more)) { speak(adds = true) } else null,
+            )
+            RoundButton(
+                R.drawable.ic_send, stringResource(R.string.question_ask), ::send,
+                color = if (hasWords) Brand.Navy else Brand.Track, iconColor = if (hasWords) Color.White else Brand.FieldBorder, size = 56.dp, enabled = hasWords,
+            )
         }
     }
 }
