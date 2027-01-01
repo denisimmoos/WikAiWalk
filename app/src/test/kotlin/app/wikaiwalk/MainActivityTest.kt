@@ -52,6 +52,9 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
@@ -147,6 +150,14 @@ class MainActivityTest {
     /** A finger on the screen, as the phone reports it. */
     private fun touch(action: Int) {
         scenario!!.onActivity { it.dispatchTouchEvent(MotionEvent.obtain(0, 0, action, 1f, 1f, 0)) }
+        screen.waitForIdle()
+    }
+
+    private fun keyboard(isOpen: Boolean) {
+        scenario!!.onActivity {
+            val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, if (isOpen) 600 else 0)).build()
+            ViewCompat.dispatchApplyWindowInsets(it.findViewById(android.R.id.content), insets)
+        }
         screen.waitForIdle()
     }
 
@@ -1297,7 +1308,11 @@ class MainActivityTest {
         screen.mainClock.advanceTimeBy(20_000)
         screen.onNode(hasSetTextAction()).assertExists()
         // As when a scroll ends. Otherwise it would be a tap on the map.
+        keyboard(isOpen = true)
         touch(MotionEvent.ACTION_CANCEL)
+        screen.mainClock.advanceTimeBy(20_000)
+        screen.onNode(hasSetTextAction()).assertExists()
+        keyboard(isOpen = false)
         screen.mainClock.advanceTimeBy(5_000)
         screen.onNode(hasSetTextAction()).assertExists()
         screen.mainClock.advanceTimeBy(5_500)

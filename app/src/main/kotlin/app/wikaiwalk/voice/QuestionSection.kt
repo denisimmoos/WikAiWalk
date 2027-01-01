@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -170,7 +172,7 @@ private const val MORE_THAN_A_SCREEN = 10_000f
 fun QuestionField(place: String, language: String, onWriting: (Boolean) -> Unit, onBegin: () -> Unit, onAsk: (String) -> Unit) {
     var question by rememberSaveable(place) { mutableStateOf("") }
     var isDeaf by rememberSaveable { mutableStateOf(false) }
-    var isListening by remember { mutableStateOf(false) }
+    var isListening by rememberSaveable { mutableStateOf(false) }
     // The phone's own dialog listens, so this app needs no permission for the microphone.
     val microphone = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
         isListening = false
@@ -178,7 +180,9 @@ fun QuestionField(place: String, language: String, onWriting: (Boolean) -> Unit,
         // The user sees the words first and can change them.
         if (!heard.isNullOrBlank()) question = heard
     }
-    val isWriting = isListening || question.isNotBlank()
+    // Also before the first letter, and while the microphone of the keyboard listens.
+    val isKeyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val isWriting = isListening || isKeyboardOpen || question.isNotBlank()
     DisposableEffect(isWriting) {
         onWriting(isWriting)
         onDispose { onWriting(false) }
