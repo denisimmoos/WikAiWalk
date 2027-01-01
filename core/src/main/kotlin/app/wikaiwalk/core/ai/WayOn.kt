@@ -7,6 +7,9 @@ sealed interface WayOn {
     /** No story waits for the answer. */
     data object Nothing : WayOn
 
+    /** No story waits, but the tour goes on. */
+    data object Tour : WayOn
+
     /** The question came before the first word of the story. */
     data object Begins : WayOn
 

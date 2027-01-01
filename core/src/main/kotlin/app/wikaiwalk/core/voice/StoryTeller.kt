@@ -402,6 +402,9 @@ class StoryTeller(
         cut = if (isHeard) scope.async { narrator.part.value to narrator.backToSentence() } else null
     }
 
+    /** Whether the user had heard something of the story before [interrupt]. */
+    val wasHeard: Boolean get() = cut != null
+
     /** After [interrupt], when nothing was asked: goes on exactly where it was cut. */
     fun resumeAtCut() {
         if (isGiven && cut != null) narrator.backToCut()

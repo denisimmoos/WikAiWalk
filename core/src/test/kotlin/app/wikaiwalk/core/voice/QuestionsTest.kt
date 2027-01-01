@@ -63,6 +63,8 @@ class QuestionsTest {
     private val words = object : WordsBack {
         override suspend fun prepare() = Unit
         override fun back(isOnTour: Boolean) = GuideWords.Words(if (isOnTour) "Back to the tour." else "Where were we?", "en", canBeSaid = true)
+        override fun begin() = GuideWords.Words("Then let's begin.", "en", canBeSaid = true)
+        override fun noStory(button: String) = GuideWords.Words("Tap $button.", "en", canBeSaid = true)
         override fun noQuestion() = GuideWords.Words("Take your time.", "en", canBeSaid = true)
         override suspend fun link(place: String, heard: String): GuideWords.Words? {
             linked += place to heard
@@ -230,8 +232,13 @@ class QuestionsTest {
         questions.ask("Who built it?")
         runCurrent()
         assertEquals(AiProblem.Unpaid, questions.state.value.problem)
+        assertEquals("Where were we?", questions.state.value.says)
+        assertIs<StoryState.Paused>(teller.state.value)
+        narrator.finish()
+        runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
-        assertEquals(emptyList(), narrator.played)
+        // The user can still read it.
+        assertEquals(AiProblem.Unpaid, questions.state.value.problem)
     }
 
     @Test
@@ -357,6 +364,9 @@ class QuestionsTest {
         runCurrent()
         assertEquals(listOf("Rafael Moneo", "Tudela") to listOf("Tudela How large is the town of the architect?"), moneo.asked to search.asked)
         assertEquals(AiProblem.NoAnswer, questions.state.value.problem)
+        narrator.finish()
+        runCurrent()
+        assertEquals("Where were we?", questions.state.value.says)
         narrator.finish()
         runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
@@ -497,6 +507,9 @@ class QuestionsTest {
         runCurrent()
         assertEquals(false to false, questions.state.value.let { it.isSearching to it.isInWikipedia })
         assertEquals(2, model.prompts.size)
+        assertEquals("Where were we?", questions.state.value.says)
+        narrator.finish()
+        runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
     }
 
@@ -550,6 +563,9 @@ class QuestionsTest {
         questions.cancel()
         testScheduler.advanceTimeBy(5000)
         runCurrent()
+        assertEquals("Where were we?", questions.state.value.says)
+        narrator.finish()
+        runCurrent()
         assertEquals(AnswerPhase.None to false, questions.state.value.let { it.phase to it.isSearching })
         assertEquals(2, model.prompts.size)
         assertIs<StoryState.Speaking>(teller.state.value)
@@ -582,6 +598,9 @@ class QuestionsTest {
         runCurrent()
         assertIs<StoryState.Paused>(teller.state.value)
         questions.cancel()
+        runCurrent()
+        assertEquals("Where were we?", questions.state.value.says)
+        narrator.finish()
         runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
         questions.listen()
@@ -702,6 +721,9 @@ class QuestionsTest {
         model.fail(AiProblem.NoConnection, "In 1999.\nTHE-END:")
         questions.ask("When?")
         runCurrent()
+        narrator.finish()
+        runCurrent()
+        assertEquals("Where were we?", questions.state.value.says)
         narrator.finish()
         runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
@@ -1088,5 +1110,52 @@ class QuestionsTest {
         questions.onSilence()
         assertEquals("Back to the tour.", questions.state.value.says)
         assertTrue(questions.state.value.isGoingBack)
+    }
+
+    @Test
+    fun `where nothing was told the guide says once how a story begins, and then it is silent`() = runTest {
+        start()
+        teller.stop()
+        runCurrent()
+        questions.open(kursaal)
+        assertEquals(Quiet.NoStory, questions.quiet.value)
+        questions.onSilence()
+        assertEquals("Tap Listen.", questions.state.value.says)
+        assertFalse(questions.state.value.isGoingBack)
+        narrator.finish()
+        runCurrent()
+        questions.onSilence()
+        runCurrent()
+        assertNull(questions.state.value.says)
+        assertEquals(1, narrator.played.size)
+        // In a pause of the tour nobody speaks.
+        tour = TourPhase.Paused
+        questions.open(kursaal)
+        assertEquals(Quiet.No, questions.quiet.value)
+    }
+
+    @Test
+    fun `a story that was still being prepared begins with a word about it`() = runTest {
+        start()
+        storyNarrator.isBlocked = false
+        teller.stop()
+        runCurrent()
+        teller.tell(kursaal)
+        assertIs<StoryState.Preparing>(teller.state.value)
+        questions.open(kursaal)
+        questions.close()
+        assertEquals("Then let's begin.", questions.state.value.says)
+    }
+
+    @Test
+    fun `an answer between two stories leads back to the tour`() = runTest {
+        start()
+        storyNarrator.finish()
+        runCurrent()
+        tour = TourPhase.Running
+        model.answer("A miller.")
+        questions.ask("Who lived here?")
+        runCurrent()
+        assertTrue("we go on with our tour" in model.prompts.last().rules)
     }
 }

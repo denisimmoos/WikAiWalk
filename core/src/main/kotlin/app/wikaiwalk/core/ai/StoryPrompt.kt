@@ -294,6 +294,9 @@ object StoryPrompt {
 
     private fun closing(wayOn: WayOn, wayBack: String, languageName: String) = when (wayOn) {
         WayOn.Nothing -> "End with one short, friendly sentence in $languageName, in the tone that my own words above want.\n"
+        WayOn.Tour ->
+            "Afterwards we go on with our tour. So end with one short sentence in $languageName that leads back to it, in at most 8 words: $wayBack. " +
+                "Name no next place. $OWN_TONE\n"
         WayOn.Begins ->
             "I asked before your story about this place began, and it begins right after your answer. So end with one " +
                 "short sentence in $languageName that leads to it. Do not begin the story yourself. $OWN_TONE\n"

@@ -11,6 +11,8 @@ import app.wikaiwalk.core.walk.GuideLine.Kind
 import java.time.LocalTime
 import java.util.Locale
 import kotlin.random.Random
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 
 /** How the guide goes back after something else was told, each time in other words. */
@@ -21,8 +23,14 @@ interface WordsBack {
     /** To the story that waits, or to the tour. Null when nothing can be said in the language of the user. */
     fun back(isOnTour: Boolean): GuideWords.Words?
 
+    /** To a story that the user hasn't heard anything of yet. Null like [back]. */
+    fun begin(): GuideWords.Words?
+
     /** The user has opened the questions, but asks nothing. Null like [back]. */
     fun noQuestion(): GuideWords.Words?
+
+    /** The same where nothing was told. It says which [button] begins a story. */
+    fun noStory(button: String): GuideWords.Words?
 
     /** Like [back], but names what the story about [place] was just at, when it said [heard]. Costs a small call of the AI. Null when it fails. */
     suspend fun link(place: String, heard: String): GuideWords.Words?
@@ -43,6 +51,9 @@ class GuideWords(
 ) : WordsBack {
     /** By language and [keyOf] the audience, and then by [Sentence]. */
     private var known: Map<String, Map<String, List<String>>> = store.saved<Map<String, Map<String, List<String>>>>(FILE).orEmpty()
+
+    /** A story and a tour can begin together, and nothing should be paid twice. */
+    private val writing = Mutex()
     private val recent = mutableMapOf<Sentence, List<String>>()
 
     /**
@@ -67,6 +78,10 @@ class GuideWords(
         say(if (isOnTour) Sentence.OnWithTour else Sentence.OnWithStory, mark = null, language()).takeIf { it.canBeSaid }
 
     override fun noQuestion(): Words? = say(Sentence.NoQuestion, mark = null, language()).takeIf { it.canBeSaid }
+
+    override fun begin(): Words? = say(Sentence.LetsBegin, mark = null, language()).takeIf { it.canBeSaid }
+
+    override fun noStory(button: String): Words? = say(Sentence.NoStory, button, language()).takeIf { it.canBeSaid }
 
     override suspend fun link(place: String, heard: String): Words? {
         if (heard.isBlank()) return null
@@ -96,14 +111,14 @@ class GuideWords(
     /** Older versions wrote only the end of the tour, for everybody. */
     private fun Part.keyOf(language: String, audience: Audience) = if (this == Part.End) language else "$language ${audience.ages} ${audience.size} $VERSION"
 
-    private suspend fun writeMissing(language: String, audience: Audience, parts: List<Part> = Part.entries) {
+    private suspend fun writeMissing(language: String, audience: Audience, parts: List<Part> = Part.entries) = writing.withLock {
         for (part in parts) {
             val name = part.keyOf(language, audience)
             if (part.isKnown(language, audience)) continue
             val answer = try {
                 write(promptFor(language, part, audience))
             } catch (_: AiException) {
-                return
+                return@withLock
             }
             val sentences = read(answer).filterKeys { found -> part.sentences.any { it.name == found } }
             if (sentences.size < part.sentences.size) continue
@@ -174,7 +189,7 @@ class GuideWords(
     private fun say(sentence: Sentence, line: GuideLine, language: String): Words =
         say(sentence, if (sentence.mark == MORE) line.moreMinutes else line.inMinutes, language)
 
-    private fun say(sentence: Sentence, mark: Int?, language: String): Words {
+    private fun say(sentence: Sentence, mark: Any?, language: String): Words {
         val audience = audience()
         val own = known[Part.entries.first { sentence in it.sentences }.keyOf(language, audience)]?.get(sentence.name)
         val choice = own ?: english(sentence, audience)
@@ -189,7 +204,7 @@ class GuideWords(
 
     private val String.isEnglish get() = substringBefore('-') == "en"
 
-    /** The [mark] stands for a number that is only known when the guide speaks. */
+    /** The [mark] stands for a number or a name that is only known when the guide speaks. */
     internal enum class Sentence(val task: String, val mark: String? = MORE) {
         Five("the tour ends in five minutes, and you ask whether we walk on together"),
         Few("the tour ends in a few minutes, and you ask whether we walk on together"),
@@ -241,6 +256,8 @@ class GuideWords(
         OnWithStory("you have told me about something else in between, and now you go back to the story that you had begun before", mark = null),
         OnWithTour("you have told me about something else in between, and now we go back to our tour", mark = null),
         NoQuestion("I have stopped your story to ask something, but I say nothing, and you let me take my time", mark = null),
+        LetsBegin("we have talked before your story, and now you begin to tell it", mark = null),
+        NoStory("I could ask something about a place, but I say nothing, and you tell me that there is no hurry and that a tap on $BUTTON lets you tell its story", BUTTON),
         ;
 
         /** All others can be said in the dark or while it rains. */
@@ -310,9 +327,9 @@ class GuideWords(
 
         /** While the questions are open and nothing is asked. */
         Wait(
-            listOf(Sentence.NoQuestion), 8,
-            "Keep them at most 15 words long. They are never a reproach. They differ clearly: some wonder whether I forgot my question, some joke, " +
-                "and some only say that there is no hurry. Do not say that the story goes on, and do not greet.",
+            listOf(Sentence.NoQuestion, Sentence.LetsBegin, Sentence.NoStory), 6,
+            "Keep them at most 15 words long. They are never a reproach. Those of one moment differ clearly. For ${Sentence.NoQuestion.name}, some wonder whether I forgot my question, some joke, " +
+                "and some only say that there is no hurry, and none says that the story goes on. Do not greet.",
         ),
     }
 
@@ -323,6 +340,7 @@ class GuideWords(
         private const val VERSION = "2"
         private const val MORE = "{more}"
         private const val MINUTES = "{minutes}"
+        private const val BUTTON = "{button}"
         private const val ALSO_AT_NIGHT = "You can say them in the middle of the night. So speak of the sun, its light, a rainbow or the day only where the moment itself does, " +
             "and never of a café or anything else that could be closed."
 
@@ -354,7 +372,7 @@ class GuideWords(
                     // Those about the end are kept for everybody.
                     if (part != Part.End) " ${audience.agesText} ${audience.sizeText}" else "",
                 material = part.sentences.joinToString("\n", prefix = "The moments:\n") {
-                    "${it.name}: ${it.task}." + it.mark?.let { mark -> " Write $mark exactly like that, once, as it stands for a number." }.orEmpty()
+                    "${it.name}: ${it.task}." + it.mark?.let { mark -> " Write $mark exactly like that, once, as it stands for ${if (mark == BUTTON) "the name of a button" else "a number"}." }.orEmpty()
                 },
                 task = "Write ${part.each} different ones for each moment, each at most 25 words long. ${part.wishes} Answer only with ${part.sentences.size * part.each} lines, " +
                     "each with the name of the moment as above, a colon and the words. Keep the names of the moments in English.",
@@ -421,6 +439,19 @@ class GuideWords(
                 "Was it on the tip of your tongue? I can wait a little.",
                 "Lost for words? That happens to me too. Take your time.",
                 "It is quiet here. I'll give you another moment.",
+            ),
+            Sentence.LetsBegin to listOf(
+                "Then let's begin.",
+                "All right, here comes the story.",
+                "Good, then I'll start.",
+                "Well then, listen to this.",
+                "Here we go.",
+            ),
+            Sentence.NoStory to listOf(
+                "No hurry with your question. Or tap $BUTTON, and I'll tell you the story.",
+                "Take your time. If you would rather hear the story, tap $BUTTON.",
+                "No question yet? That's fine. A tap on $BUTTON, and I begin to tell.",
+                "I am here when you need me. With $BUTTON I tell you about this place.",
             ),
             Sentence.Five to listOf(
                 "Your tour ends in five minutes. Shall we walk on together? Tap the plus, and we have $MORE minutes more.",

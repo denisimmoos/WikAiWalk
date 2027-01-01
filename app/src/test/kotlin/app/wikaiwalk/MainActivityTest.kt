@@ -1009,6 +1009,8 @@ class MainActivityTest {
         app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.settings.change { choose(3) }
         app.storyModel.answer("Schaut mal, ", "ein Garten! Hier hat ein Maler gewohnt.")
+        // In another language, the sentences around the questions are written with the first story: the ways back, and the patience.
+        repeat(2) { app.quickModel.answer("") }
         app.http.add(FakeHttpClient.saved("ocean-en"))
         app.http.add(FakeHttpClient.saved("giverny-en"))
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
@@ -1034,6 +1036,7 @@ class MainActivityTest {
             Report(isAnswer = false, ReportReason.Unsuitable, "Schaut mal, ein Garten! Hier hat ein Maler gewohnt.", "Giverny", "Claude, fake", BuildConfig.VERSION_NAME),
             app.reportSender.reports.last(),
         )
+        assertEquals(2, app.quickModel.prompts.size)
         app.storyTeller.stop()
     }
 
