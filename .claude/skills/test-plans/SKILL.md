@@ -6,7 +6,7 @@ description: How to hand a version of WikAiWalk to Denis, as WikAiWalk-test with
 
 1. Raise the version, see `branches`. Run all tests, lint and the builds.
 2. Look at every changed screen in a picture, also with the largest font.
-3. Write `docs/test-plans/YYYY-MM-DD-<version>.md`. Keep all plans, also the old ones (Denis, 1 January 2027), and add the new one to the table in `docs/reviews/README.md`. When Denis reports a result, write it there. A review of the app gets its own file in `docs/reviews`: what was found, what was tested, what was not.
+3. Write `docs/test-plans/YYYY-MM-DD-<version>.md`. Add it to the index and keep all old ones, see `keep-reviews`.
 4. Pack the APK: `tools/pack-apk.sh <built APK> <file to send>`. It makes it 4 percent smaller and takes 3 minutes.
 5. Check that it has the key of the test app before: `apksigner verify --print-certs`.
 6. Send it in the chat, as `WikAiWalk-<version>-test.apk`. That one may go out early, and says what isn't tested yet. When everything has been tested thoroughly, the normal app follows, `WikAiWalk-<version>.apk` (Denis, 31 December 2026). No debug APK, it is too large for Denis. Never put an APK into the repository or on GitHub.

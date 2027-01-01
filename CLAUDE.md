@@ -18,6 +18,7 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 - Never rename or delete a file in `docs/guides`, or delete the branch `development`: installed apps open the guides there.
 - This repository is public. No private details in files, commits or issues: the skill `privacy`. New pictures for the README are shown to Denis before they go online.
 - No APK on GitHub. Denis gets each version in the chat as WikAiWalk-test, with a test plan, and the normal app once that version has been tested thoroughly: the skill `test-plans`.
+- Every review and every test plan is kept in `docs/reviews` and `docs/test-plans`, and never deleted: the skill `keep-reviews`.
 - App name: WikAiWalk, exactly like that. Texts in the app are in simple English.
 
 ## Skills
@@ -27,6 +28,6 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 | Always | `token-budget`, `privacy`, `easier-for-users` |
 | Working on an issue | `implement-issue`, `github-issues`, `branches` |
 | Code | `story-playback`, `tour-and-weather`, `photos-and-postcards`, `wikipedia-api`, `ai-stories`, `app-screens` |
-| Checking | `android-build`, `android-review`, `test-coverage`, `duplicate-code`, `battery`, `emulator-testing` |
+| Checking | `android-build`, `android-review`, `test-coverage`, `duplicate-code`, `battery`, `emulator-testing`, `keep-reviews` |
 | For Denis | `test-plans` |
 | Texts | `docs-style`, `readme-pictures` |
