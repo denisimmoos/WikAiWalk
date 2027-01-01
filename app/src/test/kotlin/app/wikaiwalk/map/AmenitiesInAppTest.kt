@@ -9,6 +9,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -23,6 +24,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.TestApplication
+import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.sights.AmenityKind
@@ -31,6 +33,8 @@ import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import java.io.File
 import java.time.Duration
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
@@ -46,17 +50,22 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The button for toilets, drinking water and benches, with made-up ones north and south of the user. */
+/** The button for toilets, drinking water, pharmacies and so on, with made-up ones north and south of the user. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [31, 37], application = TestApplication::class, qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [31, 37], application = AmenitiesInAppTest.Evening::class, qualifiers = "w390dp-h844dp-xhdpi")
 class AmenitiesInAppTest {
+    /** A Monday, 18:00, wherever the computer is. */
+    class Evening : TestApplication() {
+        override val wallClock = WallClock { LocalDateTime.of(2027, 1, 4, 18, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    }
+
     @get:Rule
     val screen = createEmptyComposeRule()
 
     private val app: TestApplication = ApplicationProvider.getApplicationContext()
     private lateinit var scenario: ActivityScenario<MainActivity>
-    private val button = "Toilets, drinking water and benches nearby"
+    private val button = "Toilets, water, pharmacies and more nearby"
     private var answer: (String) -> HttpAnswer = FakeHttpClient::amenities
     private val asked = mutableListOf<String>()
 
@@ -64,7 +73,7 @@ class AmenitiesInAppTest {
         app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.http.otherwise = { url ->
             when {
-                "categories=amenity" in url -> answer(url).also { asked += url }
+                "/v2/places" in url -> answer(url).also { asked += url }
                 "gscoord" in url -> HttpAnswer(200, """{"query":{"pages":[{"pageid":9,"title":"Old mill","fullurl":"https://x/9","coordinates":[{"lat":43.3174,"lon":-1.9821}]}]}}""")
                 else -> HttpAnswer(404, "")
             }
@@ -96,6 +105,8 @@ class AmenitiesInAppTest {
     }
 
     private fun has(text: String) = screen.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun textOf(part: String) = screen.onAllNodes(hasText(part, substring = true)).onFirst().fetchSemanticsNode().config[SemanticsProperties.Text].joinToString(" ")
 
     private fun waitFor(text: String) = waitUntil(text) { has(text) }
 
@@ -198,6 +209,100 @@ class AmenitiesInAppTest {
         isReady.countDown()
         waitFor("700 m, south")
         assertEquals(4, asked.size)
+    }
+
+    @Test
+    fun `cash machines and the others are further along the line, cost one credit each, and say if they are open`() {
+        start()
+        open()
+        assertTrue(has("Tap a symbol above for cash machines"))
+        choose("Pharmacies")
+        waitFor("Sample Pharmacy")
+        draw("pharmacies")
+        assertEquals(4, asked.size)
+        screen.onNodeWithContentDescription("Map with 4 places", substring = true).assertExists()
+        fun top(text: String) = screen.onNodeWithText(text, substring = true).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Sample Pharmacy") < top("Blue Pharmacy") && top("Garden Pharmacy") < top("Corner Pharmacy"), "the closed one is last")
+        assertTrue(Regex("Open until (20:00|8:00.PM)").containsMatchIn(textOf("Open until")), textOf("Open until"))
+        assertTrue(Regex("Closed, opens tomorrow at 0?8:00").containsMatchIn(textOf("Closed, opens tomorrow")))
+        assertTrue(has("Opening hours not known") && has("only in summer"))
+        assertTrue(!has("Open pharmacies in Google Maps"))
+        choose("Cash machines")
+        waitFor("Sample Bank")
+        draw("cash")
+        assertTrue(has("Always open") && !has("Opening hours not known"))
+        choose("Police")
+        waitFor("City Police")
+        draw("police")
+        assertTrue(has("Police station"))
+        tap("City Police")
+        assertEquals("google.navigation:q=43.31450,-1.98210&mode=w", opened())
+        choose("Hospitals")
+        waitFor("Sample Hospital")
+        draw("hospitals")
+        assertTrue(has("With emergency room") && has("4.2 km") && !has("Closed"))
+        choose("Pharmacies")
+        waitFor("Sample Pharmacy")
+        assertEquals(7, asked.size)
+    }
+
+    @Test
+    fun `after a hospital far away, the map is as close as before`() {
+        start()
+        open()
+        fun zoom(): Double {
+            var zoom = 0.0
+            scenario.onActivity { zoom = it.map.view!!.zoom }
+            return zoom
+        }
+        val before = zoom()
+        choose("Hospitals")
+        waitFor("Sample Hospital")
+        assertTrue(zoom() < before)
+        choose("Toilets")
+        waitFor("150 m, south")
+        assertEquals(before, zoom())
+        choose("Hospitals")
+        waitFor("Sample Hospital")
+        screen.onNodeWithContentDescription("Close").performClick()
+        waitFor("Old mill")
+        assertEquals(before, zoom())
+        // What the user has chosen with two fingers or a button stays.
+        open()
+        choose("Hospitals")
+        waitFor("Sample Hospital")
+        val far = zoom()
+        screen.onNodeWithContentDescription("Zoom in").performClick()
+        waitUntil("the closer map") { zoom() > far }
+        val own = zoom()
+        screen.onNodeWithContentDescription("Close").performClick()
+        waitFor("Old mill")
+        assertEquals(own, zoom())
+    }
+
+    @Test
+    fun `when every pharmacy is closed, Google Maps looks for an open one`() {
+        answer = { if ("pharmacy" in it) HttpAnswer(200, """{"features":[{"properties":{"name":"Old Pharmacy","lat":43.318,"lon":-1.9821,"opening_hours":"Mo-Fr 09:00-17:30"}}]}""") else FakeHttpClient.amenities(it) }
+        start()
+        open()
+        choose("Pharmacies")
+        waitFor("Old Pharmacy")
+        draw("all-closed")
+        tap("Open pharmacies in Google Maps")
+        assertEquals("geo:0,0?q=pharmacy+open+now", opened())
+    }
+
+    @Test
+    fun `a failure of one kind isn't shown with the next one`() {
+        answer = { if ("pharmacy" in it) HttpAnswer(503, "") else FakeHttpClient.amenities(it) }
+        start()
+        open()
+        choose("Pharmacies")
+        waitFor("Not everything could be looked up")
+        assertTrue(has("Pharmacies in Google Maps"))
+        choose("Police")
+        waitFor("City Police")
+        assertTrue(!has("Not everything could be looked up"))
     }
 
     @Test

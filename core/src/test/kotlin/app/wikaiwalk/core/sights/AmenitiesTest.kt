@@ -11,6 +11,7 @@ import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.usage.FakeAllowance
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
+import java.time.LocalDateTime
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -35,7 +36,7 @@ class AmenitiesTest {
     fun `finds the nearest of each kind for one credit each, and asks for no names`() = runTest {
         http.otherwise = FakeHttpClient::amenities
         val state = nearby().here()
-        assertEquals(listOf(AmenityKind.Bench, AmenityKind.Water, AmenityKind.Toilet), state.listed(null, LATITUDE, LONGITUDE).map { it.kind })
+        assertEquals(listOf(AmenityKind.Bench, AmenityKind.Water, AmenityKind.Toilet), state.listed(null, LATITUDE, LONGITUDE, NOON).map { it.kind })
         assertEquals(3, http.requests.size)
         assertEquals(3, CreditMeter(store, time()).also { it.refresh() }.used.value)
         assertTrue(http.requests.all { "circle%3A-1.9821%2C43.3172%2C1000" in it && "named" !in it && "limit=20" in it }, "${http.requests}")
@@ -45,7 +46,7 @@ class AmenitiesTest {
     @Test
     fun `says what a toilet costs and who can use it, and leaves out private ones`() = runTest {
         http.otherwise = FakeHttpClient::amenities
-        val toilets = nearby().here().listed(AmenityKind.Toilet, LATITUDE, LONGITUDE)
+        val toilets = nearby().here().listed(AmenityKind.Toilet, LATITUDE, LONGITUDE, NOON)
         assertEquals(listOf(true, false, null), toilets.map { it.isFree })
         assertEquals(listOf(WheelchairAccess.Yes, WheelchairAccess.No, null), toilets.map { it.wheelchair })
         assertEquals(listOf(null, "Mo-Su 09:00-21:00", null), toilets.map { it.openingHours })
@@ -56,9 +57,9 @@ class AmenitiesTest {
     fun `the nearest is the nearest from where the user is now`() = runTest {
         http.otherwise = FakeHttpClient::amenities
         val state = nearby().here()
-        val (first, second) = state.listed(AmenityKind.Toilet, LATITUDE, LONGITUDE)
-        assertEquals(second, state.listed(AmenityKind.Toilet, second.latitude, second.longitude).first())
-        assertEquals(first, state.listed(null, LATITUDE, LONGITUDE).last())
+        val (first, second) = state.listed(AmenityKind.Toilet, LATITUDE, LONGITUDE, NOON)
+        assertEquals(second, state.listed(AmenityKind.Toilet, second.latitude, second.longitude, NOON).first())
+        assertEquals(first, state.listed(null, LATITUDE, LONGITUDE, NOON).last())
     }
 
     @Test
@@ -69,7 +70,7 @@ class AmenitiesTest {
         // The next toilet is 220 m away, and everything within 600 m of here is known.
         val further = nearby().here(north = 400.0)
         assertEquals(3, http.requests.size)
-        assertEquals(180.0, distanceMeters(LATITUDE, LONGITUDE, further.listed(AmenityKind.Toilet, LATITUDE + 400 / 111_195.0, LONGITUDE).first().latitude, LONGITUDE), 1.0)
+        assertEquals(180.0, distanceMeters(LATITUDE, LONGITUDE, further.listed(AmenityKind.Toilet, LATITUDE + 400 / 111_195.0, LONGITUDE, NOON).first().latitude, LONGITUDE), 1.0)
         nearby().here(north = 700.0)
         assertEquals(6, http.requests.size)
         // The first answer is too old now, and the second one still covers this spot.
@@ -127,7 +128,7 @@ class AmenitiesTest {
         assertTrue(near.widenable(AmenityKind.Bench).isEmpty())
         val far = nearby().around(LATITUDE, LONGITUDE, NearbyAmenities.FAR_METERS, near.widenable(null), near)
         assertEquals(4, http.requests.size)
-        assertEquals(3, far.listed(null, LATITUDE, LONGITUDE).size)
+        assertEquals(3, far.listed(null, LATITUDE, LONGITUDE, NOON).size)
         assertTrue(far.missing(null).isEmpty())
 
         http.otherwise = { nothing }
@@ -146,9 +147,34 @@ class AmenitiesTest {
         val state = nearby().around(LATITUDE, LONGITUDE, kinds = listOf(AmenityKind.AccessibleToilet), known = near)
         assertEquals(4, http.requests.size)
         assertTrue("categories=amenity.toilet&" in http.requests.last() && "conditions=wheelchair.yes" in http.requests.last())
-        val found = state.listed(AmenityKind.AccessibleToilet, LATITUDE, LONGITUDE)
+        val found = state.listed(AmenityKind.AccessibleToilet, LATITUDE, LONGITUDE, NOON)
         assertEquals(listOf(WheelchairAccess.Yes, WheelchairAccess.Yes), found.map { it.wheelchair })
-        assertEquals(near.listed(null, LATITUDE, LONGITUDE), state.listed(null, LATITUDE, LONGITUDE), "they don't come twice")
+        assertEquals(near.listed(null, LATITUDE, LONGITUDE, NOON), state.listed(null, LATITUDE, LONGITUDE, NOON), "they don't come twice")
+    }
+
+    @Test
+    fun `cash machines, pharmacies, police and hospitals are asked for one by one, and what is closed comes last`() = runTest {
+        http.otherwise = FakeHttpClient::amenities
+        var state = nearby().here()
+        assertTrue(http.requests.all { "categories=amenity." in it }, "nobody has asked for the others")
+        for (kind in listOf(AmenityKind.CashMachine, AmenityKind.Pharmacy, AmenityKind.Police, AmenityKind.Hospital)) {
+            state = nearby().around(LATITUDE, LONGITUDE, kinds = listOf(kind), known = state)
+        }
+        assertEquals(listOf("service.financial.atm", "healthcare.pharmacy", "service.police", "healthcare.hospital"), http.requests.drop(3).map { it.substringAfter("categories=").substringBefore('&') })
+        assertEquals(7, CreditMeter(store, time()).also { it.refresh() }.used.value)
+        fun names(kind: AmenityKind, hour: Int) = state.listed(kind, LATITUDE, LONGITUDE, NOON.withHour(hour)).map { it.name }
+        assertEquals(listOf("Corner Pharmacy", "Sample Pharmacy", "Blue Pharmacy", "Garden Pharmacy"), names(AmenityKind.Pharmacy, 12))
+        assertEquals(listOf("Sample Pharmacy", "Blue Pharmacy", "Garden Pharmacy", "Corner Pharmacy"), names(AmenityKind.Pharmacy, 18))
+        assertEquals(listOf("Sample Bank", null), names(AmenityKind.CashMachine, 12))
+        assertEquals(listOf(null, "City Police"), names(AmenityKind.Police, 12))
+        // The hours are those for visitors, and nobody may be sent away by them.
+        assertEquals(listOf("Sample Hospital", "Clinic by the Sea"), names(AmenityKind.Hospital, 12))
+        assertEquals(listOf(true, null), state.listed(AmenityKind.Hospital, LATITUDE, LONGITUDE, NOON).map { it.hasEmergencyRoom })
+        assertEquals(listOf("1000", "1000", "10000", "10000"), http.requests.drop(3).map { it.substringAfter("circle%3A-1.9821%2C43.3172%2C").substringBefore('&') })
+        assertEquals(3, state.listed(null, LATITUDE, LONGITUDE, NOON).size, "\"All\" stays as it was")
+        // Saved with their names, also for the next start of the app.
+        assertEquals("City Police", nearby().around(LATITUDE, LONGITUDE, kinds = listOf(AmenityKind.Police)).listed(AmenityKind.Police, LATITUDE, LONGITUDE, NOON).last().name)
+        assertEquals(7, http.requests.size)
     }
 
     @Test
@@ -184,5 +210,6 @@ class AmenitiesTest {
     private companion object {
         const val LATITUDE = 43.3172
         const val LONGITUDE = -1.9821
+        val NOON: LocalDateTime = LocalDateTime.of(2027, 1, 4, 12, 0)
     }
 }

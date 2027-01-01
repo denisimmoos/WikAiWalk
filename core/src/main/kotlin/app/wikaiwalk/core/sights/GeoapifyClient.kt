@@ -58,7 +58,7 @@ class GeoapifyClient(
         ask(latitude, longitude, PLACES_PER_CREDIT, key, ALL_CATEGORIES, radiusMeters, isExact = true)
 
     /**
-     * The nearest ones of this [kind], the nearest first. They have no name, so none is asked for. It costs one credit.
+     * The nearest ones of this [kind], the nearest first. Many have no name, so none is asked for. It costs one credit.
      * What only its owner may use is left out.
      */
     @Throws(AiException::class)
@@ -211,6 +211,16 @@ class GeoapifyClient(
                 },
                 isForCustomers = access == "customers",
                 openingHours = openingHours ?: tag("opening_hours"),
+                name = when (kind) {
+                    AmenityKind.Pharmacy, AmenityKind.Police, AmenityKind.Hospital -> name
+                    AmenityKind.CashMachine -> name ?: tag("operator") ?: tag("brand")
+                    else -> null
+                }?.trim()?.ifEmpty { null },
+                hasEmergencyRoom = if (kind != AmenityKind.Hospital) null else when (tag("emergency")) {
+                    "yes" -> true
+                    "no" -> false
+                    else -> null
+                },
             )
         }
 
