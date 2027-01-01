@@ -57,9 +57,16 @@ fun Flow<Double>.calm(): Flow<Double> = flow {
     }
 }
 
+/**
+ * Where the top of a turning map points after the user looks to [wanted]. The phone swings in the hand of someone who
+ * walks, and a map that followed every swing would be drawn without a pause.
+ */
+fun steadyTurn(shown: Double, wanted: Double): Double = if (abs(turn(shown, wanted)) < LEAST_MAP_TURN_DEGREES) shown else wanted
+
+private const val LEAST_MAP_TURN_DEGREES = 8.0
 private const val UP = 2
 private const val LEAST_LEVEL = 0.2
 private const val QUICK_DEGREES = 20.0
 private const val QUICK_PART = 0.4
 private const val CALM_PART = 0.12
-private const val LEAST_CHANGE_DEGREES = 2.0
+private const val LEAST_CHANGE_DEGREES = 3.0

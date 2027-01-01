@@ -67,4 +67,26 @@ class CompassTest {
         assertEquals(80.0, told.last(), 6.0)
         assertTrue(told.none { it in 100.0..340.0 }, "$told")
     }
+
+    /** Readings of a minute while the phone swings with every step. It shows what the map does then. */
+    @Test
+    fun `the swinging hand of someone who walks doesn't turn the map`() = runTest {
+        for (swing in listOf(4.0, 8.0)) {
+            val readings = List(1000) { (90 + swing * kotlin.math.sin(2 * Math.PI * 0.9 * it * 0.06)).mod(360.0) }
+            var turn = 90.0
+            var turns = 0
+            readings.asFlow().calm().toList().forEach { looksTo ->
+                val next = steadyTurn(turn, looksTo)
+                if (next != turn) turns++
+                turn = next
+            }
+            assertEquals(0, turns, "with a swing of $swing degrees")
+        }
+    }
+
+    @Test
+    fun `the map follows a real turn, also over north`() {
+        assertEquals(357.0, steadyTurn(357.0, 3.0))
+        assertEquals(10.0, steadyTurn(357.0, 10.0))
+    }
 }

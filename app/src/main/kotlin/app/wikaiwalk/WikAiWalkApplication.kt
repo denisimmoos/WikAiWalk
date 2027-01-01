@@ -35,6 +35,7 @@ import app.wikaiwalk.core.location.CompassSource
 import app.wikaiwalk.core.location.Distances
 import app.wikaiwalk.core.location.LocationSource
 import app.wikaiwalk.core.location.Position
+import app.wikaiwalk.core.location.gpsPauseMillis
 import app.wikaiwalk.core.map.FileSource
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.LanguageMap
@@ -178,7 +179,13 @@ open class WikAiWalkApplication : Application() {
 
     open val clock: Clock = Clock { SystemClock.elapsedRealtime() }
     open val wallClock: WallClock = WallClock { System.currentTimeMillis() }
-    open val locationSource: LocationSource by lazy { AndroidLocationSource(this, notice.visible) }
+    open val locationSource: LocationSource by lazy { AndroidLocationSource(this, combine(notice.visible, isMapShown, isRiding, ::gpsPauseMillis)) }
+
+    /** The main map is on the screen. */
+    val isMapShown = MutableStateFlow(false)
+
+    /** In a car or a train, and nothing but the vibration needs the position. */
+    val isRiding = MutableStateFlow(false)
     open val compass: CompassSource by lazy { AndroidCompass(this) }
     open val http: HttpClient by lazy { AndroidHttpClient(USER_AGENT) }
     open val store: TextStore by lazy { FileTextStore(filesDir) }
@@ -395,7 +402,7 @@ open class WikAiWalkApplication : Application() {
     }
 
     private val nearbyArticles by lazy {
-        NearbyArticles(wikipedia, safeStore, clock, wallClock, country, network::isConnected, { areas.articlesAt(it.latitude, it.longitude, WikipediaClient.SEARCH_RADIUS_METERS.toDouble()) }) { settings.effective.value }
+        NearbyArticles(wikipedia, safeStore, clock, wallClock, country, network::isConnected, { areas.articlesAt(it.latitude, it.longitude, WikipediaClient.SEARCH_RADIUS_METERS.toDouble()) }, isWatched = notice::isAppVisible) { settings.effective.value }
     }
 
     val geoapify: GeoapifyClient by lazy { GeoapifyClient(http, usage.credits, usage.allowance(AiService.Geoapify), wallClock) }

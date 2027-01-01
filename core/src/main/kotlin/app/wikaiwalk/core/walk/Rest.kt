@@ -9,14 +9,17 @@ class Rest(private val clock: Clock) {
     private var from: Position? = null
     private var sinceMillis = clock.nowMillis()
 
-    fun onPosition(position: Position) {
+    /** Whether the user has come further since the last rest. */
+    fun onPosition(position: Position): Boolean {
         val before = from
         val moved = before?.let { distanceMeters(it.latitude, it.longitude, position.latitude, position.longitude) }
         // A weak position jumps around without any walking.
         if (moved == null || moved > MOVED_METERS + position.accuracyMeters) {
             from = position
             sinceMillis = clock.nowMillis()
+            return before != null
         }
+        return false
     }
 
     /** The user looks at the app. */
@@ -24,7 +27,9 @@ class Rest(private val clock: Clock) {
         sinceMillis = clock.nowMillis()
     }
 
-    val isLong: Boolean get() = clock.nowMillis() - sinceMillis >= LONG_MILLIS
+    val isLong: Boolean get() = lasts(LONG_MILLIS)
+
+    fun lasts(millis: Long): Boolean = clock.nowMillis() - sinceMillis >= millis
 
     companion object {
         const val MOVED_METERS = 100.0

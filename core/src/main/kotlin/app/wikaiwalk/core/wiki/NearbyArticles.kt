@@ -53,6 +53,7 @@ internal fun joined(first: List<Article>, second: List<Article>): List<Article> 
 /**
  * Finds the articles around a point, in the user's language and in that of the country, or in the
  * Wikipedias that the user has chosen. Uses saved answers first, and asks Wikipedia only after [SEARCH_AGAIN_METERS] of walking or [SEARCH_AGAIN_MILLIS].
+ * While nobody looks at the list, only what is near matters, and the way can be longer.
  */
 class NearbyArticles(
     private val client: WikipediaClient,
@@ -63,6 +64,7 @@ class NearbyArticles(
     private val isConnected: () -> Boolean = { true },
     /** What is in an area that the user has saved. */
     private val inArea: (Position) -> List<Article>? = { null },
+    private val isWatched: () -> Boolean = { true },
     private val settings: () -> Settings,
 ) {
     private var searches: List<Search>? = null
@@ -170,6 +172,9 @@ class NearbyArticles(
                 articles,
                 localLanguage = if (wikis.areAllWanted) null else if (failure == null) local else known,
                 wikis = wikis.key,
+                coveredMeters = answers.filterKeys { it == own || it in wanted }.values.filter { it.isCut }
+                    .minOfOrNull { answer -> answer.articles.maxOfOrNull { it.distanceFrom(position.latitude, position.longitude) } ?: 0.0 }
+                    ?: WikipediaClient.SEARCH_RADIUS_METERS.toDouble(),
             ),
         )
         if (isComplete) {
@@ -193,7 +198,7 @@ class NearbyArticles(
     private fun isFresh(search: Search, position: Position, wikis: Wikis): Boolean =
         search.complete && search.wikis == wikis.key &&
             wallClock.epochMillis() - search.savedAtMillis in 0 until SEARCH_AGAIN_MILLIS &&
-            search.distanceTo(position) < SEARCH_AGAIN_METERS
+            search.distanceTo(position) < if (isWatched()) SEARCH_AGAIN_METERS else search.reachMeters
 
     /** The closest saved search that still covers the position, however old it is. */
     private fun saved(settings: Settings, position: Position, wikis: Wikis): Search? = load()
@@ -230,7 +235,12 @@ class NearbyArticles(
         val localLanguage: String?,
         /** Null in searches of older versions, which are only used until there is a new one. */
         val wikis: String? = null,
+        /** All places up to here are in it. Null in searches of older versions. */
+        val coveredMeters: Double? = null,
     ) {
+        /** So far the user can walk and still has everything around. */
+        val reachMeters get() = ((coveredMeters ?: 0.0) - AHEAD_METERS).coerceAtLeast(SEARCH_AGAIN_METERS)
+
         fun distanceTo(position: Position) =
             distanceMeters(latitude, longitude, position.latitude, position.longitude)
     }
@@ -238,6 +248,9 @@ class NearbyArticles(
     companion object {
         const val SEARCH_AGAIN_METERS = 300.0
         const val SEARCH_AGAIN_MILLIS = 15 * 60_000L
+
+        /** What a walk with the screen off must know in front of it, also for "nothing near" at the end of a tour. */
+        private const val AHEAD_METERS = 400.0
         private const val FALLBACK_LANGUAGE = "en"
         private const val SAME_COUNTRY_METERS = 50.0
         private const val SAME_REGION_METERS = 5_000.0

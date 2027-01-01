@@ -31,6 +31,7 @@ import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.location.Position
 import app.wikaiwalk.core.location.WalkingDirection
 import app.wikaiwalk.core.location.calm
+import app.wikaiwalk.core.location.steadyTurn
 import app.wikaiwalk.core.map.HeardPlaces
 import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.map.MapScreen
@@ -82,6 +83,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -136,6 +139,8 @@ class MapViewModel(
     init {
         viewModelScope.launch(Dispatchers.Default) {
             delay(PREPARE_AFTER_MILLIS)
+            // The drawn map knows its names. Only on the pictures they must be read.
+            combine(settings.effective.map { it.mapLanguage == null }, snapshotFlow { isLanguageMapImpossible }) { hasPictures, isImpossible -> hasPictures || isImpossible }.first { it }
             nameReader.prepare()
         }
         viewModelScope.launch { settings.effective.map { it.language }.distinctUntilChanged().drop(1).collect { translate() } }
@@ -193,7 +198,7 @@ class MapViewModel(
         walking.on(now)
         walksTo = if (surroundings.location is LocationStatus.Found) walking.fresh(now.timeMillis) else null
         if (!isFollowing) sort()
-        if (isFollowing) view = (view?.centredOn(now.latitude, now.longitude) ?: MapView.of(now.latitude, now.longitude)).copy(turn = wantedTurn())
+        if (isFollowing) view = (view?.centredOn(now.latitude, now.longitude) ?: MapView.of(now.latitude, now.longitude)).copy(turn = calmTurn())
     }
 
     /** Also that there is nothing here any more. While the app only starts, or has no position, the last places stay. */
@@ -210,8 +215,10 @@ class MapViewModel(
     /** Runs only while the map is visible, because the compass costs battery. */
     suspend fun followCompass() = compass.directions { position }.calm().collect {
         looksTo = it
-        if (isFollowing) view = view?.copy(turn = wantedTurn())
+        if (isFollowing) view = view?.copy(turn = calmTurn())
     }
+
+    private fun calmTurn() = wantedTurn().let { wanted -> view?.takeIf { settings.user.value.global.turnsMap }?.let { steadyTurn(it.turn, wanted) } ?: wanted }
 
     private fun wantedTurn() = if (settings.user.value.global.turnsMap) looksTo ?: walking.degrees ?: 0.0 else 0.0
 

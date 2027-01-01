@@ -397,7 +397,7 @@ The microphone is on only while you see **Recording the place**, and the recordi
 |---|---|
 | I hear the plain article instead of a story | The red message says why. Often there is no key, no credit at the service, or the AI is busy. A subscription such as Claude Pro doesn't pay for a key. Tap the guide in the message to try again. |
 | The app doesn't vibrate | Check that vibration is on in the settings of your phone. The same sight vibrates again only when you have left it and the time in **Vibrate near a sight** is over. |
-| It has stopped vibrating | It stops after you swipe the app away, and after 30 minutes in one place. Open the app again. It also stays still while your position is too rough. |
+| It has stopped vibrating | It stops after you swipe the app away, after 30 minutes in one place, or after 10 if you haven't walked yet. It rests in a car or a train and while a tour is paused. Open the app again. It also stays still while your position is too rough. |
 | No opening hours | They come from OpenStreetMap, where many places have none. **Website** or **Google Maps** often helps. |
 | No weather on the map or on my photo | It needs a key from OpenWeather. A new key can take up to two hours before it works. Check the switches in the **Global settings** under **Weather**. Only photos that you take with the app get the weather. |
 | No voice for my language | Install one in the settings of your phone, under text-to-speech. The app shows a button for it. |

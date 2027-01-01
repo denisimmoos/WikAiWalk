@@ -42,8 +42,8 @@ class WayService : LifecycleService() {
         if (!isWatching && show(state)) {
             isWatching = true
             lifecycleScope.launch {
-                // Not for every metre.
-                app.way.state.distinctUntilChangedBy { Triple(it.isByHand, it.isAsking, it.tour?.let(::text)) }.collect {
+                // Not for every step. The steps come along with the next 100 m.
+                app.way.state.distinctUntilChangedBy { Triple(it.isByHand, it.isAsking, it.tour?.meters?.let { meters -> resources.walkedText(meters, app.distances) }) }.collect {
                     if (it.isByHand) manager.notify(NOTIFICATION, notification(it)) else end(it)
                 }
             }

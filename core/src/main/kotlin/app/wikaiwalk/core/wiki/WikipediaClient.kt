@@ -25,7 +25,12 @@ class WikiException(val problem: WikiProblem, val waitMillis: Long = 0, cause: T
     Exception(problem.name, cause)
 
 /** [complete] is false when Wikipedia stopped answering halfway. Some details are missing then. */
-data class NearbyAnswer(val articles: List<Article>, val complete: Boolean)
+data class NearbyAnswer(
+    val articles: List<Article>,
+    val complete: Boolean,
+    /** There are probably more, further away than these. */
+    val isCut: Boolean = false,
+)
 
 /** What the card of a place shows. [author] and [licence] belong to the image. */
 data class PlaceCard(
@@ -51,7 +56,7 @@ class WikipediaClient(private val http: HttpClient) {
             // Four decimals are about 10 m. Wikipedia needs no more than that.
             "ggscoord" to String.format(Locale.ROOT, "%.4f|%.4f", latitude, longitude),
             "ggsradius" to SEARCH_RADIUS_METERS.toString(),
-            "ggslimit" to "50",
+            "ggslimit" to MOST_NEARBY.toString(),
             "prop" to "coordinates|description|pageimages|pageprops|info",
             "colimit" to "50",
             "coprop" to "type",
@@ -62,7 +67,7 @@ class WikipediaClient(private val http: HttpClient) {
             "inprop" to "url",
         )
         val (pages, isComplete) = allPages(settings, language, parameters)
-        return NearbyAnswer(pages.mapNotNull { it.toArticle(language) }, isComplete)
+        return NearbyAnswer(pages.mapNotNull { it.toArticle(language) }, isComplete, isCut = pages.size >= MOST_NEARBY)
     }
 
     /** Wikipedia can hand out details in portions. Every further answer repeats the pages with more details. False when it stopped answering halfway. */
@@ -437,6 +442,7 @@ class WikipediaClient(private val http: HttpClient) {
 
     companion object {
         const val SEARCH_RADIUS_METERS = 1000
+        private const val MOST_NEARBY = 50
         const val WIDEST_METERS = 10_000
         const val MOST_SPOTTED = 500
         const val MOST_AT_ONCE = 50

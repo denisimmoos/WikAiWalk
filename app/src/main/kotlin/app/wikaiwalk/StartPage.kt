@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -98,6 +99,10 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val here = (state.location as? LocationStatus.Found)?.position
         LaunchedEffect(here) { here?.let { withContext(app.background) { app.areaWork.onVisit(it.latitude, it.longitude) } } }
         LaunchedEffect(Unit) { map.onReturn() }
+        DisposableEffect(Unit) {
+            app.isMapShown.value = true
+            onDispose { app.isMapShown.value = false }
+        }
         val scroll = rememberScrollState()
         // The list may be scrolled far down, and the place begins at the top.
         LaunchedEffect(map.taps) { if (map.card != null || map.tapped != null) scroll.scrollTo(0) }

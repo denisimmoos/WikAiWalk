@@ -25,3 +25,13 @@ interface LocationSource {
     /** Runs until the collector stops. Needs the permission for the precise location. */
     fun events(): Flow<LocationEvent>
 }
+
+/**
+ * How long GPS may rest between two positions. Only a map has to show every few steps. In the pocket, someone who
+ * walks does 15 m in 10 seconds, and a sight is near from 50 m. On a ride, it only has to notice the end of it.
+ */
+fun gpsPauseMillis(isVisible: Boolean, hasMap: Boolean, isRiding: Boolean): Long = when {
+    isVisible && hasMap -> 2_000
+    isVisible || !isRiding -> 10_000
+    else -> 60_000
+}
