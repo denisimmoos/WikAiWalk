@@ -3,7 +3,7 @@ package app.wikaiwalk.core.walk
 import app.wikaiwalk.core.wiki.Article
 
 /** What the guide says between the stories of an automatic tour. */
-data class GuideLine(val kind: Kind, val leftMinutes: Int = 0, val moreMinutes: Int = 0, /** Of a [Kind.isHint]. */ val inMinutes: Int = 0) {
+data class GuideLine(val kind: Kind, val leftMinutes: Int = 0, val moreMinutes: Int = 0, /** Of a [Kind.isHint]. */ val inMinutes: Int = 0, /** The tour begins with it. */ val isStart: Boolean = false) {
     enum class Kind {
         /** The tour is nearly over. Does the user want more time? */
         Ask,
@@ -54,7 +54,18 @@ data class GuideLine(val kind: Kind, val leftMinutes: Int = 0, val moreMinutes: 
         /** Smoke, dust or ash. */
         BadAir,
         Windy,
-        Cold,
+
+        /** At the start: the same together with the cold or the heat, because the guide says only one thing. */
+        ColdRain,
+        ColdRainStays,
+        ColdRainEnds,
+        ColdSunny,
+        ColdStarry,
+        ColdDry,
+        ColdFog,
+        ColdWind,
+        HotRain,
+        HotStorm,
         ;
 
         /** A remark about the sky, see [SkyWatch]. */

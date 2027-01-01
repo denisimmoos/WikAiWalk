@@ -33,7 +33,7 @@ interface TourSky {
     /** What matters now, the most urgent first. Asked with each position of a running tour. */
     fun hintsAt(position: Position): List<SkyHint>
 
-    /** What to expect on a tour that goes on [forMillis] more. Null as long as nobody knows it yet. */
+    /** What to expect on a tour that goes on [forMillis] more, all in one hint. Null as long as nobody knows it yet. */
     fun hintsForStart(position: Position, forMillis: Long): List<SkyHint>?
 
     object Unknown : TourSky {
@@ -107,7 +107,7 @@ class SkyWatch(
             SkyHint(kind, minutes(it.beginsAt - now))
         } ?: falling?.let {
             val kind = when (it) {
-                Wet.Rain -> if (coming.isNotEmpty() && coming.all { step -> step.wet == null }) Kind.RainEnds else Kind.RainStays
+                Wet.Rain -> if (forMillis >= LEAST_TO_END_MILLIS && coming.isNotEmpty() && coming.all { step -> step.chance < SURELY_DRY }) Kind.RainEnds else Kind.RainStays
                 Wet.Snow -> Kind.SnowFalls
                 Wet.Thunderstorm -> Kind.ThunderstormNear
             }
@@ -118,13 +118,33 @@ class SkyWatch(
         // Nobody needs sun cream in the dark, or for the last light of a day that was hot.
         val warmth = (listOf(current?.weather?.takeIf { light == Kind.Sunny } to current?.feelsLike) + ahead.map { it.weather to it.feelsLike })
             .mapNotNull { (weather, feelsLike) -> weather?.takeUnless { it.isNight }?.let { maxOf(it.celsius, feelsLike ?: it.celsius) } }
-        if (warmth.any { it.roundToInt() >= HOT_CELSIUS }) return listOfNotNull(wet, SkyHint(Kind.Hot, 0))
+        val isHot = warmth.any { it.roundToInt() >= HOT_CELSIUS }
         val sky = wet ?: dry(coming.mapNotNull { it.weather.sky }, current, light)?.let { SkyHint(it, 0, START) }
-        // With snow, the guide thinks of warm clothes anyway.
-        if (sky?.kind in SNOWY) return listOfNotNull(sky)
         val felt = listOfNotNull(current?.let { it.feelsLike ?: it.weather.celsius }) + coming.map { it.feelsLike ?: it.weather.celsius }
-        val cold = if (felt.isNotEmpty() && felt.all { it.roundToInt() <= COLD_CELSIUS }) SkyHint(Kind.Cold, 0) else null
-        return listOfNotNull(sky, cold)
+        val isCold = felt.isNotEmpty() && felt.all { it.roundToInt() <= COLD_CELSIUS }
+        if (sky == null) return if (isHot) listOf(SkyHint(Kind.Hot, 0, START)) else emptyList()
+        return listOf(sky.copy(kind = if (isHot) inTheHeat(sky.kind) else if (isCold) inTheCold(sky.kind) else sky.kind))
+    }
+
+    /** What is dangerous stays as it is. */
+    private fun inTheHeat(kind: Kind) = when (kind) {
+        Kind.Rain, Kind.RainLater, Kind.RainStays, Kind.RainEnds -> Kind.HotRain
+        Kind.Thunderstorm, Kind.ThunderstormLater -> Kind.HotStorm
+        Kind.Sunny, Kind.StarryNight, Kind.ClearSky, Kind.Cloudy, Kind.Foggy -> Kind.Hot
+        else -> kind
+    }
+
+    /** With snow, the guide thinks of warm clothes anyway. */
+    private fun inTheCold(kind: Kind) = when (kind) {
+        Kind.Rain, Kind.RainLater -> Kind.ColdRain
+        Kind.RainStays -> Kind.ColdRainStays
+        Kind.RainEnds -> Kind.ColdRainEnds
+        Kind.Sunny -> Kind.ColdSunny
+        Kind.StarryNight -> Kind.ColdStarry
+        Kind.ClearSky, Kind.Cloudy -> Kind.ColdDry
+        Kind.Foggy -> Kind.ColdFog
+        Kind.Windy -> Kind.ColdWind
+        else -> kind
     }
 
     /** What matters most of the hours that come. Without them, what it is now. */
@@ -239,7 +259,7 @@ class SkyWatch(
     private fun sun(turn: SunTurn, spot: Spot, now: Long): SkyHint? {
         val minutes = minutes((nextSun(turn, spot, now) ?: return null) - now)
         if (minutes !in LEAST_SUN_MINUTES..times().sun) return null
-        val kind = if (turn == SunTurn.Rise) Kind.Sunrise else if (skyNow(now) in CLEAR) Kind.SunsetClear else Kind.Sunset
+        val kind = if (turn == SunTurn.Rise) Kind.Sunrise else if (skyNow(now) in CLEAR && (outlook ?: Outlook.Dry) == Outlook.Dry) Kind.SunsetClear else Kind.Sunset
         return SkyHint(kind, minutes, id = turn.name)
     }
 
@@ -279,7 +299,10 @@ class SkyWatch(
 
         /** Said once at the start, also when the forecast changes a moment later. */
         private const val START = "start"
-        private val SNOWY = setOf(Kind.Snow, Kind.SnowLater, Kind.SnowFalls)
+
+        /** The forecast knows only 3 hours at once. So the guide promises the end of a rain only on a tour that is long enough, and with a small chance of more. */
+        private const val LEAST_TO_END_MILLIS = 60 * MINUTE
+        private const val SURELY_DRY = 0.3
         private val WINDY = setOf(Sky.Squalls, Sky.Tornado)
         private val BAD_AIR = setOf(Sky.Smoke, Sky.Dust, Sky.Ash)
         private val FOGGY = setOf(Sky.Mist, Sky.Fog, Sky.Haze)

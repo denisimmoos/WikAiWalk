@@ -19,6 +19,7 @@ class GuideWordsTest {
     private val store = MemoryTextStore()
     private var language = "de"
     private var asked = 0
+    private var hour = 1
     private val answer = """
         **Five**: Noch fünf Minuten. Tippe auf das Plus für {more} Minuten mehr.
         Few: "Gleich ist Schluss. Ein Tipp auf das Plus gibt uns {more} Minuten."
@@ -34,11 +35,11 @@ class GuideWordsTest {
     private var audience = Audience()
     private val skyAnswer = GuideWords.Part.Sky.sentences.joinToString("\n") { "${it.name}: ${it.name} ${it.mark.orEmpty()} eins\n${it.name}: ${it.name} {falsch}" }
 
-    private val startAnswer = GuideWords.Part.Start.sentences.joinToString("\n") { "${it.name}: ${it.name} drei" }
+    private val startAnswer = (Part.Start.sentences + Part.Both.sentences + Part.Walk.sentences).joinToString("\n") { "${it.name}: ${it.name} drei" }
 
-    private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }) {
+    private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }, hour = { hour }) {
         asked++
-        if ("RainSoon" in it.material) sky else if ("RainStays" in it.material) startAnswer else write()
+        if ("RainSoon" in it.material) sky else if ("RainStays" in it.material || "ColdDry" in it.material || "NightWalk" in it.material) startAnswer else write()
     }
 
     @Test
@@ -61,8 +62,8 @@ class GuideWordsTest {
         words().prepare()
         val words = words()
         words.prepare()
-        // The end of the tour, the sky and the start.
-        assertEquals(3, asked)
+        // The end of the tour, three parts about the weather, and the walk.
+        assertEquals(5, asked)
         val said = words.wordsFor(GuideLine(Kind.Ask, 5, 15))
         assertEquals("Noch fünf Minuten. Tippe auf das Plus für 15 Minuten mehr.", said.text)
         assertEquals("de", said.language)
@@ -79,7 +80,7 @@ class GuideWordsTest {
         val said = words.wordsFor(GuideLine(Kind.Nice))
         assertFalse(said.canBeSaid)
         assertEquals("en", said.language)
-        assertEquals(4, asked)
+        assertEquals(6, asked)
     }
 
     @Test
@@ -96,10 +97,10 @@ class GuideWordsTest {
     @Test
     fun `whoever has the sentences of an older version only gets the new ones`() = runTest {
         words(sky = "Snow: Es schneit.").prepare()
-        assertEquals(3, asked)
+        assertEquals(5, asked)
         val words = words { error("It knows these already.") }
         words.prepare()
-        assertEquals(4, asked)
+        assertEquals(6, asked)
         // Of the same listeners, and neither has replaced the other.
         assertEquals("Cloudy drei", words.wordsFor(GuideLine(Kind.Cloudy)).text)
         assertEquals("Danke fürs Mitgehen!", words.wordsFor(GuideLine(Kind.Bye)).text)
@@ -119,7 +120,7 @@ class GuideWordsTest {
         assertFalse(words.wordsFor(GuideLine(Kind.Hot)).canBeSaid)
         words.prepare()
         // Not again the end of the tour.
-        assertEquals(5, asked)
+        assertEquals(9, asked)
         assertTrue(words.wordsFor(GuideLine(Kind.Hot)).canBeSaid)
         audience = Audience()
         assertTrue(words.isReady)
@@ -160,5 +161,65 @@ class GuideWordsTest {
             for (two in said.windowed(2)) assertEquals(2, two.distinct().size, "$two")
             assertTrue(said.distinct().size >= 3)
         }
+    }
+
+    @Test
+    fun `no sentence speaks of the sun or an open café where it can be dark`() {
+        language = "en"
+        val words = words()
+        val wrong = Regex("""\bsun|rainbow|café|restaurant|daylight""", RegexOption.IGNORE_CASE)
+        for (kind in Kind.entries.filter { it.isHint } - setOf(Kind.Sunset, Kind.SunsetClear, Kind.Sunrise, Kind.Sunny, Kind.ColdSunny, Kind.Hot, Kind.HotRain, Kind.HotStorm)) {
+            repeat(12) { for (minutes in listOf(0, 15)) words.wordsFor(GuideLine(kind, inMinutes = minutes)).text.let { assertFalse(wrong.containsMatchIn(it), it) } }
+        }
+        for (kind in listOf(Kind.HotRain, Kind.HotStorm)) repeat(6) {
+            val text = words.wordsFor(GuideLine(kind)).text
+            assertTrue("sun cream" in text.lowercase() && Regex("drink|water", RegexOption.IGNORE_CASE).containsMatchIn(text), text)
+        }
+    }
+
+    @Test
+    fun `what the AI says of sunshine is left out where it can be dark`() {
+        val answer = """
+            RainEnds: Halte deine Kamera bereit für die ersten Sonnenstrahlen.
+            RainEnds: Vielleicht sehen wir einen Regenbogen.
+            RainEnds: Der Regen zieht wohl weiter.
+            RainEnds: La pluie va passer, puis le soleil.
+            RainEnds: Attention, le sol est glissant.
+            Sunny: Setz die Sonnenbrille auf.
+            Hot: Denk an die Sonnencreme.
+        """.trimIndent()
+        val found = GuideWords.read(answer)
+        assertEquals(listOf("Der Regen zieht wohl weiter.", "Attention, le sol est glissant."), found["RainEnds"])
+        assertEquals(setOf("RainEnds", "Sunny", "Hot"), found.keys)
+    }
+
+    @Test
+    fun `sentences of an older version about the weather are written again`() = runTest {
+        store.write(GuideWords.FILE, """{"de":{"Bye":["Tschüss!"]},"de ${audience.ages} ${audience.size}":{"RainEnds":["Gleich kommt die Sonne."]}}""")
+        val words = words()
+        words.prepare()
+        assertEquals("RainEnds drei", words.wordsFor(GuideLine(Kind.RainEnds)).text)
+        assertFalse("Gleich kommt" in store.read(GuideWords.FILE).orEmpty())
+    }
+
+    @Test
+    fun `at the start, the guide is happy about the walk at this time of the day, in changing words`() = runTest {
+        language = "en"
+        val words = words()
+        for ((at, name) in listOf(4 to "night|late", 5 to "morning", 10 to "morning", 11 to "today|places", 16 to "today|places", 17 to "evening|day", 21 to "evening|day", 22 to "night|late")) {
+            hour = at
+            val ends = List(6) {
+                words.wordsFor(GuideLine(Kind.Cloudy, isStart = true)).text
+            }
+            for (text in ends) assertTrue(Regex(name, RegexOption.IGNORE_CASE).containsMatchIn(text), "$at: $text")
+            assertTrue(ends.distinct().size >= 5, "$ends")
+        }
+        assertFalse("walk" in words.wordsFor(GuideLine(Kind.Rain, inMinutes = 15)).text)
+        // Go inside, and then we walk on.
+        assertFalse(Regex("glad|happy|tonight").containsMatchIn(words.wordsFor(GuideLine(Kind.ThunderstormNear, isStart = true)).text))
+        language = "de"
+        words.prepare()
+        hour = 1
+        assertEquals("ColdDry drei NightWalk drei", words.wordsFor(GuideLine(Kind.ColdDry, isStart = true)).text)
     }
 }
