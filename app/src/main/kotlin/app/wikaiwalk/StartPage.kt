@@ -110,8 +110,13 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val isAsking = article != null && asked == article.key
         stories.Asking(isAsking)
         /** Another article that the guide tells in the talk. */
-        val topic = app.questions.state.collectAsStateWithLifecycle().value.topicPhase.takeIf { isAsking }
+        val talk by app.questions.state.collectAsStateWithLifecycle()
+        val topic = talk.topicPhase.takeIf { isAsking }
         val tour by app.tour.state.collectAsStateWithLifecycle()
+        /** Pausing the story or going on shows its text again, but found articles stay, so that the user can tap one meanwhile. */
+        fun showStory() {
+            if (isAsking && talk.talk.none { it.articles.isNotEmpty() }) asked = null
+        }
         fun closeQuestion() {
             asked = null
             app.questions.close()
@@ -204,7 +209,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                 TourButton(
                                     tour, app.clock, step,
                                     TourButtonActions(onTap = {
-                                        if (isAsking) asked = null
+                                        showStory()
                                         app.questions.stop()
                                         if (tour.phase != TourPhase.Paused) app.tour.pause() else if (card == null || !stories.visit(map.placeOf(card))) app.tour.resume()
                                     },
@@ -231,7 +236,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                             } else if (topic != null) stories.TopicButton(topic) else if (card != null) {
                                 val hold = OnHold(stringResource(R.string.tour_start), ::startTour)
                                 // A tour that was just stopped keeps its story for a moment, but only for the undo.
-                                stories.StoryButton(story.takeIf { tour.phase != TourPhase.Stopped }, onTap = { if (isAsking) asked = null }, hold) {
+                                stories.StoryButton(story.takeIf { tour.phase != TourPhase.Stopped }, onTap = ::showStory, hold) {
                                     if (card.place.article.facts != null) {
                                         ActionButton(stringResource(R.string.guide), it { stories.askGuide(map.placeOf(card)) }, icon = null, Brand.Yellow, isGuide = true, onHold = hold)
                                     } else {

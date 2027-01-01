@@ -162,8 +162,8 @@ class WikipediaClient(private val http: HttpClient) {
 
     /** Like [search], for paintings, statues and other things. */
     @Throws(WikiException::class)
-    suspend fun searchObjects(settings: Settings, language: String, words: String): List<ObjectArticle> =
-        objects(settings, language, mapOf("generator" to "search", "gsrsearch" to words, "gsrlimit" to MOST_FOUND.toString()))
+    suspend fun searchObjects(settings: Settings, language: String, words: String, most: Int = MOST_FOUND): List<ObjectArticle> =
+        objects(settings, language, mapOf("generator" to "search", "gsrsearch" to words, "gsrlimit" to most.toString()))
 
     private suspend fun objects(settings: Settings, language: String, which: Map<String, String>): List<ObjectArticle> {
         val details = mapOf(

@@ -23,6 +23,8 @@ import app.wikaiwalk.core.search.WebPage
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.walk.GuideWords
+import app.wikaiwalk.core.walk.WordsBack
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleSearch
 import app.wikaiwalk.core.wiki.ArticleTexts
@@ -30,6 +32,7 @@ import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.FoundArticle
 import app.wikaiwalk.core.wiki.FoundArticles
 import app.wikaiwalk.core.wiki.WikipediaClient
+import app.wikaiwalk.core.wiki.HttpAnswer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
@@ -50,6 +53,11 @@ class QuestionsTest {
     private val kursaal = Article(1, "en", "Kursaal", 0.0, 0.0, "https://x/1", 1)
     private val architect = Article(7, "en", "Rafael Moneo", 0.0, 0.0, "https://x/moneo", 1)
     private val topicNarrator = FakeNarrator()
+    private val words = object : WordsBack {
+        override suspend fun prepare() = Unit
+        override fun back(isOnTour: Boolean) = GuideWords.Words(if (isOnTour) "Back to the tour." else "Where were we?", "en", canBeSaid = true)
+    }
+    private var isOnTour = false
     private val model = FakeStoryModel()
     private val store = MemoryTextStore()
     private val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
@@ -85,7 +93,7 @@ class QuestionsTest {
         keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         val stories = AiStories({ model }, keys, store, settings, today = { LocalDate.of(2026, 12, 30) })
         teller = StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, storyNarrator, { currentTime }, backgroundScope)
-        questions = Questions(teller, stories, narrator, backgroundScope, search = search, more = more) { story ->
+        questions = Questions(teller, stories, narrator, backgroundScope, search = search, more = more, wordsBack = words, isOnTour = { isOnTour }) { story ->
             StoryTeller(ArticleTexts(WikipediaClient(http), store) { Settings() }, stories, topicNarrator, { currentTime }, backgroundScope, ready = story)
         }
         http.add(FakeHttpClient.saved("text-kursaal-en"))
@@ -650,7 +658,11 @@ class QuestionsTest {
         for (rule in listOf("no longer than 180 seconds", "I am at \"Kursaal\"", "Write in English", settings.user.value.chosen.words)) assertTrue(rule in rules, rule)
         topicNarrator.finish()
         runCurrent()
-        assertEquals(AnswerPhase.None, questions.state.value.phase)
+        assertEquals("Where were we?", questions.state.value.says)
+        assertIs<StoryState.Paused>(teller.state.value)
+        narrator.finish()
+        runCurrent()
+        assertEquals(AnswerPhase.None to null, questions.state.value.let { it.phase to it.says })
         assertIs<StoryState.Speaking>(teller.state.value)
         // Nothing is paid for twice.
         val asked = model.prompts.size
@@ -682,10 +694,21 @@ class QuestionsTest {
         runCurrent()
         assertEquals(AnswerPhase.Telling to TopicPhase.Speaking, questions.state.value.let { it.phase to it.topicPhase })
         assertIs<StoryState.Paused>(teller.state.value)
+        for (rule in listOf("30 words at most", "up to 100 words")) assertTrue(rule in prompt.rules, rule)
+        isOnTour = true
         topicNarrator.finish()
+        runCurrent()
+        assertEquals("Back to the tour.", questions.state.value.says)
+        narrator.finish()
         runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
         assertEquals(null, questions.state.value.topic, "the story goes on, so questions are about it again")
+        model.answer("In 1937.")
+        questions.ask("When was he born?")
+        runCurrent()
+        val later = model.prompts.last()
+        assertTrue("I asked: Tell me more about \"Rafael Moneo\".\nYou answered: Moneo drew" in later.material, "the guide still knows who he is")
+        assertTrue("60 words at most" in later.rules)
     }
 
     @Test
@@ -710,6 +733,9 @@ class QuestionsTest {
         assertEquals(TopicPhase.Speaking, questions.state.value.topicPhase)
         questions.stopTopic()
         runCurrent()
+        assertEquals("Where were we?", questions.state.value.says)
+        narrator.finish()
+        runCurrent()
         assertEquals(AnswerPhase.None to null, questions.state.value.let { it.phase to it.topicPhase })
         assertIs<StoryState.Speaking>(teller.state.value)
     }
@@ -728,5 +754,49 @@ class QuestionsTest {
         assertEquals(AnswerPhase.None, questions.state.value.phase)
         assertEquals(NarratorState.Idle, topicNarrator.state.value)
         assertIs<StoryState.Speaking>(teller.state.value)
+    }
+
+    @Test
+    fun `when the article doesn't answer a question about it, others are read, and all of it is still there`() = runTest {
+        val read = offer()
+        val long = "He was born in Tudela. " + "He drew a house. ".repeat(400) + "He likes stones."
+        http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":7,"extract":"$long"}]}}"""))
+        model.answer("Moneo drew the two cubes.")
+        questions.tell(read)
+        runCurrent()
+        model.answer("A moment.\nWIKIPEDIA: Pritzker Prize")
+        model.answer("In 1996.")
+        questions.ask("Which prize did he win?")
+        testScheduler.advanceTimeBy(2001)
+        runCurrent()
+        assertTrue("He likes stones." in model.prompts.last().material)
+        assertEquals("In 1996.", questions.state.value.talk.last().answer.substringAfterLast("\n"))
+        assertEquals(null, questions.state.value.problem)
+    }
+
+    @Test
+    fun `when the tour goes on with the next place, the articles are still there and can be told`() = runTest {
+        val read = offer()
+        val mill = Article(2, "en", "Mill", 0.0, 0.0, "https://x/2", 1)
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer("This is a mill.")
+        isOnTour = true
+        teller.tell(mill)
+        runCurrent()
+        assertEquals(mill, assertIs<StoryState.Speaking>(teller.state.value).article)
+        assertEquals(listOf(read), questions.state.value.talk.single().articles)
+        http.add(FakeHttpClient.saved("text-kursaal-en"))
+        model.answer("Moneo drew the two cubes.")
+        questions.tell(read)
+        runCurrent()
+        assertEquals(TopicPhase.Speaking, questions.state.value.topicPhase)
+        assertIs<StoryState.Paused>(teller.state.value)
+        topicNarrator.finish()
+        runCurrent()
+        narrator.finish()
+        runCurrent()
+        assertEquals(mill, assertIs<StoryState.Speaking>(teller.state.value).article)
+        questions.open(mill)
+        assertEquals(emptyList(), questions.state.value.talk, "the new place has its own talk")
     }
 }

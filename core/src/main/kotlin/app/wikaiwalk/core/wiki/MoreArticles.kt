@@ -19,7 +19,12 @@ interface PlaceMentions {
 data class Mention(val title: String, val url: String, val text: String, val isAbout: Boolean)
 
 /** The best one first. [isFailed] when there are none because Wikipedia didn't answer. */
-data class FoundArticles(val articles: List<FoundArticle>, val isFailed: Boolean = false)
+data class FoundArticles(
+    val articles: List<FoundArticle>,
+    val isFailed: Boolean = false,
+    /** What fits too, but was not read. */
+    val others: List<Article> = emptyList(),
+)
 
 data class FoundArticle(
     val title: String,
@@ -88,10 +93,9 @@ class MoreArticles(
         val isInTime = withTimeoutOrNull(LONGEST_WAIT_MILLIS) {
             for (language in languages(article, settings)) {
                 try {
-                    found = client.searchObjects(settings, language, words)
+                    found = client.searchObjects(settings, language, words, MOST_OFFERED)
                         // The AI has read this one. The same place in another language can say more.
                         .filter { it.intro.isNotBlank() && (it.article.id != article.id || language != article.language) }
-                        .take(MOST_READ)
                 } catch (e: WikiException) {
                     isFailed = true
                     if (e.problem == WikiProblem.NoConnection) break
@@ -106,16 +110,19 @@ class MoreArticles(
             }
             true
         } ?: false
-        val articles = found.mapIndexed { index, one ->
+        val articles = found.take(MOST_READ).mapIndexed { index, one ->
             FoundArticle(one.article.title, one.article.url, text?.takeIf { index == 0 }?.take(LONGEST_TEXT) ?: one.intro.take(LONGEST_INTRO), one.article.copy(isObject = false))
         }
-        return FoundArticles(articles, isFailed = articles.isEmpty() && (isFailed || !isInTime))
+        return FoundArticles(articles, isFailed = articles.isEmpty() && (isFailed || !isInTime), found.drop(MOST_READ).map { it.article.copy(isObject = false) })
     }
 
     private companion object {
         /** The user is standing there and waits. */
         const val LONGEST_WAIT_MILLIS = 12_000L
         const val MOST_READ = 3
+
+        /** The user can choose from them. Wikipedia gives at most 20 beginnings at once. */
+        const val MOST_OFFERED = 12
 
         /** The internet comes after it, and the user waits for both. */
         const val LONGEST_MENTION_WAIT_MILLIS = 5_000L

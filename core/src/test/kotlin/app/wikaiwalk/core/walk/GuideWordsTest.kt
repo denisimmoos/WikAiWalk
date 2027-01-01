@@ -35,18 +35,18 @@ class GuideWordsTest {
     private var audience = Audience()
     private val skyAnswer = GuideWords.Part.Sky.sentences.joinToString("\n") { "${it.name}: ${it.name} ${it.mark.orEmpty()} eins\n${it.name}: ${it.name} {falsch}" }
 
-    private val startAnswer = (Part.Start.sentences + Part.Both.sentences + Part.Walk.sentences).joinToString("\n") { "${it.name}: ${it.name} drei" }
+    private val startAnswer = (Part.Start.sentences + Part.Both.sentences + Part.Walk.sentences + Part.Back.sentences).joinToString("\n") { "${it.name}: ${it.name} drei" }
 
     private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }, hour = { hour }) {
         asked++
-        if ("RainSoon" in it.material) sky else if ("RainStays" in it.material || "ColdDry" in it.material || "NightWalk" in it.material) startAnswer else write()
+        if ("RainSoon" in it.material) sky else if ("RainStays" in it.material || "ColdDry" in it.material || "NightWalk" in it.material || "BackToTour" in it.material) startAnswer else write()
     }
 
     @Test
     fun `English comes with the app and never says the same twice in a row`() = runTest {
         language = "en-GB"
         val words = words()
-        words.prepare()
+        words.prepareTour()
         assertEquals(0, asked)
         for (kind in Kind.entries) {
             val first = words.wordsFor(GuideLine(kind, 5, 20))
@@ -59,11 +59,11 @@ class GuideWordsTest {
 
     @Test
     fun `another language is written once and kept`() = runTest {
-        words().prepare()
+        words().prepareTour()
         val words = words()
-        words.prepare()
-        // The end of the tour, three parts about the weather, and the walk.
-        assertEquals(5, asked)
+        words.prepareTour()
+        // The end of the tour, three parts about the weather, the walk, and the way back to it.
+        assertEquals(6, asked)
         val said = words.wordsFor(GuideLine(Kind.Ask, 5, 15))
         assertEquals("Noch fünf Minuten. Tippe auf das Plus für 15 Minuten mehr.", said.text)
         assertEquals("de", said.language)
@@ -74,13 +74,13 @@ class GuideWordsTest {
 
     @Test
     fun `without an answer, or with half of one, there is only the English text for the screen`() = runTest {
-        words { throw AiException(AiProblem.NoKey) }.prepare()
+        words { throw AiException(AiProblem.NoKey) }.prepareTour()
         val words = words { "Nice: Wie schön!" }
-        words.prepare()
+        words.prepareTour()
         val said = words.wordsFor(GuideLine(Kind.Nice))
         assertFalse(said.canBeSaid)
         assertEquals("en", said.language)
-        assertEquals(6, asked)
+        assertEquals(7, asked)
     }
 
     @Test
@@ -96,11 +96,11 @@ class GuideWordsTest {
 
     @Test
     fun `whoever has the sentences of an older version only gets the new ones`() = runTest {
-        words(sky = "Snow: Es schneit.").prepare()
-        assertEquals(5, asked)
-        val words = words { error("It knows these already.") }
-        words.prepare()
+        words(sky = "Snow: Es schneit.").prepareTour()
         assertEquals(6, asked)
+        val words = words { error("It knows these already.") }
+        words.prepareTour()
+        assertEquals(7, asked)
         // Of the same listeners, and neither has replaced the other.
         assertEquals("Cloudy drei", words.wordsFor(GuideLine(Kind.Cloudy)).text)
         assertEquals("Danke fürs Mitgehen!", words.wordsFor(GuideLine(Kind.Bye)).text)
@@ -113,20 +113,20 @@ class GuideWordsTest {
     fun `other listeners get other words about the sky, and the guide waits for them`() = runTest {
         val words = words()
         assertFalse(words.isReady)
-        words.prepare()
+        words.prepareTour()
         assertTrue(words.isReady)
         audience = Audience(Ages.Kids, GroupSize.Two)
         assertFalse(words.isReady)
         assertFalse(words.wordsFor(GuideLine(Kind.Hot)).canBeSaid)
-        words.prepare()
+        words.prepareTour()
         // Not again the end of the tour.
-        assertEquals(9, asked)
+        assertEquals(11, asked)
         assertTrue(words.wordsFor(GuideLine(Kind.Hot)).canBeSaid)
         audience = Audience()
         assertTrue(words.isReady)
         language = "fr"
         words { throw AiException(AiProblem.NoKey) }.let {
-            it.prepare()
+            it.prepareTour()
             // There is nothing to wait for.
             assertTrue(it.isReady)
         }
@@ -197,7 +197,7 @@ class GuideWordsTest {
     fun `sentences of an older version about the weather are written again`() = runTest {
         store.write(GuideWords.FILE, """{"de":{"Bye":["Tschüss!"]},"de ${audience.ages} ${audience.size}":{"RainEnds":["Gleich kommt die Sonne."]}}""")
         val words = words()
-        words.prepare()
+        words.prepareTour()
         assertEquals("RainEnds drei", words.wordsFor(GuideLine(Kind.RainEnds)).text)
         assertFalse("Gleich kommt" in store.read(GuideWords.FILE).orEmpty())
     }
@@ -218,8 +218,20 @@ class GuideWordsTest {
         // Go inside, and then we walk on.
         assertFalse(Regex("glad|happy|tonight").containsMatchIn(words.wordsFor(GuideLine(Kind.ThunderstormNear, isStart = true)).text))
         language = "de"
-        words.prepare()
+        words.prepareTour()
         hour = 1
         assertEquals("ColdDry drei NightWalk drei", words.wordsFor(GuideLine(Kind.ColdDry, isStart = true)).text)
+    }
+
+    @Test
+    fun `the guide goes back to the story or the tour in the language of the user, each time in other words`() = runTest {
+        val words = words()
+        assertEquals(null, words.back(isOnTour = true), "nothing is known in German yet")
+        words.prepare()
+        assertEquals(1, asked, "without a tour, nothing else is written")
+        assertEquals("BackToTour drei" to "de", words.back(isOnTour = true)?.let { it.text to it.language })
+        language = "en"
+        val said = List(5) { words.back(isOnTour = false)!!.text }
+        assertEquals(said.distinct(), said)
     }
 }

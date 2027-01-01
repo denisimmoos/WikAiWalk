@@ -13,6 +13,15 @@ import java.util.Locale
 import kotlin.random.Random
 import kotlinx.serialization.json.Json
 
+/** How the guide goes back after something else was told, each time in other words. */
+interface WordsBack {
+    /** They may have to be written first. Fails silently. */
+    suspend fun prepare()
+
+    /** To the story that waits, or to the tour. Null when nothing can be said in the language of the user. */
+    fun back(isOnTour: Boolean): GuideWords.Words?
+}
+
 /**
  * The few sentences of the guide between two stories. In English they come with the app. In another language the AI
  * writes them once, and they are kept, so that a tour costs nothing more and needs no internet for them.
@@ -25,7 +34,7 @@ class GuideWords(
     /** Of the day, from 0 to 23, where the user is. */
     private val hour: () -> Int = { LocalTime.now().hour },
     private val write: suspend (Prompt) -> String,
-) {
+) : WordsBack {
     /** By language and [keyOf] the audience, and then by [Sentence]. */
     private var known: Map<String, Map<String, List<String>>> = store.saved<Map<String, Map<String, List<String>>>>(FILE).orEmpty()
     private val recent = mutableMapOf<Sentence, List<String>>()
@@ -34,7 +43,7 @@ class GuideWords(
      * At the start of a tour, so that they are there in time. Fails silently: then only the text on the screen asks.
      * One [Part] at a time, so that sentences that came with a newer version don't replace the others.
      */
-    suspend fun prepare() {
+    suspend fun prepareTour() {
         val language = language()
         if (language.isEnglish) return
         val audience = audience()
@@ -45,7 +54,13 @@ class GuideWords(
         }
     }
 
-    /** The last ones for whom [prepare] has done what it could. */
+    /** Only those of [back], for a story without a tour. */
+    override suspend fun prepare(): Unit = language().let { if (!it.isEnglish) writeMissing(it, audience(), listOf(Part.Back)) }
+
+    override fun back(isOnTour: Boolean): Words? =
+        say(if (isOnTour) Sentence.BackToTour else Sentence.BackToStory, mark = null, language()).takeIf { it.canBeSaid }
+
+    /** The last ones for whom [prepareTour] has done what it could. */
     private var triedFor: Pair<String, Audience>? = null
 
     /** False while they are still being written. */
@@ -60,8 +75,8 @@ class GuideWords(
     /** Older versions wrote only the end of the tour, for everybody. */
     private fun Part.keyOf(language: String, audience: Audience) = if (this == Part.End) language else "$language ${audience.ages} ${audience.size} $VERSION"
 
-    private suspend fun writeMissing(language: String, audience: Audience) {
-        for (part in Part.entries) {
+    private suspend fun writeMissing(language: String, audience: Audience, parts: List<Part> = Part.entries) {
+        for (part in parts) {
             val name = part.keyOf(language, audience)
             if (part.isKnown(language, audience)) continue
             val answer = try {
@@ -132,15 +147,17 @@ class GuideWords(
         else -> Sentence.NightWalk
     }
 
-    private fun say(sentence: Sentence, line: GuideLine, language: String): Words {
+    private fun say(sentence: Sentence, line: GuideLine, language: String): Words =
+        say(sentence, if (sentence.mark == MORE) line.moreMinutes else line.inMinutes, language)
+
+    private fun say(sentence: Sentence, mark: Int?, language: String): Words {
         val audience = audience()
         val own = known[Part.entries.first { sentence in it.sentences }.keyOf(language, audience)]?.get(sentence.name)
         val choice = own ?: english(sentence, audience)
         val before = recent[sentence].orEmpty()
         val chosen = (choice - before.toSet()).ifEmpty { choice }.random(random)
         recent[sentence] = (before + chosen).takeLast((choice.size / 2).coerceAtLeast(1))
-        val number = if (sentence.mark == MORE) line.moreMinutes else line.inMinutes
-        val text = sentence.mark?.let { chosen.replace(it, "$number") } ?: chosen
+        val text = sentence.mark?.let { chosen.replace(it, "$mark") } ?: chosen
         return Words(text, if (own == null) "en" else language, canBeSaid = own != null || language.isEnglish)
     }
 
@@ -194,6 +211,8 @@ class GuideWords(
         DayWalk("the tour begins, and you are happy to guide the listeners on this day walk", mark = null),
         EveningWalk("the tour begins, and you are happy to guide the listeners on this evening walk", mark = null),
         NightWalk("the tour begins, and you are happy to guide the listeners on this night walk", mark = null),
+        BackToStory("you have told me about something else in between, and now you go back to the story that you had begun before", mark = null),
+        BackToTour("you have told me about something else in between, and now we go back to our tour", mark = null),
         ;
 
         /** All others can be said in the dark or while it rains. */
@@ -251,6 +270,13 @@ class GuideWords(
             listOf(Sentence.MorningWalk, Sentence.DayWalk, Sentence.EveningWalk, Sentence.NightWalk), 6,
             "You have just said what the weather will be like, so don't greet, don't speak of the weather, the sun or the light, and keep it at most 15 words long. " +
                 "Name that time of the day in most of them. Those of one moment differ clearly in the thought and in how they begin.",
+        ),
+
+        /** After an article that came up in an answer. */
+        Back(
+            listOf(Sentence.BackToStory, Sentence.BackToTour), 8,
+            "Keep them at most 12 words long, and name neither a place nor a subject. Those of one moment differ clearly: some wonder aloud where you were, some " +
+                "simply say that it goes on, some are playful. Say nothing of what comes next, and do not greet.",
         ),
     }
 
@@ -315,6 +341,26 @@ class GuideWords(
         )
 
         private val ENGLISH = mapOf(
+            Sentence.BackToStory to listOf(
+                "So, where were we? Let's continue.",
+                "Now back to our story.",
+                "Where was I? Ah yes, let me go on.",
+                "That was a little detour. Back to where we stopped.",
+                "Good. Then let's pick up the thread again.",
+                "And now, on with the story.",
+                "Let me take you back to where I stopped.",
+                "Right, I still owe you the rest of the story.",
+            ),
+            Sentence.BackToTour to listOf(
+                "So, where were we? Back to the tour.",
+                "Now let's go on with our tour.",
+                "That was a little detour. On with our walk!",
+                "Good. Then let's continue our tour.",
+                "Back to the tour. Are you ready?",
+                "And now, on we go.",
+                "Let's return to our walk.",
+                "Right, our tour is waiting for us.",
+            ),
             Sentence.Five to listOf(
                 "Your tour ends in five minutes. Shall we walk on together? Tap the plus, and we have $MORE minutes more.",
                 "Five more minutes, then our tour is over. If you like, tap the plus for $MORE minutes more.",

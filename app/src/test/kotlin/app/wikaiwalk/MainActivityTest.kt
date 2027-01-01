@@ -1205,6 +1205,7 @@ class MainActivityTest {
     }
 
     @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
     fun `an article from an answer is told on a tap, can be paused and stopped, and then the story goes on`() {
         app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
@@ -1228,6 +1229,8 @@ class MainActivityTest {
         screen.onNodeWithContentDescription("Open Rafael Moneo in Wikipedia").assertExists()
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         app.storyModel.answer(List(200) { "He draws a house." }.joinToString("\n"))
+        // The box first, and then the button in it.
+        screen.onNodeWithText("From other Wikipedia articles. Tap one to hear more:").performScrollTo()
         screen.onNodeWithText("Rafael Moneo").performScrollTo().performClick()
         waitForTopic(TopicPhase.Speaking)
         waitFor("Stop the story")
@@ -1235,9 +1238,59 @@ class MainActivityTest {
         waitForTopic(TopicPhase.Paused)
         screen.onNode(hasText("Go on") and !hasAnyAncestor(hasScrollAction())).performClick()
         waitForTopic(TopicPhase.Speaking)
+        app.phoneVoice.shortTexts += "Yes, he is."
+        app.storyModel.answer("Yes, he is.")
+        screen.onNode(hasSetTextAction()).performTextInput("Is he alive?")
+        waitForTopic(TopicPhase.Paused)
+        screen.onNodeWithContentDescription("Send").performClick()
+        waitFor("Yes, he is.")
+        assertEquals(null, app.questions.state.value.problem)
+        waitForTopic(TopicPhase.Speaking)
+        app.phoneVoice.millisPerPart = 200
         screen.onNodeWithText("Stop the story").performScrollTo().performClick()
         waitForStory("Old mill")
         assertEquals(AnswerPhase.None, app.questions.state.value.phase)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `an article can still be tapped when the story goes on already`() {
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.storyModel.answer(List(200) { "This is an old mill." }.joinToString("\n"))
+        openMap(millisPerPart = 15_000)
+        app.http.add(HttpAnswer(404, ""))
+        map.performTouchInput { click(center) }
+        waitFor("There is no introduction right now. You can still listen.")
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        app.phoneVoice.shortTexts += setOf("I will look it up.", "He was born in Tudela.")
+        app.storyModel.answer("I will look it up.\nWIKIPEDIA: Rafael Moneo")
+        app.storyModel.answer("He was born in Tudela.")
+        app.http.add(FakeHttpClient.saved("search-moneo-ca"))
+        app.http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":116633,"extract":"Born in Tudela."}]}}"""))
+        screen.onNodeWithText("Ask").performClick()
+        screen.onNode(hasSetTextAction()).performTextInput("Where was the architect born?")
+        screen.onNodeWithContentDescription("Send").performClick()
+        waitFor("From other Wikipedia articles. Tap one to hear more:")
+        waitFor("Rafael Moneo")
+        waitFor("I will look it up.\n\nHe was born in Tudela.")
+        screen.onNodeWithContentDescription("Open Rafael Moneo in Wikipedia").assertExists()
+        app.http.add(FakeHttpClient.saved("text-kursaal-en"))
+        app.storyModel.answer(List(200) { "He draws a house." }.joinToString("\n"))
+        waitForStory("Old mill")
+        screen.onNodeWithText("Pause").performClick()
+        waitForStory("Old mill", isPaused = true)
+        screen.onNodeWithText("Go on").performClick()
+        waitForStory("Old mill")
+        // The box first, and then the button in it.
+        screen.onNodeWithText("From other Wikipedia articles. Tap one to hear more:").performScrollTo()
+        screen.onNodeWithText("Rafael Moneo").performScrollTo().performClick()
+        waitForTopic(TopicPhase.Speaking)
+        repeat(20) { screen.waitForIdle(); shadowOf(app.mainLooper).idleFor(Duration.ofMillis(200)) }
+        assertEquals(TopicPhase.Speaking, app.questions.state.value.topicPhase)
+        app.questions.stop()
+        app.storyTeller.stop()
     }
 
     @Test

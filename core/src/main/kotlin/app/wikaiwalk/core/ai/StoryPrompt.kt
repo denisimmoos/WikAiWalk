@@ -188,8 +188,8 @@ object StoryPrompt {
             PromptBlock(
                 BlockKind.Length,
                 "Write in $languageName, whatever the language of the article or of my question. This counts for every sentence, also for a short one before or after the answer.\n" +
-                    "Use short sentences that are easy to follow by ear. Keep it short: 60 words at most. Only when my question asks for a long " +
-                    "or detailed answer, or for more about something, you may use up to 200 words, but never fill them up with guesses.",
+                    "Use short sentences that are easy to follow by ear. Keep it short: ${if (askedAt == null) 60 else 30} words at most. Only when my question asks for a long " +
+                    "or detailed answer, or for more about something, you may use up to ${if (askedAt == null) 200 else 100} words, but never fill them up with guesses.",
             ),
             if (said.isEmpty()) null else PromptBlock(BlockKind.Rules, ALREADY_SAID),
             PromptBlock(BlockKind.Rules, closing(wayOn, wayBack, languageName) + "$SPOKEN\n$NOTHING_CURRENT" + lastLine(help, wiki, wayOn)),
@@ -197,7 +197,8 @@ object StoryPrompt {
         val talk = before.joinToString("") { "\nI asked: ${it.question}\nYou answered: ${it.answer}" }
         val heard = listOfNotNull(
             // The pages or other articles count now. The beginning of the article still says what this place is.
-            material(article, if (help == SearchHelp.Done || wiki == WikiHelp.Done) listOf(shortened(paragraphs).take(BEGINNING)) else paragraphs),
+            // One that was told is what I ask about, so all of it stays.
+            material(article, if (askedAt == null && (help == SearchHelp.Done || wiki == WikiHelp.Done)) listOf(shortened(paragraphs).take(BEGINNING)) else paragraphs),
             askedAt?.takeIf { aboutPlace.isNotEmpty() }?.let { material(it, listOf(shortened(aboutPlace).take(BEGINNING))) },
             if (wiki != WikiHelp.Done) null else articles.joinToString("\n") { "<other_article>\n$it\n</other_article>" }.ifEmpty { "(No other article was found.)" },
             if (help != SearchHelp.Done) null else pages.joinToString("\n") { "<page>\n$it\n</page>" }.ifEmpty { "(The search has found no pages.)" },

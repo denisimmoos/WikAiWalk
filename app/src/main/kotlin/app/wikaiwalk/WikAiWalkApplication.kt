@@ -451,7 +451,7 @@ open class WikAiWalkApplication : Application() {
     val questions: Questions by lazy {
         val answers = PlayerNarrator(this, voice, File(cacheDir, "answers"), scope, ::voiceFor)
         scope.launch { settings.effective.collect { answers.setSound(it.sound) } }
-        Questions(storyTeller, stories, answers, scope, background, current = { webFacts.lines(it) + placeGuide.lines(it) }, search = webFacts, more = moreArticles) { story ->
+        Questions(storyTeller, stories, answers, scope, background, current = { webFacts.lines(it) + placeGuide.lines(it) }, search = webFacts, more = moreArticles, guideWords, { tour.state.value.isOn }) { story ->
             StoryTeller(
                 articleTexts,
                 stories,
@@ -563,9 +563,11 @@ open class WikAiWalkApplication : Application() {
     /** What people use where the phone is from. */
     open val usualDistances: Distances get() = phoneDistances()
 
+    private val guideWords by lazy { GuideWords(safeStore, { settings.effective.value.language }, { settings.effective.value.audience }) { stories.sumUp(it) } }
+
     val guide: SpokenGuide by lazy {
         SpokenGuide(
-            GuideWords(safeStore, { settings.effective.value.language }, { settings.effective.value.audience }) { stories.sumUp(it) },
+            guideWords,
             narrator = { PlayerNarrator(this, voice, File(cacheDir, "guide"), scope, ::voiceFor) },
             { vibrator }, { settings.effective.value }, getString(R.string.tour_title),
         )

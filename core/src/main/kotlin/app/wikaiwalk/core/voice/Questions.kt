@@ -15,6 +15,7 @@ import app.wikaiwalk.core.ai.WikiHelp
 import app.wikaiwalk.core.search.QuestionSearch
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.ArticleSearch
+import app.wikaiwalk.core.walk.WordsBack
 import app.wikaiwalk.core.wiki.WikiException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -67,6 +69,8 @@ data class QuestionState(
     val topicPhase: TopicPhase? = null,
     /** The keys of such articles that were heard. */
     val heard: Set<String> = emptySet(),
+    /** How the guide goes back to the story, while it is said. */
+    val says: String? = null,
 )
 
 data class SearchFailure(val problem: AiProblem, val detail: String?, val service: AiService)
@@ -89,6 +93,9 @@ class Questions(
     private val search: QuestionSearch? = null,
     /** For what the article doesn't say. It is asked before the internet, because it needs no key. */
     private val more: ArticleSearch? = null,
+    /** What the guide says before the story goes on after such an article. */
+    private val wordsBack: WordsBack? = null,
+    private val isOnTour: () -> Boolean = { false },
     /** Makes the one who tells such an article, from where its story comes. */
     tellerOfTopics: ((suspend (Article) -> Flow<StoryPiece>?) -> StoryTeller)? = null,
 ) {
@@ -120,7 +127,9 @@ class Questions(
                     told = article?.key
                     // A talk belongs to one place. It may have begun before the story.
                     stop()
-                    if (article?.key != state.value.article?.key) mutableState.value = QuestionState(article)
+                    // On a tour the next story begins by itself, and the user may still read or want to tap something. Another place has its own talk from [open].
+                    val isRead = article != null && state.value.talk.isNotEmpty()
+                    if (article?.key != state.value.article?.key && !isRead) mutableState.value = QuestionState(article)
                 } else if (story is StoryState.Speaking) {
                     // The user has let the story go on, so nothing else may speak.
                     stop()
@@ -152,7 +161,23 @@ class Questions(
             )
         }
         if (phase == null && state.value.phase == AnswerPhase.Telling) {
+            goBack()
+        }
+    }
+
+    /** An article is over. The guide says that the story or the tour goes on now. */
+    private fun goBack() {
+        val words = if (isStoryWaiting || isOnTour()) wordsBack?.back(isOnTour()) else null
+        val place = state.value.article
+        if (words == null || place == null) {
             mutableState.update { it.copy(phase = AnswerPhase.None) }
+            return goOn()
+        }
+        mutableState.update { it.copy(phase = AnswerPhase.Speaking, says = words.text) }
+        narrator.play(Story(place, words.language, flowOf(words.text)))
+        work = scope.launch {
+            narrator.state.first { it is NarratorState.Finished || it is NarratorState.Failed || it is NarratorState.Idle }
+            mutableState.update { it.copy(phase = AnswerPhase.None, says = null) }
             goOn()
         }
     }
@@ -172,6 +197,8 @@ class Questions(
             place, before + Exchange(article.title, "", articles = offered, topic = article), AnswerPhase.Telling,
             topic = article, topicPhase = TopicPhase.Preparing, heard = now.heard,
         )
+        // Now, so that they are there when the article is over.
+        wordsBack?.let { scope.launch(background) { it.prepare() } }
         topics.forgetProblems()
         topics.tell(article)
     }
@@ -198,7 +225,8 @@ class Questions(
     /** No more of it. The story goes on, if it was playing before. */
     fun stopTopic() {
         endTopic()
-        cancel()
+        silence()
+        goBack()
     }
 
     private fun endTopic() {
@@ -280,8 +308,11 @@ class Questions(
     private suspend fun answer(place: Article, talk: List<Exchange>, question: String): Boolean {
         val topic = state.value.topic
         val article = topic ?: place
-        // A whole story in the talk would only cost money. The last one is sent anyway.
-        val before = talk.filter { it.topic == null }
+        val lastTold = talk.lastOrNull { it.topic != null }
+        // The one that the question is about is sent as the story. When the story of the place goes on already, a question can still be about the article
+        // before it. Older ones would only cost money.
+        val before = talk.filter { it.topic == null || topic == null && it === lastTold }
+            .map { if (it.topic == null) it else it.copy(question = "Tell me more about \"${it.question}\".") }
         val stream = SpeakableStream()
         val isTold = (teller.state.value as? StoryState.About)?.article?.key == article.key
         val parts = Channel<String>(Channel.UNLIMITED)
@@ -315,7 +346,7 @@ class Questions(
         suspend fun tell(help: SearchHelp, pages: List<String> = emptyList(), wiki: WikiHelp = WikiHelp.None, articles: List<String> = emptyList()): SearchWish {
             val wish = SearchWish()
             stories.answer(
-                article, if (topic != null) topics?.text.orEmpty() else if (isTold) teller.text else "", before, question, wayOn, current(place), help, pages, wiki, articles, nextMoment,
+                article, if (topic != null) topics?.text.orEmpty().ifEmpty { lastTold?.answer.orEmpty() } else if (isTold) teller.text else "", before, question, wayOn, current(place), help, pages, wiki, articles, nextMoment,
                 said = state.value.talk.last().answer.trim(),
                 askedAt = place.takeIf { topic != null },
                 aboutPlace = {
@@ -362,7 +393,13 @@ class Questions(
                 moment = nextMoment
                 startSearch(isInWikipedia = true)
                 val read = withContext(background) { more.search(article, title.ifEmpty { question }) }
-                found { it.copy(articles = read.articles.map { one -> ReadArticle(one.title, one.url, one.article.takeIf { topics != null }) }) }
+                val others = if (topics == null || read.articles.isEmpty()) emptyList() else read.others
+                found {
+                    it.copy(
+                        articles = read.articles.map { one -> ReadArticle(one.title, one.url, one.article.takeIf { topics != null }) } +
+                            others.map { one -> ReadArticle(one.title, one.url, one) },
+                    )
+                }
                 mutableState.update { it.copy(isWikipediaFailed = read.isFailed) }
                 words = if (read.articles.isEmpty() && canSearch) {
                     // Asking the AI in between would only cost time and money.
@@ -409,7 +446,7 @@ class Questions(
         work?.cancel()
         work = null
         narrator.stop()
-        mutableState.update { it.copy(phase = resting(), isSearching = false, isInWikipedia = false) }
+        mutableState.update { it.copy(phase = resting(), isSearching = false, isInWikipedia = false, says = null) }
     }
 
     /** When nothing is answered. */
