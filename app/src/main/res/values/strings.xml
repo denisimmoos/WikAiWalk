@@ -723,6 +723,7 @@
     <string name="tour_open">Show it large</string>
     <string name="tour_rename">Change the name</string>
     <string name="tour_delete">Delete %1$s</string>
+    <string name="tour_delete_this">Delete tour</string>
     <string name="tour_deleted">Tour deleted</string>
     <string name="tour_in">Tour in %1$s</string>
     <string name="walk_in">A walk in %1$s</string>
