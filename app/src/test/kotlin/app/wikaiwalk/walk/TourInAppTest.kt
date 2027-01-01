@@ -320,6 +320,7 @@ class TourInAppTest {
         fun ask() {
             screen.onNodeWithText("Ask").performClick()
             waitUntil("the clock waits") { app.tour.state.value.phase == TourPhase.Paused }
+            assertFalse(has("Skip this story"), "It would cover the answers")
             screen.onNode(hasSetTextAction()).performTextInput("Who built it?")
             screen.onNodeWithContentDescription("Send").performClick()
             waitForStory("Sight 43300 -1900")
@@ -327,6 +328,7 @@ class TourInAppTest {
         ask()
         waitFor("Ask")
         assertFalse(app.isAsking.value)
+        waitUntil("the button to skip it") { has("Skip this story") }
         touch(MotionEvent.ACTION_DOWN)
         ask()
         walkTo(-1.899)

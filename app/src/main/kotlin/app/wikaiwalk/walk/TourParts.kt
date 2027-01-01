@@ -126,10 +126,10 @@ class TourButtonActions(
 /**
  * In place of "Listen" while a tour is on: a clock whose hand goes round once in the time of the tour. What is
  * left is yellow. A tap makes a pause, and holding it stops the tour. In the last minutes, buttons below it give
- * [step] minutes more, or take them away again.
+ * [step] minutes more, or take them away again. Without [hasSmallButtons], nothing lies below it.
  */
 @Composable
-fun TourButton(tour: TourState, clock: Clock, step: Int, actions: TourButtonActions) {
+fun TourButton(tour: TourState, clock: Clock, step: Int, actions: TourButtonActions, hasSmallButtons: Boolean = true) {
     val now = rememberNow(tour, clock)
     val isPaused = tour.phase == TourPhase.Paused
     val left = stringResource(R.string.tour_minutes, minutesLeft(tour, now))
@@ -156,7 +156,7 @@ fun TourButton(tour: TourState, clock: Clock, step: Int, actions: TourButtonActi
         }
         // Three have no room in the middle, because the edge of the screen is near.
         val hasThree = actions.onSkip != null && tour.isAdding
-        Row(
+        if (hasSmallButtons) Row(
             Modifier.align(if (hasThree) Alignment.BottomEnd else Alignment.BottomCenter).offset(y = SKIP_BELOW).wrapContentWidth(if (hasThree) Alignment.End else Alignment.CenterHorizontally, unbounded = true),
         ) {
             // On a very narrow screen, four would cover the button at the left. "Skip" does nearly the same then.
