@@ -662,6 +662,25 @@ class AutoTourTest {
     }
 
     @Test
+    fun `its end can be shown again, and the user can walk on, but not over another tour`() = runTest {
+        val tour = tour(minutes = 15)
+        log.id = 7
+        begin(tour)
+        finishStory()
+        tour.end()
+        val over = tour.state.value
+        tour.close()
+        assertEquals(TourPhase.Off, tour.state.value.phase)
+        tour.reopen(over)
+        assertEquals(over, tour.state.value)
+        tour.extend()
+        assertEquals(TourPhase.Running, tour.state.value.phase)
+        assertEquals("more 7", log.events.last { it.startsWith("more") })
+        tour.reopen(over)
+        assertEquals(TourPhase.Running, tour.state.value.phase)
+    }
+
+    @Test
     fun `tells its history when each story began, and can go on after the end`() = runTest {
         val tour = tour(minutes = 15)
         log.id = 7

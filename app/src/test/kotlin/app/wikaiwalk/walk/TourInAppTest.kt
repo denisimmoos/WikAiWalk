@@ -239,6 +239,29 @@ class TourInAppTest {
     }
 
     @Test
+    fun `a tour can be deleted on its last page, Undo shows it again, and its places stay in Heard`() {
+        begin()
+        finishStory()
+        waitFor("Walk where you like")
+        app.tour.end()
+        waitFor("That was your tour!")
+        val saved = app.tours.all.value.single()
+        icon("Delete").performClick()
+        waitFor("Tour deleted")
+        waitFor("Places around you")
+        assertTrue(app.tours.all.value.isEmpty())
+        screen.onNodeWithText("Undo").performClick()
+        waitFor("That was your tour!")
+        assertEquals(saved, app.tours.all.value.single())
+        icon("Delete").performClick()
+        waitFor("Places around you")
+        shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(10))
+        waitUntil("the undo is over") { !isThere("Undo") }
+        assertTrue(app.tours.all.value.isEmpty())
+        assertTrue(app.yourPlaces.places.value.any { it.heardAtMillis != null && it.article.title == "Sight 43300 -1900" })
+    }
+
+    @Test
     fun `a guide without words in the language of the profile writes them, and the tour still ends`() {
         app.settings.change { copy(global = global.copy(tourMinutes = 15)) }
         begin()

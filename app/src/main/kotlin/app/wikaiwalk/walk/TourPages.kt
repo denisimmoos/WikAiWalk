@@ -224,12 +224,15 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
                 }
             },
             buttons = {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BigButton(stringResource(R.string.tour_share), { openCard(tour) }, Modifier.weight(1f), Brand.Yellow, Brand.Navy, icon = R.drawable.ic_photos)
-                    RoundButton(R.drawable.ic_delete, stringResource(R.string.tour_delete, name), { tours.remove(tour) }, color = Brand.RedSoft, iconColor = Brand.Red)
-                }
+                SendOrDelete(tour)
             },
         ) { stop -> Stop(stop) }
+    }
+
+    @Composable
+    private fun SendOrDelete(tour: Tour) = Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        BigButton(stringResource(R.string.tour_share), { openCard(tour) }, Modifier.weight(1f), Brand.Yellow, Brand.Navy, icon = R.drawable.ic_photos)
+        RoundButton(R.drawable.ic_delete, stringResource(R.string.tour_delete, LocalResources.current.tourName(tour)), { tours.remove(tour) }, color = Brand.RedSoft, iconColor = Brand.Red)
     }
 
     /** After an automatic tour, until the user closes it. */
@@ -249,7 +252,7 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
                 }
             },
             buttons = {
-                BigButton(stringResource(R.string.tour_share), { openCard(tour) }, Modifier.fillMaxWidth(), Brand.Yellow, Brand.Navy, icon = R.drawable.ic_photos)
+                SendOrDelete(tour)
                 WalkOnButton(user.global.tourAddsMinutes)
                 Row(Modifier.align(Alignment.CenterHorizontally), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp), tint = Brand.Green)
