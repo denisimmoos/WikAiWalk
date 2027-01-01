@@ -142,7 +142,7 @@ Tap a `.wikaiw` file, or **Import a file** below the profiles. On a new phone, *
 </details>
 
 ### Questions
-**Ask** stops the story. You speak or type, get a short answer, or a longer one if you ask for it, and the guide picks up the story at the sentence you interrupted. **Back** closes the questions. When the article of the place doesn't have the answer, the app reads other Wikipedia articles, for example the one about the architect, and shows them as buttons. Tap one, and the guide tells it like a place, with your profile, and you can interrupt again. Only when they don't help either, or when you ask about prices or events, your AI searches the internet and shows the pages. That needs a [free key from Tavily](docs/guides/tavily-key.md), or DeepSeek.
+**Ask** stops the story. You speak or type, get a short answer, or a longer one if you ask for it, and the guide picks up the story at the sentence you interrupted. **Back** closes the questions. When the article of the place doesn't have the answer, the app reads other Wikipedia articles, for example the one about the architect, and shows one button that opens the list of them. Tap one, and the guide tells it like a place, with your profile, and you can interrupt again. Only when they don't help either, or when you ask about prices or events, your AI searches the internet and shows the pages. That needs a [free key from Tavily](docs/guides/tavily-key.md), or DeepSeek.
 
 <details>
 <summary><code>Picture</code></summary>

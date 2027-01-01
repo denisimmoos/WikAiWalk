@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +18,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -33,11 +42,29 @@ import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
 import app.wikaiwalk.core.ai.ReadArticle
 import app.wikaiwalk.ui.Brand
+import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
+
+/** One button, which opens and closes the list of the [articles] that were found. So the text above it stays in view (Denis). [about] is what they were found for. */
+@Composable
+fun FoundArticles(about: String, articles: List<ReadArticle>, heard: Set<String>, onTell: (ReadArticle) -> Unit, onOpen: (ReadArticle) -> Unit) {
+    var isOpen by rememberSaveable(about) { mutableStateOf(false) }
+    var isTapped by remember(about) { mutableStateOf(false) }
+    val list = remember { BringIntoViewRequester() }
+    // It opens below the edge of a small panel.
+    LaunchedEffect(isOpen) { if (isOpen && isTapped) list.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(list), Arrangement.spacedBy(8.dp)) {
+        Pill(pluralStringResource(if (isOpen) R.plurals.topics_hide else R.plurals.topics_found, articles.size, articles.size), {
+            isTapped = true
+            isOpen = !isOpen
+        }, color = Brand.YellowSoft)
+        if (isOpen) ArticleButtons(articles, heard, onTell, onOpen)
+    }
+}
 
 /** Other articles that the guide can tell, each with a small button that opens it in Wikipedia. Many of them scroll in a box of their own. [heard] has the keys of those with a tick. */
 @Composable
-fun ArticleButtons(articles: List<ReadArticle>, heard: Set<String>, onTell: (ReadArticle) -> Unit, onOpen: (ReadArticle) -> Unit) {
+private fun ArticleButtons(articles: List<ReadArticle>, heard: Set<String>, onTell: (ReadArticle) -> Unit, onOpen: (ReadArticle) -> Unit) {
     if (articles.size <= MOST_WITHOUT_BOX) {
         return Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { for (one in articles) ArticleButton(one, one.article?.key in heard, onTell, onOpen) }
     }

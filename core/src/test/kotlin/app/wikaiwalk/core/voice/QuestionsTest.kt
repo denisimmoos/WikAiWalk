@@ -277,13 +277,13 @@ class QuestionsTest {
         narrator.finish()
         runCurrent()
         assertIs<StoryState.Speaking>(teller.state.value)
-        assertTrue("can tap one there" in prompt.rules)
+        assertTrue("can choose one there" in prompt.rules)
         model.answer("I will look it up.\nWIKIPEDIA: Rafael Moneo")
         model.answer("In Tudela.")
         questions.ask("Where was he born?")
         testScheduler.advanceTimeBy(2001)
         runCurrent()
-        assertTrue("can tap one there" !in model.prompts.last().rules, "once at a place is enough")
+        assertTrue("can choose one there" !in model.prompts.last().rules, "once at a place is enough")
     }
 
     @Test
@@ -667,7 +667,7 @@ class QuestionsTest {
         questions.ask("Where was the architect born?")
         testScheduler.advanceTimeBy(2001)
         runCurrent()
-        assertTrue("can tap one there to hear more" in model.prompts.last().rules)
+        assertTrue("can choose one there to hear more" in model.prompts.last().rules)
         narrator.finish()
         runCurrent()
         return questions.state.value.talk.single().articles.single()

@@ -2,24 +2,19 @@ package app.wikaiwalk.voice
 
 import android.os.SystemClock
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAccessibilityManager
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.Pages
@@ -44,8 +39,7 @@ import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.OnHold
-import app.wikaiwalk.ui.Pill
-import app.wikaiwalk.wiki.ArticleButtons
+import app.wikaiwalk.wiki.FoundArticles
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -246,16 +240,10 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         val talk by app.questions.state.collectAsStateWithLifecycle()
         val found = talk.talk.lastOrNull { it.articles.isNotEmpty() }?.articles.orEmpty().filter { it.article != null }
         if (app.questions.topics == null || talk.article?.key != article.key || found.isEmpty()) return
-        var isOpen by rememberSaveable(article.key) { mutableStateOf(false) }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(pluralStringResource(if (isOpen) R.plurals.topics_hide else R.plurals.topics_found, found.size, found.size), { isOpen = !isOpen }, color = Brand.YellowSoft)
-            if (isOpen) {
-                ArticleButtons(found, talk.heard, { one ->
-                    onTell()
-                    speak { app.questions.tell(one) }
-                }) { apps.openLink(it.url) }
-            }
-        }
+        FoundArticles(article.key, found, talk.heard, { one ->
+            onTell()
+            speak { app.questions.tell(one) }
+        }) { apps.openLink(it.url) }
     }
 
     /** At the place of the open card, which has an article or not. Without a card, where the user is. False when it can't start. */

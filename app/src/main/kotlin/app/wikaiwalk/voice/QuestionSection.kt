@@ -61,7 +61,7 @@ import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
-import app.wikaiwalk.wiki.ArticleButtons
+import app.wikaiwalk.wiki.FoundArticles
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
@@ -105,9 +105,9 @@ fun QuestionSection(place: String, state: QuestionState, /** How often the user 
             // Below a story they are offered once more, as long as nothing newer is there.
             if (exchange.articles.isNotEmpty() && (!isTopic || index == state.talk.lastIndex && state.phase == AnswerPhase.None)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallText(stringResource(if (isTopic) R.string.topic_next else if (topics == null) R.string.question_read else R.string.question_articles))
                     val (told, linked) = exchange.articles.partition { topics != null && it.article != null }
-                    if (topics != null && told.isNotEmpty()) ArticleButtons(told, state.heard, topics.onTell, topics.onOpen)
+                    if (topics != null && told.isNotEmpty()) FoundArticles("$place $index", told, state.heard, topics.onTell, topics.onOpen)
+                    if (linked.isNotEmpty()) SmallText(stringResource(R.string.question_read))
                     for (article in linked) ArticleLink(article)
                 }
             }
