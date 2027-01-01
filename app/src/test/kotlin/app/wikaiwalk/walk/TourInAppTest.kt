@@ -270,15 +270,19 @@ class TourInAppTest {
         begin()
         screen.onNodeWithText("Ask").performClick()
         waitUntil("the clock waits") { app.tour.state.value.phase == TourPhase.Paused }
-        screen.onNodeWithText("Ask").performClick()
+        // The guide says that the tour goes on.
+        app.phoneVoice.millisPerPart = 200
+        screen.onNodeWithText("Back").performClick()
+        waitUntil("the words of the guide") { app.questions.state.value.says != null }
         waitForStory("Sight 43300 -1900")
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
         screen.onNodeWithText("Ask").performClick()
         waitUntil("the field") { app.isAsking.value }
         app.tour.skip()
         walkTo(-1.899)
         shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(3))
         assertFalse(app.storyTeller.state.value is StoryState.Speaking)
-        screen.onNodeWithText("Ask").performClick()
+        screen.onNodeWithText("Back").performClick()
         walkTo(-1.8991)
         waitForStory("Sight 43300 -1899")
     }

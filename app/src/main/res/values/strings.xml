@@ -131,6 +131,7 @@
     <string name="ai_silent_title">The AI can\'t tell this story</string>
     <string name="ai_silent_text">The app stays silent, as you chose in the settings. Tap the guide to ask the AI again.</string>
     <string name="question_open">Ask</string>
+    <string name="question_close">Back from the questions</string>
     <string name="question_label">Your question</string>
     <string name="question_ask">Send</string>
     <string name="question_speak">Speak</string>
@@ -542,6 +543,14 @@
     <string name="question_pages">From the internet. Read for this answer:</string>
     <string name="question_articles">From other Wikipedia articles. Tap one to hear more:</string>
     <string name="question_read">From other Wikipedia articles. Read for this answer:</string>
+    <plurals name="topics_found">
+        <item quantity="one">Found in Wikipedia: %1$d article</item>
+        <item quantity="other">Found in Wikipedia: %1$d articles</item>
+    </plurals>
+    <plurals name="topics_hide">
+        <item quantity="one">Hide the article</item>
+        <item quantity="other">Hide the articles</item>
+    </plurals>
     <string name="topic_next">Ask about this, or tap the next one:</string>
     <string name="topic_stop">Stop the story</string>
     <string name="topic_open">Open %1$s in Wikipedia</string>

@@ -108,6 +108,9 @@ class Questions(
     private var work: Job? = null
     private var isStoryWaiting = false
 
+    /** It was heard already when it was interrupted. */
+    private var hasStoryBegun = false
+
     /** The article that is told was interrupted by a question, and goes on before the story does. */
     private var isTopicWaiting = false
 
@@ -239,11 +242,12 @@ class Questions(
         mutableState.update { it.copy(topicPhase = null) }
     }
 
-    /** The user leaves the talk. */
+    /** The user leaves the talk. When a story was interrupted in the middle, the guide says that it goes on. */
     fun close() {
         endTopic()
         mutableState.update { it.copy(topic = null) }
-        cancel()
+        silence()
+        if (isStoryWaiting && hasStoryBegun) goBack() else goOn()
     }
 
     /** The user wants to ask about this place, also when no story is told, or one about another place. */
@@ -255,6 +259,8 @@ class Questions(
             mutableState.value = QuestionState(article)
         }
         listen()
+        // In another language they are written once, and have to be there when the user leaves.
+        if (isStoryWaiting) wordsBack?.let { scope.launch(background) { it.prepare() } }
     }
 
     /** Before the user speaks. Follow it with [ask] or [cancel]. */
@@ -266,6 +272,7 @@ class Questions(
         }
         if (teller.state.value.let { it is StoryState.Speaking || it is StoryState.Preparing }) {
             isStoryWaiting = true
+            hasStoryBegun = teller.state.value is StoryState.Speaking
             teller.interrupt()
         }
     }

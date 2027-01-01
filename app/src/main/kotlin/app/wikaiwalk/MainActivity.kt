@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -107,11 +108,13 @@ import app.wikaiwalk.walk.WalkService
 import app.wikaiwalk.wiki.LocalWay
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -329,6 +332,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** What the finger of the user does. It changes with every touch. */
+    val touch = MutableStateFlow(Touch())
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> touch.update { Touch(it.count + 1, isDown = true) }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touch.update { Touch(it.count + 1, isDown = false) }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openFileOf(intent)
@@ -395,3 +409,6 @@ class MainActivity : ComponentActivity() {
         const val WAY_STEP = 10.0
     }
 }
+
+/** [count] makes a touch differ from the one before. */
+data class Touch(val count: Int = 0, val isDown: Boolean = false)

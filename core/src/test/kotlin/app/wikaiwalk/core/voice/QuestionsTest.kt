@@ -777,6 +777,9 @@ class QuestionsTest {
         assertTrue(questions.state.value.talk.last().answer.isNotEmpty())
         questions.close()
         runCurrent()
+        assertEquals("Where were we?", questions.state.value.says)
+        narrator.finish()
+        runCurrent()
         assertEquals(AnswerPhase.None, questions.state.value.phase)
         assertEquals(NarratorState.Idle, topicNarrator.state.value)
         assertIs<StoryState.Speaking>(teller.state.value)
@@ -798,6 +801,26 @@ class QuestionsTest {
         assertTrue("He likes stones." in model.prompts.last().material)
         assertEquals("In 1996.", questions.state.value.talk.last().answer.substringAfterLast("\n"))
         assertEquals(null, questions.state.value.problem)
+    }
+
+    @Test
+    fun `leaving the talk, the guide says that the story goes on, but only when one was heard`() = runTest {
+        start()
+        questions.open(kursaal)
+        questions.close()
+        runCurrent()
+        assertEquals("Where were we?", questions.state.value.says)
+        assertIs<StoryState.Paused>(teller.state.value)
+        narrator.finish()
+        runCurrent()
+        assertIs<StoryState.Speaking>(teller.state.value)
+        teller.pause()
+        runCurrent()
+        questions.open(kursaal)
+        questions.close()
+        runCurrent()
+        assertEquals(null, questions.state.value.says, "the user has paused it")
+        assertIs<StoryState.Paused>(teller.state.value)
     }
 
     @Test

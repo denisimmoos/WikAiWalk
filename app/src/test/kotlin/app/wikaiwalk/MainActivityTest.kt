@@ -10,6 +10,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.activity.ComponentDialog
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -141,6 +142,12 @@ class MainActivityTest {
                 .map { it.config[SemanticsProperties.Text].joinToString() }
             throw AssertionError("No \"$text\", but $texts. The story is ${app.storyTeller.state.value}", e)
         }
+    }
+
+    /** A finger on the screen, as the phone reports it. */
+    private fun touch(action: Int) {
+        scenario!!.onActivity { it.dispatchTouchEvent(MotionEvent.obtain(0, 0, action, 1f, 1f, 0)) }
+        screen.waitForIdle()
     }
 
     private fun waitForTopic(phase: TopicPhase) = screen.waitUntil(15_000) {
@@ -1250,6 +1257,14 @@ class MainActivityTest {
         screen.onNodeWithText("Stop the story").performScrollTo().performClick()
         waitForStory("Old mill")
         assertEquals(AnswerPhase.None, app.questions.state.value.phase)
+        screen.onNodeWithText("Ask").assertDoesNotExist()
+        screen.onNodeWithText("Back").performClick()
+        waitFor("Ask")
+        screen.onNodeWithText("Ask").performClick()
+        waitFor("I will look it up.\n\nHe was born in Tudela.")
+        waitForStory("Old mill", isPaused = true)
+        screen.onNodeWithText("Back").performClick()
+        waitForStory("Old mill")
     }
 
     @Test
@@ -1272,23 +1287,32 @@ class MainActivityTest {
         screen.onNodeWithText("Ask").performClick()
         screen.onNode(hasSetTextAction()).performTextInput("Where was the architect born?")
         screen.onNodeWithContentDescription("Send").performClick()
-        waitFor("From other Wikipedia articles. Tap one to hear more:")
-        waitFor("Rafael Moneo")
         waitFor("I will look it up.\n\nHe was born in Tudela.")
-        screen.onNodeWithContentDescription("Open Rafael Moneo in Wikipedia").assertExists()
+        waitForStory("Old mill")
+        // The user scrolls while the story goes on already.
+        touch(MotionEvent.ACTION_DOWN)
+        screen.mainClock.advanceTimeBy(20_000)
+        screen.onNode(hasSetTextAction()).assertExists()
+        // As when a scroll ends. Otherwise it would be a tap on the map.
+        touch(MotionEvent.ACTION_CANCEL)
+        screen.mainClock.advanceTimeBy(5_000)
+        screen.onNode(hasSetTextAction()).assertExists()
+        screen.mainClock.advanceTimeBy(5_500)
+        // Then its text is there again.
+        waitFor("Found in Wikipedia: 5 articles")
+        waitForStory("Old mill")
+        screen.onNode(hasSetTextAction()).assertDoesNotExist()
         app.http.add(FakeHttpClient.saved("text-kursaal-en"))
         app.storyModel.answer(List(200) { "He draws a house." }.joinToString("\n"))
-        waitForStory("Old mill")
-        screen.onNodeWithText("Pause").performClick()
-        waitForStory("Old mill", isPaused = true)
-        screen.onNodeWithText("Go on").performClick()
-        waitForStory("Old mill")
+        screen.onNodeWithText("Found in Wikipedia: 5 articles").performScrollTo().performClick()
+        screen.onNodeWithContentDescription("Open Rafael Moneo in Wikipedia").assertExists()
         // The box first, and then the button in it.
-        screen.onNodeWithText("From other Wikipedia articles. Tap one to hear more:").performScrollTo()
+        screen.onNodeWithText("Hide the articles").performScrollTo()
         screen.onNodeWithText("Rafael Moneo").performScrollTo().performClick()
         waitForTopic(TopicPhase.Speaking)
         repeat(20) { screen.waitForIdle(); shadowOf(app.mainLooper).idleFor(Duration.ofMillis(200)) }
         assertEquals(TopicPhase.Speaking, app.questions.state.value.topicPhase)
+        screen.onNode(hasSetTextAction()).assertExists()
         app.questions.stop()
         app.storyTeller.stop()
     }
@@ -1310,8 +1334,11 @@ class MainActivityTest {
         app.storyModel.answer("A miller.")
         screen.onNodeWithText("Ask").performClick()
         waitForStory("Old mill", isPaused = true)
-        screen.onNodeWithText("Ask").performClick()
+        // The guide says that the story goes on.
+        app.phoneVoice.millisPerPart = 200
+        screen.onNodeWithText("Back").performClick()
         waitForStory("Old mill")
+        app.phoneVoice.millisPerPart = 15_000
         screen.onNodeWithText("Ask").performClick()
         // This phone has no app for speech.
         shadowOf(app).checkActivities(true)

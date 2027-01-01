@@ -287,7 +287,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 onShowOnMap = wayToMap(photo),
             ),
             buttons = {
-                stories.Asking(isAsking)
+                stories.Asking(isAsking, playing) { isAsking = false }
                 val topic = talk.topicPhase.takeIf { isAsking }
                 if (topic != null) stories.TopicButton(topic) else stories.StoryButton(story, onTap = { isAsking = false }) {
                     ActionButton(stringResource(R.string.listen), it { stories.tellObject(article) }, R.drawable.ic_listen, Brand.Yellow)
@@ -304,6 +304,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                     if (story == null) StoryBar(it, stories.storyActions(user.chosen), stories::openStory)
                     stories.StoryProblems(it, user.chosen)
                 }
+                stories.Found(article) { isAsking = true }
             },
             story = if (story == null || story is StoryState.Failed) null else {
                 { stories.Told(story, ai, user.chosen, hours = null, facts = null, stories.storyReport(article, ai)) }

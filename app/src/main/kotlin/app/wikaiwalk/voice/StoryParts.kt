@@ -1,14 +1,23 @@
 package app.wikaiwalk.voice
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.Pages
@@ -33,6 +42,10 @@ import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.Toast
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.OnHold
+import app.wikaiwalk.ui.Pill
+import app.wikaiwalk.wiki.ArticleButtons
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /** What the pages of a place and of an object share: the buttons, the words of the story, its problems, and how it is told. */
 internal class StoryParts(activity: MainActivity) : Pages(activity) {
@@ -85,10 +98,17 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         }
     }
 
+    /** While the questions are open, it leads back from them. */
     @Composable
-    fun AskButton(isAsking: Boolean, onClick: () -> Unit) = ActionButton(
-        stringResource(R.string.question_open), onClick, R.drawable.ic_ask, if (isAsking) Brand.AskOpen else Color.White, Modifier.semantics { selected = isAsking },
-    )
+    fun AskButton(isOpen: Boolean, onClick: () -> Unit) {
+        // The button that leaves the place is called "Back" too.
+        val leave = stringResource(R.string.question_close)
+        if (isOpen) {
+            ActionButton(stringResource(R.string.back), onClick, R.drawable.ic_back, Brand.AskOpen, Modifier.semantics { contentDescription = leave })
+        } else {
+            ActionButton(stringResource(R.string.question_open), onClick, R.drawable.ic_ask, Color.White)
+        }
+    }
 
     /** The words of a story, with the sentence that is spoken now. */
     @Composable
@@ -153,7 +173,7 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
     }
 
     /** The key of what an answer is about that is coming or spoken right now. */
-    fun answered(): String? = app.questions.state.value.takeIf { it.phase != AnswerPhase.None }?.article?.key
+    fun answered(): String? = app.questions.state.value.takeIf { it.phase != AnswerPhase.None && it.says == null }?.article?.key
 
     /** Null while there is no place for reports. */
     fun storyReport(article: Article, ai: AiState): ((List<String>) -> Unit)? = if (!reports.isPossible) null else {
@@ -193,9 +213,39 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
 
     /** No story of an automatic tour begins while the user writes a question. */
     @Composable
-    fun Asking(isAsking: Boolean) = DisposableEffect(isAsking) {
-        app.isAsking.value = isAsking
-        onDispose { app.isAsking.value = false }
+    fun Asking(isAsking: Boolean, playing: StoryState, onLeave: () -> Unit) {
+        DisposableEffect(isAsking) {
+            app.isAsking.value = isAsking
+            onDispose { app.isAsking.value = false }
+        }
+        // The questions interrupt a story. When it goes on, its text is shown again, but not while the user still reads or scrolls.
+        val isOver = isAsking && playing is StoryState.Speaking
+        val wait = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(MILLIS_WITHOUT_TOUCH, containsText = true, containsControls = true) ?: MILLIS_WITHOUT_TOUCH
+        LaunchedEffect(isOver) {
+            if (isOver) activity.touch.collectLatest {
+                if (it.isDown) return@collectLatest
+                delay(wait)
+                onLeave()
+            }
+        }
+    }
+
+    /** On the page of the [article], the other articles that were found for the last questions about it. They open with a tap, so that the text stays in view. */
+    @Composable
+    fun Found(article: Article, /** Its text and its buttons are between the questions. */ onTell: () -> Unit) {
+        val talk by app.questions.state.collectAsStateWithLifecycle()
+        val found = talk.talk.lastOrNull { it.articles.isNotEmpty() }?.articles.orEmpty().filter { it.article != null }
+        if (app.questions.topics == null || talk.article?.key != article.key || found.isEmpty()) return
+        var isOpen by rememberSaveable(article.key) { mutableStateOf(false) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(pluralStringResource(if (isOpen) R.plurals.topics_hide else R.plurals.topics_found, found.size, found.size), { isOpen = !isOpen }, color = Brand.YellowSoft)
+            if (isOpen) {
+                ArticleButtons(found, talk.heard, { one ->
+                    onTell()
+                    speak { app.questions.tell(one) }
+                }) { apps.openLink(it.url) }
+            }
+        }
     }
 
     /** At the place of the open card, which has an article or not. Without a card, where the user is. False when it can't start. */
@@ -223,3 +273,6 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         StoryService.start(activity)
     }
 }
+
+/** So long the questions stay open after the last touch when the story goes on. */
+private const val MILLIS_WITHOUT_TOUCH = 10_000L
