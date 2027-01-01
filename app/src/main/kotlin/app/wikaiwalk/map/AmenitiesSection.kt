@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -107,8 +106,12 @@ internal fun AmenitiesSection(page: AmenitiesPage, listed: List<Amenity>, placeO
             }
             RoundButton(R.drawable.ic_close, stringResource(R.string.close), actions.onClose, color = Brand.Close, iconColor = Brand.Navy)
         }
-        FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(7.dp), Arrangement.spacedBy(8.dp)) {
-            for (kind in listOf(null) + AmenityKind.entries) Chip(stringResource(kind?.names?.many ?: R.string.amenities_all), kind == page.kind, R.drawable.ic_wheelchair.takeIf { kind == AmenityKind.AccessibleToilet }) { actions.onKind(kind) }
+        // Symbols alone, so that they stay in one line (Denis). The heading and TalkBack say the word.
+        Row(Modifier.selectableGroup(), Arrangement.spacedBy(7.dp)) {
+            for (kind in listOf(null) + AmenityKind.entries) {
+                val icon = if (kind == AmenityKind.AccessibleToilet) R.drawable.ic_wheelchair else kind?.icon
+                Chip(stringResource(kind?.names?.many ?: R.string.amenities_all), icon, kind == page.kind, Modifier.weight(1f)) { actions.onKind(kind) }
+            }
         }
         for (one in listed) Line(one, placeOf(one), one == page.chosen, actions.onOpenMaps)
         if (state.isAsking) SmallText(stringResource(asking), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -146,14 +149,15 @@ private fun Missing(page: AmenitiesPage, isEmpty: Boolean, openMaps: MessageActi
 }
 
 @Composable
-private fun Chip(text: String, isChosen: Boolean, @DrawableRes icon: Int?, onChoose: () -> Unit) = Surface(
+private fun Chip(text: String, @DrawableRes icon: Int?, isChosen: Boolean, modifier: Modifier, onChoose: () -> Unit) = Surface(
+    modifier,
     shape = CircleShape,
     color = if (isChosen) Brand.BlueSoft else Color.White,
     contentColor = if (isChosen) Brand.BlueText else Brand.Navy,
     border = if (isChosen) BorderStroke(2.dp, Brand.Blue) else BorderStroke(1.dp, Brand.Line),
 ) {
-    Box(Modifier.selectable(isChosen, role = Role.RadioButton, onClick = onChoose).heightIn(min = 48.dp).padding(horizontal = 12.dp), Alignment.Center) {
-        if (icon == null) Text(text, style = MaterialTheme.typography.titleSmall) else Icon(painterResource(icon), text, Modifier.size(22.dp))
+    Box(Modifier.selectable(isChosen, role = Role.RadioButton, onClick = onChoose).heightIn(min = 48.dp).padding(horizontal = 4.dp), Alignment.Center) {
+        if (icon == null) Text(text, style = MaterialTheme.typography.titleSmall, maxLines = 1) else Icon(painterResource(icon), text, Modifier.size(24.dp))
     }
 }
 

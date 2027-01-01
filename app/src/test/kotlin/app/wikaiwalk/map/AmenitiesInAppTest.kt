@@ -99,6 +99,9 @@ class AmenitiesInAppTest {
 
     private fun tap(text: String) = screen.onAllNodes(hasText(text)).onFirst().performScrollTo().performClick()
 
+    /** They are symbols. */
+    private fun choose(kind: String) = screen.onNodeWithContentDescription(kind).performScrollTo().performClick()
+
     private fun open() {
         screen.onNodeWithContentDescription(button).performClick()
         waitFor("Close to you")
@@ -143,7 +146,7 @@ class AmenitiesInAppTest {
         screen.onNodeWithContentDescription("Map with 6 toilets, fountains and benches", substring = true).assertExists()
         tap("Toilet")
         assertEquals("google.navigation:q=43.31819,-1.98210&mode=w", opened())
-        tap("Toilets")
+        choose("Toilets")
         waitFor("150 m, south")
         draw("toilets")
         assertTrue(has("Costs money, no wheelchair access") && has("Only for customers"))
@@ -158,7 +161,7 @@ class AmenitiesInAppTest {
     fun `the wheelchair shows only accessible toilets, asked for then, and the others have no sign`() {
         start()
         open()
-        screen.onNodeWithContentDescription("Accessible toilets").performClick()
+        choose("Accessible toilets")
         waitFor("700 m, south")
         draw("accessible")
         assertEquals(4, asked.size)
@@ -166,7 +169,7 @@ class AmenitiesInAppTest {
         assertTrue(!has("300 m"))
         tap("All")
         waitFor("43 m, north")
-        screen.onNodeWithContentDescription("Accessible toilets").performClick()
+        choose("Accessible toilets")
         waitFor("700 m, south")
         assertEquals(4, asked.size)
         // Without internet, the failure belongs to this choice alone.
@@ -174,10 +177,10 @@ class AmenitiesInAppTest {
         answer = { if ("conditions" in it) HttpAnswer(503, "") else FakeHttpClient.amenities(it) }
         app.safeStore.write(NearbyAmenities.FILE, "[]")
         open()
-        screen.onNodeWithContentDescription("Accessible toilets").performClick()
+        choose("Accessible toilets")
         waitFor("Not everything could be looked up")
         assertTrue(has("Accessible toilets in Google Maps"))
-        tap("Water")
+        choose("Water")
         waitFor("100 m, north")
         assertTrue(!has("Not everything could be looked up"))
     }
@@ -260,7 +263,9 @@ class AmenitiesInAppTest {
         start()
         open()
         draw("large")
-        tap("Benches")
+        val rows = listOf("Toilets", "Accessible toilets", "Water", "Benches").map { screen.onNodeWithContentDescription(it).fetchSemanticsNode().positionInRoot.y }
+        assertEquals(1, rows.distinct().size, "all in one line")
+        choose("Benches")
         waitFor("60 m, south")
         draw("large-benches")
         tap("Bench")
