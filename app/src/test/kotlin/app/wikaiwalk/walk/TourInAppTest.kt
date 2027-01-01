@@ -322,8 +322,11 @@ class TourInAppTest {
             waitUntil("the clock waits") { app.tour.state.value.phase == TourPhase.Paused }
             assertFalse(has("Skip this story"), "It would cover the answers")
             screen.onNode(hasSetTextAction()).performTextInput("Who built it?")
+            // Without a key there is no answer, and the guide leads back.
+            app.phoneVoice.millisPerPart = 200
             screen.onNodeWithContentDescription("Send").performClick()
             waitForStory("Sight 43300 -1900")
+            app.phoneVoice.millisPerPart = SilentVoice.LONG
         }
         ask()
         waitFor("Ask")
@@ -404,6 +407,37 @@ class TourInAppTest {
     }
 
     /** As with a finger: the map is moved, and then a pin is tapped. */
+    @Test
+    fun `after the questions about another place the screen goes back to the place of the story, and without one nothing goes back`() {
+        open()
+        walkTo(-1.9)
+        waitFor("Sight 43300 -1900")
+        // Nothing was told yet, so the guide only names the button.
+        tapPin("Sight 43300 -1899")
+        screen.onNodeWithText("Ask").performClick()
+        app.phoneVoice.millisPerPart = 200
+        screen.mainClock.advanceTimeBy(10_500)
+        assertTrue("Listen" in app.questions.state.value.says.orEmpty())
+        waitUntil("the end of its words") { app.questions.state.value.says == null }
+        screen.mainClock.advanceTimeBy(30_000)
+        assertEquals(null, app.questions.state.value.says)
+        assertTrue(app.isAsking.value)
+        screen.onNodeWithText("Back").performClick()
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        tapPin("Sight 43300 -1900")
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Sight 43300 -1900")
+        tapPin("Sight 43300 -1899")
+        app.phoneVoice.millisPerPart = 200
+        screen.onNodeWithText("Ask").performClick()
+        screen.mainClock.advanceTimeBy(10_500)
+        waitUntil("the end of the reminder") { app.questions.state.value.says == null }
+        screen.mainClock.advanceTimeBy(10_500)
+        waitForStory("Sight 43300 -1900")
+        map { assertEquals("Sight 43300 -1900", it.card?.place?.article?.title) }
+        assertFalse(app.isAsking.value)
+    }
+
     private fun tapPin(title: String) {
         map { it.look() }
         waitUntil("the pin $title") {

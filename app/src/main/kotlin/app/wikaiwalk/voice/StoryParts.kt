@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,6 +34,7 @@ import app.wikaiwalk.core.voice.AnswerPhase
 import app.wikaiwalk.core.voice.Quiet
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.voice.TopicPhase
+import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.map.ActionButton
 import app.wikaiwalk.settings.Page
@@ -235,17 +237,24 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         if (isInterrupted || playing is StoryState.Paused) hasGoneOn = false else if (playing is StoryState.Speaking) hasGoneOn = true
         val isBack = talk.isGoingBack || hasGoneOn
         // The next place of a tour waits for the questions, also when the last story is over.
-        val isNextWaiting = isOnTour && !isAnswering && (playing is StoryState.Finished || playing is StoryState.Idle)
+        val quiet by app.questions.quiet.collectAsStateWithLifecycle()
+        val isNextWaiting = isOnTour && quiet == Quiet.No && !isAnswering && (playing is StoryState.Finished || playing is StoryState.Idle)
         val isOver = isAsking && (isBack || isNextWaiting)
         // A message about a problem came just now, and the user has to have time to read it.
         val hasProblem = talk.problem != null || talk.searchFailure != null || talk.isSearchMissing
-        val rest = if (isBack && !hasProblem) 0 else wait
+        val isTourRunning = app.tour.state.collectAsStateWithLifecycle().value.phase == TourPhase.Running
+        val rest = if ((isBack || isNextWaiting && isTourRunning) && !hasProblem) 0 else wait
+        // The questions can be about another place than the story that goes on now.
+        val goesOn = (playing as? StoryState.About)?.takeIf { isBack && it !is StoryState.Finished && it !is StoryState.Failed }?.article?.takeIf { it.key != talk.article?.key }
+        val toStory by rememberUpdatedState(goesOn)
         LaunchedEffect(isOver, rest) {
             val since = if (hasProblem) SystemClock.uptimeMillis() else 0
             if (isOver) combine(activity.touch, activity.isWriting) { touch, isWriting -> touch to isWriting }.collectLatest { (touch, isWriting) ->
                 if (touch.isDown || isWriting) return@collectLatest
                 delay(rest - (SystemClock.uptimeMillis() - maxOf(touch.atMillis, since)))
+                val story = toStory
                 onLeave()
+                story?.let(::openStory)
             }
         }
     }

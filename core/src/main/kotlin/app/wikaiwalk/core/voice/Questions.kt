@@ -91,6 +91,9 @@ enum class Quiet {
     /** The story or the tour waits for a question, and there is none yet. */
     Waiting,
 
+    /** Nothing is told and nothing waits. The guide only says how a story begins. */
+    NoStory,
+
     /** The guide has given the user more time. It does so only once (Denis). */
     Reminded,
 }
@@ -164,6 +167,8 @@ class Questions(
                 val article = (story as? StoryState.About)?.article
                 if (article?.key != told) {
                     told = article?.key
+                    // In another language the sentences around the questions are written once. When the user asks, they have to be there.
+                    if (article != null) prepareWords()
                     // A talk belongs to one place. It may have begun before the story.
                     stop()
                     // On a tour the next story begins by itself, and the user may still read or want to tap something. Another place has its own talk from [open].
@@ -210,7 +215,11 @@ class Questions(
     private fun goBack(link: GuideWords.Words? = null, isAtCut: Boolean = false) {
         // A tour that the user has paused stays silent. One that waits only for a question goes on with its story.
         val isOnTour = tour() == TourPhase.Running || tour() == TourPhase.Paused && isStoryWaiting
-        val words = if (isStoryWaiting || isOnTour) link ?: wordsBack?.back(isOnTour) else null
+        val words = when {
+            isStoryWaiting && !hasStoryBegun -> wordsBack?.begin()
+            isStoryWaiting || isOnTour -> link ?: wordsBack?.back(isOnTour)
+            else -> null
+        }
         val place = state.value.article
         if (words == null || place == null) {
             mutableState.update { it.copy(phase = AnswerPhase.None) }
@@ -237,8 +246,13 @@ class Questions(
             endQuiet()
             return goBack()
         }
-        val place = state.value.article
-        if (quiet.value != Quiet.Waiting || place == null) return
+        val place = state.value.article ?: return
+        if (quiet.value == Quiet.NoStory) {
+            mutableQuiet.value = Quiet.No
+            wordsBack?.noStory(if (place.facts == null) LISTEN else GUIDE)?.let { say(place, it, isGoingBack = false) {} }
+            return
+        }
+        if (quiet.value != Quiet.Waiting) return
         mutableQuiet.value = Quiet.Reminded
         // While the user thinks, there is time to write it.
         val title = (teller.state.value as? StoryState.About)?.article?.title
@@ -272,8 +286,7 @@ class Questions(
             place, before + Exchange(article.title, "", articles = offered, topic = article), AnswerPhase.Telling,
             topic = article, topicPhase = TopicPhase.Preparing, heard = now.heard,
         )
-        // Now, so that they are there when the article is over.
-        wordsBack?.let { scope.launch(background) { it.prepare() } }
+        prepareWords()
         topics.forgetProblems()
         topics.tell(article)
     }
@@ -319,7 +332,11 @@ class Questions(
         val isAtCut = quiet.value != Quiet.No
         val link = link
         endQuiet()
-        if (isStoryWaiting && hasStoryBegun) goBack(link, isAtCut) else goOn(isAtCut)
+        if (isStoryWaiting) goBack(link, isAtCut) else goOn(isAtCut)
+    }
+
+    private fun prepareWords() {
+        wordsBack?.let { scope.launch(background) { it.prepare() } }
     }
 
     /** The user wants to ask about this place, also when no story is told, or one about another place. */
@@ -333,9 +350,15 @@ class Questions(
         listen()
         endQuiet()
         // A running tour waits for the questions too, also between two stories.
-        if ((isStoryWaiting || tour() == TourPhase.Running) && !isTopicOpen()) mutableQuiet.value = Quiet.Waiting
-        // In another language they are written once, and have to be there when the user leaves.
-        if (isStoryWaiting) wordsBack?.let { scope.launch(background) { it.prepare() } }
+        mutableQuiet.value = when {
+            isTopicOpen() -> Quiet.No
+            isStoryWaiting || tour() == TourPhase.Running -> Quiet.Waiting
+            // A pause is a wish for silence, and whoever has heard the story knows the button.
+            tour() == TourPhase.Paused || state.value.talk.isNotEmpty() -> Quiet.No
+            teller.state.value.let { it is StoryState.Paused || it is StoryState.About && it.article.key == article.key } -> Quiet.No
+            else -> Quiet.NoStory
+        }
+        prepareWords()
     }
 
     /** The user sees the page of [shown] now, or of no place at all. The talk about another one is over for good, and so are its articles (Denis). */
@@ -356,15 +379,20 @@ class Questions(
         }
         if (teller.state.value.let { it is StoryState.Speaking || it is StoryState.Preparing }) {
             isStoryWaiting = true
-            hasStoryBegun = teller.state.value is StoryState.Speaking
             teller.interrupt()
+            hasStoryBegun = teller.wasHeard
         }
     }
 
     /** No question after all, or no more of the answer. */
     fun cancel() {
         silence()
-        goOn()
+        leadBack()
+    }
+
+    /** When no answer has done it. An article that was interrupted simply goes on. */
+    private fun leadBack() {
+        if (isTopicOpen()) goOn() else goBack()
     }
 
     /** Nothing may go on. */
@@ -395,6 +423,8 @@ class Questions(
             } else if (isOver && isStoryWaiting) {
                 isStoryWaiting = false
                 teller.finish()
+            } else if (state.value.problem != null) {
+                leadBack()
             } else {
                 goOn()
             }
@@ -420,7 +450,7 @@ class Questions(
         val wayOn = when {
             isTopicWaiting -> topics?.wayOn() ?: WayOn.Nothing
             isTopicOpen() -> WayOn.Nothing
-            !isStoryWaiting -> WayOn.Nothing
+            !isStoryWaiting -> if (tour() == TourPhase.Running) WayOn.Tour else WayOn.Nothing
             isTold -> teller.wayOn()
             else -> title?.let(WayOn::GoesBack) ?: WayOn.Nothing
         }
@@ -621,6 +651,10 @@ class Questions(
 
     private companion object {
         const val LONGEST_QUESTION = 1000
+
+        /** The names of the yellow button, as on the screen. */
+        const val LISTEN = "Listen"
+        const val GUIDE = "Guide"
 
         /** So long the user waits for an answer before the guide says something. The screen shows at once what goes on. */
         const val LONGEST_SILENCE_MILLIS = 4_000L

@@ -36,7 +36,7 @@ class GuideWordsTest {
     private var audience = Audience()
     private val skyAnswer = GuideWords.Part.Sky.sentences.joinToString("\n") { "${it.name}: ${it.name} ${it.mark.orEmpty()} eins\n${it.name}: ${it.name} {falsch}" }
 
-    private val startAnswer = (Part.Start.sentences + Part.Both.sentences + Part.Walk.sentences + Part.Back.sentences + Part.Wait.sentences).joinToString("\n") { "${it.name}: ${it.name} drei" }
+    private val startAnswer = (Part.Start.sentences + Part.Both.sentences + Part.Walk.sentences + Part.Back.sentences + Part.Wait.sentences).joinToString("\n") { "${it.name}: ${listOfNotNull(it.name, it.mark, "drei").joinToString(" ")}" }
 
     private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }, Random(1), hour = { hour }) {
         asked++
@@ -247,5 +247,16 @@ class GuideWordsTest {
         assertEquals(null, words { throw AiException(AiProblem.NoConnection) }.link("Old mill", "The towers are old."))
         val prompt = GuideWords.linkPrompt("de", "Old mill", "The towers are old.", Audience(), "calm")
         assertTrue("German" in prompt.rules && "Old mill" in prompt.material && "The towers are old." in prompt.material && "calm" in prompt.task)
+    }
+
+    @Test
+    fun `where nothing was told the guide names the button that begins a story`() = runTest {
+        val words = words()
+        words.prepare()
+        assertEquals("NoStory Listen drei", words.noStory("Listen")?.text)
+        language = "en"
+        val said = List(4) { words.noStory("Guide")!!.text }
+        assertTrue(said.all { "Guide" in it && '{' !in it })
+        assertTrue(said.zipWithNext().none { (one, next) -> one == next })
     }
 }
