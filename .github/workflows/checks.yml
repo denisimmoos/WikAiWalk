@@ -1,9 +1,23 @@
 name: Checks
 
+# Texts alone, such as skills, the README and documents, can't break the app, so nothing runs for them.
+# The licence of the font is in docs, but it goes into the app.
 on:
   pull_request:
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!.claude/**'
+      - '!docs/**'
+      - 'docs/brand/font/**'
   push:
     branches: [main, development]
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!.claude/**'
+      - '!docs/**'
+      - 'docs/brand/font/**'
 
 permissions:
   contents: read
