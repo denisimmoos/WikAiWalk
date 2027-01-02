@@ -267,6 +267,14 @@ Places, tours and weather are made up. Where it says "sketch", the picture was d
 |---|---|---|
 | ![](screens/207-weather-there.jpg) | ![](screens/208-delete-tour.jpg) | ![](screens/209-vibrate.jpg) |
 
+**Currency, country info and listening.** Pictures of the built app, versions 0.97.0 to 0.98.1: the currency at the first start, its search, in the settings and in a profile, how old the info about a country may get, and the travel guide in the style of the profile. The town is made up.
+
+![](screens/211-currency.jpg)
+
+| | |
+|---|---|
+| ![](screens/212-country-info-renew.jpg) | ![](screens/213-listen-in-your-style.jpg) |
+
 ## Added in the app
 
 - A round button above them, which changes what is at the top of the map: the way the user walks, or north
