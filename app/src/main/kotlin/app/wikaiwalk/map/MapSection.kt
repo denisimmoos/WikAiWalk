@@ -163,7 +163,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
                 val backToMe = @Composable { if (!model.isFollowing) RoundButton(R.drawable.ic_back_to_me, stringResource(R.string.map_back_to_me), model::follow, iconColor = Brand.BlueText, isRaised = true) }
                 val amenities = @Composable {
                     if (onAmenities != null) RoundButton(
-                        R.drawable.ic_toilet, stringResource(R.string.amenities_open), onAmenities,
+                        R.drawable.ic_info, stringResource(R.string.amenities_open), onAmenities,
                         color = if (model.amenities == null) Color.White else Brand.Black, iconColor = if (model.amenities == null) Brand.Black else Color.White,
                         border = 3.dp, isRaised = true, iconSize = 24.dp,
                     )

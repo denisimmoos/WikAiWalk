@@ -4,7 +4,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class LanguagePlacesTest {
     @Test
@@ -22,30 +21,13 @@ class LanguagePlacesTest {
     }
 
     @Test
-    fun `the words, the greeting and some customs follow the language`() {
+    fun `the greeting and some customs follow the language`() {
         val swiss = assertNotNull(CountryInfoList.of("CH"))
-        fun hello(language: String?) = swiss.where(language).run { words.first().text to advice.first().text.substringAfter("“").substringBefore("”") }
-        assertEquals("Bonjour" to "Bonjour", hello("fr"))
-        assertEquals("Buongiorno" to "Buongiorno", hello("it"))
-        assertEquals("Grüezi" to "Grüezi", hello(null))
+        fun hello(language: String?) = swiss.where(language).advice.first().text.substringAfter("“").substringBefore("”")
+        assertEquals("Bonjour", hello("fr"))
+        assertEquals("Buongiorno", hello("it"))
+        assertEquals("Grüezi", hello(null))
         assertEquals(6, swiss.where("fr").advice.size)
-        assertEquals(CountryPage(listOf("CH"), at = 46.204 to 6.143).language, "fr")
-        assertEquals(CountryPage(listOf("CH"), at = 46.204 to 6.143, chosenLanguage = "de").language, "de")
-    }
-
-    @Test
-    fun `a word is read by a voice of its own language`() {
-        for (country in CountryInfoList.countries.mapNotNull(CountryInfoList::of)) for (word in country.words + country.regions.flatMap { it.words }) {
-            assertEquals(if (word.text == "Grüezi") "de" else word.language, word.voiceLanguage)
-            assertTrue(word.sound.isNotBlank() && word.spoken.isNotBlank(), word.text)
-        }
-    }
-
-    @Test
-    fun `every language of a town has its words`() {
-        for (country in CountryInfoList.countries.mapNotNull(CountryInfoList::of).filter { it.regions.isNotEmpty() }) {
-            assertEquals(country.regions.size, country.regions.map { it.language }.toSet().size)
-            for (region in country.regions) assertEquals(4, region.words.size, "${country.country} ${region.name}")
-        }
+        assertEquals("fr", CountryPage(listOf("CH"), at = 46.204 to 6.143).language)
     }
 }

@@ -5,8 +5,8 @@ import java.io.IOException
 
 /**
  * Which language people speak where, in countries with several. The file has towns with their language, close together
- * along the borders between the languages, and the nearest town decides. Right at such a border it can be wrong, so the
- * user can choose another one. It works without internet.
+ * along the borders between the languages, and the nearest town decides. Right at such a border it can be wrong.
+ * It works without internet.
  */
 object LanguagePlaces {
     private const val FILE = "/language-places.txt"

@@ -131,7 +131,7 @@ private val AmenityKind.names get() = when (this) {
 
 /** What to know about the country, or all of one kind nearby, such as toilets or pharmacies. A tap on one leads there in Google Maps. */
 @Composable
-internal fun AmenitiesSection(page: AmenitiesPage, listed: List<Amenity>, placeOf: (Amenity) -> Place, actions: AmenitiesActions, isFolded: Boolean, hasPosition: Boolean, now: LocalDateTime, country: @Composable (CountryPage) -> Unit) =
+internal fun AmenitiesSection(page: AmenitiesPage, listed: List<Amenity>, placeOf: (Amenity) -> Place, actions: AmenitiesActions, isFolded: Boolean, hasPosition: Boolean, now: LocalDateTime, words: CountryWords, country: @Composable (CountryPage) -> Unit) =
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         val state = page.state
         // Before the folded look, so that the line stays where the user left it.
@@ -140,16 +140,16 @@ internal fun AmenitiesSection(page: AmenitiesPage, listed: List<Amenity>, placeO
         if (isFolded && page.emergency != null) return@Column EmergencyFolded(page.emergency, actions.onCall)
         if (isFolded) {
             listed.firstOrNull()?.let { Box(Modifier.padding(horizontal = SIDE)) { Line(it, placeOf(it), isChosen = false, now, actions.onOpenMaps, isCountryShown = it.kind.isOnlyInOwnCountry && state.found[page.kind]?.country == null) } }
-                ?: SmallText(if (page.isCountryOpen) countryTitle(page.country) else stringResource(if (state.isAsking) asking else R.string.amenities_title), Modifier.padding(horizontal = SIDE, vertical = 16.dp))
+                ?: SmallText(if (page.isCountryOpen) countryTitle(page.country, words) else stringResource(if (state.isAsking) asking else R.string.amenities_title), Modifier.padding(horizontal = SIDE, vertical = 16.dp))
             return@Column
         }
         Row(Modifier.padding(horizontal = SIDE), Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (page.emergency != null) stringResource(R.string.emergency_title) else page.kind?.let { stringResource(it.names.many) } ?: countryTitle(page.country), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                Text(if (page.emergency != null) stringResource(R.string.emergency_title) else page.kind?.let { stringResource(it.names.many) } ?: countryTitle(page.country, words), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
                 SmallText(
                     when {
                         page.emergency != null -> emergencyHint(page.emergency)
-                        page.isCountryOpen -> countryHint(page.country)
+                        page.isCountryOpen -> countryHint(page.country, words)
                         page.away != null -> stringResource(R.string.amenities_hint_away, page.away.name)
                         else -> stringResource(R.string.amenities_hint)
                     },

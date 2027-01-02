@@ -23,16 +23,10 @@ data class CountryEvent(val name: String, val note: String, val from: MonthDay, 
         .map { from.atYear(it) to to.atYear(it) }.firstOrNull { it.second >= today }
 }
 
-/** A few words to say. [sound] tells how, for readers of English. [spoken] is what the voice reads, in the letters of the [language]. */
-data class LocalWord(val meaning: String, val text: String, val language: String, val sound: String, val spoken: String = text) {
-    /** No voice speaks Swiss German, so a German one reads it. */
-    val voiceLanguage: String get() = if (language == "gsw") "de" else language
-}
-
 /** A part of the country with a language of its own. What it has replaces that of the whole country. */
-data class LanguageRegion(val language: String, val name: String, /** In place of the first one. */ val greeting: Advice?, val topics: Map<CustomsTopic, String>, val words: List<LocalWord>)
+data class LanguageRegion(val language: String, /** In place of the first one. */ val greeting: Advice?, val topics: Map<CustomsTopic, String>)
 
-/** The same for every profile (Denis). All of it is in simple English. */
+/** The same for every profile (Denis). The file is in simple English, and [CountryTexts] has other languages. */
 data class CountryInfo(
     val country: String,
     val first: FirstAdvice?,
@@ -41,14 +35,25 @@ data class CountryInfo(
     val events: List<CountryEvent>,
     /** Title and text, for example "Money" and "Euro". */
     val facts: List<Pair<String, String>>,
-    val words: List<LocalWord>,
-    /** Empty when the whole country has one language, or the same words everywhere. */
+    /** Empty when people greet each other in the same way everywhere. */
     val regions: List<LanguageRegion> = emptyList(),
 ) {
     /** As it is where people speak this [language], or in the first region when it is unknown. */
     fun where(language: String?): CountryInfo {
         val region = regions.firstOrNull { it.language == language } ?: regions.firstOrNull() ?: return this
-        return copy(advice = if (region.greeting == null) advice else listOf(region.greeting) + advice.drop(1), topics = topics + region.topics, words = region.words)
+        return copy(advice = if (region.greeting == null) advice else listOf(region.greeting) + advice.drop(1), topics = topics + region.topics)
+    }
+
+    /** The same with other texts. [write] gets each English one. */
+    fun written(write: (String) -> String): CountryInfo {
+        fun List<Advice>.written() = map { it.copy(text = write(it.text)) }
+        return copy(
+            first = first?.run { FirstAdvice(write(title), advice.written()) },
+            advice = advice.written(),
+            topics = topics.mapValues { write(it.value) },
+            events = events.map { it.copy(name = write(it.name), note = write(it.note)) },
+            facts = facts.map { write(it.first) to write(it.second) },
+        )
     }
 
     /** The next event that begins soon, or is on now. */
@@ -73,14 +78,12 @@ data class CountryPage(
     val isChosen: Boolean = false,
     /** The point that it is about, for the language that people speak there. */
     val at: Pair<Double, Double>? = null,
-    /** Another language of the country, tapped by the user. */
-    val chosenLanguage: String? = null,
 ) {
     /** The one that people speak here. Null when the country has only one, or nobody knows. */
-    val language: String? get() = chosenLanguage ?: country?.let { code -> at?.let { LanguagePlaces.at(code, it.first, it.second) } }
+    val language: String? get() = country?.let { code -> at?.let { LanguagePlaces.at(code, it.first, it.second) } }
 
     /** The same page with what is known now. The country that the user has tapped stays, as long as it is close. */
-    fun updated(now: CountryPage): CountryPage = if (isChosen) this else if (country in now.countries) now.copy(country = country, chosenLanguage = chosenLanguage) else now
+    fun updated(now: CountryPage): CountryPage = if (isChosen) this else if (country in now.countries) now.copy(country = country) else now
 }
 
 /** From a file in the app, so it works without internet and costs nothing. How it was checked is in `docs/COUNTRY_INFO.md`. */
@@ -113,16 +116,13 @@ object CountryInfoList {
             topics(whole),
             values(whole, "event").map(::event),
             values(whole, "fact").map { it[0] to it[1] },
-            words(whole),
-            regions.map { LanguageRegion(it[0].substringBefore(" "), it[0].substringAfter(" "), advice(it).firstOrNull(), topics(it), words(it)) },
+            regions.map { LanguageRegion(it[0].trim(), advice(it).firstOrNull(), topics(it)) },
         )
     }
 
     private fun values(lines: List<String>, key: String) = lines.filter { it.startsWith("$key: ") }.map { it.substringAfter(": ").split("|").map(String::trim) }
 
     private fun topics(lines: List<String>) = CustomsTopic.entries.mapNotNull { topic -> values(lines, topic.key).firstOrNull()?.let { topic to it[0] } }.toMap()
-
-    private fun words(lines: List<String>) = values(lines, "word").map { LocalWord(it[0], it[1], it[2], it[3], it.getOrElse(4) { _ -> it[1] }) }
 
     private fun advice(lines: List<String>) = lines.filter { it.startsWith("+ ") || it.startsWith("- ") }.map { Advice(it.drop(2), it[0] == '+') }
 
@@ -139,8 +139,8 @@ object CountryInfoList {
 }
 
 /** For the countries without an entry in the file. Null when there is no money of its own, or nobody knows it. */
-fun moneyOf(country: String): String? = try {
-    Currency.getInstance(Locale.Builder().setRegion(country).build())?.getDisplayName(Locale.ENGLISH)
+fun moneyOf(country: String, language: Locale = Locale.ENGLISH): String? = try {
+    Currency.getInstance(Locale.Builder().setRegion(country).build())?.getDisplayName(language)
 } catch (_: IllformedLocaleException) {
     null
 } catch (_: IllegalArgumentException) {

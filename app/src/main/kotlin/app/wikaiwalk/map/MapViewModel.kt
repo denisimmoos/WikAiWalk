@@ -63,6 +63,7 @@ import app.wikaiwalk.core.sights.AmenitiesState
 import app.wikaiwalk.core.sights.Amenity
 import app.wikaiwalk.core.sights.AmenityKind
 import app.wikaiwalk.core.sights.CountryPage
+import app.wikaiwalk.core.sights.CountryTexts
 import app.wikaiwalk.core.sights.EmergencyCountries
 import app.wikaiwalk.core.sights.EmergencyNumberList
 import app.wikaiwalk.core.sights.EmergencyPage
@@ -152,6 +153,13 @@ data class AmenitiesPage(
 ) {
     val isCountryOpen get() = kind == null && emergency == null
 }
+
+/** The texts of the page about the country, by the English ones. What isn't translated stays in English, and the [translation] says why. */
+data class CountryWords(val language: String = ENGLISH, private val texts: Map<String, String> = emptyMap(), val translation: Translation? = null) {
+    fun of(english: String): String = texts[english] ?: english
+}
+
+private const val ENGLISH = "en"
 
 class MapViewModel(
     private val tiles: WebFiles,
@@ -656,12 +664,32 @@ class MapViewModel(
     /** One near the border, or one from the list of all. */
     fun showCountry(country: String) {
         val page = amenities ?: return
-        amenities = page.copy(country = if (country in page.country.countries) page.country.copy(country = country, chosenLanguage = null) else CountryPage(listOf(country), isChosen = true))
+        amenities = page.copy(country = if (country in page.country.countries) page.country.copy(country = country) else CountryPage(listOf(country), isChosen = true))
     }
 
-    /** Another language of the same country. */
-    fun speak(language: String) {
-        amenities = amenities?.run { copy(country = country.copy(chosenLanguage = language)) }
+    /** The page about the country in the language of the profile (Denis). */
+    var countryWords by mutableStateOf(CountryWords())
+        private set
+    private var writing: Job? = null
+
+    /** What the translator on the phone has written, by language. */
+    private val written = mutableMapOf<String, Map<String, String>>()
+
+    /** The [english] texts that are on the page. Only a tap of the user may load a language with mobile data. */
+    fun writeCountry(english: List<String>, mayUseMobileData: Boolean = false) {
+        writing?.cancel()
+        val language = settings.effective.value.language
+        val ready = CountryTexts.of(language)
+        val translated = written[language].orEmpty()
+        val usesTranslator = english.any { it !in ready && it in translated }
+        countryWords = CountryWords(language, ready + translated, if (usesTranslator) Translation.Done(ENGLISH, language, "") else null)
+        val missing = english.filter { it !in ready && it !in translated }
+        if (missing.isEmpty() || language == ENGLISH) return
+        writing = viewModelScope.launch {
+            val new = translations.translateEach(missing, ENGLISH, mayUseMobileData) { countryWords = countryWords.copy(translation = it) } ?: return@launch
+            written[language] = translated + new
+            countryWords = CountryWords(language, ready + translated + new, Translation.Done(ENGLISH, language, ""))
+        }
     }
 
     private fun EmergencyPage.asCountry(away: Away?) =

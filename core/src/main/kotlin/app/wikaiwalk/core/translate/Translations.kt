@@ -48,17 +48,25 @@ class Translations(
     /** Reports every step to [onStep]. Nothing is reported when the text is in the user's language already. */
     suspend fun translate(text: String, from: String, mayUseMobileData: Boolean = false, onStep: (Translation) -> Unit) {
         val to = language()
-        if (isSame(from, to)) return
-        val missing = translator.missing(from, to) ?: return onStep(Translation.Impossible(from))
+        translateEach(listOf(text), from, mayUseMobileData, onStep)?.let { onStep(Translation.Done(from, to, it.values.single())) }
+    }
+
+    /** Each of the [texts] with its translation. Null when they stay as they are, and [onStep] got the reason. */
+    suspend fun translateEach(texts: List<String>, from: String, mayUseMobileData: Boolean = false, onStep: (Translation) -> Unit): Map<String, String>? {
+        fun stop(why: Translation): Map<String, String>? = null.also { onStep(why) }
+        val to = language()
+        if (isSame(from, to)) return null
+        val missing = translator.missing(from, to) ?: return stop(Translation.Impossible(from))
         if (missing > 0) {
-            if (!mayLoad(from, to, mayUseMobileData)) return onStep(Translation.NeedsLoading(from, missing * Translator.MEGABYTES))
+            if (!mayLoad(from, to, mayUseMobileData)) return stop(Translation.NeedsLoading(from, missing * Translator.MEGABYTES))
             onStep(Translation.Working(from, isLoading = true))
-            if (!load(from, to)) return onStep(Translation.Failed(from))
+            if (!load(from, to)) return stop(Translation.Failed(from))
         }
         onStep(Translation.Working(from, isLoading = false))
         // One sentence after the other, because the translator is made for short texts.
-        val sentences = SpeakableText.sentences(text).map { translator.translate(it, from, to) ?: return onStep(Translation.Failed(from)) }
-        onStep(Translation.Done(from, to, sentences.joinToString(" ")))
+        return texts.associateWith { text ->
+            SpeakableText.sentences(text).map { translator.translate(it, from, to) ?: return stop(Translation.Failed(from)) }.joinToString(" ")
+        }
     }
 
     /** For reading an article aloud. Null when it has to be read as it is, also because loading takes too long. */

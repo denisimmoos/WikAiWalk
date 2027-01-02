@@ -58,22 +58,6 @@ class VoicesViewModel(
         mutableState.update { it.copy(options = it.options + (language to options)) }
     }
 
-    /**
-     * Says a word of a [country], for example "Merhaba". Google reads it when there is a key, otherwise the phone does,
-     * and also when Google fails.
-     */
-    fun say(text: String, language: String, country: String, gender: VoiceGender?) {
-        silence()
-        teller.pause()
-        fun show(state: SampleState?) = mutableState.update { old -> old.copy(sample = state?.let { Sample(language, text, it) }) }
-        playing = viewModelScope.launch {
-            show(SampleState.Preparing)
-            val google = voice.usual(language, gender, country)
-            suspend fun isHeard(voice: String?) = samples.play(language, voice, VoiceSound(), text) { show(SampleState.Playing) }
-            show(if (google != null && isHeard(google) || isHeard(null)) null else SampleState.Failed)
-        }
-    }
-
     /** Without a [voice], the phone chooses. */
     fun listen(language: String, line: String?, voice: String?, sound: VoiceSound) {
         silence()

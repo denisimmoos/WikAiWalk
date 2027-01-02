@@ -20,31 +20,15 @@ fact: Tap water | Good to drink
 fact: Plug | Type J, 230 V
 fact: Shops on Sunday | Mostly closed
 fact: Traffic | On the right
-~de German
-word: Hello | Grüezi | gsw | GRÜ-eh-tsi, ü as in French “tu”
-word: Thank you | Danke | de | DAHN-keh
-word: Please | Bitte | de | BIT-teh
-word: Goodbye | Auf Wiedersehen | de | owf VEE-der-zay-en
-~fr French
+~de
+~fr
 + say “Bonjour” when you enter a small shop
 meet: Shake hands the first time. Friends kiss three times on the cheek, which is more usual here than in the German part. Say “vous” until somebody offers “tu”.
-word: Hello | Bonjour | fr | bon-ZHOOR
-word: Thank you | Merci | fr | mair-SEE
-word: Please | S’il vous plaît | fr | seel voo PLEH
-word: Goodbye | Au revoir | fr | oh ruh-VWAHR
-~it Italian
+~it
 + say “Buongiorno” when you enter a small shop
 meet: Shake hands the first time. Say “Lei” until somebody offers “tu”.
-word: Hello | Buongiorno | it | bwon-JOR-no
-word: Thank you | Grazie | it | GRAH-tsyeh
-word: Please | Per favore | it | pair fa-VO-reh
-word: Goodbye | Arrivederci | it | ah-ree-veh-DAIR-chee
-~rm Romansh
+~rm
 + say “Allegra” or “Grüezi” when you enter a small shop
-word: Hello | Allegra | rm | ah-LEH-grah
-word: Thank you | Grazia | rm | GRAH-tsyah
-word: Please | Per plaschair | rm | pair plah-ZHAIR
-word: Goodbye | A revair | rm | ah reh-VAIR
 
 @DE
 + come on time
@@ -66,10 +50,6 @@ fact: Tap water | Good to drink
 fact: Plug | Type F, 230 V
 fact: Shops on Sunday | Mostly closed
 fact: Traffic | On the right
-word: Hello | Guten Tag | de | GOO-ten tahk
-word: Thank you | Danke | de | DAHN-keh
-word: Please | Bitte | de | BIT-teh
-word: Goodbye | Auf Wiedersehen | de | owf VEE-der-zay-en
 
 @AT
 + say “Grüß Gott” when you enter a shop, and “Auf Wiedersehen” when you leave
@@ -91,10 +71,6 @@ fact: Tap water | Good to drink
 fact: Plug | Type F, 230 V
 fact: Shops on Sunday | Mostly closed
 fact: Traffic | On the right
-word: Hello | Grüß Gott | de | grüss GOT, ü as in French “tu”
-word: Thank you | Danke | de | DAHN-keh
-word: Please | Bitte | de | BIT-teh
-word: Goodbye | Auf Wiedersehen | de | owf VEE-der-zay-en
 
 @LI
 + greet people in small shops and on hikes
@@ -115,10 +91,6 @@ fact: Tap water | Good to drink
 fact: Plug | Type J, 230 V
 fact: Shops on Sunday | Mostly closed
 fact: Traffic | On the right
-word: Hello | Guten Tag | de | GOO-ten tahk
-word: Thank you | Danke | de | DAHN-keh
-word: Please | Bitte | de | BIT-teh
-word: Goodbye | Auf Wiedersehen | de | owf VEE-der-zay-en
 
 @FR
 + say “Bonjour” first, before you ask for anything
@@ -138,10 +110,6 @@ fact: Language | French
 fact: Tap water | Good to drink
 fact: Plug | Type E, 230 V
 fact: Traffic | On the right
-word: Hello | Bonjour | fr | bon-ZHOOR
-word: Thank you | Merci | fr | mair-SEE
-word: Please | S’il vous plaît | fr | seel voo PLEH
-word: Goodbye | Au revoir | fr | oh ruh-VWAHR
 
 @IT
 + say “Buongiorno” or “Buonasera” when you enter a shop
@@ -163,18 +131,10 @@ fact: Language | Italian
 fact: Tap water | Mostly good to drink
 fact: Plug | Type L, C and F, 230 V
 fact: Traffic | On the right
-~it Italian
-word: Hello | Buongiorno | it | bwon-JOR-no
-word: Thank you | Grazie | it | GRAH-tsyeh
-word: Please | Per favore | it | pair fa-VO-reh
-word: Goodbye | Arrivederci | it | ah-ree-veh-DAIR-chee
-~de German
+~it
+~de
 + say “Guten Tag” or “Buongiorno” when you enter a shop
 tradition: In South Tyrol, most people speak German and are proud of their own customs. Signs are in both languages.
-word: Hello | Guten Tag | de | GOO-ten tahk
-word: Thank you | Danke | de | DAHN-keh
-word: Please | Bitte | de | BIT-teh
-word: Goodbye | Auf Wiedersehen | de | owf VEE-der-zay-en
 
 @ES
 + greet people with “Hola” or “Buenos días”
@@ -196,29 +156,13 @@ fact: Languages | Spanish, and Catalan, Galician or Basque in some regions
 fact: Tap water | Safe to drink
 fact: Plug | Type F, 230 V
 fact: Traffic | On the right
-~es Spanish
-word: Hello | Hola | es | OH-lah
-word: Thank you | Gracias | es | GRAH-thyahs
-word: Please | Por favor | es | por fah-VOR
-word: Goodbye | Adiós | es | ah-DYOHS
-~ca Catalan
+~es
+~ca
 + greet people with “Bon dia” or “Hola”
-word: Hello | Bon dia | ca | bon DEE-ah
-word: Thank you | Gràcies | ca | GRAH-see-es
-word: Please | Si us plau | ca | see oos PLOW
-word: Goodbye | Adéu | ca | ah-DEH-oo
-~eu Basque
+~eu
 + greet people with “Kaixo” or “Hola”
-word: Hello | Kaixo | eu | KYE-sho
-word: Thank you | Eskerrik asko | eu | es-KEH-rrik AHS-ko
-word: Please | Mesedez | eu | meh-SEH-des
-word: Goodbye | Agur | eu | ah-GOOR
-~gl Galician
+~gl
 + greet people with “Bo día” or “Ola”
-word: Hello | Ola | gl | OH-lah
-word: Thank you | Grazas | gl | GRAH-thahs
-word: Please | Por favor | gl | por fah-VOR
-word: Goodbye | Adeus | gl | ah-DEH-oos
 
 @PT
 + greet people with “Bom dia” or “Boa tarde”
@@ -238,11 +182,6 @@ fact: Money | Euro
 fact: Language | Portuguese
 fact: Plug | Type F, 230 V
 fact: Traffic | On the right
-word: Hello | Olá | pt | oh-LAH
-word: Thank you (said by a man) | Obrigado | pt | oh-bree-GAH-doo
-word: Thank you (said by a woman) | Obrigada | pt | oh-bree-GAH-dah
-word: Please | Por favor | pt | poor fah-VOR
-word: Goodbye | Adeus | pt | ah-DEH-oos
 
 @GB
 + stand in the queue and wait for your turn
@@ -280,10 +219,6 @@ fact: Language | Dutch, and Frisian in Friesland
 fact: Tap water | Very good to drink
 fact: Plug | Type F, 230 V
 fact: Traffic | On the right
-word: Hello | Hallo | nl | HAH-lo
-word: Thank you | Dank u wel | nl | dahnk ü VEL, ü as in French “tu”
-word: Please | Alstublieft | nl | ahl-stü-BLEEFT
-word: Goodbye | Tot ziens | nl | tot SEENS
 
 @GR
 + say hello first, people then turn friendly
@@ -305,10 +240,6 @@ fact: Language | Greek
 fact: Tap water | Good in most places, ask on islands
 fact: Plug | Type F, 230 V
 fact: Traffic | On the right
-word: Hello | Yia sas | el | yah SAHS | Γεια σας
-word: Thank you | Efcharistó | el | ef-hah-ree-STOH | Ευχαριστώ
-word: Please | Parakaló | el | pah-rah-kah-LOH | Παρακαλώ
-word: Goodbye | Antío | el | ahn-DEE-oh | Αντίο
 
 @HR
 + greet people with “Dobar dan”
@@ -329,10 +260,6 @@ fact: Language | Croatian
 fact: Tap water | Good to drink
 fact: Plug | Type F, 230 V
 fact: Traffic | On the right
-word: Hello | Dobar dan | hr | DOH-bar dahn
-word: Thank you | Hvala | hr | HVAH-lah
-word: Please | Molim | hr | MOH-leem
-word: Goodbye | Doviđenja | hr | doh-vee-JEN-yah
 
 @TR
 = In a mosque
@@ -360,10 +287,6 @@ fact: Tap water | Better from a bottle
 fact: Plug | Type F, 230 V
 fact: “No” without words | Chin up, click of the tongue
 fact: Traffic | On the right
-word: Hello | Merhaba | tr | MEHR-hah-bah
-word: Thank you | Teşekkürler | tr | teh-sheh-kür-LEHR
-word: Please | Lütfen | tr | LÜT-fen, ü as in French “tu”
-word: Goodbye | Hoşça kal | tr | hosh-chah KAHL
 
 @MA
 = Mosques and clothes
@@ -389,10 +312,6 @@ fact: Languages | Arabic, Berber, and French
 fact: Tap water | Better from a bottle
 fact: Plug | Type C and E, 220 V
 fact: Traffic | On the right
-word: Hello | Salam alaykum | ar | sah-LAHM ah-LAY-koom | السلام عليكم
-word: Thank you | Shukran | ar | SHOOK-rahn | شكرا
-word: Please | Min fadlak | ar | min FAHD-lahk | من فضلك
-word: Goodbye | Ma‘a salama | ar | mah sah-LAH-mah | مع السلامة
 
 @EG
 = In a mosque
@@ -419,10 +338,6 @@ fact: Language | Arabic
 fact: Tap water | Better from a bottle
 fact: Plug | Type C and F, 220 V
 fact: Traffic | On the right
-word: Hello | Salam alaykum | ar | sah-LAHM ah-LAY-koom | السلام عليكم
-word: Thank you | Shukran | ar | SHOOK-rahn | شكرا
-word: Please | Min fadlak | ar | min FAHD-lahk | من فضلك
-word: Goodbye | Ma‘a salama | ar | mah sah-LAH-mah | مع السلامة
 
 @AE
 = In a mosque
@@ -448,10 +363,6 @@ fact: Money | UAE dirham
 fact: Languages | Arabic, and English almost everywhere
 fact: Plug | Type G, 230 V
 fact: Traffic | On the right
-word: Hello | Salam alaykum | ar | sah-LAHM ah-LAY-koom | السلام عليكم
-word: Thank you | Shukran | ar | SHOOK-rahn | شكرا
-word: Please | Min fadlak | ar | min FAHD-lahk | من فضلك
-word: Goodbye | Ma‘a salama | ar | mah sah-LAH-mah | مع السلامة
 
 @TH
 = In a temple
@@ -477,10 +388,6 @@ fact: Language | Thai
 fact: Tap water | Better from a bottle
 fact: Plug | Type A, B, C and O, 230 V
 fact: Traffic | On the left
-word: Hello (said by a man) | Sawatdee khrap | th | sah-waht-DEE krahp | สวัสดีครับ
-word: Hello (said by a woman) | Sawatdee kha | th | sah-waht-DEE kah | สวัสดีค่ะ
-word: Thank you (said by a man) | Khop khun khrap | th | kawp koon krahp | ขอบคุณครับ
-word: Thank you (said by a woman) | Khop khun kha | th | kawp koon kah | ขอบคุณค่ะ
 
 @JP
 + take off your shoes before you step on a tatami mat or into a home
@@ -501,10 +408,6 @@ fact: Language | Japanese
 fact: Tap water | Good to drink
 fact: Plug | Type A, 100 V
 fact: Traffic | On the left
-word: Hello | Konnichiwa | ja | kon-nee-chee-wah | こんにちは
-word: Thank you | Arigatō gozaimasu | ja | ah-ree-gah-toh go-zah-ee-mahss | ありがとうございます
-word: Please | Onegai shimasu | ja | oh-neh-gah-ee shee-mahss | お願いします
-word: Goodbye | Sayōnara | ja | sah-yoh-nah-rah | さようなら
 
 @US
 + smile and make some small talk
@@ -551,7 +454,3 @@ fact: Language | Indonesian
 fact: Tap water | Don’t drink it
 fact: Plug | Type C and F, 230 V
 fact: Traffic | On the left
-word: Hello | Halo | id | HAH-lo
-word: Thank you | Terima kasih | id | teh-REE-mah KAH-see
-word: Please | Tolong | id | TOH-long
-word: Goodbye | Sampai jumpa | id | sahm-pye JOOM-pah

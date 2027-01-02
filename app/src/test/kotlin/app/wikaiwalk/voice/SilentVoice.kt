@@ -13,7 +13,6 @@ class SilentVoice(var millisPerPart: Int = 200, var result: (part: Int) -> Voice
     /** These take only a moment, whatever [millisPerPart] says. */
     val shortTexts = mutableSetOf<String>()
     val voices = mutableListOf<String?>()
-    val languages = mutableListOf<String>()
     /** Lets a test hold up the voice before a part. */
     var beforePart: suspend (part: Int) -> Unit = {}
     var options = listOf(
@@ -28,9 +27,8 @@ class SilentVoice(var millisPerPart: Int = 200, var result: (part: Int) -> Voice
         val answer = result(spoken.size)
         // Before the test hears of it, and perhaps changes the length for the next one.
         val millis = if (text in shortTexts) 200 else millisPerPart
-        voices += voice
-        languages += language
         spoken += text
+        voices += voice
         if (answer == VoiceResult.Done) file.writeBytes(silence(millis))
         return answer
     }

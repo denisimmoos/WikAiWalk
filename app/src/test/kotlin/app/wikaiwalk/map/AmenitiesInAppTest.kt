@@ -35,7 +35,6 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.sights.AmenityKind
 import app.wikaiwalk.core.sights.NearbyAmenities
 import app.wikaiwalk.core.sights.OwnCountry
-import app.wikaiwalk.core.voice.VoiceResult
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.FoundPlace
@@ -187,28 +186,45 @@ class AmenitiesInAppTest {
 
     private val info = "About the country"
 
+    private fun speaks(language: String) = app.settings.change { save(chosen.copy(language = language)) }
+
     @Test
-    fun `a word is read by a voice of its own language, whatever the profile speaks`() {
+    fun `everything about the country is in the language of the profile`() {
         country("ES")
-        app.settings.change { save(chosen.copy(language = "fr", voice = "fr-FR-Chirp3-HD-Kore")) }
+        speaks("de")
         start()
         open()
+        waitFor("Spanien")
         // San Sebastián.
-        waitFor("Kaixo")
-        screen.onNodeWithText("Goodbye, in Basque").performScrollTo()
-        draw("words")
-        assertTrue(has("Hello, in Basque") && has("Say: KYE-sho"))
-        choose("Listen to “Kaixo”")
-        waitUntil("the word") { "Kaixo" in app.phoneVoice.spoken }
-        assertEquals("eu" to null, app.phoneVoice.languages.last() to app.phoneVoice.voices.last())
-        tap("Spanish")
-        waitFor("Hola")
-        assertTrue(!has("Kaixo"))
-        app.phoneVoice.result = { VoiceResult.Failed }
-        choose("Listen to “Hola”")
-        waitFor("This word couldn't be read aloud")
-        draw("no-voice")
-        assertEquals("es", app.phoneVoice.languages.last())
+        waitFor("Begrüsse die Leute mit „Kaixo“ oder „Hola“")
+        draw("german")
+        assertTrue(has("Besser nicht") && has("Nicht sicher? Frag die Einheimischen") && !has("Better not") && !has("Google Translate"))
+        speaks("es")
+        waitFor("Mejor no")
+        draw("spanish")
+        assertEquals(0, app.translator.loads)
+        speaks("en")
+        waitFor("Better not")
+    }
+
+    @Test
+    fun `a language without texts is written by the translator, and the page is English until then`() {
+        country("TR")
+        speaks("pl")
+        app.network.mobileData = true
+        start()
+        open()
+        waitFor("the app needs 35 MB once")
+        assertTrue(has("Better not") && has("Turcja"))
+        draw("needs-loading")
+        tap("Load now")
+        waitFor("[pl] Better not")
+        draw("translated")
+        assertTrue(has("by Google Translate") && !has("Load now") && screen.onAllNodes(hasText("In a mosque")).fetchSemanticsNodes().isEmpty())
+        // The translator doesn't know this one.
+        speaks("eu")
+        waitFor("The app can't translate from English into your language.")
+        assertTrue(has("In a mosque"))
     }
 
     @Test
@@ -237,11 +253,11 @@ class AmenitiesInAppTest {
         country("ES", "FR")
         start()
         open()
-        waitFor("Kaixo")
+        waitFor("“Kaixo”")
         tap("France")
-        waitFor("Bonjour")
+        waitFor("“Bonjour”")
         draw("border")
-        assertTrue(!has("Kaixo"))
+        assertTrue(!has("“Kaixo”"))
     }
 
     @Test
@@ -252,7 +268,6 @@ class AmenitiesInAppTest {
         waitFor("Customs of this country are still missing")
         draw("no-texts")
         assertTrue(has("Friendly everywhere") && has("Polish Zloty"))
-        screen.onNodeWithText("A few words").assertDoesNotExist()
     }
 
     private fun goTo(title: String, latitude: Double, longitude: Double) = scenario.onActivity {
@@ -264,12 +279,12 @@ class AmenitiesInAppTest {
         app.country.find = { latitude, _ -> if (latitude > 45) "CH" else "ES" }
         start()
         open()
-        waitFor("Kaixo")
+        waitFor("“Kaixo”")
         goTo("Geneva", 46.204, 6.143)
         waitFor("This is about Geneva.")
-        waitFor("Bonjour")
+        waitFor("“Bonjour”")
         draw("away")
-        assertTrue(has("Switzerland") && !has("Kaixo"))
+        assertTrue(has("Switzerland") && !has("“Kaixo”"))
         choose(red)
         waitFor("These numbers are for Geneva, not for where you are.")
         draw("away-emergency")
@@ -281,14 +296,14 @@ class AmenitiesInAppTest {
         waitUntil("the toilets here") { has("150 m, south") }
         assertTrue(!has("Geneva"))
         choose(info)
-        waitFor("Kaixo")
+        waitFor("“Kaixo”")
         // Opened only after the search, it is about the town too.
         screen.onNodeWithContentDescription("Close").performClick()
         goTo("Lugano", 46.004, 8.951)
         open()
-        waitFor("Buongiorno")
+        waitFor("“Buongiorno”")
         scenario.onActivity { it.map.follow() }
-        waitFor("Kaixo")
+        waitFor("“Kaixo”")
     }
 
     private val red = "Emergency numbers"

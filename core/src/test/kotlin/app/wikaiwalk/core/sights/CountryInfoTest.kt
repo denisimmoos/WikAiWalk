@@ -11,18 +11,15 @@ class CountryInfoTest {
     private val all = CountryInfoList.countries.map { checkNotNull(CountryInfoList.of(it)) }
 
     @Test
-    fun `every country has all parts, and each word can be read aloud`() {
+    fun `every country has all parts`() {
         assertTrue(all.size >= 20)
         for (one in all) {
             assertTrue(one.country.matches(Regex("[A-Z]{2}")), one.country)
             assertTrue(one.advice.count { it.isGood } == 3 && one.advice.count { !it.isGood } == 3, one.country)
             assertTrue(one.topics.keys.containsAll(CustomsTopic.entries - CustomsTopic.Laws) && one.events.isNotEmpty(), one.country)
             assertTrue(one.facts.any { it.first == "Money" } && one.facts.any { it.first == "Traffic" }, one.country)
-            // English needs no list of words.
-            assertTrue(one.where(null).words.size >= 4 || one.country in listOf("GB", "US"), one.country)
-            for (word in one.words + one.regions.flatMap { it.words }) assertTrue(word.meaning.isNotBlank() && word.spoken.isNotBlank() && word.language.matches(Regex("[a-z]{2,3}")), "$word")
             // A forgotten sign would be read out to the user.
-            val texts = one.advice.map { it.text } + one.topics.values + one.facts.flatMap { it.toList() } + one.words.flatMap { listOf(it.meaning, it.text, it.spoken) }
+            val texts = one.advice.map { it.text } + one.topics.values + one.facts.flatMap { it.toList() }
             assertTrue(texts.none { "|" in it || it.isBlank() }, one.country)
         }
     }
@@ -34,8 +31,19 @@ class CountryInfoTest {
         assertEquals(listOf(true, true, true, false), turkey.first?.advice?.map { it.isGood })
         assertTrue(turkey.advice.none { "scarf" in it.text })
         assertNull(CountryInfoList.of("CH")?.first)
-        assertEquals("السلام عليكم", CountryInfoList.of("MA")?.words?.first()?.spoken)
-        assertEquals("Merhaba", turkey.words.first().spoken)
+    }
+
+    @Test
+    fun `the languages written in advance have every text, and nothing that is gone`() {
+        val english = buildSet { for (one in all.flatMap { country -> listOf(country.where(null)) + country.regions.map { country.where(it.language) } } + all) one.written { it.also(::add) } } - ""
+        for (language in listOf("de", "es", "fr", "it")) {
+            val texts = CountryTexts.of(language)
+            assertEquals(emptyList(), english.filter { it !in texts }, language)
+            assertTrue(texts.values.none { it.isBlank() } && texts.keys.none { it.isBlank() }, language)
+        }
+        assertEquals(CountryTexts.of("de"), CountryTexts.of("de-CH"))
+        assertTrue(CountryTexts.of("pl").isEmpty())
+        assertEquals("Mejor no", CountryTexts.of("es")["Better not"])
     }
 
     @Test

@@ -353,12 +353,9 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     fold.isFolded,
                     hasPosition = map.position != null || !map.isFollowing,
                     now = map.now(),
+                    words = map.countryWords,
                 ) { page ->
-                    CountrySection(
-                        page, voices.state.collectAsStateWithLifecycle().value.sample, map.now().toLocalDate(),
-                        onSay = { voices.say(it.spoken, it.voiceLanguage, page.country.orEmpty(), user.effective(options.phoneLanguage()).voiceGender) },
-                        onSilence = voices::silence, onInstallVoice = apps::installVoice, onCountry = map::showCountry, onLanguage = map::speak,
-                    )
+                    CountrySection(page, map.countryWords, user.effective(options.phoneLanguage()).language, map.now().toLocalDate(), map::writeCountry, { apps.openLink("https://translate.google.com") }, map::showCountry)
                 }
                 card != null -> Card(card, story, tour, isAsking, ::closeAndReturn, fold, ::unfold)
                 map.tapped != null -> map.tapped?.let {
