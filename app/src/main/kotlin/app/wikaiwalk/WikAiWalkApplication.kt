@@ -455,7 +455,7 @@ open class WikAiWalkApplication : Application() {
     }
 
     val travelGuides: TravelGuideFinder by lazy { TravelGuideFinder(WikipediaClient(http), safeStore, wallClock, background) { settings.effective.value } }
-    val countryGuide: CountryGuide by lazy { CountryGuide(CountrySources(http), stories, safeStore, wallClock, scope, background, network::isConnected) }
+    val countryGuide: CountryGuide by lazy { CountryGuide(CountrySources(http), stories, safeStore, wallClock, scope, background, network::isConnected) { settings.user.value.global.countryRenewal } }
 
     val tavily: TavilyClient by lazy { TavilyClient(http, usage.searches, usage.allowance(AiService.Tavily)) }
     val liveAccounts: LiveAccounts by lazy {

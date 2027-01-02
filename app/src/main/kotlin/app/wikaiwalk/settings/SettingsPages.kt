@@ -109,6 +109,12 @@ internal class SettingsPages(activity: MainActivity) : Pages(activity) {
                 sights = { SightsSetting(keysOf(AiService.Geoapify), global, options::changeGlobal) },
                 aiSearch = { SearchSetting(keysOf(global.searchService), global, options::changeGlobal) },
                 weather = { WeatherSetting(keysOf(AiService.OpenWeather), app.photoWeather, app.mapWeather, global, options::changeGlobal) },
+                country = {
+                    val cost = Money(rates, global.currency).text(app.modelOf(global.aiService).price.of(COUNTRY_PAGE))
+                    CountryRenewalSetting(global.countryRenewal, cost, global.model(global.aiService).title, app.wallClock::epochMillis) {
+                        options.changeGlobal(global.copy(countryRenewal = it))
+                    }
+                },
                 sources = { SourcesSetting(options.addresses, options::typeAddress, options::saveAddress, options::resetAddress) },
             ),
         )

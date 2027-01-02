@@ -39,11 +39,13 @@ data class CountryState(
     val problem: AiProblem? = null,
     val detail: String? = null,
     val service: AiService = AiService.Claude,
+    /** It was there before, because no new one could be written. */
+    val isEarlier: Boolean = false,
 )
 
 /**
  * The AI of the user writes about every country from two sources (Denis). Each text is written when the page is opened for the first time, and
- * then kept, so it costs once and works without internet.
+ * then kept until [renewal] says that it is old, so it seldom costs something and works without internet.
  */
 class CountryGuide(
     private val sources: CountrySources,
@@ -54,42 +56,50 @@ class CountryGuide(
     private val scope: CoroutineScope,
     private val background: CoroutineContext,
     private val isConnected: () -> Boolean = { true },
+    private val renewal: () -> CountryRenewal = { CountryRenewal() },
 ) {
     private val mutableStates = MutableStateFlow<Map<CountryAsk, CountryState>>(emptyMap())
     val states: StateFlow<Map<CountryAsk, CountryState>> = mutableStates.asStateFlow()
     private val running = ConcurrentHashMap<CountryAsk, Job>()
 
-    /** [likes] and [avoid] are the headings above the tips. With [isNew], a saved text is written once more, and stays if that fails. */
+    /**
+     * [likes] and [avoid] are the headings above the tips. With [isNew], a saved text is written once more, and stays if that fails.
+     * An old one counts as gone, and comes back only when no new one can be written (Denis).
+     */
     fun open(ask: CountryAsk, likes: String, avoid: String, isNew: Boolean = false) {
         val now = states.value[ask]
-        if (running[ask]?.isActive == true || !isNew && now?.info != null && now.problem == null) return
+        if (running[ask]?.isActive == true || !isNew && now?.info != null && now.problem == null && !isOld(now)) return
         running[ask] = scope.launch(background) {
             val saved = load()
-            val before = saved.firstOrNull { it.ask == ask }?.state()
+            val kept = saved.firstOrNull { it.ask == ask }?.state()
+            // Whoever taps "Try again" is reading the old one, so it stays.
+            val before = kept?.takeIf { isNew || !isOld(it) }
             if (before != null && !isNew) return@launch show(ask, before)
             show(ask, before?.copy(isWorking = true) ?: CountryState(isWorking = true))
             try {
-                show(ask, write(ask, likes, avoid, before))
+                show(ask, write(ask, likes, avoid, before, kept))
             } catch (e: AiException) {
                 // The text for another part of the country is better than none.
-                val instead = before ?: saved.firstOrNull { it.ask.copy(region = ask.region) == ask }?.state() ?: CountryState()
+                val instead = kept?.copy(isEarlier = true) ?: saved.firstOrNull { it.ask.copy(region = ask.region) == ask }?.state()?.copy(isEarlier = true) ?: CountryState()
                 show(ask, instead.copy(problem = e.problem, detail = e.detail, service = stories.service))
             }
         }
     }
 
+    private fun isOld(state: CountryState) = renewal().isOld(state.writtenAtMillis, clock.epochMillis())
+
     private fun show(ask: CountryAsk, state: CountryState) = mutableStates.update { it + (ask to state) }
 
-    private suspend fun write(ask: CountryAsk, likes: String, avoid: String, before: CountryState?): CountryState {
+    private suspend fun write(ask: CountryAsk, likes: String, avoid: String, before: CountryState?, kept: CountryState?): CountryState {
         // Nobody is asked when the AI can't write anyway.
         stories.requireAi()
         val writer = stories.pageWriter
         if (!isConnected()) throw AiException(AiProblem.NoConnection)
         val reading = read(ask.country)
         if (reading.sources.isEmpty()) {
-            if (reading.missing.isNotEmpty()) return (before ?: CountryState()).copy(isWorking = false, missing = reading.missing)
+            if (reading.missing.isNotEmpty()) return (kept?.copy(isEarlier = true) ?: CountryState()).copy(missing = reading.missing)
             // No site knows the country, and the AI must not guess.
-            return CountryState(CountryInfo())
+            return CountryState(CountryInfo(), writtenAtMillis = clock.epochMillis())
         }
         val started = CountryState(isWorking = true, sources = reading.sources.map { it.url }, missing = reading.missing, writer = writer)
         val text = stories.writePage(CountryPrompt.of(ask.country, ask.region, ask.language, reading.sources, likes, avoid)) { soFar ->
@@ -118,7 +128,7 @@ class CountryGuide(
     /** Another language, or another try after the AI has failed, needs no new questions. Only a site that is missing is asked again. */
     private suspend fun read(country: String): CountryReading {
         val now = clock.epochMillis()
-        val known = store.saved<List<Read>>(SOURCES_FILE).orEmpty().filter { now - it.atMillis in 0 until SOURCES_KEPT_MILLIS }
+        val known = store.saved<List<Read>>(SOURCES_FILE).orEmpty().filter { now - it.atMillis in 0 until SOURCES_KEPT_MILLIS && it.atMillis >= renewal().sinceMillis }
         val own = known.filter { it.country == country }
         val reading = sources.read(country, own.map { it.source })
         val new = reading.sources.filter { one -> own.none { it.source == one } }.map { Read(country, now, it) }

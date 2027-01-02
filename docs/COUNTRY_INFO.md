@@ -45,7 +45,9 @@ The lines are described in `CountryPrompt`. What the AI writes beside them is le
 | What | When |
 |---|---|
 | A country for the first time | The page is open, there is internet, a key and budget, and at least one source answers |
-| Again | Only after "Write it again" or "Try again" |
+| Again | After "Write it again" or "Try again", and when the page is opened and the text is older than the days in Global settings: 7 to 30, 14 at first (Denis) |
+| "Write everything again" in Global settings | Each country when it is opened next, with new sources. Nothing is deleted, and "Undo" takes it back |
+| An old text, and no new one can be written | The old one, with its date. The next look tries again |
 | One source missing | It is written from the other one, and the page says so. "Try again" asks only for the missing one |
 | It breaks off | Nothing is saved, and the sources are kept for 7 days |
 | No internet | The saved text. For another part of the same country, the one that is there. Otherwise general advice |

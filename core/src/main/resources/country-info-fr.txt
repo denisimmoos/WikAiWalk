@@ -19,6 +19,7 @@ I can’t write about this country right now	Je ne peux pas écrire sur ce pays 
 Wikivoyage and the travel advice can’t be reached. Your AI doesn’t write without them, because it would guess.	Wikivoyage et les conseils aux voyageurs sont injoignables. Sans eux, ton IA n’écrit rien, car elle devinerait.
 One of the two sources couldn’t be reached, so more is missing than usual.	Une des deux sources était injoignable, il manque donc plus que d’habitude.
 Write it again	Écrire à nouveau
+Written on	Écrit le
 Shops	Magasins
 From Wikivoyage (CC BY-SA 4.0) and the travel advice of the British government (Open Government Licence 3.0), retold by AI. A “-” means that they say nothing. Customs differ from person to person.	D’après Wikivoyage (CC BY-SA 4.0) et les conseils aux voyageurs du gouvernement britannique (Open Government Licence 3.0), réécrit par une IA. « - » signifie qu’ils n’en disent rien. Les coutumes varient d’une personne à l’autre.
 Languages	Langues
