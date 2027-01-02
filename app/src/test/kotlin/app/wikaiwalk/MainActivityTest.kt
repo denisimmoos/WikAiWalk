@@ -1060,7 +1060,9 @@ class MainActivityTest {
         assertEquals("Schaut mal, ein Garten!", app.phoneVoice.spoken.first())
         // Whatever is wrong with it can be told, and nobody is thanked for what hasn't arrived.
         app.reportSender.isWorking = false
-        screen.onNodeWithText("Report").performScrollTo().performClick()
+        // To the end of the card, where nothing lies below "Read along".
+        screen.onNodeWithText("Speaking speed", substring = true).performScrollTo()
+        screen.onNodeWithText("Report").performClick()
         screen.onNodeWithText("Not suitable").performScrollTo().performClick()
         screen.onNodeWithText("Send report").performScrollTo().performClick()
         waitFor("This could not be sent. Try again later.")
