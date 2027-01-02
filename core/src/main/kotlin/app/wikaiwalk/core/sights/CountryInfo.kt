@@ -19,7 +19,7 @@ enum class CustomsTopic(val key: String) { Meeting("meet"), Clothes("wear"), Eat
 enum class CountryFact(val key: String? = null) { Money, Languages, Water("water"), Plug, Shops("shops"), Traffic }
 
 /** A holiday or a festival that is on the same days every year. */
-data class CountryEvent(val name: String, val note: String, val from: MonthDay, val to: MonthDay) {
+data class CountryEvent(val name: String, val from: MonthDay, val to: MonthDay) {
     /** The next time from [today] on, as first and last day. */
     fun next(today: LocalDate): Pair<LocalDate, LocalDate> = listOf(today.year - 1, today.year, today.year + 1)
         .map { from.atYear(it) to to.atYear(if (to < from) it + 1 else it) }.first { it.second >= today }
@@ -30,17 +30,17 @@ data class CountryInfo(
     val first: FirstAdvice? = null,
     val advice: List<Advice> = emptyList(),
     val topics: Map<CustomsTopic, String> = emptyMap(),
+    /** Festivals that aren't on the list in the app, see [CountryHolidays]. */
     val events: List<CountryEvent> = emptyList(),
+    /** Only for a country without one on that list. */
+    val national: CountryEvent? = null,
+    /** The holidays of that list, from English to the language of the user. */
+    val names: Map<String, String> = emptyMap(),
     val facts: Map<CountryFact, String> = emptyMap(),
 ) {
     val isEmpty get() = advice.isEmpty() && topics.isEmpty() && facts.isEmpty()
 
-    /** The next event that begins soon, or is on now. */
-    fun soon(today: LocalDate): Soon? = events.map { event -> event.next(today).let { Soon(event, it.first, it.second) } }
-        .filter { it.from <= today.plusDays(SOON_DAYS) }.minByOrNull { it.from }
-
     companion object {
-        private const val SOON_DAYS = 60L
         private const val LONGEST_FACT = 45
         private val LINE = Regex("""^[\s*#•-]*([a-z][a-z-]*)[*\s]*:\s*(.*)$""", RegexOption.IGNORE_CASE)
         private val DAYS = Regex("""(\d{2}-\d{2})(?:\s+(?:to\s+)?(\d{2}-\d{2}))?""")
@@ -57,6 +57,8 @@ data class CountryInfo(
                 advice("good", "bad"),
                 CustomsTopic.entries.mapNotNull { topic -> all(topic.key).firstOrNull()?.let { topic to it } }.toMap(),
                 all("event").mapNotNull(::event),
+                all("national").firstNotNullOfOrNull(::event),
+                all("name").map { it.split("|").map(String::trim) }.filter { it.size == 2 && it[1].any(Char::isLetterOrDigit) }.associate { (english, own) -> english to own },
                 CountryFact.entries.mapNotNull { fact -> fact.key?.let(::all)?.firstOrNull()?.let(::short)?.let { fact to it } }.toMap(),
             )
         }
@@ -71,15 +73,13 @@ data class CountryInfo(
             val (from, to) = DAYS.matchEntire(parts[0])?.destructured ?: return null
             val name = parts.getOrNull(1)?.ifEmpty { null } ?: return null
             return try {
-                CountryEvent(name, parts.getOrElse(2) { "" }.takeIf { it.any(Char::isLetterOrDigit) }.orEmpty(), MonthDay.parse("--$from"), MonthDay.parse("--${to.ifEmpty { from }}"))
+                CountryEvent(name, MonthDay.parse("--$from"), MonthDay.parse("--${to.ifEmpty { from }}"))
             } catch (_: DateTimeException) {
                 null // A day that doesn't exist.
             }
         }
     }
 }
-
-data class Soon(val event: CountryEvent, val from: LocalDate, val to: LocalDate)
 
 /** What the page about a country shows. Near a border there are several [countries] to choose from. */
 data class CountryPage(

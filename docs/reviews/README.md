@@ -45,7 +45,8 @@ A plan is a list of steps, not a proof that somebody did them. The last column h
 
 | Date | Plan | Reported |
 |---|---|---|
-| 2027-01-02 | [0.96.3](../test-plans/2027-01-02-0.96.3.md) |  |
+| 2027-01-02 | [0.96.4](../test-plans/2027-01-02-0.96.4.md) |  |
+| 2027-01-02 | [0.96.3](../test-plans/2027-01-02-0.96.3.md) | "-" at clothes and at traditions. Denis wanted a sentence for clothes, and the national day with its date and the next holidays. Changed in 0.96.4 |
 | 2027-01-02 | [0.96.2](../test-plans/2027-01-02-0.96.2.md) | No plug, texts too long, partly in English, and nonsense about Germany. At least 3 tips and at most 6 wanted. Changed in 0.96.3 |
 | 2027-01-02 | [0.96.1](../test-plans/2027-01-02-0.96.1.md) |  |
 | 2027-01-02 | [0.96.0](../test-plans/2027-01-02-0.96.0.md) | No few words, the info in the language of the profile, an "i" on the map, and all symbols on the map at once. Changed in 0.96.1 |

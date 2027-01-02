@@ -9,7 +9,9 @@ Clothes and religion	Kleidung und Religion
 Eating and tips	Essen und Trinkgeld
 Traditions and holidays	Traditionen und Feste
 Laws that surprise visitors	Gesetze, die Besucher überraschen
-Soon	Bald
+National day	Nationalfeiertag
+Follows the moon or the calendar there, so it can be a day earlier or later.	Richtet sich nach dem Mond oder dem Kalender dort, kann also einen Tag früher oder später sein.
+Dress appropriately.	Kleide dich angemessen.
 Now	Jetzt
 Good to know	Gut zu wissen
 Money	Geld
