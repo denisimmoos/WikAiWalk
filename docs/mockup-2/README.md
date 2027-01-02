@@ -190,6 +190,26 @@ Drawn on 29 December 2026. Built in version 0.64.1. In the app, the button to de
 | ![](screens/90-postcard.png) A horizontal and a vertical photo | ![](screens/91-postcard-select.png) The new button | ![](screens/92-postcard-preview.png) What will be sent |
 | ![](screens/93-postcard-received.png) Several photos: only pictures arrive | ![](screens/94-postcard-single.png) One photo: its postcard with the links | |
 
+## Functions built without an issue at first
+
+Drawn on 29 and 30 December 2026, added here on 1 January 2027. Places, names and texts are made up.
+
+**An automatic tour.** Built in version 0.74.1. In the app, a new tour also tells places that are already in "Heard".
+
+![](screens/194-automatic-tour.jpg)
+
+**Change the name of a place.** Built in version 0.68.0.
+
+![](screens/195-place-name.jpg)
+
+**Names to choose from, and the AI helps.** Built in version 0.69.0.
+
+![](screens/196-ai-names.jpg)
+
+**A picture on the full screen.** Built in version 0.73.0.
+
+![](screens/197-full-screen-picture.jpg)
+
 ## Toilets, drinking water and benches
 
 Drawn on 1 January 2027. The toilets, water and benches are made up. In the app, the choices became "All" and four symbols in one line (Denis): man and woman, wheelchair, drop and bench.
