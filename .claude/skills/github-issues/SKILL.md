@@ -20,6 +20,7 @@ What Denis asks for comes first. Then:
 - A bug: what happens, what was expected, the cause with the file, and when it is done. Say what was not checked.
 - An idea: what it does for the user as agreed with Denis, how it fits the decisions so far, and "Done when" with lines that can be checked.
 - Labels: `bug` with `stability` if it fits, `enhancement`, `real-phone` when only a phone can show it, `needs-denis` for an open question.
+- Mockups are shown as pictures from the repository, never as a link to Claude.
 - Read the skill `privacy` before posting.
 
 ## Close

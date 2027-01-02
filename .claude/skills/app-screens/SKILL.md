@@ -11,6 +11,7 @@ description: How to build WikAiWalk screens in the look of the app. Use when add
 - Something new that Denis can see is drawn before it is built, as a picture that opens on a phone, in the look of the app and with its real words.
 - Name what you have decided yourself. Ask what is open in plain words, with an example of what the user would see.
 - Build it only after the OK.
+- Every mockup goes into the repository as a picture, never as a link to Claude: the skill `keep-reviews`.
 
 ## Gestures
 
