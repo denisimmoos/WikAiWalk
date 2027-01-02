@@ -29,10 +29,10 @@ object FakeCountries {
         }
         val first = if ("Türkiye" in prompt.task || "Turkey" in prompt.task) "first: In a mosque\nfirst-good: Women cover their hair with a scarf\nfirst-bad: No visit during prayers\n" else ""
         return first + when {
-            "Write in German" in prompt.rules -> "good: Begrüsse die Leute mit „$greeting“\ngood: Nimm dir Zeit für das Essen\nbad: Am Abend laut sein\n"
-            "Write in Spanish" in prompt.rules -> "good: saludes con «$greeting»\nbad: hacer ruido por la noche\n"
+            "Write in German" in prompt.rules -> "good: Begrüsse die Leute mit „$greeting“\ngood: Nimm dir Zeit für das Essen\ngood: Iss spät\nbad: Am Abend laut sein\nbad: Abfall liegen lassen\nbad: Drängeln\n"
+            "Write in Spanish" in prompt.rules -> "good: saludes con «$greeting»\ngood: comas tarde\ngood: tengas paciencia\nbad: hacer ruido por la noche\nbad: tirar basura\nbad: empujar\n"
             else -> "good: say “$greeting” when you enter a small shop\ngood: take your time for lunch and dinner\ngood: ask before you take a picture of somebody\nbad: be loud late at night\nbad: drop litter\nbad: start a talk about politics\n"
         } + "meet: People shake hands. Friends kiss on both cheeks.\nwear: -\neat: Round up the bill.\ntradition: The big festival is in summer.\nlaw: Drinking alcohol in the street is illegal.\n" +
-            "event: 01-20 | Drum Day | With drums in every street.\nmoney: Euro\nlanguages: Spanish, Basque\nwater: Good to drink\nplug: Type F, 230 V\nshops: -\ntraffic: On the right\n"
+            "event: 01-20 | Drum Day | With drums in every street.\nwater: Good to drink\nshops: -\n"
     }
 }

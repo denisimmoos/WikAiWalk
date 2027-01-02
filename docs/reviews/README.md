@@ -12,6 +12,7 @@ The reviews up to 0.91.0 were written down on 1 January 2027, from the pull requ
 
 | Date | Version | Review |
 |---|---|---|
+| 2027-01-02 | 0.96.3 | [The country by the AI: no internet, costs and battery](2027-01-02-0.96.3-country-by-ai.md) |
 | 2027-01-02 | 0.96.0 | [The country: customs and good to know](2027-01-02-0.96.0-country-info.md) |
 | 2027-01-02 | 0.94.0 | [Every Android version, before `main`](2027-01-02-0.94.0-every-android-version.md) |
 | 2027-01-02 | 0.94.0 | [Emergency numbers](2027-01-02-0.94.0-emergency-numbers.md) |
@@ -40,10 +41,12 @@ The reviews up to 0.91.0 were written down on 1 January 2027, from the pull requ
 A plan is a list of steps, not a proof that somebody did them. The last column has only what Denis reported and what is written down. Empty means: nothing written down, not "passed". Some versions were replaced by the next one on the same day.
 
 <details>
-<summary><code>All 109 plans, 0.39.0 and later</code></summary>
+<summary><code>All 111 plans, 0.39.0 and later</code></summary>
 
 | Date | Plan | Reported |
 |---|---|---|
+| 2027-01-02 | [0.96.3](../test-plans/2027-01-02-0.96.3.md) |  |
+| 2027-01-02 | [0.96.2](../test-plans/2027-01-02-0.96.2.md) | No plug, texts too long, partly in English, and nonsense about Germany. At least 3 tips and at most 6 wanted. Changed in 0.96.3 |
 | 2027-01-02 | [0.96.1](../test-plans/2027-01-02-0.96.1.md) |  |
 | 2027-01-02 | [0.96.0](../test-plans/2027-01-02-0.96.0.md) | No few words, the info in the language of the profile, an "i" on the map, and all symbols on the map at once. Changed in 0.96.1 |
 | 2027-01-02 | [0.95.1](../test-plans/2027-01-02-0.95.1.md) |  |

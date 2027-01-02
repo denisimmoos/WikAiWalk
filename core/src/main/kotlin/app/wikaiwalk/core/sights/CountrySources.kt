@@ -17,6 +17,7 @@ import kotlinx.serialization.json.contentOrNull
 enum class CountrySite(val title: String) { Wikivoyage("Wikivoyage"), TravelAdvice("GOV.UK") }
 
 /** What one of the sites says, cut down to what the page needs. [url] is for people. */
+@Serializable
 data class CountrySource(val site: CountrySite, val text: String, val url: String)
 
 /** [missing] couldn't be reached. A site that has no page about the country isn't missing. */
@@ -24,14 +25,16 @@ data class CountryReading(val sources: List<CountrySource>, val missing: List<Co
 
 /** Reads about a country on Wikivoyage and in the travel advice of the British government, one question each. */
 class CountrySources(private val http: HttpClient) {
-    suspend fun read(country: String): CountryReading = coroutineScope {
+    /** A site that is among the [known] ones isn't asked again. */
+    suspend fun read(country: String, known: List<CountrySource> = emptyList()): CountryReading = coroutineScope {
         val (page, advice) = PAGES[country] ?: return@coroutineScope CountryReading(emptyList(), emptyList())
+        fun isNeeded(site: CountrySite) = known.none { it.site == site }
         val answers = listOfNotNull(
-            page?.let { CountrySite.Wikivoyage to async { ask(wikiUrl(WIKIVOYAGE, "en", QUESTION + ("titles" to it)), ::ofWikivoyage) } },
-            advice?.let { CountrySite.TravelAdvice to async { ask("$ADVICE/api/content/foreign-travel-advice/$it") { body -> ofAdvice(body, it) } } },
+            page?.takeIf { isNeeded(CountrySite.Wikivoyage) }?.let { CountrySite.Wikivoyage to async { ask(wikiUrl(WIKIVOYAGE, "en", QUESTION + ("titles" to it)), ::ofWikivoyage) } },
+            advice?.takeIf { isNeeded(CountrySite.TravelAdvice) }?.let { CountrySite.TravelAdvice to async { ask("$ADVICE/api/content/foreign-travel-advice/$it") { body -> ofAdvice(body, it) } } },
         )
         val read = answers.map { (site, answer) -> site to answer.await() }
-        CountryReading(read.mapNotNull { (it.second as? Found.Text)?.source }, read.filter { it.second == null }.map { it.first })
+        CountryReading((known + read.mapNotNull { (it.second as? Found.Text)?.source }).sortedBy { it.site }, read.filter { it.second == null }.map { it.first })
     }
 
     private sealed interface Found {
@@ -101,20 +104,18 @@ class CountrySources(private val http: HttpClient) {
 
         private val WANTED = listOf(
             Wanted("Respect", 9_000),
-            Wanted("Understand", 5_000, words("holiday|festival|culture|people|religion|electric|calendar")),
+            Wanted("Understand", 5_000, words("holiday|festival|culture|people|religion|calendar")),
             Wanted("Talk", 2_500),
             Wanted("Buy", 5_000, words("tip|currenc|money|bargain|haggl|shopping|opening")),
             Wanted("Eat", 3_500),
             Wanted("Drink", 2_500),
-            Wanted("Get around", 1_500, words("by car|driving")),
-            Wanted("Stay safe", 2_000),
             Wanted("Stay healthy", 2_500),
             Wanted("Cope", 2_500),
         )
         private val PART = Regex("""^==([^=].*?)==\s*$""", RegexOption.MULTILINE)
         private val SMALL_PART = Regex("""^===+([^=].*?)===+\s*$""", RegexOption.MULTILINE)
         private val NOISE = Regex("""\[\[(?:File|Image):[^\n]*]]|<!--.*?-->|<ref[^>]*/>|<ref.*?</ref>|\{\{(?:seealso|main|pagebanner|mapframe|mapshape)[^}]*\}\}""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-        private val BOX = Regex("""^\|?\s*(currency|electricity|emergencies|time)\s*=\s*(\S.*)$""", RegexOption.MULTILINE)
+        private val BOX = Regex("""^\|?\s*(currency)\s*=\s*(\S.*)$""", RegexOption.MULTILINE)
 
         /** The text between the headings, each with its name. */
         private fun parts(text: String, heading: Regex): List<Pair<String, String>> {
@@ -133,7 +134,7 @@ class CountrySources(private val http: HttpClient) {
         internal fun short(article: String): String {
             val text = article.replace(NOISE, "")
             val all = parts(text, PART).toMap()
-            val box = BOX.findAll(text).take(4).joinToString("\n") { "${it.groupValues[1]}: ${it.groupValues[2].trim()}" }
+            val box = BOX.findAll(text).take(1).joinToString("\n") { "${it.groupValues[1]}: ${it.groupValues[2].trim()}" }
             return (listOf(box) + WANTED.mapNotNull { wanted ->
                 val part = all[wanted.part] ?: return@mapNotNull null
                 val chosen = if (wanted.below == null) part else parts(part, SMALL_PART).filter { wanted.below.containsMatchIn(it.first) }.joinToString("\n") { "${it.first}: ${it.second}" }
@@ -142,15 +143,13 @@ class CountrySources(private val http: HttpClient) {
         }
 
         private val LAWS = Regex("""<h2[^>]*>\s*Laws and cultural[^<]*</h2>(.*?)(?=<h2|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-        private val ROADS = Regex("""<h3[^>]*>\s*(?:Road travel|Driving)[^<]*</h3>(.*?)(?=<h[23]|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
         private val END = Regex("</(?:p|li|h[1-6])>")
         private const val MOST_LAWS = 9_000
-        private const val MOST_ROADS = 1_500
 
         private fun ofAdvice(body: String, slug: String): CountrySource? {
             val text = tolerantJson.decodeFromString<Advice>(body).details.parts.joinToString("\n") { part -> part.body?.let(::html).orEmpty() }
-            val found = listOf(LAWS to MOST_LAWS, ROADS to MOST_ROADS).mapNotNull { (what, most) -> what.find(text)?.let { plain(it.groupValues[1]).take(most) } }.filter { it.isNotEmpty() }
-            return if (found.isEmpty()) null else CountrySource(CountrySite.TravelAdvice, found.joinToString("\n\n"), "$ADVICE/foreign-travel-advice/$slug")
+            val laws = LAWS.find(text)?.let { plain(it.groupValues[1]).take(MOST_LAWS) }.orEmpty()
+            return if (laws.isEmpty()) null else CountrySource(CountrySite.TravelAdvice, laws, "$ADVICE/foreign-travel-advice/$slug")
         }
 
         /** Mostly a text, and sometimes a list with the text in several forms. */

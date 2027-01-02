@@ -34,7 +34,9 @@ class CountryGuideTest {
     private val settings = SettingsKeeper(store) { "en" }
     private val ask = CountryAsk("CO", null, "de")
 
-    private fun TestScope.guide() = CountryGuide(CountrySources(http), AiStories({ model }, keys, store, settings), store, WallClock { 5 }, this, EmptyCoroutineContext)
+    private var isConnected = true
+
+    private fun TestScope.guide() = CountryGuide(CountrySources(http), AiStories({ model }, keys, store, settings), store, WallClock { 5 }, this, EmptyCoroutineContext) { isConnected }
 
     private fun TestScope.open(guide: CountryGuide, isNew: Boolean = false, what: CountryAsk = ask): CountryState {
         guide.open(what, "Likes", "Avoid", isNew)
@@ -48,7 +50,7 @@ class CountryGuideTest {
     fun `it is written once from both sources, and then kept`() = runTest {
         saveKey()
         val state = open(guide())
-        assertEquals("Type F, 230 V", state.info?.facts?.get(CountryFact.Plug))
+        assertEquals("Good to drink", state.info?.facts?.get(CountryFact.Water))
         assertEquals(listOf("https://en.wikivoyage.org/wiki/Sample", "https://www.gov.uk/foreign-travel-advice/colombia"), state.sources)
         assertEquals(5, state.writtenAtMillis)
         assertFalse(state.isWorking)
@@ -64,8 +66,8 @@ class CountryGuideTest {
         settings.change { save(Profile(1, "Surfer", "Talk like a surfer dude")) }
         open(guide(), what = CountryAsk("CH", "fr", "de"))
         val prompt = model.prompts.single()
-        for (wanted in listOf("Take off your hat.", "Cover your knees.", "electricity: 230V (type F)", "1 August", "illegal to drink in the street & in parks", "drive on the left")) assertTrue(wanted in prompt.material, wanted)
-        for (unwanted in listOf("castle", "Old kings", "Thieves", "Late.", "Hat.jpg", "note")) assertFalse(unwanted in prompt.material, unwanted)
+        for (wanted in listOf("Take off your hat.", "Cover your knees.", "1 August", "illegal to drink in the street & in parks")) assertTrue(wanted in prompt.material, wanted)
+        for (unwanted in listOf("castle", "Old kings", "Thieves", "Late.", "Hat.jpg", "note", "drive on the left")) assertFalse(unwanted in prompt.material, unwanted)
         assertTrue("Write in German" in prompt.rules && "Likes" in prompt.rules && "people speak French" in prompt.task)
         assertFalse("surfer" in (prompt.rules + prompt.task + prompt.material).lowercase())
     }
@@ -99,9 +101,37 @@ class CountryGuideTest {
         val guide = guide()
         assertEquals(listOf(CountrySite.Wikivoyage), open(guide).missing)
         assertEquals(2, http.requests.size, "400 seconds are too long to wait")
-        // The user wants it complete.
+        // The user wants it complete. What has arrived isn't asked for again.
         http.otherwise = FakeCountries::site
         assertEquals(emptyList(), open(guide, isNew = true).missing)
+        assertEquals(3, http.requests.size)
+    }
+
+    @Test
+    fun `a connection that breaks off while the AI writes costs no second question to the sites, and another language neither`() = runTest {
+        saveKey()
+        val guide = guide()
+        model.fail(AiProblem.NoConnection, "meet: With a smile.\nwear: Half a")
+        val state = open(guide)
+        assertEquals(AiProblem.NoConnection, state.problem)
+        assertNull(state.info, "half a page isn't a page")
+        assertNull(open(guide()).takeIf { it.problem != null })
+        assertNotNull(open(guide, what = ask.copy(language = "es")).info)
+        assertEquals(2, http.requests.size)
+    }
+
+    @Test
+    fun `without internet nothing is asked, and the text for another part of the country helps`() = runTest {
+        saveKey()
+        val first = open(guide(), what = CountryAsk("CH", "fr", "de"))
+        isConnected = false
+        val (requests, prompts) = http.requests.size to model.prompts.size
+        val guide = guide()
+        val second = open(guide, what = CountryAsk("CH", "it", "de"))
+        assertEquals(first.info to AiProblem.NoConnection, second.info to second.problem)
+        assertEquals(first, open(guide, what = CountryAsk("CH", "fr", "de")))
+        assertNull(open(guide, what = CountryAsk("FR", null, "de")).info)
+        assertEquals(requests to prompts, http.requests.size to model.prompts.size)
     }
 
     @Test
@@ -111,6 +141,31 @@ class CountryGuideTest {
         http.otherwise = { if ("wikivoyage" in it && busy-- > 0) HttpAnswer(429, "", "22") else FakeCountries.site(it) }
         assertEquals(emptyList(), open(guide()).missing)
         assertTrue(currentTime in 22_000..23_000)
+    }
+
+    @Test
+    fun `too few tips are asked for once more, and only what is missing is taken`() = runTest {
+        saveKey()
+        model.answer("good: wave\ngood: smile\nbad: shout\nbad: push\nbad: spit\nbad: litter\nmeet: Hands.")
+        model.answer("good: say hello\ngood: one too many\nbad: not asked for")
+        val info = open(guide()).info!!
+        assertEquals(listOf("wave", "smile", "say hello"), info.advice.filter { it.isGood }.map { it.text })
+        assertEquals(4, info.advice.count { !it.isGood })
+        assertEquals(2, model.prompts.size)
+        assertTrue("1 x good" in model.prompts.last().rules && "x bad" !in model.prompts.last().rules)
+        // Without an answer, the page is still there.
+        model.answer("good: wave\nmeet: Hands.")
+        model.fail(AiProblem.Unpaid)
+        assertEquals(1, open(guide(), isNew = true).info?.advice?.size)
+    }
+
+    @Test
+    fun `texts from before the better rules are written anew`() = runTest {
+        saveKey()
+        open(guide())
+        store.write(CountryGuide.FILE, store.read(CountryGuide.FILE)!!.replace("\"version\":${CountryPrompt.VERSION}", "\"version\":1"))
+        open(guide())
+        assertEquals(2, model.prompts.size)
     }
 
     @Test

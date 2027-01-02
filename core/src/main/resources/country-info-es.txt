@@ -31,3 +31,6 @@ Be patient, and say thank you	Ten paciencia y da las gracias
 Respect what people believe, also when you see it differently	Respeta lo que cree la gente, también si tú lo ves de otra manera
 If you did something wrong, a friendly “sorry” helps	Si te has equivocado, un «perdón» amable ayuda
 Try again	Intentar de nuevo
+Type	Tipo
+On the left	Por la izquierda
+On the right	Por la derecha

@@ -49,6 +49,8 @@
         <item>Wikipedia gets your position, or the middle of the map when you look around. The map service gets the part of the map you see. With the vibration on and during an automatic tour, Wikipedia gets your position about every 300 metres also while the screen is off. If you choose a photo that says where it was taken, Wikipedia gets that position and the map service the part of the map around it. When the AI names what is in a photo, Wikipedia gets this name. When you search a place, Wikipedia gets the words you type. When you ask a question that the article of a place can\'t answer, Wikipedia gets search words made from it. When the AI tells you about a place without an article, Wikipedia gets the name and town of that place. When you save an area, both get where it is, and it stays on your phone until you delete it, or for 30 days after you saved or updated it.</item>
         <item>The AI you choose</item>
         <item>It gets the article, the words of your profile, the age group and number of listeners, and your questions. For a place without an article, it gets the name, address and town of that place. It also reads the pages that an internet search has found. When you tap “Ask the AI” below a photo, it gets that photo in a smaller size, without the time and the position that are saved in it, and the names of the places around you, or around the spot where the photo was taken. They can show roughly where you are. When you tap “Ask the AI” for the name of a place, it gets the names of this place and the first sentences about it. Please send no photos in which other people can be recognised. It never gets your exact position. DeepSeek keeps the data in China.</item>
+        <item>Wikivoyage and the British government</item>
+        <item>When you open the page about a country, Wikivoyage and the travel advice of the British government (GOV.UK) get the name of this country, but not your position. The AI you choose gets their texts, the country, the language that people speak in that part of it, and your language. It gets nothing of your profile for this page.</item>
         <item>Google</item>
         <item>With a key for its voice, Google gets the text it reads. Translating and reading the map happen on your phone, but Google gets technical data about them, such as the model of your phone. If you speak a question, the speech service of your phone turns it into text.</item>
         <item>The voice of your phone</item>
@@ -60,7 +62,7 @@
         <item>OpenWeather</item>
         <item>Only with your key. OpenWeather gets your position to within about 1 kilometre when you take a photo with the app, and every 10 to 30 minutes while the map is open and shows the weather. During an automatic tour, it gets it about every 15 minutes, also while the screen is off, so that the guide can speak of rain and heat. The point of each place on a tour goes there for the weather you see with it. For a postcard of a place or a tour, it gets the point of a place, not yours. It never gets a photo. You can switch off the weather on the map and with your photos in the global settings, under Weather. Without both, OpenWeather gets nothing.</item>
         <item>Website, web search and Google Maps</item>
-        <item>These buttons open your browser or Google Maps, with the name of the place, its town, or its point on the map. Nothing is sent before you tap one.</item>
+        <item>These buttons open your browser or Google Maps, with the name of the place, its town, or its point on the map. On the page about a country, Money opens Google with two currencies, and Plug with the name of the country. Nothing is sent before you tap one.</item>
         <item>Exchange rates</item>
         <item>If you choose another currency than the dollar, Frankfurter sends the rates. It gets nothing about you except your internet address.</item>
     </string-array>
@@ -116,6 +118,8 @@
     <string-array name="sources_notice">
         <item>Articles</item>
         <item>From Wikipedia, licence CC BY-SA 4.0. The app shortens, translates or retells them. The stories made from them have the same licence.</item>
+        <item>The page about a country</item>
+        <item>From Wikivoyage, licence CC BY-SA 4.0, and from the travel advice of the British government, Open Government Licence 3.0. An AI retells them, and the text has the same licence as Wikivoyage.</item>
         <item>Pictures</item>
         <item>Mostly from Wikimedia Commons. Author and licence stand below each picture.</item>
         <item>Maps</item>

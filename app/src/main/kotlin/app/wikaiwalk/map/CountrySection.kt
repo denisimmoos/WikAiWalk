@@ -60,6 +60,7 @@ import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.sights.Advice
 import app.wikaiwalk.core.sights.CountryAsk
 import app.wikaiwalk.core.sights.CountryFact
+import app.wikaiwalk.core.sights.CountryFacts
 import app.wikaiwalk.core.sights.CountryInfo
 import app.wikaiwalk.core.sights.CountryPage
 import app.wikaiwalk.core.sights.CountrySite
@@ -126,7 +127,7 @@ private val CountryFact.title get() = when (this) {
 
 private val LABELS = listOf(
     R.string.customs_hint, R.string.customs_ai, R.string.customs_likes, R.string.customs_avoid, R.string.customs_ask, R.string.customs_ask_text, R.string.customs_friendly,
-    R.string.customs_facts, R.string.customs_soon, R.string.customs_now, R.string.customs_source, R.string.customs_working, R.string.customs_failed,
+    R.string.customs_facts, R.string.customs_type, R.string.customs_left, R.string.customs_right, R.string.customs_soon, R.string.customs_now, R.string.customs_source, R.string.customs_working, R.string.customs_failed,
     R.string.customs_no_sources, R.string.customs_partly, R.string.customs_write_again, R.string.ai_again,
 ) + CustomsTopic.entries.map { it.title } + CountryFact.entries.map { it.title }
 
@@ -200,7 +201,7 @@ internal fun CountrySection(page: CountryPage, states: Map<CountryAsk, CountrySt
                     Text(text ?: UNKNOWN, style = MaterialTheme.typography.bodyLarge.ofWords())
                 }
             }
-            if (page.country != null && !isWorking) Facts(page.country!!, info, language, currency, actions.onOpenLink)
+            if (page.country != null) Facts(page.country!!, info, language, currency, actions.onOpenLink)
             if (info?.isEmpty == false && !isWorking) Sources(state, { actions.onWrite(ask, true) }, actions.onOpenLink)
             words.translation?.takeIf { it is Translation.Done }?.let { TranslatedByGoogle(it.from, isArticle = false, actions::openGoogleTranslate) }
         }
@@ -312,13 +313,21 @@ private fun SoonLine(soon: Soon, today: LocalDate) {
 private fun Facts(country: String, info: CountryInfo?, language: String, currency: String, onOpenLink: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Heading(written(R.string.customs_facts))
     val name = nameIn(language, country)
+    val fixed = remember(country) { CountryFacts.of(country) }
+    val plug = fixed?.takeIf { it.plugs.isNotEmpty() }?.let { listOfNotNull(written(R.string.customs_type) + " " + it.plugs.joinToString(", "), it.volts?.plus(" V")).joinToString(" · ") }
     for (two in CountryFact.entries.chunked(2)) Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
         for (fact in two) {
             val title = written(fact.title)
-            val text = info?.facts?.get(fact) ?: if (fact == CountryFact.Money) moneyOf(country, Locale.forLanguageTag(language)) else null
+            val text = when (fact) {
+                CountryFact.Money -> moneyOf(country, Locale.forLanguageTag(language))
+                CountryFact.Languages -> fixed?.languagesIn(language)
+                CountryFact.Plug -> plug
+                CountryFact.Traffic -> fixed?.drivesLeft?.let { written(if (it) R.string.customs_left else R.string.customs_right) }
+                CountryFact.Water, CountryFact.Shops -> info?.facts?.get(fact)
+            }
             val link = when (fact) {
                 CountryFact.Money -> stringResource(R.string.customs_money_open) to search(converterWords(country, currency) ?: "$title $name")
-                CountryFact.Plug -> stringResource(R.string.customs_plug_open) to search(listOfNotNull(title, name, text).joinToString(" "), isForPictures = true)
+                CountryFact.Plug -> stringResource(R.string.customs_plug_open) to search(listOfNotNull(title, name, text?.substringBefore(" ·")).joinToString(" "), isForPictures = true)
                 else -> null
             }
             Row(

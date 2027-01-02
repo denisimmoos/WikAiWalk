@@ -31,3 +31,6 @@ Be patient, and say thank you	Hab Geduld und sag Danke
 Respect what people believe, also when you see it differently	Achte, was Menschen glauben, auch wenn du es anders siehst
 If you did something wrong, a friendly “sorry” helps	Wenn du etwas falsch gemacht hast, hilft ein freundliches „Entschuldigung“
 Try again	Nochmals versuchen
+Type	Typ
+On the left	Links
+On the right	Rechts

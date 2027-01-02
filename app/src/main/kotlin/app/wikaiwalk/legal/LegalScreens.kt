@@ -171,6 +171,7 @@ const val README = "$REPOSITORY/blob/development/README.md"
 
 private val SOURCE_LINKS = listOf(
     "CC BY-SA 4.0" to "https://creativecommons.org/licenses/by-sa/4.0/",
+    "Open Government Licence 3.0" to "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
     "OpenStreetMap" to "https://www.openstreetmap.org/copyright",
     "OpenFreeMap" to "https://openfreemap.org",
     "OpenMapTiles" to "https://www.openmaptiles.org",
