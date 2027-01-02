@@ -4,7 +4,7 @@ description: Every review, every test plan and every mockup of WikAiWalk goes in
 ---
 # Reviews, test plans and mockups stay in the repository
 
-Denis wants all of them there, old and new (1 and 2 January 2027), without being asked each time: in the same pull request as the change, first in `development`, and in `main` with the next release. Reviews and test plans are text, as `.md`. Only mockups are pictures. One file for each version, and no index (Denis, 2 January 2027): a second review of the same version gets its own heading in the same file.
+Denis wants all of them there, old and new (1 and 2 January 2027), without being asked each time: in the same pull request as the change, first in `development`, and in `main` with the next release. Reviews and test plans are text, as `.md`. Only the mockups themselves are pictures, shown in a `.md`. One file for each version, and no index (Denis, 2 January 2027): a second review of the same version gets its own heading in the same file.
 
 A report only in the chat, in a document or in a pull request is not enough.
 
@@ -12,7 +12,7 @@ A report only in the chat, in a document or in a pull request is not enough.
 |---|---|
 | Review | `docs/reviews/review-<version>.md` |
 | Test plan, and what Denis reported | `docs/test-plans/test-protocol-<version>.md`, its steps as in `test-plans` |
-| Mockup | `docs/mockup-2/screens/<next number>-<topic>.jpg`, shown in `docs/mockup-2/README.md` |
+| Mockup | `docs/mockup-2/mockup-<version>.md`, its pictures in `docs/mockup-2/screens/<next number>-<topic>.jpg` |
 
 ## A review
 
@@ -33,9 +33,10 @@ Write only what was really found and tested. Don't guess what an old review did.
 
 ## A mockup
 
+- Title: `# Mockup <version>`, with the version that has it. What isn't built goes to the version in which it was drawn, and moves when it is built.
 - Always as a picture, in the repository, in issues and in the chat. Never a link to Claude, such as `claude.ai` or an artifact: only Denis can open it, and it can disappear.
 - Every one that Denis has seen goes in, also ideas that were not chosen, with a line that says which one Denis took.
-- JPG, at most 2,000 points wide, several screens of one topic in one picture. Below it: what it shows, when it was drawn, and the version that has it, or "Not built".
+- JPG, at most 2,000 points wide, several screens of one topic in one picture. Below it: what it shows, when it was drawn, and "Not built" if so.
 - Look at each picture first, see `privacy`: example places only, no surname, no key. Draw over what is private, or take the picture of the built app.
 
 ## Before a merge or a release

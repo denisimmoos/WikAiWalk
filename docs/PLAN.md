@@ -59,7 +59,7 @@ Nothing new. Failure tests, real walks, battery and a version to install.
 
 ### Stage 5 Design
 
-Logo, opening screen, friendly guide and the look of the [second mockup](mockup-2/README.md). Started after step 18, as Denis wished.
+Logo, opening screen, friendly guide and the look of the [second mockup](mockup-2/mockup-0.36.1.md). Started after step 18, as Denis wished.
 
 21. [Apply the design](https://github.com/denisimmoos/WikAiWalk/issues/23)
 

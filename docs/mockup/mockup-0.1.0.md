@@ -1,4 +1,4 @@
-# Mockup
+# Mockup 0.1.0
 
 Every screen as a picture. The mockup shows functions and texts; the first version of the app uses plain standard components instead of this look. Map, reader counts and scores are example data for San Sebastián.
 
