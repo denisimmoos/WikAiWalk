@@ -1,10 +1,10 @@
 ---
 name: chosen-ai-model
-description: WikAiWalk always uses the AI model that the user has chosen, in the Global settings or in the profile, and never changes it on its own. Use whenever a feature asks an AI, when a text of the AI isn't good enough, when a model fails, is busy or too expensive, and when the list of models changes.
+description: Which AI model WikAiWalk uses. Stories and everything else that is told or read at length get the one the user has chosen, small jobs the cheapest of the same AI, and nobody changes that on their own. Use whenever a feature asks an AI, when a text of the AI isn't good enough, when a model fails, is busy or too expensive, and when the list of models changes.
 ---
 # The user chooses the AI model
 
-Denis, 2 January 2027: always use the AI model that the user has chosen in the settings or the profile settings. Never change it on your own.
+Denis, 2 January 2027: always use the AI model that the user has chosen in the settings or the profile settings. Never change it on your own. The same day, about the small jobs: leave the cheapest one in, and use the chosen, more expensive one for stories.
 
 ## Which one it is
 
@@ -12,30 +12,28 @@ Denis, 2 January 2027: always use the AI model that the user has chosen in the s
 2. Otherwise the one from the Global settings.
 3. Without a choice, the usual one of the chosen AI, which is the first in `AiModels`. Denis decided that this is the cheapest.
 
-In the code that is `modelOf(settings.effective.value.aiService)`, without `isQuick`. Ask for it at each request, because the user can change it at any time.
+## Which work gets which model
+
+| Work | Model | In the code |
+|---|---|---|
+| Stories, answers to questions, what the guide tells about a place or an object, the page about a country, Wikivoyage told in the user's style | The chosen one | `modelOf(service)` |
+| Small jobs: summaries of web pages, the check of a place's name, the guide's short lines | The cheapest of the chosen AI | `AiStories.sumUp`, `quickModel`, `isQuick` |
+| Photos | The chosen one. Only if it can't see photos, or was typed by hand, the usual one of the same AI | `AiStories.look`, `AiModels.forPhotos` |
+| Claude's safety check has stopped an answer by mistake | Another Claude model, which Anthropic picks | `fallbacks` in `Claude.kt` |
+
+Ask for the model at each request, because the user can change it at any time. New work that the user reads or hears as a text of its own gets the chosen model. Ask Denis before anything new is called a small job.
 
 ## Rules
 
-- This counts for everything that asks an AI: stories, questions, summaries, photos, names, the guide's lines, pages such as the country info, and whatever comes next.
-- No other model because it is better, cheaper, faster or free, and none as a stand-in when the chosen one fails. Then the fallback in `docs/ARCHITECTURE.md` applies, with a message that says why.
+- The table is complete. Anything else that uses another model than the chosen one needs a word from Denis.
+- No other model because it is better, cheaper, faster or free, and never another AI. When the chosen one fails, only the two stand-ins in the table may step in. Otherwise the fallback in `docs/ARCHITECTURE.md` applies, with a message that says why.
 - No name of a model in the code of a feature. Names are only in `AiModels`.
 - A text isn't good enough: improve the prompt or the source first. If that doesn't help, tell Denis, and suggest another model with its price. The user switches, not the app.
-- The chosen model can't do something, such as see photos: say so and let the user choose.
 - A model leaves the list or is switched off by its service: keep what the user has chosen, and tell them when it no longer answers. Never replace it in an update.
 - The usual model of a service changes only with a yes from Denis. It changes the model of everybody who hasn't chosen one.
 - What is shown as price and as writer belongs to the model that really writes.
 - A saved text stays when the model changes, unless its own rules say otherwise. That is no reason to ask another model.
 
-## Older than this rule
-
-These still use another model of the same AI. Denis hasn't decided about them yet. Don't change them without a word from Denis, and don't copy them:
-
-- **Small jobs** get the usual model: `AiStories.sumUp`, through `quickModel` and `isQuick`. They are the summaries of web pages, the check of a place's name and the guide's short lines.
-- **Photos** get the usual model when the chosen one can't see them, or was typed by hand: `AiModels.forPhotos`.
-- **Claude's safety check** can stop an answer by mistake. Then Anthropic lets another Claude model write it: `fallbacks` in `Claude.kt`.
-
-When Denis has decided, change this list too.
-
 ## Check
 
-`ChosenAiTest` looks at which model each kind of work really asks for. A new feature that asks an AI gets a line in its `checkAll`, with the chosen model as the expected one. Try it with a model that isn't the usual one. With the usual one, a mistake can't be seen.
+`ChosenAiTest` looks at which model each kind of work really asks for. A new feature that asks an AI gets a line in its `checkAll`, with the model from the table as the expected one. Try it with a model that isn't the usual one. With the usual one, a mistake can't be seen.
