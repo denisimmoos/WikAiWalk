@@ -454,3 +454,22 @@ fact: Language | Indonesian
 fact: Tap water | Don’t drink it
 fact: Plug | Type C and F, 230 V
 fact: Traffic | On the left
+
+@CO
++ try a few words of Spanish
++ be polite and a little formal at first
++ stay patient when somebody comes late
+- make jokes about drugs or Pablo Escobar
+- show expensive things in the street
+- drink alcohol in the street
+meet: People are friendly and curious about visitors. A meeting can begin up to an hour later.
+wear: In Bogotá, people dress more carefully than on the coast. High up it is cool, so bring something warm.
+eat: In better restaurants, 10% is usual and often on the bill. In simple ones and in taxis, a tip is not usual.
+tradition: Most people are Catholic. Carnival and music are a big part of life, above all on the Caribbean coast.
+law: Drinking alcohol in the street is illegal. Drugs mean long prison terms. Don’t take pictures of military places. Always carry a colour copy of your passport.
+event: 2027-02-06 2027-02-09 | Carnival of Barranquilla | With parades and dancing in the street.
+event: 07-20 | Independence Day | With parades.
+fact: Money | Colombian peso
+fact: Language | Spanish
+fact: Plug | Type A and B, 110 V
+fact: Traffic | On the right

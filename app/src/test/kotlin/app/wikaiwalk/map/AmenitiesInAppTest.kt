@@ -545,6 +545,10 @@ class AmenitiesInAppTest {
         draw("none-in-country")
         isCountryKnown = false
         app.safeStore.write(OwnCountry.FILE, "[]")
+        // Opened again, because all were asked for together.
+        app.safeStore.write(NearbyAmenities.FILE, "[]")
+        screen.onNodeWithContentDescription("Close").performClick()
+        open()
         choose("Hospitals")
         waitFor("Hendaye Hospital")
         assertTrue(has("France") && !has("Only this country"))

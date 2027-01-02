@@ -2,7 +2,7 @@
 
 What stands behind the info button. The texts are in `core/src/main/resources/country-info.txt`, in the app, the same for every profile, in its language (Denis). No AI writes them while the app runs, so they work without internet and cost nothing.
 
-20 countries have texts: Switzerland, Germany, Austria, Liechtenstein, France, Italy, Spain, Portugal, the United Kingdom, the Netherlands, Greece, Croatia, Turkey, Morocco, Egypt, the United Arab Emirates, Thailand, Japan, Indonesia and the United States. In every other country the app says that they are missing, and shows the general advice and the money.
+21 countries have texts: Switzerland, Germany, Austria, Liechtenstein, France, Italy, Spain, Portugal, the United Kingdom, the Netherlands, Greece, Croatia, Turkey, Morocco, Egypt, the United Arab Emirates, Thailand, Japan, Indonesia, the United States and Colombia. In every other country the app says that they are missing, and shows the general advice and the money.
 
 ## Sources, 2 January 2027
 
@@ -10,6 +10,7 @@ What stands behind the info button. The texts are in `core/src/main/resources/co
 |---|---|
 | [Wikivoyage](https://en.wikivoyage.org/), "Respect", "Talk", "Buy" and others of each country, CC BY-SA 4.0 | Customs, clothes, tips |
 | [Travel advice of the British government](https://www.gov.uk/foreign-travel-advice), "Laws and cultural differences" | Laws, clothes at religious places |
+| For Colombia: [Lonely Planet](https://www.lonelyplanet.com/articles/things-to-know-before-traveling-to-colombia) and [Frommer's](https://www.frommers.com/destinations/colombia/planning-a-trip/etiquette), because Wikivoyage couldn't be reached | Customs, clothes, tips |
 | Java's own list of currencies | The money of countries without a text |
 
 The app names the first two below the texts. They were shortened by Claude. No local has read them yet.
