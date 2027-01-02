@@ -9,3 +9,7 @@ New since 0.98.1: the panel can be pulled up for the emergency numbers, toilets,
 3. Go back with the panel high. It gets small first, and the list stays open.
 
 Not tried: a real phone.
+
+## Reported by Denis
+
+- 2 January 2027: "OK works".

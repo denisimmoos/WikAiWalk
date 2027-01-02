@@ -1,0 +1,108 @@
+# Uses the small app on emulators, all at the same time.
+# For development a small set: the oldest and the newest Android. Before a release, in a pull request to main, everything.
+name: Emulators
+
+on:
+  pull_request:
+    branches: [development, main]
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!.claude/**'
+      - '!docs/**'
+      - 'docs/brand/font/**'
+  # By hand: everything.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulators-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulated:
+    name: App tests, API ${{ matrix.api }}
+    if: github.base_ref != 'development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 32, 33, 34, 35, 36, 37]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: {distribution: temurin, java-version: 21, cache: gradle}
+      - name: Every test on this version
+        run: |
+          grep -rlE '@Config\(.*sdk = \[' app/src/test | xargs sed -i -E 's/sdk = \[[0-9, ]+\]/sdk = [${{ matrix.api }}]/'
+          ./gradlew :app:testDebugUnitTest --continue
+      - name: Count
+        if: always()
+        run: |
+          python3 - <<'X'
+          import glob, xml.etree.ElementTree as E
+          t=f=s=0
+          for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              r=E.parse(p).getroot(); t+=int(r.get('tests')); s+=int(r.get('skipped'))
+              for c in r.iter('testcase'):
+                  for x in list(c.findall('failure'))+list(c.findall('error')):
+                      f+=1; print('FAILED', c.get('classname'), c.get('name'), '|', (x.get('message') or '')[:300].replace('\n',' '))
+          print('RESULT tests', t, 'failed', f, 'skipped', s)
+          X
+  apk:
+    name: Small apps for the emulators
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - uses: actions/setup-java@v6
+        with: {distribution: temurin, java-version: 21, cache: gradle}
+      # Before a release, the version in main is built too, with the same throwaway key, to try the update.
+      - run: |
+          mkdir apks
+          for v in "new ${{ github.sha }}" ${{ github.base_ref != 'development' && '"old origin/main"' || '' }}; do set -- $v
+            git checkout -qf $2
+            sed -i 's/ndk.abiFilters += "arm64-v8a"/ndk.abiFilters += "x86_64"/' app/build.gradle.kts
+            ./gradlew -q :app:assembleRelease
+            cp app/build/outputs/apk/release/*.apk apks/$1.apk
+          done; ls -l apks
+      # Handed on in the cache and not as a file of the run, so nobody can download it.
+      - uses: actions/cache/save@v5
+        with: {path: apks, key: "apks-${{ github.run_id }}"}
+  emulator:
+    name: Emulator, API ${{ matrix.api }}, round ${{ matrix.round }}
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(github.base_ref == 'development' && '["31", "37.0"]' || '["31", "32", "33", "34", "35", "36", "37.0"]') }}
+        round: ${{ fromJSON(github.base_ref == 'development' && '["1"]' || '["1", "2", "3", "update"]') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v5
+        with: {path: apks, key: "apks-${{ github.run_id }}", fail-on-cache-miss: true}
+      - name: Start it and use it
+        run: |
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          image="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | sdkmanager --install emulator platform-tools "$image" > /dev/null
+          echo no | avdmanager create avd -n phone -k "$image" -d pixel_5
+          # A quarter of the pixels: without a graphics card the large screen hangs. Android 12 takes taps in the wrong place then, so it keeps the large one.
+          ini="$ANDROID_AVD_HOME/phone.avd/config.ini"
+          if [ "${{ matrix.api }}" != 31 ]; then
+            sed -i -E '/^hw\.lcd\.|^skin\.|^showDeviceFrame/d' "$ini"
+            printf 'hw.lcd.width=540\nhw.lcd.height=1170\nhw.lcd.density=220\nskin.name=540x1170\nskin.path=_no_skin\n' >> "$ini"
+          fi
+          emulator -avd phone -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+          sleep 15; kill -0 $! || { cat emulator.log; exit 1; }
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; adb devices; exit 1; }
+          if [ "${{ matrix.round }}" = update ]; then python3 .github/scripts/use-app.py apks/new.apk 7 apks/old.apk
+          else python3 .github/scripts/use-app.py apks/new.apk ${{ matrix.round }}; fi
