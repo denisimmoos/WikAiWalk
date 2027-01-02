@@ -45,13 +45,26 @@ for step in range(25):
     ns = nodes(); t = texts(ns); print(step, t[:14], flush=True)
     if 'Global settings' in t: main = True; break
     if age in t and not globals().get('agreed'): agreed = tap(ns, age); continue
-    for w in ('Skip', 'Continue', 'Start', 'Start walking', "Let's go", 'OK', 'Wait', 'Allow', 'While using the app', 'Not now', 'Close'):
+    for w in ('Open the map', 'Skip', 'Continue', 'OK', 'Wait', 'Allow', 'While using the app', 'Not now', 'Close'):
         if tap(ns, w): break
     else:
         adb('shell', 'input', 'swipe', '500', '1700', '500', '700'); time.sleep(1)
 if not main: sys.exit('FAILED: the map page was not reached')
 check('guided start, map page')
-for page in ('Global settings', 'Profiles', 'Toilets and more'):
+found = None
+for _ in range(8):
+    adb('emu', 'geo', 'fix', '-1.7887', '43.3390'); time.sleep(4); ns = nodes()
+    found = next((label(n) for n in ns if re.search(r'\b\d+ (m|km)\b', label(n))), None)
+    if found: break
+print('map page:', texts(ns)[:40]); print('place:', found)
+if found and tap(ns, found):
+    time.sleep(4); ns = nodes(); print('card:', texts(ns)[:20]); check('place card')
+    if tap(ns, 'Listen'):
+        time.sleep(12); print('playing:', texts(nodes())[:20])
+        print('services:', re.findall(r'ServiceRecord\{[^}]*' + APP + r'[^}]*\}', adb('shell', 'dumpsys', 'activity', 'services', APP)), 'foreground:', adb('shell', 'dumpsys', 'activity', 'services', APP).count('isForeground=true'))
+        check('Listen')
+    else: print('not on the page: Listen')
+for page in ('Global settings', 'Profiles', 'Your places'):
     ns = nodes()
     if tap(ns, page):
         time.sleep(3); print(page, '->', texts(nodes())[:12]); check(page); adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
