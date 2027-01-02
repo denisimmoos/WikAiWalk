@@ -170,7 +170,7 @@ internal fun CountryChoice(countries: Set<String>, onCountry: (String) -> Unit) 
         confirmButton = { TextButton({ isOpen = false }) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.emergency_country)) },
         text = {
-            SearchList(offered, { namesOfCountry(it) }) { code ->
+            SearchList(offered, { namesOfCountry(it) }, moreNamesOf = { namesOfCountry(it, inMany = true) }) { code ->
                 Choice(countryName(code), isChosen = false) {
                     isOpen = false
                     onCountry(code)

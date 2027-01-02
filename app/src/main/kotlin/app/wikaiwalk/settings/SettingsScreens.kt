@@ -76,7 +76,6 @@ import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.usage.ProfileCurrency
 import app.wikaiwalk.walk.TourLength
 import app.wikaiwalk.walk.nameOf
-import java.util.Locale
 
 @Composable
 fun ProfilesScreen(
@@ -297,7 +296,7 @@ fun ProfileScreen(
                 TourLength(minutes, draft.tourAddsMinutes ?: global.tourAddsMinutes, { onChange(draft.copy(tourMinutes = it)) }) { onChange(draft.copy(tourAddsMinutes = it)) }
                 if (hasTour) TextButton({ onChange(draft.copy(tourMinutes = null, tourAddsMinutes = null)) }) { Text(stringResource(R.string.setting_use_global)) }
             }
-            ProfileCurrency(draft.currency, global.currency ?: Currencies.usual(spoken, Locale.getDefault().country)) { onChange(draft.copy(currency = it)) }
+            ProfileCurrency(draft.currency, global.currency ?: Currencies.usual(spoken)) { onChange(draft.copy(currency = it)) }
             // The key belongs to the number that a profile gets when it is saved.
             row(R.string.row_key, if (draft.id == Profile.NEW) null else parts.keyStatus(), isInherited = true) {
                 if (draft.id == Profile.NEW) SmallText(stringResource(R.string.key_save_first)) else parts.key()

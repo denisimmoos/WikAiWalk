@@ -31,7 +31,6 @@ import app.wikaiwalk.usage.UsageSummary
 import app.wikaiwalk.voice.shortVoiceName
 import app.wikaiwalk.walk.TourSetting
 import app.wikaiwalk.walk.VibrationSetting
-import java.util.Locale
 import kotlinx.coroutines.flow.first
 
 /** The guided start and the global settings, with everything that they need from the rest of the app. */
@@ -99,7 +98,7 @@ internal class SettingsPages(activity: MainActivity) : Pages(activity) {
                         onChange = options::changeGlobal,
                     )
                 },
-                currency = { GlobalCurrency(global.currency, Currencies.usual(now.language, Locale.getDefault().country), user.chosen, app.exchange) { options.changeGlobal(global.copy(currency = it)) } },
+                currency = { GlobalCurrency(global.currency, Currencies.usual(now.language), user.chosen, app.exchange) { options.changeGlobal(global.copy(currency = it)) } },
                 service = { AiServiceSetting(global, options::changeGlobal) },
                 model = { ModelSetting(global, app.money, options::changeGlobal) },
                 keyStatus = { keyStatus(keysOf(it), profile = null) },

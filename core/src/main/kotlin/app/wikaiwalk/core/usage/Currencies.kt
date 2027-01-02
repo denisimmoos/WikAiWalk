@@ -43,7 +43,7 @@ object Currencies {
      * For a user who has chosen none (Denis: from the language). One language is spoken in many countries, so that of the phone counts when
      * people speak it there: German on a Swiss phone means francs. Otherwise the country where the language comes from.
      */
-    fun usual(language: String, phoneCountry: String): String {
+    fun usual(language: String, phoneCountry: String = Locale.getDefault().country): String {
         val plain = language.substringBefore('-').lowercase()
         fun isSpokenIn(country: String) = CountryFacts.of(country)?.languages.orEmpty().any { it.substringBefore('-') == plain }
         val country = when {

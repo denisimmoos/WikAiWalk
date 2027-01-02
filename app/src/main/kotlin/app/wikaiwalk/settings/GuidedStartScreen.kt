@@ -87,7 +87,6 @@ import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.usage.CurrencyField
-import java.util.Locale
 
 /** Everything that the guided start needs from outside. */
 class GuidedStartActions(
@@ -126,7 +125,7 @@ fun GuidedStartScreen(start: GuidedStart, user: UserSettings, phoneLanguage: Str
                 StepHeading(R.drawable.ic_currency, stringResource(R.string.start_optional), stringResource(R.string.start_currency))
                 Text(stringResource(R.string.start_currency_text))
                 val language = user.effective(phoneLanguage).language
-                CurrencyField(global.currency, Currencies.usual(language, Locale.getDefault().country)) { actions.onChange(global.copy(currency = it)) }
+                CurrencyField(global.currency, Currencies.usual(language)) { actions.onChange(global.copy(currency = it)) }
             }
             StartStep.Done -> page({
                 YellowStart(stringResource(R.string.start_open_map)) {

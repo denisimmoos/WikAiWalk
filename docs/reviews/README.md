@@ -12,6 +12,7 @@ The reviews up to 0.91.0 were written down on 1 January 2027, from the pull requ
 
 | Date | Version | Review |
 |---|---|---|
+| 2027-01-02 | 0.98.0 | [Currency, tours in a profile, and the joined parts of the country page](2027-01-02-0.98.0-currency-and-country.md) |
 | 2027-01-02 | 0.97.1 | [Listen in your style, and what came with it](2027-01-02-0.97.1-listen-in-your-style.md) |
 | 2027-01-02 | 0.96.3 | [The country by the AI: no internet, costs and battery](2027-01-02-0.96.3-country-by-ai.md) |
 | 2027-01-02 | 0.96.0 | [The country: customs and good to know](2027-01-02-0.96.0-country-info.md) |
@@ -46,6 +47,7 @@ A plan is a list of steps, not a proof that somebody did them. The last column h
 
 | Date | Plan | Reported |
 |---|---|---|
+| 2027-01-02 | [0.98.1](../test-plans/2027-01-02-0.98.1.md) |  |
 | 2027-01-02 | [0.98.0](../test-plans/2027-01-02-0.98.0.md) |  |
 | 2027-01-02 | [0.97.1](../test-plans/2027-01-02-0.97.1.md) |  |
 | 2027-01-02 | [0.97.0](../test-plans/2027-01-02-0.97.0.md) |  |

@@ -21,9 +21,9 @@ class ListSearchTest {
     @Test
     fun `finds it in the language of the phone too`() {
         assertEquals(true, isFound("Franz", "fr", namesOfLanguage("fr", Locale.GERMAN)))
-        assertEquals(true, isFound("Schweiz", "CH", namesOfCountry("CH", Locale.GERMAN)))
-        assertEquals(true, isFound("switz", "CH", namesOfCountry("CH", Locale.GERMAN)))
-        assertEquals(true, isFound("kingdom", "GB", namesOfCountry("GB", Locale.ENGLISH)))
+        assertEquals(true, isFound("Schweiz", "CH", namesOfCountry("CH", phone = Locale.GERMAN)))
+        assertEquals(true, isFound("switz", "CH", namesOfCountry("CH", phone = Locale.GERMAN)))
+        assertEquals(true, isFound("kingdom", "GB", namesOfCountry("GB", phone = Locale.ENGLISH)))
     }
 
     @Test

@@ -81,7 +81,7 @@ private fun CurrencyDialog(own: String?, elsewhere: String, about: String?, onCh
         title = { Text(stringResource(R.string.currency_choose)) },
         text = {
             SearchList(
-                Currencies.all, { namesOfCurrency(it) },
+                Currencies.all, { namesOfCurrency(it) }, moreNamesOf = { namesOfCurrency(it, inMany = true) },
                 first = {
                     Column {
                         Choice(elsewhere, own == null) { choose(null) }

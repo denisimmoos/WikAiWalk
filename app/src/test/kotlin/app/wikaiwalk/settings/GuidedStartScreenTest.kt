@@ -119,7 +119,9 @@ class GuidedStartScreenTest {
         screen.onNodeWithText("Automatic: USD, US Dollar").assertExists()
         app.http.add(FakeHttpClient.rates())
         tap("Automatic: USD, US Dollar")
-        screen.onNodeWithText("Search").performTextInput("switz")
+        // On an English phone too.
+        screen.onNodeWithText("Search").performTextInput("Schweiz")
+        waitFor("CHF, Swiss Franc")
         screen.onNodeWithText("CHF, Swiss Franc").performClick()
         assertEquals("CHF", global.currency)
         tap("Continue")

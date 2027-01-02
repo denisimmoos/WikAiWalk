@@ -26,15 +26,15 @@ class Searchable(code: String, names: List<String>) {
 fun namesOfLanguage(code: String, phone: Locale = Locale.getDefault()): List<String> =
     Locale.forLanguageTag(code).let { listOf(it.getDisplayLanguage(phone), it.getDisplayLanguage(Locale.ENGLISH), it.getDisplayLanguage(it)) }.distinct()
 
-/** In the language of the phone, and in those of many users, so that "Kolumbien" finds it on an English phone too (Denis). */
-fun namesOfCountry(code: String, phone: Locale = Locale.getDefault()): List<String> =
-    Locale.Builder().setRegion(code).build().let { country -> searchedIn(phone).map(country::getDisplayCountry) }.distinct()
+/** In the language of the phone and in English. With [inMany] also in those of many users, so that "Kolumbien" finds it on an English phone too (Denis). That takes a moment. */
+fun namesOfCountry(code: String, inMany: Boolean = false, phone: Locale = Locale.getDefault()): List<String> =
+    Locale.Builder().setRegion(code).build().let { country -> searchedIn(phone, inMany).map(country::getDisplayCountry) }.distinct()
 
 /** Its own names, and those of the countries where people pay with it. */
-fun namesOfCurrency(code: String, phone: Locale = Locale.getDefault()): List<String> =
-    (Currency.getInstance(code).let { currency -> searchedIn(phone).map(currency::getDisplayName) } + Currencies.countriesOf(code).flatMap { namesOfCountry(it, phone) }).distinct()
+fun namesOfCurrency(code: String, inMany: Boolean = false, phone: Locale = Locale.getDefault()): List<String> =
+    (Currency.getInstance(code).let { currency -> searchedIn(phone, inMany).map(currency::getDisplayName) } + Currencies.countriesOf(code).flatMap { namesOfCountry(it, inMany, phone) }).distinct()
 
-private fun searchedIn(phone: Locale) = listOf(phone) + SEARCHED
+private fun searchedIn(phone: Locale, inMany: Boolean) = listOf(phone) + if (inMany) SEARCHED else listOf(Locale.ENGLISH)
 private val SEARCHED = "en de fr it es pt nl pl sv tr ru uk ar zh ja ko".split(' ').map(Locale::forLanguageTag)
 
 private fun plain(text: String): String = Normalizer.normalize(text.trim().lowercase(), Normalizer.Form.NFD)

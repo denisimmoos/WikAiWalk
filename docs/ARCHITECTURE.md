@@ -184,6 +184,7 @@ In version 0.57.0 the APK went from 23.7 MB to 20.0 MB, with the same functions:
 - R8 also works on the code of the app and of ML Kit. Before, both were kept whole.
 - Of the libraries' own texts, only the English ones stay, as the app is in English. These are mainly words that a screen reader says.
 - `tools/pack-apk.sh` compresses the finished APK again with Zopfli, which takes longer but unpacks to the same files.
+- Since 0.98.1, what nobody reads while the app runs stays out: see `packaging` in `app/build.gradle.kts`.
 
 About 15 MB of the rest are three parts in C++: the translator (6.8 MB), the reader for names on the map (4.4 MB, and 1.3 MB for its model) and the map (3.9 MB). Google also offers the reader without its model, loaded through Google Play services. That saves almost 6 MB, but names on the map can then only be tapped on phones with these services, so it was left out.
 
