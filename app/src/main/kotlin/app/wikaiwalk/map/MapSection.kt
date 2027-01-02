@@ -140,7 +140,7 @@ import kotlinx.coroutines.flow.map
  * sees it yet. After a tap on a [photo], its spot has a sign.
  */
 @Composable
-fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onSearch: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier, isCovered: Boolean = false, photo: PhotoOnMap? = null, /** Drawn just now. */ way: Way? = null, /** Null without the key for it. */ onAmenities: (() -> Unit)? = null, /** Above the search. */ weather: @Composable () -> Unit = {}) {
+fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boolean, language: String?, onTurn: () -> Unit, onSearch: () -> Unit, onOpenLicence: (String) -> Unit, modifier: Modifier, isCovered: Boolean = false, photo: PhotoOnMap? = null, /** Drawn just now. */ way: Way? = null, /** Null without the key for it. */ onAmenities: (() -> Unit)? = null, /** Above the search. */ weather: @Composable () -> Unit = {}, /** Only a strip of the map is left, with room for one button. */ isLow: Boolean = false) {
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val screen = with(density) { MapScreen(size.width.toDouble(), size.height.toDouble(), TILE.toPx().toDouble()) }
@@ -156,9 +156,9 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
             val height = with(density) { size.height.toDp() } - bottom
             // In a very low window, not even one has room above the others. Then it stands next to them.
             val start = if (height > HEIGHT_OF_ONE) 10.dp else 62.dp
-            Box(Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(start = start + 2.dp, top = 4.dp)) { weather() }
-            Column(Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(start = start, top = 34.dp, bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
-                if (photo != null) FloatingPill(R.drawable.ic_back, stringResource(R.string.map_back_to_photo), photo.onBack)
+            if (!isLow) Box(Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(start = start + 2.dp, top = 4.dp)) { weather() }
+            Column(Modifier.align(Alignment.TopStart).windowInsetsPadding(sides).padding(start = if (isLow) 10.dp else start, top = if (isLow) 4.dp else 34.dp, bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
+                if (photo != null && !isLow) FloatingPill(R.drawable.ic_back, stringResource(R.string.map_back_to_photo), photo.onBack)
                 val search = @Composable { RoundButton(R.drawable.ic_search, stringResource(R.string.place_search), onSearch, iconColor = Brand.Navy, isRaised = true) }
                 val backToMe = @Composable { if (!model.isFollowing) RoundButton(R.drawable.ic_back_to_me, stringResource(R.string.map_back_to_me), model::follow, iconColor = Brand.BlueText, isRaised = true) }
                 val amenities = @Composable {
@@ -168,7 +168,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
                         border = 3.dp, isRaised = true, iconSize = 24.dp,
                     )
                 }
-                if (height > if (onAmenities != null && photo != null) HEIGHT_OF_BUTTONS + HEIGHT_OF_MORE else HEIGHT_OF_BUTTONS) {
+                if (isLow) amenities() else if (height > if (onAmenities != null && photo != null) HEIGHT_OF_BUTTONS + HEIGHT_OF_MORE else HEIGHT_OF_BUTTONS) {
                     search()
                     amenities()
                     backToMe()
@@ -202,7 +202,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
         Drawing(model, view, screen, language, languageMap, photo, way)
         val credits = if (languageMap == null) MapCredits.Pictures else MapCredits.Drawn
         Column(corner) {
-            Column(Modifier.padding(start = CORNER_START), Arrangement.spacedBy(4.dp)) {
+            if (!isLow) Column(Modifier.padding(start = CORNER_START), Arrangement.spacedBy(4.dp)) {
                 TurnButton(turnsMap, onTurn)
                 ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
             }

@@ -124,6 +124,14 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
         )
     }
 
+    /** The same words, large and moving along with the voice. */
+    @Composable
+    fun ReadAlong(story: StoryState.About, name: String, onSmaller: () -> Unit) {
+        val parts by model.teller.parts.collectAsStateWithLifecycle()
+        val part by model.teller.part.collectAsStateWithLifecycle()
+        ReadAlongText(name, StoryWords(parts, part, model.teller::progress), isSpeaking = story is StoryState.Speaking, model.teller::repeat, onSmaller)
+    }
+
     /** What went wrong with the current story, also when the user already looks at another place. */
     @Composable
     fun StoryProblems(story: StoryState.About, chosen: Profile) {
