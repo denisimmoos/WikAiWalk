@@ -195,6 +195,7 @@ class AmenitiesInAppTest {
         open()
         // San Sebastián.
         waitFor("Kaixo")
+        screen.onNodeWithText("Goodbye, in Basque").performScrollTo()
         draw("words")
         assertTrue(has("Hello, in Basque") && has("Say: KYE-sho"))
         choose("Listen to “Kaixo”")
