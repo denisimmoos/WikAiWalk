@@ -8,7 +8,7 @@ def adb(*a, ok=True):
         time.sleep(5)
         log = subprocess.run(['adb', 'logcat', '-d', '-b', 'all'], capture_output=True, text=True, errors='replace').stdout.splitlines()
         print('uptime', subprocess.run(['adb', 'shell', 'uptime; pidof system_server; getprop sys.boot_completed; free -m'], capture_output=True, text=True).stdout)
-        print('\n'.join([l for l in log if re.search(r'SYSTEM PROCESS|WATCHDOG|Watchdog|system_server|lowmemorykiller|FATAL|F DEBUG|am_crash|' + APP, l)][-60:]))
+        print('\n'.join([l for l in log if re.search(r'SYSTEM PROCESS|WATCHDOG|Watchdog|FATAL|F DEBUG|am_crash|am_proc_died|am_kill|F libc', l)][:80]))
         sys.exit(f'adb {a} failed: {r.stdout} {r.stderr}')
     return r.stdout
 def nodes():
@@ -41,7 +41,12 @@ def check(where):
             t = adb('shell', 'cat', '/data/anr/' + f, ok=False)
             for part in t.split('----- pid ')[1:]:
                 if f'Cmd line: {APP}' in part:
-                    print('TRACE', f); [print(b[:3500]) for b in part.split('\n\n') if b.startswith('"main"') or ('app.wikaiwalk' in b and 'held by' in b)]
+print('TRACE', f)
+                    blocks = re.split(r'\n(?=")', part)
+                    for b in blocks:
+                        if b.startswith('"main"'): print(b[:5000])
+                    for b in blocks:
+                        if re.match(r'"(MapRenderer|GLThread|TextureViewRend|RenderThread)', b) or ('wikaiwalk' in b and 'state=S' not in b and not b.startswith('"main"')): print(b[:1500])
         print(log[-6000:]); print('\n'.join(anr)); sys.exit(f'FAILED: crash or hang after: {where}')
     if not adb('shell', 'pidof', APP, ok=False).strip(): sys.exit(f'FAILED: app not running after: {where}')
     print('OK', where, flush=True)
