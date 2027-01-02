@@ -83,7 +83,7 @@ In the **Global settings** under **Languages**, **Names on the map**. As on the 
 A restaurant or a shop without a pin can be tapped too. This needs a [free key from Geoapify](docs/guides/geoapify-key.md).
 
 **The country, toilets, pharmacies and more**\
-The white "i", below the search, shows how the locals like it: customs, clothes, tips and more, in your language. Your AI writes it once for each country, from Wikivoyage and the British travel advice. "Listen in your style" below it tells you the Wikivoyage article about the town or the country, in the style of your profile. The map shows what is around you, and the symbols list toilets, water, benches, cash machines, pharmacies, the police and hospitals. A tap on the wheelchair shows only accessible toilets. Tap one in the list, and Google Maps leads you there. The red button shows the emergency numbers of the country, also without internet, and a tap opens your phone app with the number. The button appears with a [free key from Geoapify](docs/guides/geoapify-key.md).
+The white "i", below the search, shows how the locals like it: customs, clothes, tips and more, in your language. Your AI writes it once for each country, from Wikivoyage and the British travel advice. In the **Global settings** under **Country info**, choose after how many days it is written anew, 7 to 30. "Listen in your style" below it tells you the Wikivoyage article about the town or the country, in the style of your profile. The map shows what is around you, and the symbols list toilets, water, benches, cash machines, pharmacies, the police and hospitals. A tap on the wheelchair shows only accessible toilets. Tap one in the list, and Google Maps leads you there. The red button shows the emergency numbers of the country, also without internet, and a tap opens your phone app with the number. The button appears with a [free key from Geoapify](docs/guides/geoapify-key.md).
 
 **Vibrate near a sight**\
 Has its own card in the **Global settings**, behind the red button. The phone vibrates within 50 m of a sight, also with the screen off. Choose short, twice, long or off, and how soon the same sight may vibrate again: after 5 minutes at first. While you stay there, it keeps still.
@@ -101,6 +101,9 @@ Every story is written for your profile from the Wikipedia article.
 
 **AI service**\
 In the **Global settings** under **Stories**. Claude, ChatGPT, Gemini or DeepSeek, with your own key. The cheapest model is chosen at first.
+
+**Read along**\
+Tap it while the guide speaks: the panel grows, and the text follows the voice in large letters.
 
 **Longest story**\
 From 30 seconds to 5 minutes.
@@ -317,6 +320,9 @@ In the **Global settings**. A bar for each service shows what this phone has use
 
 **Budget**\
 At first about 5 dollars a month for each AI, shown in your currency. The app stops there. Google's voice stops before it costs anything, unless you set a budget.
+
+**Currency**\
+In the **Global settings**. Chosen automatically at first, from your language and the country of your phone. You can choose another one, and each profile can have its own.
 
 **Only on Wi-Fi**\
 Uses the AI only on Wi-Fi.
