@@ -4,7 +4,7 @@ description: Which AI model WikAiWalk uses. Stories and everything else that is 
 ---
 # The user chooses the AI model
 
-Denis, 2 January 2027: always use the AI model that the user has chosen in the settings or the profile settings. Never change it on your own. The same day, about the small jobs: leave the cheapest one in, and use the chosen, more expensive one for stories.
+Denis, 2 January 2027: always use the AI model that the user has chosen in the settings or the profile settings. Never change it on your own. The same day, about the small jobs: leave the cheapest one in, and use the chosen, more expensive one for stories, and also when the cheap one fails.
 
 ## Which one it is
 
@@ -17,16 +17,24 @@ Denis, 2 January 2027: always use the AI model that the user has chosen in the s
 | Work | Model | In the code |
 |---|---|---|
 | Stories, answers to questions, what the guide tells about a place or an object, the page about a country, Wikivoyage told in the user's style | The chosen one | `modelOf(service)` |
-| Small jobs: summaries of web pages, the check of a place's name, the guide's short lines | The cheapest of the chosen AI | `AiStories.sumUp`, `quickModel`, `isQuick` |
+| Small jobs: summaries of web pages, the check of a place's name, the guide's short lines | The cheapest of the chosen AI. When it fails, the chosen one takes over | `AiStories.sumUp`, `quickModel`, `isQuick` |
 | Photos | The chosen one. Only if it can't see photos, or was typed by hand, the usual one of the same AI | `AiStories.look`, `AiModels.forPhotos` |
 | Claude's safety check has stopped an answer by mistake | Another Claude model, which Anthropic picks | `fallbacks` in `Claude.kt` |
 
 Ask for the model at each request, because the user can change it at any time. New work that the user reads or hears as a text of its own gets the chosen model. Ask Denis before anything new is called a small job.
 
+## When the cheapest one fails at a small job
+
+- Failed means: an error that another model may not have, such as too busy, too slow or unknown, or an answer that can't be used. Each job says with `isGood` what it can use.
+- The chosen model is asked once per job, never in a loop.
+- It isn't asked when it has the same problem: no internet, no or a refused key, no credit, the budget is used up, only on Wi-Fi, switched off. Also not when the user has chosen the cheapest one.
+- If it fails too, the user gets the message of the first failure.
+- It counts in the same budget, and is named as the writer.
+
 ## Rules
 
 - The table is complete. Anything else that uses another model than the chosen one needs a word from Denis.
-- No other model because it is better, cheaper, faster or free, and never another AI. When the chosen one fails, only the two stand-ins in the table may step in. Otherwise the fallback in `docs/ARCHITECTURE.md` applies, with a message that says why.
+- No other model because it is better, cheaper, faster or free, and never another AI. When the chosen one fails, only the stand-ins for photos and after the safety check may step in. Otherwise the fallback in `docs/ARCHITECTURE.md` applies, with a message that says why.
 - No name of a model in the code of a feature. Names are only in `AiModels`.
 - A text isn't good enough: improve the prompt or the source first. If that doesn't help, tell Denis, and suggest another model with its price. The user switches, not the app.
 - A model leaves the list or is switched off by its service: keep what the user has chosen, and tell them when it no longer answers. Never replace it in an update.

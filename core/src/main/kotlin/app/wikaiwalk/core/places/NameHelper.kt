@@ -83,8 +83,9 @@ class NameHelper(
         val today = Instant.ofEpochMilli(clock.epochMillis()).atZone(ZoneId.systemDefault()).toLocalDate()
         val listed = names.take(MOST_ASKED)
         val pages = found?.pages.orEmpty()
-        val answer = stories.sumUp(NamePrompt.of(article.title, found?.near.orEmpty(), listed, text, pages, language, today))
-        val advice = NamePrompt.read(answer, article.title, listed, pages) ?: throw AiException(AiProblem.NoAnswer)
+        val prompt = NamePrompt.of(article.title, found?.near.orEmpty(), listed, text, pages, language, today)
+        fun read(answer: String) = NamePrompt.read(answer, article.title, listed, pages)
+        val advice = read(stories.sumUp(prompt, isGood = { read(it) != null }).text) ?: throw AiException(AiProblem.NoAnswer)
         // After a failed search, another try can bring more.
         if (found?.failure != null) advice.copy(hasSearchFailed = true) else advice.also { answered[question] = it }
     }

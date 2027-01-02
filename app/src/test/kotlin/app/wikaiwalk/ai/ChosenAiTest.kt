@@ -42,6 +42,9 @@ class ChosenAiApplication : WikAiWalkApplication() {
     val searched = mutableListOf<Request>()
     var status = 200
 
+    /** This model is not there. */
+    var missing: String? = null
+
     override val showsOpening = false
     override val store = MemoryTextStore().apply { write(GuidedStart.FILE, "{}") }
     override val keySource = MemoryKeySource()
@@ -61,6 +64,7 @@ class ChosenAiApplication : WikAiWalkApplication() {
             }
             asked += request
             if (status != 200) return HttpAnswer(status, "")
+            if (request.model == missing) return HttpAnswer(404, "")
             // Good enough for every question of the app.
             val text = """SUMMARY [1] A place.\n{\"name\":\"Muelle 12\",\"number\":1}"""
             if ("anthropic" in url) {
@@ -154,6 +158,19 @@ class ChosenAiTest {
         for ((service, models) in chosen) {
             choose(service)
             checkAll(service, models.first, models.second, models.third)
+        }
+    }
+
+    @Test
+    fun `when the usual model fails at a small job, the chosen one of the same AI takes over`() {
+        app.settings.change { copy(global = global.copy(aiModels = chosen.mapValues { it.value.second })) }
+        for ((service, models) in chosen) {
+            choose(service)
+            app.missing = models.first
+            app.asked.clear()
+            runBlocking { app.nameHelper.ask(hall, listOf("Sala Vieja", "Muelle 12")) }
+            assertEquals(listOf(models.first, models.second), app.asked.map { it.model }, "$service")
+            assertEquals(setOf(hosts[service] to keyOf(service)), app.asked.map { it.host to it.key }.toSet())
         }
     }
 

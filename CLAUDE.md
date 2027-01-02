@@ -10,7 +10,7 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 - Stable before more. Don't start an issue while a bug labelled `stability` is open, unless Denis says so.
 - Work on one issue at a time, in the order of the skill `github-issues`. What Denis asks for comes first. Use the skill `wish-to-version`.
 - All decisions that can run without Android belong in the `core` module, with unit tests.
-- Stories, answers and pages come from the AI model that the user has chosen, small jobs from the cheapest of the same AI. Never change that on your own: the skill `chosen-ai-model`.
+- Stories, answers and pages come from the AI model that the user has chosen, small jobs from the cheapest of the same AI, and from the chosen one when that fails. Never change that on your own: the skill `chosen-ai-model`.
 - Every outside service (GPS, Wikipedia, AI, voice, clock) sits behind an interface and has a fake for tests.
 - A new request is tried once with the real service. Tests with made-up answers don't show what it really sends: the skill `test-coverage`.
 - No failure may stop a story without a message or crash the app. Each one has a defined fallback in `docs/ARCHITECTURE.md`.
