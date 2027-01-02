@@ -7,6 +7,8 @@ import app.wikaiwalk.core.storage.tolerantJson
 import app.wikaiwalk.core.wiki.HttpClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -33,26 +35,29 @@ class ExchangeRates(private val http: HttpClient, private val store: TextStore, 
     private val mutableRates = MutableStateFlow(store.saved<Rates>(FILE))
     val rates: StateFlow<Rates?> = mutableRates
 
-    /** Asks for new ones when the last are older than half a day. False when that didn't work. */
-    suspend fun refresh(): Boolean {
+    /** Two parts of a page may ask at the same time. */
+    private val asking = Mutex()
+
+    /** Asks for new ones when the last are older than half a day, or don't have the [currency]. False when that didn't work. */
+    suspend fun refresh(currency: String? = null): Boolean = asking.withLock {
         val now = clock.epochMillis()
-        if (rates.value?.let { now - it.loadedAtMillis in 0 until SEARCH_AGAIN_MILLIS } == true) return true
+        if (rates.value?.let { now - it.loadedAtMillis in 0 until SEARCH_AGAIN_MILLIS && (currency == null || it.perDollar(currency) != null) } == true) return@withLock true
         val new = try {
-            val answer = withTimeoutOrNull(LONGEST_WAIT_MILLIS) { http.get(ADDRESS) }?.takeIf { it.status == 200 } ?: return false
+            val answer = withTimeoutOrNull(LONGEST_WAIT_MILLIS) { http.get(ADDRESS) }?.takeIf { it.status == 200 } ?: return@withLock false
             tolerantJson.decodeFromString<List<Line>>(answer.body)
         } catch (_: IOException) {
-            return false
+            return@withLock false
         } catch (_: IllegalArgumentException) {
-            return false // For example the page of a hotel.
+            return@withLock false // For example the page of a hotel.
         }
-        val usable = new.filter { it.base == Rates.DOLLAR && it.quote in CURRENCIES && it.rate > 0 && it.rate.isFinite() }
-        if (usable.isEmpty()) return false
+        val usable = new.filter { it.base == Rates.DOLLAR && it.quote in Currencies.all && it.rate > 0 && it.rate.isFinite() }
+        if (usable.isEmpty()) return@withLock false
         // A currency that is missing today keeps its last rate.
         val all = rates.value?.byCurrency.orEmpty() + usable.associate { it.quote to Rate(it.rate, it.date) }
         val changed = Rates(all, now)
         store.write(FILE, Json.encodeToString(changed))
         mutableRates.value = changed
-        return true
+        true
     }
 
     @Serializable
@@ -64,11 +69,7 @@ class ExchangeRates(private val http: HttpClient, private val store: TextStore, 
         private const val SEARCH_AGAIN_MILLIS = 12 * 3_600_000L
         private const val LONGEST_WAIT_MILLIS = 15_000L
 
-        /** What the user can choose from. */
-        val CURRENCIES = listOf(
-            "AUD", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "EUR", "GBP", "HKD", "HUF", "INR", "JPY", "KRW", "MXN",
-            "NOK", "NZD", "PLN", "RON", "SEK", "SGD", "TRY", Rates.DOLLAR, "ZAR",
-        )
-        val ADDRESS = "https://api.frankfurter.dev/v2/rates?base=${Rates.DOLLAR}&quotes=" + (CURRENCIES - Rates.DOLLAR).joinToString(",")
+        /** For all of them, so that it doesn't tell which one is used. */
+        const val ADDRESS = "https://api.frankfurter.dev/v2/rates?base=${Rates.DOLLAR}"
     }
 }

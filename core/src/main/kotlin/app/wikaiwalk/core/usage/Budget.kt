@@ -35,10 +35,11 @@ data class Budget(
             return Budget(hundredths, currency, toMicroDollars(hundredths, rate))
         }
 
-        /** Five a month in the user's currency, or a round number of about the same worth where money has more zeros. */
-        fun usual(currency: String) = Budget((USUAL[currency] ?: 5) * 100L, currency, 5_000_000)
+        /** Five a month in the user's currency, or a round number of about the same worth where money has more zeros. Five dollars for the others. */
+        fun usual(currency: String) = USUAL[currency]?.let { Budget(it * 100L, currency, 5_000_000) } ?: dollars(5)
 
         private val USUAL = mapOf(
+            "AUD" to 5, "CAD" to 5, "CHF" to 5, "EUR" to 5, "GBP" to 5, "NZD" to 5, "SGD" to 5, Rates.DOLLAR to 5,
             "BRL" to 20, "PLN" to 20, "RON" to 20, "CNY" to 50, "DKK" to 50, "HKD" to 50, "NOK" to 50, "SEK" to 50,
             "CZK" to 100, "MXN" to 100, "ZAR" to 100, "TRY" to 200, "INR" to 500, "JPY" to 500, "HUF" to 1500, "KRW" to 5000,
         )

@@ -21,7 +21,7 @@ class UserSettingsTest {
         phone = "fr"
         val keeper = SettingsKeeper(MemoryTextStore()) { phone }
         assertEquals(listOf("Quick Facts", "History Expert", "Hoppy the Bunny"), keeper.user.value.profiles.map { it.name })
-        assertEquals(Settings(language = "fr", storySeconds = 45), keeper.effective.value)
+        assertEquals(Settings(language = "fr", storySeconds = 45, currency = "EUR"), keeper.effective.value)
         assertEquals(Ages.Kids, keeper.user.value.choose(3).effective(phone).audience.ages)
         phone = "it"
         keeper.refresh()

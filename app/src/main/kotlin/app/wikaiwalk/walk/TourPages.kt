@@ -250,7 +250,7 @@ internal class TourPages(activity: MainActivity) : Pages(activity) {
             },
             buttons = {
                 BigButton(stringResource(R.string.tour_share), { openCard(tour) }, Modifier.fillMaxWidth(), Brand.Yellow, Brand.Navy, icon = R.drawable.ic_photos)
-                WalkOnButton(user.global.tourAddsMinutes)
+                WalkOnButton(user.effective(options.phoneLanguage()).tourAddsMinutes)
                 BigButton(stringResource(R.string.tour_delete_this), { tours.remove(tour) }, Modifier.fillMaxWidth(), Brand.RedSoft, Brand.RedText, icon = R.drawable.ic_delete)
                 Row(Modifier.align(Alignment.CenterHorizontally), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp), tint = Brand.Green)

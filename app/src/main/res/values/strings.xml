@@ -643,7 +643,11 @@
     <string name="budget_help_geoapify">At most %1$,d. That is what is free.</string>
     <string name="budget_save">Save budget</string>
     <string name="budget_endless">No limit</string>
-    <string name="currency_current">Currency: %1$s</string>
+    <string name="currency_title">Currency</string>
+    <string name="topic_currency_text">For costs, budgets and the converter</string>
+    <string name="currency_automatic">Automatic: %1$s</string>
+    <string name="currency_automatic_text">From the language of the profile and the country of your phone</string>
+    <string name="currency_text">The services charge in dollars. The app converts it for you. A profile can have its own currency.</string>
     <string name="currency_choose">Choose currency</string>
     <string name="currency_rate">1 USD = %1$.4f %2$s on %3$s, from %4$s</string>
     <string name="currency_loading">Looking up the exchange rate…</string>
@@ -755,6 +759,7 @@
     <string name="row_service">AI service</string>
     <string name="row_model">AI model</string>
     <string name="row_key">AI key</string>
+    <string name="row_tour">Length of tours</string>
     <string name="row_length">Longest story</string>
     <string name="row_length_value">%1$d:%2$02d min</string>
     <string name="row_speed">Speed</string>
@@ -1095,6 +1100,8 @@
     <string name="start_skip">Skip</string>
     <string name="start_most_important">The most important key</string>
     <string name="start_optional">If you like</string>
+    <string name="start_currency">Your currency</string>
+    <string name="start_currency_text">For costs, budgets and the currency converter. You can change it later, and each guide can have its own.</string>
     <string name="start_stories">Stories</string>
     <string name="start_stories_text">An AI tells you about each place, the way your guide would.</string>
     <string name="start_stories_skip">You then hear the plain Wikipedia text</string>

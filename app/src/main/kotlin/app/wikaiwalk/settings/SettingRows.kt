@@ -87,21 +87,25 @@ fun LanguageField(
     label: String = stringResource(R.string.row_language),
 ) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
-    Column(modifier, Arrangement.spacedBy(6.dp)) {
-        Text(label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleSmall)
-        Surface(
-            { isOpen = true },
-            Modifier.fillMaxWidth().semantics { contentDescription = label },
-            shape = MaterialTheme.shapes.small,
-            border = BorderStroke(1.dp, Brand.FieldBorder),
-        ) {
-            Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(own?.let(::languageName) ?: elsewhere, Modifier.weight(1f))
-                Icon(painterResource(R.drawable.ic_open_topic), contentDescription = null, Modifier.size(20.dp), tint = Brand.Navy)
-            }
+    ChoiceField(label, own?.let(::languageName) ?: elsewhere, modifier) { isOpen = true }
+    if (isOpen) LanguageDialog(own, elsewhere, onChange) { isOpen = false }
+}
+
+/** Looks like a text field, and opens a list. */
+@Composable
+internal fun ChoiceField(label: String, text: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Column(modifier, Arrangement.spacedBy(6.dp)) {
+    Text(label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleSmall)
+    Surface(
+        onClick,
+        Modifier.fillMaxWidth().semantics { contentDescription = label },
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, Brand.FieldBorder),
+    ) {
+        Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, Modifier.weight(1f))
+            Icon(painterResource(R.drawable.ic_open_topic), contentDescription = null, Modifier.size(20.dp), tint = Brand.Navy)
         }
     }
-    if (isOpen) LanguageDialog(own, elsewhere, onChange) { isOpen = false }
 }
 
 @Composable

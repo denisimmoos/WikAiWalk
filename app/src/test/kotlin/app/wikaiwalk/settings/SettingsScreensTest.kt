@@ -152,6 +152,26 @@ class SettingsScreensTest {
     }
 
     @Test
+    fun `the currency is found by its country, and a profile can have its own, and its own tour`() {
+        screen.openSettings("Currency")
+        tap("Automatic: USD")
+        search("colom")
+        tap("COP, Colombian Peso")
+        assertEquals("COP", user().global.currency)
+        screen.close()
+        openProfile("Mit Kindern")
+        tap("Global: COP")
+        search("spain")
+        tap("EUR, Euro")
+        tap("Length of tours")
+        screen.onNodeWithContentDescription("Longest tour: ${user().global.tourMinutes} min").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
+        save()
+        assertEquals(listOf<Any?>("EUR", 30, null), user().profiles[2].let { listOf(it.currency, it.tourMinutes, it.tourAddsMinutes) })
+        assertEquals("EUR" to 30, app.settings.effective.value.let { it.currency to it.tourMinutes })
+        assertEquals("COP", user().global.currency)
+    }
+
+    @Test
     fun `how old the country info may get is set from 7 to 30 days, and everything can be written again and undone`() {
         screen.openSettings("Country info")
         screen.onNodeWithText("Use the usual 14 days").performScrollTo().assertIsNotEnabled()

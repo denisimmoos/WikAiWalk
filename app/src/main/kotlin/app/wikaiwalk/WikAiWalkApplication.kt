@@ -96,6 +96,7 @@ import app.wikaiwalk.core.usage.DeepSeekAccount
 import app.wikaiwalk.core.usage.ExchangeRates
 import app.wikaiwalk.core.usage.LiveAccounts
 import app.wikaiwalk.core.usage.Money
+import app.wikaiwalk.core.usage.Rates
 import app.wikaiwalk.core.usage.Usage
 import app.wikaiwalk.core.voice.AllVoices
 import app.wikaiwalk.core.voice.AnswerPhase
@@ -254,7 +255,9 @@ open class WikAiWalkApplication : Application() {
     protected open val quickModel: StoryModel by lazy { ClaudeStoryModel(http) }
     open val network: NetworkSource by lazy { AndroidNetworkSource(this) }
     val exchange: ExchangeRates by lazy { ExchangeRates(http, safeStore, wallClock) }
-    val money: Money get() = Money(exchange.rates.value, settings.user.value.global.currency)
+    val money: Money get() = money(exchange.rates.value)
+
+    fun money(rates: Rates?): Money = Money(rates, settings.effective.value.currency)
     val usage: Usage by lazy {
         Usage(safeStore, wallClock, { settings.effective.value }, { exchange.rates.value }) {
             notice.onUsage(it, resources.alertText(it, settings.user.value.global.budget(it.service), money))
@@ -607,8 +610,8 @@ open class WikAiWalkApplication : Application() {
             scope,
             // Whoever has put the phone away with an open field asks nothing any more.
             isBusy = combine(questions.state, isAsking, notice.visible) { talk, isAsking, isVisible -> talk.phase != AnswerPhase.None || isAsking && isVisible },
-            longestMinutes = { settings.user.value.global.tourMinutes },
-            addsMinutes = { settings.user.value.global.tourAddsMinutes },
+            longestMinutes = { settings.effective.value.tourMinutes },
+            addsMinutes = { settings.effective.value.tourAddsMinutes },
             guide, way,
             skyWatch,
         ) { article -> scope.launch { noteHeard(article) } }.also { tour ->

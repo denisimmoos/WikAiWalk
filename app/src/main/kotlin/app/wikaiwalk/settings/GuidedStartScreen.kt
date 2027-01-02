@@ -74,6 +74,7 @@ import app.wikaiwalk.core.settings.StartStep
 import app.wikaiwalk.core.settings.UserSettings
 import app.wikaiwalk.core.settings.withServiceThatHasKey
 import app.wikaiwalk.core.share.ComingPhotos
+import app.wikaiwalk.core.usage.Currencies
 import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.legal.MinorsNotice
 import app.wikaiwalk.share.PhotoWorkState
@@ -85,6 +86,8 @@ import app.wikaiwalk.ui.GuideHeading
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.usage.CurrencyField
+import java.util.Locale
 
 /** Everything that the guided start needs from outside. */
 class GuidedStartActions(
@@ -119,6 +122,12 @@ fun GuidedStartScreen(start: GuidedStart, user: UserSettings, phoneLanguage: Str
     key(step) {
         when (step) {
             StartStep.Welcome -> page({ YellowStart(stringResource(R.string.start_continue), start::next) }) { Welcome(user, phoneLanguage, actions) }
+            StartStep.Currency -> page({ YellowStart(stringResource(R.string.start_continue), start::next) }) {
+                StepHeading(R.drawable.ic_currency, stringResource(R.string.start_optional), stringResource(R.string.start_currency))
+                Text(stringResource(R.string.start_currency_text))
+                val language = user.effective(phoneLanguage).language
+                CurrencyField(global.currency, Currencies.usual(language, Locale.getDefault().country)) { actions.onChange(global.copy(currency = it)) }
+            }
             StartStep.Done -> page({
                 YellowStart(stringResource(R.string.start_open_map)) {
                     actions.onMap()
@@ -323,14 +332,20 @@ private fun KeyHeading(step: StartStep) {
         StartStep.Places -> Texts(R.drawable.ic_place, R.string.start_places, R.string.start_places_text)
         else -> Texts(R.drawable.ic_listen, R.string.start_stories, R.string.start_stories_text)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundIcon(texts.icon, Brand.BlueSoft, Brand.Blue, 60)
-        Column(Modifier.weight(1f)) {
-            SmallText(stringResource(if (step == StartStep.Stories) R.string.start_most_important else R.string.start_optional))
-            Text(stringResource(texts.title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-        }
-    }
+    StepHeading(texts.icon, stringResource(if (step == StartStep.Stories) R.string.start_most_important else R.string.start_optional), stringResource(texts.title))
     Text(stringResource(texts.text))
+}
+
+@Composable
+private fun StepHeading(@DrawableRes icon: Int, above: String, title: String) = Row(
+    horizontalArrangement = Arrangement.spacedBy(14.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    RoundIcon(icon, Brand.BlueSoft, Brand.Blue, 60)
+    Column(Modifier.weight(1f)) {
+        SmallText(above)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+    }
 }
 
 @Composable

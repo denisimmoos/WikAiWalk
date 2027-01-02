@@ -167,7 +167,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             if (amenities == null && !options.highPanel.staysHigh(article?.key, isTold, tour.isOn)) options.isReading = false
         }
         val way by app.way.state.collectAsStateWithLifecycle()
-        val step = user.global.tourAddsMinutes
+        val step = user.effective(options.phoneLanguage()).tourAddsMinutes
         val kept by app.tours.all.collectAsStateWithLifecycle()
         val finished = kept.firstOrNull { tour.phase == TourPhase.Over && it.id == tour.savedId }
         // Whatever the user opens now is more important than the end of the tour.
@@ -357,7 +357,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     words = map.countryWords,
                 ) { page ->
                     CountrySection(
-                        page, map.countryStates.collectAsStateWithLifecycle().value, map.countryWords, user.effective(options.phoneLanguage()).language, user.global.currency, map.now().toLocalDate(),
+                        page, map.countryStates.collectAsStateWithLifecycle().value, map.countryWords, user.effective(options.phoneLanguage()).language, user.effective(options.phoneLanguage()).currency, map.now().toLocalDate(),
                         map.guides, user.chosen.name,
                         CountryActions(
                             onWords = map::translateCountry,
@@ -587,7 +587,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             onUnfold = onUnfold,
             hint = when {
                 tour.phase == TourPhase.Paused -> stringResource(if (tour.canVisit(article)) R.string.tour_paused_here else R.string.tour_paused)
-                tour.canAdd && story != null -> lastMinutesText(tour, app.clock, user.global.tourAddsMinutes)
+                tour.canAdd && story != null -> lastMinutesText(tour, app.clock, user.effective(options.phoneLanguage()).tourAddsMinutes)
                 tour.isOn && story != null -> tour.next?.let { stringResource(R.string.tour_next, it.name()) }
                 tour.isOn || tour.phase == TourPhase.Stopped || story != null || article.facts != null || article.isVoyage -> null
                 else -> stringResource(R.string.tour_hint)
@@ -607,7 +607,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val alerts by app.usage.alerts.open.collectAsStateWithLifecycle()
         val alert = alerts.firstOrNull() ?: return
         val rates by app.exchange.rates.collectAsStateWithLifecycle()
-        val text = LocalResources.current.alertText(alert, global.budget(alert.service), Money(rates, global.currency))
+        val text = LocalResources.current.alertText(alert, global.budget(alert.service), app.money(rates))
         Message(
             text.title,
             text.text,

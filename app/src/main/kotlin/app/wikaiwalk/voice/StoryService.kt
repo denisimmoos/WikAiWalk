@@ -305,7 +305,7 @@ class StoryService : LifecycleService() {
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         .setOnlyAlertOnce(true)
 
-    private fun addsMinutes() = app.settings.user.value.global.tourAddsMinutes
+    private fun addsMinutes() = app.settings.effective.value.tourAddsMinutes
 
     private fun action(icon: Int, label: Int, action: String) = action(icon, getString(label), action)
 

@@ -10,7 +10,9 @@ import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.UserSettings
+import app.wikaiwalk.core.usage.Currencies
 import app.wikaiwalk.core.voice.VoiceSound
+import app.wikaiwalk.core.walk.AutoTour
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -165,6 +167,9 @@ object SharedFile {
     private fun Profile.usable() = copy(
         speakingSpeed = speakingSpeed?.coerceIn(Settings.SLOWEST_SPEED, Settings.FASTEST_SPEED),
         storySeconds = storySeconds?.coerceIn(Settings.SHORTEST_STORY_SECONDS, Settings.LONGEST_STORY_SECONDS),
+        currency = currency?.takeIf { it in Currencies.all },
+        tourMinutes = tourMinutes?.coerceIn(AutoTour.SHORTEST_MINUTES, AutoTour.LONGEST_MINUTES),
+        tourAddsMinutes = tourAddsMinutes?.coerceIn(AutoTour.LEAST_ADDED_MINUTES, AutoTour.MOST_ADDED_MINUTES),
         voicePitch = voicePitch?.coerceIn(-VoiceSound.MOST_PITCH, VoiceSound.MOST_PITCH),
         searchAddress = searchAddress?.let(::searchAddressOf),
         // It becomes a part of the address of Wikipedia. Something else there would send the position to another server.

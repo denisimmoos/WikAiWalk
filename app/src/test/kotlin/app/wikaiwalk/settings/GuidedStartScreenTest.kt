@@ -100,7 +100,7 @@ class GuidedStartScreenTest {
     fun `every key can be skipped, and then it is over`() {
         tap("History Expert")
         assertEquals("History Expert", app.settings.user.value.chosen.name)
-        open("Continue", "Skip", "Skip", "Skip", "Skip", "Skip")
+        open("Continue", "Continue", "Skip", "Skip", "Skip", "Skip", "Skip")
         screen.onNodeWithText("History Expert guides you.").assertExists()
         screen.onNodeWithText("You hear the plain Wikipedia text").assertExists()
         tap("Open the map")
@@ -111,9 +111,22 @@ class GuidedStartScreenTest {
     }
 
     @Test
+    fun `the currency is set up before the prices, for all profiles`() {
+        tap("Continue")
+        screen.onNodeWithText("Automatic: USD, US Dollar").assertExists()
+        app.http.add(FakeHttpClient.rates())
+        tap("Automatic: USD, US Dollar")
+        screen.onNodeWithText("Search").performTextInput("switz")
+        screen.onNodeWithText("CHF, Swiss Franc").performClick()
+        assertEquals("CHF", global.currency)
+        tap("Continue")
+        waitFor("The app stops at CHF 5.00 a month")
+    }
+
+    @Test
     fun `every key is tested first, and ends up where it is needed`() {
         ShadowLog.clear()
-        tap("Continue")
+        open("Continue", "Continue")
         screen.onNodeWithText("Continue").assertIsNotEnabled()
         app.storyModel.fail(AiProblem.Refused)
         paste("not-a-real-key-wrong")
@@ -167,7 +180,7 @@ class GuidedStartScreenTest {
 
     @Test
     fun `a typed key waits for the button, and each AI has its own guide and costs`() {
-        tap("Continue")
+        open("Continue", "Continue")
         screen.onNodeWithText("The app stops at USD 5.00 a month", substring = true).assertExists()
         tap("DeepSeek")
         screen.onNodeWithText("servers in China", substring = true).assertExists()
@@ -191,8 +204,7 @@ class GuidedStartScreenTest {
         app.keys.save(AiService.Claude.name, null, ApiKey.of(key)!!)
         app.guidedStart.close()
         screen.onNodeWithContentDescription("Global settings").performClick()
-        tap("Guided start")
-        tap("Continue")
+        open("Guided start", "Continue", "Continue")
         waitFor("Your key is saved. It ends in 1234.")
         assertTrue(app.storyModel.prompts.isEmpty())
         app.storyModel.fail(AiProblem.Refused)

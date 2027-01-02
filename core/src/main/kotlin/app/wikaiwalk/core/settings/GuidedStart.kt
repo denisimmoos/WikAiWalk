@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** One screen each. The names are saved, so they stay as they are. */
-enum class StartStep { Welcome, Stories, Voice, Search, Places, Weather, Done }
+enum class StartStep { Welcome, Currency, Stories, Voice, Search, Places, Weather, Done }
 
 /**
  * Leads through the setup when the app is opened for the first time, and later when the user wants it. Every step

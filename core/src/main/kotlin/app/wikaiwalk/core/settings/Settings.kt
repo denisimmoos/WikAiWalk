@@ -11,6 +11,7 @@ import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.search.SearchMeter
 import app.wikaiwalk.core.sights.CreditMeter
 import app.wikaiwalk.core.usage.Budget
+import app.wikaiwalk.core.usage.Currencies
 import app.wikaiwalk.core.usage.Rates
 import app.wikaiwalk.core.sights.CountryRenewal
 import app.wikaiwalk.core.voice.AskWaits
@@ -26,6 +27,7 @@ import app.wikaiwalk.core.walk.Vibration
 import app.wikaiwalk.core.weather.Degrees
 import app.wikaiwalk.core.weather.MapWeather
 import app.wikaiwalk.core.weather.WeatherMeter
+import java.util.Locale
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -64,6 +66,11 @@ data class Settings(
     /** Two letters, for a point whose country the app doesn't know. */
     val country: String? = null,
     val audience: Audience = Audience(),
+    /** In which costs are shown, and from which Google's converter starts. */
+    val currency: String = Rates.DOLLAR,
+    /** See [GlobalSettings.tourMinutes] and [GlobalSettings.tourAddsMinutes]. */
+    val tourMinutes: Int = AutoTour.USUAL_MINUTES,
+    val tourAddsMinutes: Int = AutoTour.LEAST_ADDED_MINUTES,
 ) {
     val sound: VoiceSound get() = VoiceSound(speakingSpeed, voicePitch)
 
@@ -119,7 +126,9 @@ data class GlobalSettings(
     val budgets: Map<AiService, Budget> = emptyMap(),
     val switchedOff: Set<AiService> = emptySet(),
     /** In which costs are shown. The services themselves charge in dollars. */
-    val currency: String = Rates.DOLLAR,
+    /** Null means [Currencies.usual]. Version 0.97 and older wrote down the dollar as `currency` when the user had chosen nothing, so the name in the file is new. */
+    @SerialName("chosenCurrency")
+    val currency: String? = null,
     /** They need a search around the user while walking. Everything else at Geoapify needs a tap. */
     val showsSmallSights: Boolean = false,
     /**
@@ -169,7 +178,7 @@ data class GlobalSettings(
     fun budget(service: AiService): Budget = budgets[service] ?: when (service) {
         AiService.Claude, AiService.ChatGpt, AiService.Gemini, AiService.DeepSeek -> when (aiLimitDollars) {
             null -> Budget.NONE
-            Settings.OLD_USUAL_AI_LIMIT -> Budget.usual(currency)
+            Settings.OLD_USUAL_AI_LIMIT -> Budget.usual(currency ?: Rates.DOLLAR)
             else -> Budget.dollars(aiLimitDollars)
         }
         AiService.GoogleVoice -> Budget.dollars(0) // Only what is free.
@@ -244,6 +253,9 @@ data class Profile(
     val searchAddress: String? = null,
     val ages: Ages? = null,
     val groupSize: GroupSize? = null,
+    val currency: String? = null,
+    val tourMinutes: Int? = null,
+    val tourAddsMinutes: Int? = null,
     /** Null for a profile that the user has made. */
     val origin: DefaultProfile? = null,
 ) {
@@ -257,6 +269,7 @@ data class Profile(
         copy(
             language = null, speakingSpeed = null, storySeconds = null, voice = null, voiceGender = null, voicePitch = null,
             searchesInternet = null, searchAddress = null, ages = null, groupSize = null,
+            currency = null, tourMinutes = null, tourAddsMinutes = null,
         )
 
     /** Null when the profile follows another setting for its language, which has changed since the voice was chosen. */
@@ -281,7 +294,8 @@ data class UserSettings(
 ) {
     val chosen: Profile get() = profiles.firstOrNull { it.id == chosenId } ?: profiles.first()
 
-    fun effective(phoneLanguage: String): Settings {
+    /** [phoneCountry] has two letters and only helps to find the currency. */
+    fun effective(phoneLanguage: String, phoneCountry: String = Locale.getDefault().country): Settings {
         val language = chosen.language ?: global.language ?: phoneLanguage
         return Settings(
             wikiAddress = global.wikiAddress,
@@ -309,6 +323,9 @@ data class UserSettings(
             wikis = global.wikis,
             country = global.country,
             audience = Audience(chosen.ages ?: global.ages, chosen.groupSize ?: global.groupSize),
+            currency = chosen.currency ?: global.currency ?: Currencies.usual(language, phoneCountry),
+            tourMinutes = chosen.tourMinutes ?: global.tourMinutes,
+            tourAddsMinutes = chosen.tourAddsMinutes ?: global.tourAddsMinutes,
         )
     }
 
