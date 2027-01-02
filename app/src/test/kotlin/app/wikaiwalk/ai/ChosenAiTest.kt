@@ -163,14 +163,15 @@ class ChosenAiTest {
 
     @Test
     fun `when the usual model fails at a small job, the chosen one of the same AI takes over`() {
-        app.settings.change { copy(global = global.copy(aiModels = chosen.mapValues { it.value.second })) }
+        val models = chosen.mapValues { it.value.second }
+        app.settings.change { copy(global = global.copy(aiModels = models)) }
         for ((service, models) in chosen) {
             choose(service)
             app.missing = models.first
             app.asked.clear()
             runBlocking { app.nameHelper.ask(hall, listOf("Sala Vieja", "Muelle 12")) }
             assertEquals(listOf(models.first, models.second), app.asked.map { it.model }, "$service")
-            assertEquals(setOf(hosts[service] to keyOf(service)), app.asked.map { it.host to it.key }.toSet())
+            assertEquals(setOf(hosts.getValue(service) to keyOf(service)), app.asked.map { it.host to it.key }.toSet())
         }
     }
 
