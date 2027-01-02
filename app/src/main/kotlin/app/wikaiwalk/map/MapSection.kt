@@ -348,6 +348,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
     val amenities = model.amenities
     val signs = AmenityKind.entries.associateWith { painterResource(it.icon) }
     val wheelchair = painterResource(R.drawable.ic_wheelchair)
+    val baby = painterResource(R.drawable.ic_baby)
     val description = if (amenities == null) stringResource(R.string.map_description, model.places.size) else stringResource(R.string.amenities_map_places, model.amenitiesOnMap().size)
     val writer = rememberTextMeasurer(cacheSize = 2)
     val label = MaterialTheme.typography.labelMedium
@@ -421,7 +422,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
         // The nearest ones on top, and the chosen one above all.
         for (one in model.amenitiesOnMap().asReversed().sortedBy { it == amenities?.chosen }) {
             val at = shown.onScreen(one.latitude, one.longitude, screen).offset()
-            drawAmenity(signs.getValue(one.kind), at, one == amenities?.chosen, wheelchair.takeIf { _ -> one.isAccessible })
+            drawAmenity(signs.getValue(one.kind), at, one == amenities?.chosen, listOfNotNull(wheelchair.takeIf { _ -> one.isAccessible }, baby.takeIf { _ -> one.isForBabies }))
         }
         // The chosen one comes last, on top of the others.
         val pins = if (amenities != null) emptyList() else model.places + listOfNotNull(card?.place?.takeIf { it.article.key !in model.places.map { place -> place.article.key } })
@@ -477,17 +478,18 @@ private fun loadedTiles(model: MapViewModel, tiles: List<PlacedTile>): Map<TileI
     return pictures
 }
 
-private fun DrawScope.drawAmenity(sign: Painter, at: Offset, isChosen: Boolean, wheelchair: Painter?) {
+private fun DrawScope.drawAmenity(sign: Painter, at: Offset, isChosen: Boolean, /** At most two, right and left below. */ badges: List<Painter>) {
     val radius = (if (isChosen) 22.dp else 16.dp).toPx()
     drawCircle(Brand.Navy.copy(alpha = 0.18f), radius + 2.dp.toPx(), at)
     drawCircle(if (isChosen) Brand.Yellow else Brand.Navy, radius, at)
     drawCircle(if (isChosen) Brand.Navy else Color.White, radius - (if (isChosen) 3.dp else 2.dp).toPx(), at)
     drawIcon(sign, at, if (isChosen) 26.dp else 20.dp, if (isChosen) Color.White else Brand.Navy)
-    if (wheelchair == null) return
-    val corner = at + Offset(radius * 0.8f, radius * 0.7f)
-    drawCircle(Color.White, 10.dp.toPx(), corner)
-    drawCircle(Brand.Blue, 8.5.dp.toPx(), corner)
-    drawIcon(wheelchair, corner, 13.dp)
+    for ((badge, side) in badges.zip(listOf(1, -1))) {
+        val corner = at + Offset(radius * 0.8f * side, radius * 0.7f)
+        drawCircle(Color.White, 10.dp.toPx(), corner)
+        drawCircle(Brand.Blue, 8.5.dp.toPx(), corner)
+        drawIcon(badge, corner, 13.dp)
+    }
 }
 
 /** The spot of a photo on the main map, and the way back to the photo. */

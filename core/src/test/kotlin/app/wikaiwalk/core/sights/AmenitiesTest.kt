@@ -156,6 +156,22 @@ class AmenitiesTest {
     }
 
     @Test
+    fun `changing tables are asked for on their own, with the toilet they are in`() = runTest {
+        http.otherwise = FakeHttpClient::amenities
+        val near = nearby().here()
+        assertEquals(listOf(true, null, null), near.listed(AmenityKind.Toilet, LATITUDE, LONGITUDE, NOON).map { it.hasChangingTable })
+        val state = nearby().around(LATITUDE, LONGITUDE, kinds = listOf(AmenityKind.ChangingTable), known = near)
+        assertEquals(4, http.requests.size)
+        assertTrue("categories=amenity.toilet.changing_table&" in http.requests.last() && "conditions" !in http.requests.last())
+        // The two that say "no" and "limited" are left out. One without a word is there, because it was asked for.
+        assertEquals(listOf(TablePlace.ForAll, null, TablePlace.WomensToilet), state.listed(AmenityKind.ChangingTable, LATITUDE, LONGITUDE, NOON).map { it.tablePlace })
+        assertTrue(AmenityKind.ChangingTable !in AmenityKind.TOGETHER, "it costs a credit only after a tap")
+        // A father can go to the accessible toilet, so this one is named.
+        http.otherwise = { HttpAnswer(200, """{"features":[{"properties":{"lat":$LATITUDE,"lon":$LONGITUDE,"datasource":{"raw":{"changing_table":"yes","changing_table:location":"female_toilet;wheelchair_toilet"}}}}]}""") }
+        assertEquals(TablePlace.AccessibleToilet, nearby().around(LATITUDE + 1, LONGITUDE, listOf(AmenityKind.ChangingTable)).found.getValue(AmenityKind.ChangingTable).amenities.single().tablePlace)
+    }
+
+    @Test
     fun `cash machines, pharmacies, police and hospitals are asked for one by one, and what is closed comes last`() = runTest {
         http.otherwise = FakeHttpClient::amenities
         var state = nearby().here()

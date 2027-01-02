@@ -138,12 +138,46 @@ class CountrySources(private val http: HttpClient) {
             val text = article.replace(NOISE, "")
             val all = parts(text, PART).toMap()
             val box = BOX.findAll(text).take(1).joinToString("\n") { "${it.groupValues[1]}: ${it.groupValues[2].trim()}" }
-            return (listOf(box) + WANTED.mapNotNull { wanted ->
+            val chosen = (listOf(box) + WANTED.mapNotNull { wanted ->
                 val part = all[wanted.part] ?: return@mapNotNull null
-                val chosen = if (wanted.below == null) part else parts(part, SMALL_PART).filter { wanted.below.containsMatchIn(it.first) }.joinToString("\n") { "${it.first}: ${it.second}" }
-                chosen.take(wanted.most).takeIf { it.isNotBlank() }?.let { "== ${wanted.part} ==\n$it" }
+                val wantedText = if (wanted.below == null) part else parts(part, SMALL_PART).filter { wanted.below.containsMatchIn(it.first) }.joinToString("\n") { "${it.first}: ${it.second}" }
+                wantedText.take(wanted.most).takeIf { it.isNotBlank() }?.let { "== ${wanted.part} ==\n$it" }
             }).filter { it.isNotBlank() }.joinToString("\n\n").replace(Regex("\n{3,}"), "\n\n")
+            return listOf(chosen, hours(text, chosen)).filter { it.isNotEmpty() }.joinToString("\n\n")
         }
+
+        private const val HOURS = "== Shops and tap water, from all parts of the article =="
+        private const val MOST_HOURS = 3_000
+        private val SENTENCE = Regex("""(?<=[.!?])\s+""")
+        private const val RAMADAN = "Ramadan"
+        private val MARKUP = Regex("""\[\[(?:[^|\]]*\|)?([^\]]*)]]|'{2,}""")
+        private val TIME = Regex("""\{\{time\|([^}|]*)[^}]*\}\}""")
+        private val ANY_HEADING = Regex("""(?m)^==+\s*|\s*==+\s*$""")
+        private val GOES_ON = Regex("""^(?:Then|They|These|This|That|During (?:this|that)|However|But|And|In that case|The exception|An exception|To compensate)\b""")
+        private val SHOPS = words("""\b(?:shops?|stores?|supermarkets?|businesses|malls?)\b""")
+        private val OPEN = words("""\b(?:closed?|closes|closing|open|opens|opening|re-?open\w*|siesta)\b""")
+        private val DAY = words("""(?:sun|mon|tues|wednes|thurs|fri|satur)day|sabbath|weekend|afternoon|lunch|midday|siesta""")
+        private val TAP = words("""\btap water\b""")
+
+        /** The days on which shops are closed stand anywhere in an article, often above the first small heading, and got lost (Denis). Those with a day come first. */
+        private fun hours(article: String, chosen: String): String {
+            val text = article.replace(TIME, "$1").replace(MARKUP, "$1")
+            // The heading goes along: under "Ramadan", closed restaurants are no rule for the year.
+            val found = ("== ==\n$text").split(ANY_HEADING).drop(1).chunked(2).flatMap { (heading, part) -> part.lines().map { heading to it } }.flatMap { (heading, line) ->
+                val all = line.split(SENTENCE).map { it.trim(' ', '*', ':') }
+                all.mapIndexedNotNull { i, one ->
+                    val isAbout = one.length > 20 && (TAP.containsMatchIn(one) || SHOPS.containsMatchIn(one) && OPEN.containsMatchIn(one))
+                    if (isAbout) (if (heading.isBlank()) "" else "$heading: ") + (if (RAMADAN in line && RAMADAN !in one) "(in $RAMADAN) " else "") + (if (GOES_ON.containsMatchIn(one) && i > 0) all[i - 1] + " " else "") + one else null
+                }
+            }.distinct()
+            val (first, others) = found.partition { TAP.containsMatchIn(it) || DAY.containsMatchIn(it) }
+            val kept = StringBuilder()
+            for (one in first + others) if (kept.length + one.length < MOST_HOURS) kept.append(one).append('\n')
+            return if (kept.isEmpty()) "" else "$HOURS\n${kept.trim()}"
+        }
+
+        /** Only this part of what was read, for a small question about it. */
+        internal fun hoursOf(source: CountrySource): String = source.text.substringAfter(HOURS, "").trim()
 
         private val LAWS = Regex("""<h2[^>]*>\s*Laws and cultural[^<]*</h2>(.*?)(?=<h2|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
         private val END = Regex("</(?:p|li|h[1-6])>")

@@ -17,6 +17,44 @@ enum class CustomsTopic(val key: String) { Meeting("meet"), Clothes("wear"), Eat
 /** What is good to know, in the order of the page. [key] is the word for the AI, and the others are in the app, see [CountryFacts]. */
 enum class CountryFact(val key: String? = null) { Money, Languages, Water("water"), Plug, Shops("shops"), Traffic }
 
+/**
+ * The only answers that the AI can give about these. The app writes the words, so no day or place gets lost: "Mostly closed" was there for
+ * shops that are closed on Sundays only (Denis).
+ */
+enum class CountryAnswer(val fact: CountryFact, val key: String) {
+    WaterGood(CountryFact.Water, "yes"), WaterPartly(CountryFact.Water, "not everywhere"), WaterBad(CountryFact.Water, "no"),
+    ShopsDaily(CountryFact.Shops, "every day"),
+    SundayClosed(CountryFact.Shops, "sunday closed"), SundayPartly(CountryFact.Shops, "sunday partly"),
+    FridayClosed(CountryFact.Shops, "friday closed"), FridayPartly(CountryFact.Shops, "friday partly"),
+    SaturdayClosed(CountryFact.Shops, "saturday closed"), SaturdayPartly(CountryFact.Shops, "saturday partly"),
+    ;
+
+    /** False for a day on which nobody rests in this country. An AI easily takes its own Sunday for that of everybody. */
+    fun isPossible(country: String): Boolean = when (this) {
+        SundayClosed, SundayPartly -> country !in NO_SUNDAY
+        FridayClosed, FridayPartly -> country in NO_SUNDAY && country != "IL" || country in SOME_FRIDAY
+        SaturdayClosed, SaturdayPartly -> country in SATURDAY
+        else -> true
+    }
+
+    companion object {
+        private fun set(codes: String) = codes.split(" ").toSet()
+
+        /** Countries whose day of rest isn't Sunday. */
+        private val NO_SUNDAY = set("AF BD BH DZ EG IL IQ IR JO KW LY MV OM QA SA SD SO SY YE")
+
+        /** Sunday is free, and many shops are closed for the prayer on Friday, or each region has its own day. */
+        private val SOME_FRIDAY = set("AE BN DJ EH KM MA MR MY PK PS TN")
+        private val SATURDAY = set("IL NP PS")
+
+        /** Comes after the answer about shops, where many of them close for some hours around midday. */
+        const val MIDDAY = "midday break"
+
+        /** Null for every other text, for example one of an older version. */
+        fun of(fact: CountryFact, text: String): CountryAnswer? = text.lowercase().replace(Regex("[^a-z]+"), " ").trim().removeSuffix(MIDDAY).trim().let { said -> entries.firstOrNull { it.fact == fact && it.key == said } }
+    }
+}
+
 /** A holiday or a festival that is on the same days every year. */
 data class CountryEvent(val name: String, val from: MonthDay, val to: MonthDay) {
     /** The next time from [today] on, as first and last day. */
@@ -35,7 +73,11 @@ data class CountryInfo(
     val national: CountryEvent? = null,
     /** The holidays of that list, from English to the language of the user. */
     val names: Map<String, String> = emptyMap(),
-    val facts: Map<CountryFact, String> = emptyMap(),
+    val facts: Map<CountryFact, CountryAnswer> = emptyMap(),
+    /** Many shops close for some hours around midday, as in Spain. */
+    val hasMiddayBreak: Boolean = false,
+    /** What the AI knows for [FamilyFacts]. Nobody has checked it. */
+    val family: Map<FamilyFact, String> = emptyMap(),
 ) {
     val isEmpty get() = advice.isEmpty() && topics.isEmpty() && facts.isEmpty()
 
@@ -46,16 +88,39 @@ data class CountryInfo(
     fun hasTips(isGood: Boolean) = advice.count { it.isGood == isGood } >= CountryPrompt.LEAST_TIPS
 
     companion object {
-        private const val LONGEST_FACT = 45
+        private const val LONGEST_FAMILY_FACT = 90
         private val LINE = Regex("""^[\s*#•-]*([a-z][a-z-]*)[*\s]*:\s*(.*)$""", RegexOption.IGNORE_CASE)
         private val DAYS = Regex("""(\d{2}-\d{2})(?:\s+(?:to\s+)?(\d{2}-\d{2}))?""")
 
-        /** The lines of the AI, see [CountryPrompt]. Also while the last one is still being written. */
-        fun read(text: String): CountryInfo {
+        private fun words(words: String) = Regex("""(?<!\p{L})(?:$words)(?!\p{L})""", RegexOption.IGNORE_CASE)
+
+        /** The page is kept for weeks, so what is only true today is wrong tomorrow. In the languages with texts written in advance. */
+        private val ONLY_NOW = words(
+            "today|tonight|tomorrow|yesterday|right now|now|currently|at the moment|this (?:week|month|year|season|summer|winter|spring|autumn)|" +
+                "heute|morgen ist|gestern|jetzt|gerade jetzt|derzeit|zurzeit|momentan|aktuell|im moment|diese[nrs]? (?:woche|monat|jahr|sommer|winter|frühling|herbst)|" +
+                "hoy|mañana es|ayer|ahora|actualmente|en este momento|est[ea] (?:semana|mes|año|verano|invierno)|" +
+                "aujourd['’]hui|maintenant|actuellement|en ce moment|cet(?:te)? (?:semaine|mois|année|été|hiver)|ce mois|" +
+                "oggi|ieri|adesso|attualmente|in questo momento|quest[oa'’] ?(?:settimana|mese|anno|estate|inverno)",
+        )
+        private val CLOSED = words("closed|geschlossen|cerrad[oa]s?|fermée?s?|chius[oaie]")
+
+        /** Days, hours, feasts or parts of the year. */
+        private val WHEN = Regex(
+            """\d|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:mon|diens|donners|frei|sams|sonn|feier)tag|mittwoch|lunes|martes|miércoles|jueves|viernes|sábado|domingo|festivo|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|férié|lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica|festiv""" +
+                """|holiday|weekend|wochenende|ramadan|ramadán|noon|lunch|afternoon|evening|night|morning|mittag|abend|nacht|siesta|mediodía|tarde|noche|midi|soir|nuit|pomeriggio|pranzo|sera|notte|summer|winter|sommer|verano|invierno|été|hiver|estate|inverno|prayer|gebet""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        /** True on every day of the year, as far as a machine can see that. Shoes [mayBeClosed] on every day. */
+        internal fun isAlwaysTrue(text: String, mayBeClosed: Boolean = false) = !ONLY_NOW.containsMatchIn(text) && (mayBeClosed || !CLOSED.containsMatchIn(text) || WHEN.containsMatchIn(text))
+
+        /** The lines of the AI, see [CountryPrompt]. Also while the last one is still being written. Answers that can't be true in the [country] are left out. */
+        fun read(text: String, country: String): CountryInfo {
             val lines = text.lines().mapNotNull { line -> LINE.find(line)?.let { it.groupValues[1].lowercase() to it.groupValues[2].replace("**", "").trim() } }
-                .filter { (_, value) -> value.any(Char::isLetterOrDigit) }
+                .filter { (key, value) -> value.any(Char::isLetterOrDigit) && (key == "name" || isAlwaysTrue(value, mayBeClosed = key == "wear")) }
             fun all(key: String) = lines.filter { it.first == key }.map { it.second }
             fun advice(good: String, bad: String) = all(good).distinct().take(CountryPrompt.MOST_TIPS).map { Advice(it, true) } + all(bad).distinct().take(CountryPrompt.MOST_TIPS).map { Advice(it, false) }
+            val facts = CountryFact.entries.mapNotNull { fact -> fact.key?.let(::all)?.firstOrNull { CountryAnswer.of(fact, it)?.isPossible(country) == true }?.let { fact to it } }.toMap()
             val first = advice("first-good", "first-bad")
             return CountryInfo(
                 all("first").firstOrNull()?.takeIf { first.isNotEmpty() }?.let { FirstAdvice(it, first) },
@@ -64,13 +129,11 @@ data class CountryInfo(
                 all("event").mapNotNull(::event),
                 all("national").firstNotNullOfOrNull(::event),
                 all("name").map { it.split("|").map(String::trim) }.filter { it.size == 2 && it[1].any(Char::isLetterOrDigit) }.associate { (english, own) -> english to own },
-                CountryFact.entries.mapNotNull { fact -> fact.key?.let(::all)?.firstNotNullOfOrNull(::short)?.let { fact to it } }.toMap(),
+                facts.mapValues { (fact, said) -> checkNotNull(CountryAnswer.of(fact, said)) },
+                facts[CountryFact.Shops]?.contains("midday", ignoreCase = true) == true,
+                // A longer one is left out. Cut short, it could lose what it depends on.
+                FamilyFact.entries.mapNotNull { fact -> all(fact.key).firstOrNull { it.length <= LONGEST_FAMILY_FACT }?.let { fact to it.trimEnd('.') } }.toMap(),
             )
-        }
-
-        /** A few words (Denis). Of a sentence only its beginning is taken, and a long one without a comma is left out. */
-        private fun short(text: String): String? = text.trimEnd('.').let { all ->
-            if (all.length <= LONGEST_FACT) all else all.split(Regex("""[.,;:(–]\s?""")).first().trim().takeIf { it.length in 3..LONGEST_FACT }
         }
 
         private fun event(line: String): CountryEvent? {

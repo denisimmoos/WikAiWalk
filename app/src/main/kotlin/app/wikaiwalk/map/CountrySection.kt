@@ -59,6 +59,8 @@ import app.wikaiwalk.R
 import app.wikaiwalk.ai.problemAction
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.sights.Advice
+import app.wikaiwalk.core.sights.Breastfeeding
+import app.wikaiwalk.core.sights.CountryAnswer
 import app.wikaiwalk.core.sights.CountryAsk
 import app.wikaiwalk.core.sights.CountryFact
 import app.wikaiwalk.core.sights.CountryFacts
@@ -69,6 +71,8 @@ import app.wikaiwalk.core.sights.CountrySite
 import app.wikaiwalk.core.sights.CountryState
 import app.wikaiwalk.core.sights.CustomsTopic
 import app.wikaiwalk.core.sights.EmergencyNumberList
+import app.wikaiwalk.core.sights.FamilyFact
+import app.wikaiwalk.core.sights.FamilyFacts
 import app.wikaiwalk.core.sights.Holiday
 import app.wikaiwalk.core.sights.TravelGuides
 import app.wikaiwalk.core.sights.converterWords
@@ -130,11 +134,39 @@ private val CountryFact.title get() = when (this) {
     CountryFact.Traffic -> R.string.customs_traffic
 }
 
+private val CountryAnswer.text get() = when (this) {
+    CountryAnswer.WaterGood -> R.string.customs_water_good
+    CountryAnswer.WaterPartly -> R.string.customs_water_partly
+    CountryAnswer.WaterBad -> R.string.customs_water_bad
+    CountryAnswer.ShopsDaily -> R.string.customs_shops_daily
+    CountryAnswer.SundayClosed -> R.string.customs_shops_sunday_closed
+    CountryAnswer.SundayPartly -> R.string.customs_shops_sunday_partly
+    CountryAnswer.FridayClosed -> R.string.customs_shops_friday_closed
+    CountryAnswer.FridayPartly -> R.string.customs_shops_friday_partly
+    CountryAnswer.SaturdayClosed -> R.string.customs_shops_saturday_closed
+    CountryAnswer.SaturdayPartly -> R.string.customs_shops_saturday_partly
+}
+
+private val FamilyFact.title get() = when (this) {
+    FamilyFact.Breastfeeding -> R.string.family_feeding
+    FamilyFact.CarSeat -> R.string.family_car
+    FamilyFact.TaxiSeat -> R.string.family_taxi
+    FamilyFact.Trains -> R.string.family_trains
+}
+
+private val Breastfeeding.words get() = when (this) {
+    Breastfeeding.Law -> R.string.family_law
+    Breastfeeding.Allowed -> R.string.family_allowed
+    Breastfeeding.Owner -> R.string.family_owner
+}
+
 private val LABELS = listOf(
     R.string.customs_hint, R.string.customs_ai, R.string.customs_likes, R.string.customs_avoid, R.string.customs_ask, R.string.customs_ask_text, R.string.customs_friendly,
     R.string.customs_facts, R.string.customs_type, R.string.customs_left, R.string.customs_right, R.string.customs_now, R.string.customs_national, R.string.customs_about, R.string.customs_wear_unknown, R.string.customs_source, R.string.customs_working, R.string.customs_failed,
     R.string.customs_listen, R.string.customs_no_sources, R.string.customs_partly, R.string.customs_write_again, R.string.customs_written, R.string.ai_again,
-) + CustomsTopic.entries.map { it.title } + CountryFact.entries.map { it.title }
+    R.string.customs_dos, R.string.family, R.string.family_unknown, R.string.family_ai, R.string.family_needed, R.string.family_up_to, R.string.family_or, R.string.family_years, R.string.family_taxi_none, R.string.family_half,
+    R.string.family_around, R.string.family_tables, R.string.family_supermarket, R.string.family_source,
+) + FamilyFact.entries.map { it.title } + Breastfeeding.entries.map { it.words } + CustomsTopic.entries.map { it.title } + CountryFact.entries.map { it.title } + CountryAnswer.entries.map { it.text } + R.string.customs_shops_midday
 
 /** Stands where the sources say nothing, so that nobody takes a gap for a guess (Denis). */
 private const val UNKNOWN = "-"
@@ -153,6 +185,8 @@ class CountryActions(
     val onGuides: (CountryPage) -> Unit,
     /** Has one of them told like a place. */
     val onListen: (Article) -> Unit,
+    /** Shows the changing tables around the user. */
+    val onChangingTables: () -> Unit,
 ) {
     fun openGoogleTranslate() = onOpenLink("https://translate.google.com")
 }
@@ -197,6 +231,7 @@ internal fun CountrySection(page: CountryPage, states: Map<CountryAsk, CountrySt
             info?.first?.let { AdviceCard(it.title, it.advice, Brand.YellowSoft, Brand.Navy) }
             // While the AI writes, what has arrived is there. Afterwards, every part is.
             fun isShown(isKnown: Boolean) = info != null && (isKnown || !isWorking)
+            if (isShown(info?.advice.orEmpty().isNotEmpty())) Heading(written(R.string.customs_dos))
             for (isGood in listOf(true, false)) {
                 val advice = info?.advice.orEmpty().filter { it.isGood == isGood }
                 if (isShown(advice.isNotEmpty())) AdviceCard(written(if (isGood) R.string.customs_likes else R.string.customs_avoid), advice, if (isGood) Brand.GreenSoft else Brand.RedSoft, if (isGood) Brand.Green else Brand.RedText)
@@ -216,6 +251,7 @@ internal fun CountrySection(page: CountryPage, states: Map<CountryAsk, CountrySt
                 }
             }
             if (page.country != null) Facts(page.country!!, info, language, currency, actions.onOpenLink)
+            if (page.country != null) Family(page.country!!, info, isWorking, actions.onChangingTables)
             if (info?.isEmpty == false && !isWorking) Sources(state, { actions.onWrite(ask, true) }, actions.onOpenLink)
             words.translation?.takeIf { it is Translation.Done }?.let { TranslatedByGoogle(it.from, isArticle = false, actions::openGoogleTranslate) }
         }
@@ -372,25 +408,78 @@ private fun Facts(country: String, info: CountryInfo?, language: String, currenc
                 CountryFact.Languages -> fixed?.languagesIn(language)
                 CountryFact.Plug -> plug
                 CountryFact.Traffic -> fixed?.drivesLeft?.let { written(if (it) R.string.customs_left else R.string.customs_right) }
-                CountryFact.Water, CountryFact.Shops -> info?.facts?.get(fact)
+                CountryFact.Water, CountryFact.Shops -> info?.facts?.get(fact)?.let { written(it.text) + if (fact == CountryFact.Shops && info.hasMiddayBreak) ". " + written(R.string.customs_shops_midday) else "" }
             }
             val link = when (fact) {
                 CountryFact.Money -> stringResource(R.string.customs_money_open) to search(converterWords(country, currency) ?: "$title $name")
                 CountryFact.Plug -> stringResource(R.string.customs_plug_open) to search(listOfNotNull(title, name, text?.substringBefore(" ·")).joinToString(" "), isForPictures = true)
                 else -> null
             }
-            Row(
-                Modifier.weight(1f).fillMaxHeight().clip(MaterialTheme.shapes.medium).background(if (link == null) Brand.Card else Brand.BlueSoft)
-                    .then(if (link == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clickable(onClickLabel = link.first, role = Role.Button) { onOpenLink(link.second) })
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    SmallText(title)
-                    Text(text ?: UNKNOWN, style = MaterialTheme.typography.titleSmall.ofWords())
-                }
-                if (link != null) Icon(painterResource(R.drawable.ic_open_topic), contentDescription = null, Modifier.size(20.dp).rotate(-90f), tint = Brand.BlueText)
-            }
+            Tile(title, listOf(text ?: UNKNOWN), Modifier.weight(1f).fillMaxHeight(), openLabel = link?.first, onOpen = link?.let { { onOpenLink(it.second) } })
         }
     }
+}
+
+/** One thing to know. With [onOpen], it is blue and leads somewhere. */
+@Composable
+private fun Tile(title: String, lines: List<String>, modifier: Modifier, note: String? = null, openLabel: String? = null, onOpen: (() -> Unit)? = null) = Row(
+    modifier.clip(MaterialTheme.shapes.medium).background(if (onOpen == null) Brand.Card else Brand.BlueSoft)
+        .then(if (onOpen == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen))
+        .padding(horizontal = 12.dp, vertical = 9.dp),
+    Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f)) {
+        SmallText(title)
+        for (line in lines) Text(line, style = MaterialTheme.typography.titleSmall.ofWords())
+        note?.let { SmallText(it) }
+    }
+    if (onOpen != null) Icon(painterResource(R.drawable.ic_open_topic), contentDescription = null, Modifier.size(20.dp).rotate(-90f), tint = Brand.BlueText)
+}
+
+/**
+ * For mothers and fathers (Denis). First what official pages say, then what the AI knows, marked as such. What neither knows is said in
+ * words, and never guessed.
+ */
+@Composable
+private fun Family(country: String, info: CountryInfo?, isWorking: Boolean, onChangingTables: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Heading(written(R.string.family))
+    val facts = remember(country) { FamilyFacts.of(country) }
+    val years = written(R.string.family_years)
+    @Composable
+    fun official(fact: FamilyFact): List<String> = when (fact) {
+        FamilyFact.Breastfeeding -> listOfNotNull(facts.breastfeeding?.let { written(it.words) })
+        FamilyFact.CarSeat -> listOfNotNull(
+            facts.carSeat?.let { seat ->
+                val limits = listOfNotNull(seat.years?.let { "$it $years" }, seat.centimetres?.let { "$it cm" })
+                if (limits.isEmpty()) written(R.string.family_needed) else written(R.string.family_up_to) + " " + limits.joinToString(" " + written(R.string.family_or) + " ")
+            },
+        )
+        FamilyFact.TaxiSeat -> if (facts.isTaxiWithoutSeatAllowed) listOf(written(R.string.family_taxi_none)) else emptyList()
+        FamilyFact.Trains -> facts.freeTrainsBelow?.let { free -> listOfNotNull("0–${free - 1} $years", facts.halfPriceBelow?.let { "${written(R.string.family_half)}: $free–${it - 1} $years" }) }.orEmpty()
+    }
+
+    @Composable
+    fun Fact(fact: FamilyFact, modifier: Modifier) {
+        val official = official(fact)
+        val own = info?.family?.get(fact)?.takeIf { fact in facts.unknown }
+        val lines = official + listOfNotNull(own)
+        Tile(written(fact.title), lines.ifEmpty { listOf(if (isWorking) "…" else written(R.string.family_unknown)) }, modifier, note = own?.let { written(R.string.family_ai) })
+    }
+    Fact(FamilyFact.Breastfeeding, Modifier.fillMaxWidth())
+    Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+        for (fact in listOf(FamilyFact.CarSeat, FamilyFact.TaxiSeat)) Fact(fact, Modifier.weight(1f).fillMaxHeight())
+    }
+    Fact(FamilyFact.Trains, Modifier.fillMaxWidth())
+    Tile(written(R.string.family_around), listOf(written(R.string.family_tables)), Modifier.fillMaxWidth(), onOpen = onChangingTables)
+    if (FamilyFacts.isInEurope(country)) Supermarkets(written(R.string.family_supermarket))
+    if (country in FamilyFacts.countries) SmallText(written(R.string.family_source))
+}
+
+/** Nobody has entered most of these on the map (Denis). */
+@Composable
+internal fun Supermarkets(text: String, modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().background(Brand.YellowSoft, MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+) {
+    Icon(painterResource(R.drawable.ic_baby), contentDescription = null, Modifier.size(22.dp), tint = Brand.Navy)
+    Text(text, style = MaterialTheme.typography.bodyMedium)
 }
