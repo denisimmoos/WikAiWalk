@@ -413,7 +413,9 @@
     <string name="customs_eat">Eating and tips</string>
     <string name="customs_tradition">Traditions and holidays</string>
     <string name="customs_law">Laws that surprise visitors</string>
-    <string name="customs_soon">Soon</string>
+    <string name="customs_national">National day</string>
+    <string name="customs_about">Follows the moon or the calendar there, so it can be a day earlier or later.</string>
+    <string name="customs_wear_unknown">Dress appropriately.</string>
     <string name="customs_now">Now</string>
     <string name="customs_facts">Good to know</string>
     <string name="customs_money">Money</string>

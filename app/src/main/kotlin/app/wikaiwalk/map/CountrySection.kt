@@ -62,13 +62,14 @@ import app.wikaiwalk.core.sights.Advice
 import app.wikaiwalk.core.sights.CountryAsk
 import app.wikaiwalk.core.sights.CountryFact
 import app.wikaiwalk.core.sights.CountryFacts
+import app.wikaiwalk.core.sights.CountryHolidays
 import app.wikaiwalk.core.sights.CountryInfo
 import app.wikaiwalk.core.sights.CountryPage
 import app.wikaiwalk.core.sights.CountrySite
 import app.wikaiwalk.core.sights.CountryState
 import app.wikaiwalk.core.sights.CustomsTopic
 import app.wikaiwalk.core.sights.EmergencyNumberList
-import app.wikaiwalk.core.sights.Soon
+import app.wikaiwalk.core.sights.Holiday
 import app.wikaiwalk.core.sights.TravelGuides
 import app.wikaiwalk.core.sights.converterWords
 import app.wikaiwalk.core.sights.moneyOf
@@ -131,7 +132,7 @@ private val CountryFact.title get() = when (this) {
 
 private val LABELS = listOf(
     R.string.customs_hint, R.string.customs_ai, R.string.customs_likes, R.string.customs_avoid, R.string.customs_ask, R.string.customs_ask_text, R.string.customs_friendly,
-    R.string.customs_facts, R.string.customs_type, R.string.customs_left, R.string.customs_right, R.string.customs_soon, R.string.customs_now, R.string.customs_source, R.string.customs_working, R.string.customs_failed,
+    R.string.customs_facts, R.string.customs_type, R.string.customs_left, R.string.customs_right, R.string.customs_now, R.string.customs_national, R.string.customs_about, R.string.customs_wear_unknown, R.string.customs_source, R.string.customs_working, R.string.customs_failed,
     R.string.customs_listen, R.string.customs_no_sources, R.string.customs_partly, R.string.customs_write_again, R.string.customs_written, R.string.ai_again,
 ) + CustomsTopic.entries.map { it.title } + CountryFact.entries.map { it.title }
 
@@ -207,10 +208,11 @@ internal fun CountrySection(page: CountryPage, states: Map<CountryAsk, CountrySt
             }
             for (topic in CustomsTopic.entries) {
                 val text = info?.topics?.get(topic)
-                if (isShown(text != null)) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                val holidays = if (topic == CustomsTopic.Traditions && page.country != null) remember(page.country, info, today) { CountryHolidays.next(page.country!!, info, today) } else emptyList()
+                if (isShown(text != null) || holidays.isNotEmpty() && !isWorking) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Heading(written(topic.title))
-                    if (topic == CustomsTopic.Traditions) remember(info, today) { info?.soon(today) }?.let { SoonLine(it, today) }
-                    Text(text ?: UNKNOWN, style = MaterialTheme.typography.bodyLarge.ofWords())
+                    Holidays(holidays, today)
+                    if (text != null || holidays.isEmpty()) Text(text ?: if (topic == CustomsTopic.Clothes) written(R.string.customs_wear_unknown) else UNKNOWN, style = MaterialTheme.typography.bodyLarge.ofWords())
                 }
             }
             if (page.country != null) Facts(page.country!!, info, language, currency, actions.onOpenLink)
@@ -333,20 +335,26 @@ private fun AskTheLocals() = Row(
 }
 
 /** In the order that the language has, for example "15. Februar". */
-private fun dayIn(language: String, day: LocalDate): String = Locale.forLanguageTag(language).let { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "dMMMM"), it).format(day) }
+private fun dayIn(language: String, day: LocalDate, parts: String = "dMMMM"): String = Locale.forLanguageTag(language).let { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, parts), it).format(day) }
 
+/** The national day first, and always with its date, then the next ones (Denis). */
 @Composable
-private fun SoonLine(soon: Soon, today: LocalDate) {
+private fun Holidays(holidays: List<Holiday>, today: LocalDate) {
     val language = LocalWords.current.language
-    val days = listOf(soon.from, soon.to).distinct().joinToString(" – ") { dayIn(language, it) }
-    val start = written(if (soon.from <= today) R.string.customs_now else R.string.customs_soon) + ": " + soon.event.name + ", " + days + "."
-    Text(
-        buildAnnotatedString {
-            withStyle(SpanStyle(Brand.BlueText, fontWeight = FontWeight.SemiBold)) { append(start) }
-            if (soon.event.note.isNotEmpty()) append(" " + soon.event.note)
-        },
-        style = MaterialTheme.typography.bodyLarge.ofWords(),
-    )
+    val national = written(R.string.customs_national)
+    for (one in holidays) {
+        val days = if (one.from == one.to) dayIn(language, one.from, if (one.from.year == today.year) "EEEdMMMM" else "EEEdMMMMy") else dayIn(language, one.from) + " – " + dayIn(language, one.to)
+        val title = if (one.isNational) national else one.name
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(Brand.BlueText, fontWeight = FontWeight.SemiBold)) { append("$title: ") }
+                append((if (one.from <= today) written(R.string.customs_now) + ", " else "") + days + if (one.isAbout) " *" else "")
+                if (one.isNational && !one.name.equals(national, ignoreCase = true)) append(" · " + one.name)
+            },
+            style = MaterialTheme.typography.bodyLarge.ofWords(),
+        )
+    }
+    if (holidays.any { it.isAbout }) SmallText("* " + written(R.string.customs_about))
 }
 
 /** Two next to each other. Money leads to Google's converter, and the plug to pictures of it, both in a browser (Denis). */

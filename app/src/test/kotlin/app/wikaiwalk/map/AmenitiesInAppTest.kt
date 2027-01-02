@@ -303,6 +303,18 @@ class AmenitiesInAppTest {
     }
 
     @Test
+    fun `the national day comes first with its date, and then the next holidays`() {
+        country("CH")
+        speaks("de")
+        start()
+        open()
+        waitFor("Nationalfeiertag: ")
+        assertTrue(has("1. August") && has("Auffahrt: ") && has("Kleide dich angemessen.") && !has("National Day") && !has("Ascension"))
+        screen.onNode(hasText("Auffahrt: ", substring = true)).performScrollTo()
+        draw("holidays")
+    }
+
+    @Test
     fun `near a border both countries can be chosen, and the customs follow`() {
         country("ES", "FR")
         start()
@@ -326,8 +338,9 @@ class AmenitiesInAppTest {
         tap("Plug")
         assertEquals("https://www.google.com/search?q=Plug+Switzerland+Type+C%2C+J&tbm=isch", opened())
         draw("facts")
-        // Clothes and shops.
-        assertEquals(2, screen.onAllNodes(hasText("-")).fetchSemanticsNodes().size)
+        // Shops.
+        assertTrue(has("Dress appropriately."))
+        assertEquals(1, screen.onAllNodes(hasText("-")).fetchSemanticsNodes().size)
         tap("GOV.UK")
         assertEquals("https://www.gov.uk/foreign-travel-advice/switzerland", opened())
     }
@@ -355,7 +368,7 @@ class AmenitiesInAppTest {
         open()
         waitFor("I can’t write about this country right now")
         draw("no-texts")
-        assertTrue(has("Friendly everywhere") && has("Polish Zloty") && has("Type C, E · 230 V") && !has("Good to drink"))
+        assertTrue(has("National day: ") && has("Friendly everywhere") && has("Polish Zloty") && has("Type C, E · 230 V") && !has("Good to drink"))
     }
 
     @Test

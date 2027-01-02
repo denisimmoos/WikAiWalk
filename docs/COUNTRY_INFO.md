@@ -18,7 +18,15 @@ Money, languages, plug and the side of the road never come from the AI (Denis). 
 | Money | Java's own list, in the language of the user |
 | Languages | `country-facts.txt`, from the official languages in CLDR, by hand for about 40 countries. At most 4 |
 | Plug and volts | `country-facts.txt`, from the article "Mains electricity by country" of the English Wikipedia, 2 January 2027. Where it names several voltages, the one of a household was chosen by hand |
+| National day | `holidays.txt`. The date was chosen by hand from the article "National day" of the English Wikipedia, 2 January 2027. Where a country has several, one was taken: 9 July for Argentina, 26 January for India, 30 July for Morocco, 11 November for Poland. Overseas parts of France and the USA have the day of that country |
+| Holidays | `holidays.txt`, the days off in the whole country until 2036, from the Python library [holidays](https://github.com/vacanza/holidays) (MIT licence). Holidays of single regions are missing |
 | Side of the road | `country-facts.txt`, checked against "Left- and right-hand traffic" of the English Wikipedia |
+
+`tools/make-holidays.py` writes `holidays.txt`. Run it again when a country changes a day, and before 2036.
+
+The national day comes first and always has its date (Denis). Then come the next three holidays. The AI writes their names in the language of the user, but not their days. Days that follow the moon can be a day earlier or later, and the page says so. 8 places have no national day on the list: the United Kingdom, Western Sahara, the Antarctic, Montserrat, Pitcairn, Saint Helena, South Georgia and the British Indian Ocean Territory. There the AI gives one with its date, or none (Denis).
+
+Without a word about clothes in the sources, the page says "Dress appropriately." (Denis).
 
 Tap water and shops are by the AI, four words at most. The app cuts a longer answer.
 
@@ -28,7 +36,7 @@ Wikivoyage answers "too many requests" (429) to whole networks at times. The app
 
 ## Rules for the AI
 
-1. Only what the sources say. Where they say nothing, it writes "-", and the page shows that (Denis).
+1. Only what the sources say. Where they say nothing, it writes "-", and the page shows that (Denis). Only tips and festivals may come from what it knows, see 5 and 9.
 2. A custom of one place, such as a mosque, is no rule for the whole country.
 3. A law is one only when a source calls it so.
 4. Nothing of the profile but its language: no style, interests, age or position (Denis).
@@ -36,7 +44,8 @@ Wikivoyage answers "too many requests" (429) to whole networks at times. The app
 6. Every line must make sense alone. In 0.96.2 it told visitors of Germany not to keep their hands in their pockets: Wikivoyage names that as a rule on signs at some memorials. Rules of single sites stay out now.
 7. The yellow box is only for countries where most visitors meet strict rules, such as in a mosque.
 8. The app uses the model that the user has chosen in the global settings. It never takes another one by itself (Denis).
-9. Only festivals whose day is the same every year and stands in the sources. They fill the line "Soon".
+9. Festivals that are not on the list may come from what the AI knows (Denis), but only with a day that is the same every year and that it is sure of.
+10. At most two laws, in 15 words.
 
 The lines are described in `CountryPrompt`. What the AI writes beside them is left out.
 

@@ -9,7 +9,9 @@ Clothes and religion	Vestiti e religione
 Eating and tips	Mangiare e mance
 Traditions and holidays	Tradizioni e feste
 Laws that surprise visitors	Leggi che sorprendono i visitatori
-Soon	Presto
+National day	Festa nazionale
+Follows the moon or the calendar there, so it can be a day earlier or later.	Dipende dalla luna o dal calendario locale, quindi può essere un giorno prima o dopo.
+Dress appropriately.	Vestiti in modo adeguato.
 Now	Adesso
 Good to know	Buono a sapersi
 Money	Denaro

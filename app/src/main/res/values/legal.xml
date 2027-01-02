@@ -119,7 +119,7 @@
         <item>Articles</item>
         <item>From Wikipedia, licence CC BY-SA 4.0. The app shortens, translates or retells them. The stories made from them have the same licence.</item>
         <item>The page about a country</item>
-        <item>From Wikivoyage, licence CC BY-SA 4.0, and from the travel advice of the British government, Open Government Licence 3.0. An AI retells them, and the text has the same licence as Wikivoyage.</item>
+        <item>From Wikivoyage, licence CC BY-SA 4.0, and from the travel advice of the British government, Open Government Licence 3.0. An AI retells them, and the text has the same licence as Wikivoyage. The dates of the holidays are from the Python library "holidays" (github.com/vacanza/holidays, MIT licence, © Vacanza Team and individual contributors).</item>
         <item>Pictures</item>
         <item>Mostly from Wikimedia Commons. Author and licence stand below each picture.</item>
         <item>Maps</item>

@@ -9,7 +9,9 @@ Clothes and religion	Vêtements et religion
 Eating and tips	Repas et pourboires
 Traditions and holidays	Traditions et fêtes
 Laws that surprise visitors	Lois qui surprennent les visiteurs
-Soon	Bientôt
+National day	Fête nationale
+Follows the moon or the calendar there, so it can be a day earlier or later.	Dépend de la lune ou du calendrier local, donc un jour plus tôt ou plus tard est possible.
+Dress appropriately.	Habille-toi de façon adaptée.
 Now	Maintenant
 Good to know	Bon à savoir
 Money	Argent
