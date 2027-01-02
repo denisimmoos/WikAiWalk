@@ -435,6 +435,17 @@
     <string name="customs_type">Type</string>
     <string name="customs_left">On the left</string>
     <string name="customs_right">On the right</string>
+    <string name="customs_water_good">Safe to drink</string>
+    <string name="customs_water_partly">Not safe everywhere</string>
+    <string name="customs_water_bad">Not for drinking</string>
+    <string name="customs_shops_daily">Most open every day</string>
+    <string name="customs_shops_midday">Many take a break around midday</string>
+    <string name="customs_shops_sunday_closed">Open, but mostly closed on Sundays</string>
+    <string name="customs_shops_sunday_partly">Open, on Sundays only some</string>
+    <string name="customs_shops_friday_closed">Open, but mostly closed on Fridays</string>
+    <string name="customs_shops_friday_partly">Open, on Fridays only some</string>
+    <string name="customs_shops_saturday_closed">Open, but mostly closed on Saturdays</string>
+    <string name="customs_shops_saturday_partly">Open, on Saturdays only some</string>
     <string name="customs_traffic">Traffic</string>
     <string name="customs_money_open">Currency converter</string>
     <string name="customs_plug_open">Pictures of it</string>

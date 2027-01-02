@@ -60,6 +60,7 @@ import app.wikaiwalk.ai.problemAction
 import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.sights.Advice
 import app.wikaiwalk.core.sights.Breastfeeding
+import app.wikaiwalk.core.sights.CountryAnswer
 import app.wikaiwalk.core.sights.CountryAsk
 import app.wikaiwalk.core.sights.CountryFact
 import app.wikaiwalk.core.sights.CountryFacts
@@ -133,6 +134,19 @@ private val CountryFact.title get() = when (this) {
     CountryFact.Traffic -> R.string.customs_traffic
 }
 
+private val CountryAnswer.text get() = when (this) {
+    CountryAnswer.WaterGood -> R.string.customs_water_good
+    CountryAnswer.WaterPartly -> R.string.customs_water_partly
+    CountryAnswer.WaterBad -> R.string.customs_water_bad
+    CountryAnswer.ShopsDaily -> R.string.customs_shops_daily
+    CountryAnswer.SundayClosed -> R.string.customs_shops_sunday_closed
+    CountryAnswer.SundayPartly -> R.string.customs_shops_sunday_partly
+    CountryAnswer.FridayClosed -> R.string.customs_shops_friday_closed
+    CountryAnswer.FridayPartly -> R.string.customs_shops_friday_partly
+    CountryAnswer.SaturdayClosed -> R.string.customs_shops_saturday_closed
+    CountryAnswer.SaturdayPartly -> R.string.customs_shops_saturday_partly
+}
+
 private val FamilyFact.title get() = when (this) {
     FamilyFact.Breastfeeding -> R.string.family_feeding
     FamilyFact.CarSeat -> R.string.family_car
@@ -152,7 +166,7 @@ private val LABELS = listOf(
     R.string.customs_listen, R.string.customs_no_sources, R.string.customs_partly, R.string.customs_write_again, R.string.customs_written, R.string.ai_again,
     R.string.customs_dos, R.string.family, R.string.family_unknown, R.string.family_ai, R.string.family_needed, R.string.family_up_to, R.string.family_or, R.string.family_years, R.string.family_taxi_none, R.string.family_half,
     R.string.family_around, R.string.family_tables, R.string.family_supermarket, R.string.family_source,
-) + FamilyFact.entries.map { it.title } + Breastfeeding.entries.map { it.words } + CustomsTopic.entries.map { it.title } + CountryFact.entries.map { it.title }
+) + FamilyFact.entries.map { it.title } + Breastfeeding.entries.map { it.words } + CustomsTopic.entries.map { it.title } + CountryFact.entries.map { it.title } + CountryAnswer.entries.map { it.text } + R.string.customs_shops_midday
 
 /** Stands where the sources say nothing, so that nobody takes a gap for a guess (Denis). */
 private const val UNKNOWN = "-"
@@ -394,7 +408,7 @@ private fun Facts(country: String, info: CountryInfo?, language: String, currenc
                 CountryFact.Languages -> fixed?.languagesIn(language)
                 CountryFact.Plug -> plug
                 CountryFact.Traffic -> fixed?.drivesLeft?.let { written(if (it) R.string.customs_left else R.string.customs_right) }
-                CountryFact.Water, CountryFact.Shops -> info?.facts?.get(fact)
+                CountryFact.Water, CountryFact.Shops -> info?.facts?.get(fact)?.let { written(it.text) + if (fact == CountryFact.Shops && info.hasMiddayBreak) ". " + written(R.string.customs_shops_midday) else "" }
             }
             val link = when (fact) {
                 CountryFact.Money -> stringResource(R.string.customs_money_open) to search(converterWords(country, currency) ?: "$title $name")

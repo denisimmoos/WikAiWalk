@@ -38,6 +38,16 @@ Type	Typ
 On the left	Links
 On the right	Rechts
 Listen in your style	In deinem Stil anhören
+Safe to drink	Trinkbar
+Not safe everywhere	Nicht überall trinkbar
+Not for drinking	Nicht trinken
+Most open every day	Meist täglich offen
+Open, but mostly closed on Sundays	Offen, sonntags meist geschlossen
+Open, on Sundays only some	Offen, sonntags nur einige
+Open, but mostly closed on Fridays	Offen, freitags meist geschlossen
+Open, on Fridays only some	Offen, freitags nur einige
+Open, but mostly closed on Saturdays	Offen, samstags meist geschlossen
+Open, on Saturdays only some	Offen, samstags nur einige
 Dos and don’ts	Was man tut und was nicht
 For mothers and fathers	Für Mütter und Väter
 Breastfeeding in public	Stillen in der Öffentlichkeit
@@ -59,3 +69,4 @@ Around you	In deiner Nähe
 Changing tables and nursing rooms	Wickeltische und Stillräume
 Big supermarkets often have a changing table. Look there on your way too.	Grosse Supermärkte haben oft einen Wickeltisch. Schau unterwegs auch dort.
 Lines without a note are from official pages, January 2027. Small children often travel without their own seat. Rules can change and differ from region to region.	Zeilen ohne Hinweis stammen von offiziellen Seiten, Januar 2027. Kleine Kinder reisen oft ohne eigenen Sitzplatz. Regeln können sich ändern und je nach Region anders sein.
+Many take a break around midday	Viele machen mittags Pause

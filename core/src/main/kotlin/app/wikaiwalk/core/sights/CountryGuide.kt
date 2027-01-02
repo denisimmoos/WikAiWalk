@@ -138,9 +138,9 @@ class CountryGuide(
         val started = CountryState(isWorking = true, sources = reading.sources.map { it.url }, missing = reading.missing, writer = writer)
         val text = stories.writePage(CountryPrompt.of(ask.country, ask.region, ask.language, reading.sources, likes, avoid)) { soFar ->
             // Only whole lines, so that no half word is on the page.
-            if (before == null) CountryInfo.read(soFar.substringBeforeLast('\n', "")).takeUnless { it.isEmpty }?.let { show(ask, started.copy(info = it)) }
+            if (before == null) CountryInfo.read(soFar.substringBeforeLast('\n', ""), ask.country).takeUnless { it.isEmpty }?.let { show(ask, started.copy(info = it)) }
         }
-        val info = CountryInfo.read(text)
+        val info = CountryInfo.read(text, ask.country)
         if (info.isEmpty) throw AiException(AiProblem.NoAnswer)
         val written = Written(ask, CountryPrompt.VERSION, text, started.sources, reading.missing, clock.epochMillis(), writer, hasFamily = true)
         // It is paid, so it is kept before anything else is asked.
@@ -153,17 +153,19 @@ class CountryGuide(
     /** At least 3 tips of each kind, and no gap that can be filled (Denis). Once only, and a page with fewer is still a good one. */
     private suspend fun fill(written: Written, likes: String, avoid: String): Written {
         val ask = written.ask
-        val info = CountryInfo.read(written.text)
+        val info = CountryInfo.read(written.text, ask.country)
         // Pages from before 0.99.0 have no lines for mothers and fathers. They get them with this small question, and aren't written anew.
         val gaps = info.gaps(CountryPrompt.hasOwnNames(ask.country, ask.language)) + if (written.hasFamily) emptyList() else CountryPrompt.familyGaps(ask.country)
-        if (gaps.isEmpty() && info.hasTips(true) && info.hasTips(false)) return written.copy(isFilled = true)
+        if (gaps.isEmpty() && info.hasTips(true) && info.hasTips(false)) return written.copy(hasAskedGaps = true)
         return try {
-            val answer = stories.writePage(CountryPrompt.more(ask.country, info, gaps, ask.language, likes, avoid))
-            val new = CountryInfo.read(answer)
+            // Mostly they are still saved, and the sites cost nothing.
+            val hours = if (gaps.none { it == CountryFact.Water.key || it == CountryFact.Shops.key }) "" else read(ask.country).sources.joinToString("\n", transform = CountrySources::hoursOf).trim()
+            val answer = stories.writePage(CountryPrompt.more(ask.country, info, gaps, hours, ask.language, likes, avoid))
+            val new = CountryInfo.read(answer, ask.country)
             val tips = listOf(true, false).flatMap { isGood -> new.advice.filter { it.isGood == isGood }.take((CountryPrompt.LEAST_TIPS - info.advice.count { it.isGood == isGood }).coerceAtLeast(0)) }
                 .map { (if (it.isGood) "good: " else "bad: ") + it.text }
-            val lines = new.topics.map { it.key.key to it.value } + new.facts.map { it.key.key.orEmpty() to it.value } + new.family.map { it.key.key to it.value } + new.names.map { "name" to "${it.key} | ${it.value}" }
-            written.copy(text = (listOf(written.text) + tips + lines.filter { it.first in gaps }.map { "${it.first}: ${it.second}" }).joinToString("\n"), isFilled = true, hasFamily = true)
+            val lines = new.topics.map { it.key.key to it.value } + new.facts.map { it.key.key.orEmpty() to it.value.key + if (it.key == CountryFact.Shops && new.hasMiddayBreak) ", ${CountryAnswer.MIDDAY}" else "" } + new.family.map { it.key.key to it.value } + new.names.map { "name" to "${it.key} | ${it.value}" }
+            written.copy(text = (listOf(written.text) + tips + lines.filter { it.first in gaps }.map { "${it.first}: ${it.second}" }).joinToString("\n"), hasAskedGaps = true, hasFamily = true)
         } catch (_: AiException) {
             written
         }
@@ -172,25 +174,25 @@ class CountryGuide(
     /** Another language, or another try after the AI has failed, needs no new questions. Only a site that is missing is asked again. */
     private suspend fun read(country: String): CountryReading {
         val now = clock.epochMillis()
-        val known = store.saved<List<Read>>(SOURCES_FILE).orEmpty().filter { now - it.atMillis in 0 until SOURCES_KEPT_MILLIS && it.atMillis >= renewal().sinceMillis }
+        val known = store.saved<List<Read>>(SOURCES_FILE).orEmpty().filter { it.version == SOURCES_VERSION && now - it.atMillis in 0 until SOURCES_KEPT_MILLIS && it.atMillis >= renewal().sinceMillis }
         val own = known.filter { it.country == country }
         val reading = sources.read(country, own.map { it.source })
-        val new = reading.sources.filter { one -> own.none { it.source == one } }.map { Read(country, now, it) }
+        val new = reading.sources.filter { one -> own.none { it.source == one } }.map { Read(country, now, it, SOURCES_VERSION) }
         if (new.isNotEmpty()) store.write(SOURCES_FILE, Json.encodeToString((new + known).take(MAX_SOURCES)))
         return reading
     }
 
     @Serializable
-    private data class Read(val country: String, val atMillis: Long, val source: CountrySource)
+    private data class Read(val country: String, val atMillis: Long, val source: CountrySource, /** Goes up when more is taken out of an article. */ val version: Int = 1)
 
     private fun load(): List<Written> = store.saved<List<Written>>(FILE).orEmpty().filter { it.version == CountryPrompt.VERSION }
 
     @Serializable
-    private data class Written(val ask: CountryAsk, val version: Int, val text: String, val sources: List<String>, val missing: List<CountrySite>, val atMillis: Long, val writer: String, val isFilled: Boolean = false, val hasFamily: Boolean = false) {
+    private data class Written(val ask: CountryAsk, val version: Int, val text: String, val sources: List<String>, val missing: List<CountrySite>, val atMillis: Long, val writer: String, /** Called `isFilled` until 0.98.2. Those pages are asked about once more, because of answers that were only true on some days. */ val hasAskedGaps: Boolean = false, val hasFamily: Boolean = false) {
         /** Nothing is left to ask. */
-        val isComplete get() = isFilled && hasFamily
+        val isComplete get() = hasAskedGaps && hasFamily
 
-        fun state() = CountryState(CountryInfo.read(text), isWorking = false, sources, missing, atMillis, writer)
+        fun state() = CountryState(CountryInfo.read(text, ask.country), isWorking = false, sources, missing, atMillis, writer)
     }
 
     companion object {
@@ -198,6 +200,7 @@ class CountryGuide(
         private const val MAX_SAVED = 100
         private const val SECOND_TRY_MILLIS = 5_000L
         const val SOURCES_FILE = "country-sources.json"
+        private const val SOURCES_VERSION = 2
         private const val SOURCES_KEPT_MILLIS = 7 * 24 * 3_600_000L
 
         /** Each has up to 40,000 letters. */

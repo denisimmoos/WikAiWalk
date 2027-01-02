@@ -30,7 +30,9 @@ The national day comes first and always has its date (Denis). Then come the next
 
 Without a word about clothes in the sources, the page says "Dress appropriately." (Denis).
 
-Tap water and shops are by the AI, four words at most. The app cuts a longer answer.
+Tap water and shops are by the AI, but it can only choose one of a few answers, such as "sunday closed", and the app writes the words (`CountryAnswer`). In 0.98.2 the page said "Mostly closed" for shops that are closed on Sundays only (Denis). A day on which nobody rests in this country is refused. Each answer is the usual one in the country: a town or a shop can differ.
+
+Where an article says something about shops and tap water, in any part of it, the sentence goes to the AI with its heading. Before 0.99.2, most of them never reached it. Looked at with the real articles of 19 countries on 2 January 2027, among them Israel, Iran, Egypt, the Emirates, Spain, Greece, Japan, Nepal and the USA.
 
 `core/src/main/resources/country-sources.txt` has the address of each country on both sites, made on 2 January 2027. 13 have no travel advice, among them the United Kingdom.
 
@@ -65,6 +67,18 @@ The tip about changing tables in big supermarkets is for the countries of Europe
 8. The app uses the model that the user has chosen in the global settings. It never takes another one by itself (Denis).
 9. Festivals that are not on the list may come from what the AI knows (Denis), but only with a day that is the same every year and that it is sure of.
 10. At most two laws, in 15 words.
+11. Every line is true on any day of the year, because a page is kept for weeks (Denis). Nothing about today or the season. If something holds only on some days, in Ramadan, in one region or at one kind of place, the line says so, or it is left out.
+
+The app checks rule 11 as far as it can (`CountryInfo.isAlwaysTrue`): lines with words like "today" or "currently", and lines that call something closed without saying when, are left out and asked for once more. It knows these words in English, German, Spanish, French and Italian. It can't see a region or Ramadan that the AI has forgotten.
+
+| Line | What could go wrong the same way | What stops it |
+|---|---|---|
+| Shops, tap water | "Closed", "Mostly good" | Fixed answers, and a second question |
+| Tips, meeting, eating, traditions, laws | "Restaurants are closed", "Today is a holiday" | The check, and rule 11 |
+| Clothes | A scarf is for mosques, not for the street | Rule 11 only |
+| Mothers and fathers | A long line that is cut before its condition | It is left out instead of cut |
+| National day, festivals | A day that moves every year | The list in the app. From the AI only days that stay the same |
+| Money, languages, plug, side of the road | Nothing that changes with the day | The lists in the app |
 
 The lines are described in `CountryPrompt`. What the AI writes beside them is left out.
 
@@ -77,7 +91,7 @@ The lines are described in `CountryPrompt`. What the AI writes beside them is le
 | "Write everything again" in Global settings | Each country when it is opened next, with new sources. Nothing is deleted, and "Undo" takes it back |
 | An old text, and no new one can be written | The old one, with its date. The next look tries again |
 | One source missing | The app waits a moment and asks it once more. If it is still away, the page is written from the other one and says so. When the page is opened again, the app asks the missing one by itself, once while it runs, and writes the page anew from both |
-| Gaps | If meeting, eating, traditions, tap water, shops, the names of the holidays or tips are missing, the app asks the AI once for these lines alone, without the sources, so it costs next to nothing. Laws are never asked for like that. What the AI isn't sure of stays "-" (Denis, 2 January 2027: on the first opening much was empty, and there after loading again) |
+| Gaps | If meeting, eating, traditions, tap water, shops, the names of the holidays or tips are missing, the app asks the AI once for these lines alone, without the sources, so it costs next to nothing. What the articles say about shops and water goes with it, when that is asked. Laws are never asked for like that. Pages that were saved before 0.99.2 get this question once. What the AI isn't sure of stays "-" (Denis, 2 January 2027: on the first opening much was empty, and there after loading again) |
 | It breaks off | Nothing is saved, and the sources are kept for 7 days |
 | No internet | The saved text. For another part of the same country, the one that is there. Otherwise general advice |
 

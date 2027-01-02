@@ -38,6 +38,16 @@ Type	Type
 On the left	À gauche
 On the right	À droite
 Listen in your style	Écouter dans ton style
+Safe to drink	Potable
+Not safe everywhere	Pas potable partout
+Not for drinking	Ne pas boire
+Most open every day	La plupart ouverts tous les jours
+Open, but mostly closed on Sundays	Ouverts, mais presque tous fermés le dimanche
+Open, on Sundays only some	Ouverts, le dimanche seulement certains
+Open, but mostly closed on Fridays	Ouverts, mais presque tous fermés le vendredi
+Open, on Fridays only some	Ouverts, le vendredi seulement certains
+Open, but mostly closed on Saturdays	Ouverts, mais presque tous fermés le samedi
+Open, on Saturdays only some	Ouverts, le samedi seulement certains
 Dos and don’ts	À faire et à éviter
 For mothers and fathers	Pour les mères et les pères
 Breastfeeding in public	Allaiter en public
@@ -59,3 +69,4 @@ Around you	Autour de toi
 Changing tables and nursing rooms	Tables à langer et salles d’allaitement
 Big supermarkets often have a changing table. Look there on your way too.	Les grands supermarchés ont souvent une table à langer. Regarde aussi là en chemin.
 Lines without a note are from official pages, January 2027. Small children often travel without their own seat. Rules can change and differ from region to region.	Les lignes sans remarque viennent de pages officielles, janvier 2027. Les petits enfants voyagent souvent sans place à eux. Les règles peuvent changer et varier selon la région.
+Many take a break around midday	Beaucoup ferment à midi

@@ -338,8 +338,8 @@ class AmenitiesInAppTest {
         start()
         open()
         waitFor("Nationalfeiertag: ")
-        assertTrue(has("1. August") && has("Auffahrt: ") && has("Kleide dich angemessen.") && !has("National Day") && !has("Ascension"))
-        screen.onNode(hasText("Auffahrt: ", substring = true)).performScrollTo()
+        assertTrue(has("1. August") && has("Auffahrt: ") && has("Kleide dich angemessen.") && has("Offen, sonntags meist geschlossen") && has("Trinkbar") && !has("National Day") && !has("Ascension"))
+        screen.onNode(hasText("Trinkbar")).performScrollTo()
         draw("holidays")
     }
 
@@ -360,7 +360,7 @@ class AmenitiesInAppTest {
         country("CH")
         start()
         open()
-        waitFor("Good to drink")
+        waitFor("Safe to drink")
         assertTrue(has("Type C, J · 230 V") && has("German, French, Italian, Romansh") && has("Swiss Franc") && has("On the right"))
         tap("Money")
         assertEquals("https://www.google.com/search?q=1+USD+in+CHF", opened())
@@ -386,7 +386,7 @@ class AmenitiesInAppTest {
         country("CH")
         start()
         open()
-        waitFor("Good to drink")
+        waitFor("Safe to drink")
         assertTrue(has("Dos and don’ts") && has("For mothers and fathers"))
         draw("dos")
         assertTrue(has("Up to 150 cm") && has("0–5 years") && has("Half price: 6–15 years"))
@@ -423,13 +423,13 @@ class AmenitiesInAppTest {
         country("CH")
         start()
         open()
-        waitFor("Good to drink")
+        waitFor("Safe to drink")
         app.settings.change { copy(global = global.copy(countryRenewal = CountryRenewal(sinceMillis = Long.MAX_VALUE))) }
         app.keys.remove(AiService.Claude.name, null)
         screen.onAllNodes(hasContentDescription("Close")).onFirst().performClick()
         open()
         waitFor("I can’t write about this country right now")
-        assertTrue(has("Good to drink") && screen.onAllNodes(hasText("Written on: ", substring = true)).fetchSemanticsNodes().size == 1)
+        assertTrue(has("Safe to drink") && screen.onAllNodes(hasText("Written on: ", substring = true)).fetchSemanticsNodes().size == 1)
         draw("old-text")
     }
 
@@ -441,7 +441,7 @@ class AmenitiesInAppTest {
         open()
         waitFor("I can’t write about this country right now")
         draw("no-texts")
-        assertTrue(has("National day: ") && has("Friendly everywhere") && has("Polish Zloty") && has("Type C, E · 230 V") && !has("Good to drink"))
+        assertTrue(has("National day: ") && has("Friendly everywhere") && has("Polish Zloty") && has("Type C, E · 230 V") && !has("Safe to drink"))
     }
 
     @Test
@@ -454,7 +454,7 @@ class AmenitiesInAppTest {
         draw("no-sources")
         isOffline = false
         tap("Try again")
-        waitFor("Good to drink")
+        waitFor("Safe to drink")
     }
 
     private fun goTo(title: String, latitude: Double, longitude: Double) = scenario.onActivity {

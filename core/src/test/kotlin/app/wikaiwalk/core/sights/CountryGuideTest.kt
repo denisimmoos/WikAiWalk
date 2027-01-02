@@ -54,7 +54,7 @@ class CountryGuideTest {
     fun `it is written once from both sources, and then kept`() = runTest {
         saveKey()
         val state = open(guide())
-        assertEquals("Good to drink", state.info?.facts?.get(CountryFact.Water))
+        assertEquals(CountryAnswer.WaterGood, state.info?.facts?.get(CountryFact.Water))
         assertEquals(listOf("https://en.wikivoyage.org/wiki/Sample", "https://www.gov.uk/foreign-travel-advice/colombia"), state.sources)
         assertEquals(5, state.writtenAtMillis)
         assertFalse(state.isWorking)
@@ -150,7 +150,7 @@ class CountryGuideTest {
     @Test
     fun `gaps are filled with one small question, but never laws`() = runTest {
         saveKey()
-        model.answer(tips + "meet: Hands.\nwear: -\neat: -\ntradition: Big.\nlaw: -\nwater: -\nshops: Closed on Sundays\nname: Christmas Day | Weihnachten")
+        model.answer(tips + "meet: Hands.\nwear: -\neat: -\ntradition: Big.\nlaw: -\nwater: -\nshops: Sunday closed.\nname: Christmas Day | Weihnachten")
         model.answer("eat: Round up.\nwater: -\nlaw: No gum.\nmeet: Something else.\ngood: one more")
         val info = open(guide()).info!!
         val small = model.prompts.last()
@@ -164,9 +164,50 @@ class CountryGuideTest {
     }
 
     @Test
+    fun `a saved page that says something which is only true on some days is corrected with one small question`() = runTest {
+        saveKey()
+        model.answer(tips + "meet: Hands.\neat: Restaurants are closed.\ntradition: Big.\nwater: yes\nshops: Mostly closed\nname: Christmas Day | Weihnachten")
+        model.fail(AiProblem.Unpaid)
+        val first = open(guide())
+        assertTrue(CountryFact.Shops !in first.info!!.facts && CustomsTopic.Eating !in first.info!!.topics, "wrong is worse than nothing")
+        // As 0.98.2 has saved it.
+        store.write(CountryGuide.FILE, store.read(CountryGuide.FILE)!!.replace(Regex("\"hasAskedGaps\":\\w+"), "\"isFilled\":true").let { if ("isFilled" in it) it else it.replace("\"writer\"", "\"isFilled\":true,\"writer\"") })
+        model.answer("eat: Many restaurants are closed on Mondays.\nshops: sunday closed")
+        val info = open(guide()).info!!
+        assertEquals(CountryAnswer.SundayClosed to "Many restaurants are closed on Mondays.", info.facts[CountryFact.Shops] to info.topics[CustomsTopic.Eating])
+        assertEquals(6, info.advice.size)
+        val small = model.prompts.last()
+        assertTrue("shops: " in small.rules && "water: " !in small.rules)
+        open(guide())
+        assertEquals(3, model.prompts.size)
+    }
+
+    @Test
+    fun `what an article says about shops and tap water is found in every part, and goes with the small question`() = runTest {
+        saveKey()
+        val article = FakeCountries.WIKIVOYAGE.replace("A castle.", "A castle. Most [[Shop|shops]] are closed on Sundays. The '''tap water''' is fine in big towns. Shops sell hats.")
+        http.otherwise = { if ("wikivoyage" in it) HttpAnswer(200, article) else FakeCountries.site(it) }
+        model.answer(tips + "meet: Hands.\neat: Late.\ntradition: Big.\nwater: Mostly good\nshops: closed\nname: Christmas Day | Weihnachten")
+        model.answer("water: not everywhere\nshops: sunday closed, midday break")
+        val info = open(guide()).info!!
+        for (prompt in model.prompts) assertTrue("Most shops are closed on Sundays." in prompt.material && "The tap water is fine in big towns." in prompt.material && "sell hats" !in prompt.material)
+        assertTrue("Take off your hat" !in model.prompts.last().material)
+        assertEquals(CountryAnswer.WaterPartly to true, info.facts[CountryFact.Water] to info.hasMiddayBreak)
+        assertEquals(2 to 2, http.requests.size to model.prompts.size)
+        assertEquals(info, open(guide()).info)
+    }
+
+    @Test
+    fun `a sentence about shops keeps what it depends on`() {
+        val article = "==Understand==\nOld.\n===Festivals===\nIn Ramadan people fast. Restaurants and shops stay closed by day.\n\n==Buy==\nA long break is from {{time|14:00}} to {{time|17:00}}. Then the shops open again."
+        val hours = CountrySources.hoursOf(CountrySource(CountrySite.Wikivoyage, CountrySources.short(article), ""))
+        assertEquals("Festivals: (in Ramadan) Restaurants and shops stay closed by day.\nBuy: A long break is from 14:00 to 17:00. Then the shops open again.", hours)
+    }
+
+    @Test
     fun `gaps that could not be filled are asked for the next time, and the page is saved before`() = runTest {
         saveKey()
-        model.answer(tips + "meet: Hands.\neat: Late.\ntradition: Big.\nwater: Good\nshops: Open")
+        model.answer(tips + "meet: Hands.\neat: Late.\ntradition: Big.\nwater: yes\nshops: every day")
         model.fail(AiProblem.Unpaid)
         assertEquals(emptyMap(), open(guide()).info?.names)
         model.answer("name: Christmas Day | Weihnachten")
@@ -245,7 +286,7 @@ class CountryGuideTest {
     @Test
     fun `too few tips are asked for once more, and only what is missing is taken`() = runTest {
         saveKey()
-        model.answer("good: wave\ngood: smile\nbad: shout\nbad: push\nbad: spit\nbad: litter\nmeet: Hands.\neat: Late.\ntradition: Big.\nwater: Good\nshops: Open\nname: Christmas Day | Weihnachten")
+        model.answer("good: wave\ngood: smile\nbad: shout\nbad: push\nbad: spit\nbad: litter\nmeet: Hands.\neat: Late.\ntradition: Big.\nwater: yes\nshops: every day\nname: Christmas Day | Weihnachten")
         model.answer("good: say hello\ngood: one too many\nbad: not asked for")
         val info = open(guide()).info!!
         assertEquals(listOf("wave", "smile", "say hello"), info.advice.filter { it.isGood }.map { it.text })
