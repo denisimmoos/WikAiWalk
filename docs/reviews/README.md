@@ -12,6 +12,7 @@ The reviews up to 0.91.0 were written down on 1 January 2027, from the pull requ
 
 | Date | Version | Review |
 |---|---|---|
+| 2027-01-02 | 0.94.0 | [Every Android version, before `main`](2027-01-02-0.94.0-every-android-version.md) |
 | 2027-01-02 | 0.94.0 | [Emergency numbers](2027-01-02-0.94.0-emergency-numbers.md) |
 | 2027-01-02 | 0.93.1 | [Cash machines, pharmacies, police and hospitals](2027-01-02-0.93.1-pharmacies-police-hospitals.md) |
 | 2027-01-01 | 0.92.2 | [Toilets, drinking water and benches](2027-01-01-0.92.2-toilets-water-benches.md) |
