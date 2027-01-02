@@ -33,6 +33,7 @@ import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.sights.AmenityKind
+import app.wikaiwalk.core.sights.FakeCountries
 import app.wikaiwalk.core.sights.NearbyAmenities
 import app.wikaiwalk.core.sights.OwnCountry
 import app.wikaiwalk.core.wiki.Article
@@ -77,11 +78,16 @@ class AmenitiesInAppTest {
     private var answer: (String) -> HttpAnswer = FakeHttpClient::amenities
     private val asked = mutableListOf<String>()
     private var isCountryKnown = true
+    private var isOffline = false
 
     private fun start() {
         app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-5678")!!)
+        app.storyModel.otherwise = FakeCountries::page
         app.http.otherwise = { url ->
             when {
+                isOffline -> null
+                FakeCountries.site(url) != null -> FakeCountries.site(url)
                 "/v2/places" in url -> answer(url).also { asked += url }
                 "geocode/reverse" in url -> if (isCountryKnown) FakeHttpClient.amenities(url) else HttpAnswer(503, "")
                 "gscoord" in url -> HttpAnswer(200, """{"query":{"pages":[{"pageid":9,"title":"Old mill","fullurl":"https://x/9","coordinates":[{"lat":43.3174,"lon":-1.9821}]}]}}""")
@@ -166,6 +172,8 @@ class AmenitiesInAppTest {
         screen.onNodeWithText("Old mill").assertDoesNotExist()
         // Seven kinds, one credit each.
         waitUntil("all signs") { scenario.run { var n = 0; onActivity { n = it.map.amenitiesOnMap().map { one -> one.kind }.distinct().size }; n == 7 } }
+        waitFor("Written by AI, so it can be wrong.")
+        assertTrue(has("Clothes and religion") && has("Traffic"))
         draw("all-signs")
         choose("Toilets")
         waitFor("150 m, south")
@@ -198,11 +206,11 @@ class AmenitiesInAppTest {
         open()
         waitFor("Spanien")
         // San Sebastián.
-        waitFor("Begrüsse die Leute mit „Kaixo“ oder „Hola“")
+        waitFor("Begrüsse die Leute mit „Kaixo“")
         draw("german")
-        assertTrue(has("Besser nicht") && has("Nicht sicher? Frag die Einheimischen") && !has("Better not") && !has("Google Translate"))
+        assertTrue(has("Besser nicht") && has("Nicht sicher? Frag die Einheimischen") && has("Von einer KI geschrieben") && !has("Better not") && !has("Google Translate"))
         speaks("es")
-        waitFor("Mejor no")
+        waitFor("saludes con «Kaixo»")
         draw("spanish")
         assertEquals(0, app.translator.loads)
         speaks("en")
@@ -217,16 +225,17 @@ class AmenitiesInAppTest {
         start()
         open()
         waitFor("the app needs 35 MB once")
+        waitFor("Women cover their hair with a scarf")
         assertTrue(has("Better not") && has("Turcja"))
         draw("needs-loading")
         tap("Load now")
         waitFor("[pl] Better not")
         draw("translated")
-        assertTrue(has("by Google Translate") && !has("Load now") && screen.onAllNodes(hasText("In a mosque")).fetchSemanticsNodes().isEmpty())
+        assertTrue(has("by Google Translate") && !has("Load now") && screen.onAllNodes(hasText("Better not")).fetchSemanticsNodes().isEmpty())
         // The translator doesn't know this one.
         speaks("eu")
         waitFor("The app can't translate from English into your language.")
-        assertTrue(has("In a mosque"))
+        waitFor("In a mosque")
     }
 
     @Test
@@ -263,13 +272,44 @@ class AmenitiesInAppTest {
     }
 
     @Test
-    fun `a country without texts has general advice and its money`() {
-        country("PL")
+    fun `money opens the converter and the plug its pictures, and what nobody knows is a line`() {
+        country("CH")
         start()
         open()
-        waitFor("Customs of this country are still missing")
+        waitFor("Type F, 230 V")
+        tap("Money")
+        assertEquals("https://www.google.com/search?q=1+USD+in+CHF", opened())
+        tap("Plug")
+        assertEquals("https://www.google.com/search?q=Plug+Switzerland+Type+F%2C+230+V&tbm=isch", opened())
+        draw("facts")
+        // Clothes and shops.
+        assertEquals(2, screen.onAllNodes(hasText("-")).fetchSemanticsNodes().size)
+        tap("GOV.UK")
+        assertEquals("https://www.gov.uk/foreign-travel-advice/switzerland", opened())
+    }
+
+    @Test
+    fun `without a key for the AI, there is general advice and the money, and the way to the key`() {
+        country("PL")
+        start()
+        app.keys.remove(AiService.Claude.name, null)
+        open()
+        waitFor("I can’t write about this country right now")
         draw("no-texts")
-        assertTrue(has("Friendly everywhere") && has("Polish Zloty"))
+        assertTrue(has("Friendly everywhere") && has("Polish Zloty") && has("Type F, 230 V").not())
+    }
+
+    @Test
+    fun `without internet the page says why, and another try brings it`() {
+        country("PL")
+        start()
+        isOffline = true
+        open()
+        waitFor("Your AI doesn’t write without them")
+        draw("no-sources")
+        isOffline = false
+        tap("Try again")
+        waitFor("Type F, 230 V")
     }
 
     private fun goTo(title: String, latitude: Double, longitude: Double) = scenario.onActivity {

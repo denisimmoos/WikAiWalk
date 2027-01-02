@@ -2,7 +2,6 @@ package app.wikaiwalk.core.sights
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class LanguagePlacesTest {
@@ -21,13 +20,8 @@ class LanguagePlacesTest {
     }
 
     @Test
-    fun `the greeting and some customs follow the language`() {
-        val swiss = assertNotNull(CountryInfoList.of("CH"))
-        fun hello(language: String?) = swiss.where(language).advice.first().text.substringAfter("“").substringBefore("”")
-        assertEquals("Bonjour", hello("fr"))
-        assertEquals("Buongiorno", hello("it"))
-        assertEquals("Grüezi", hello(null))
-        assertEquals(6, swiss.where("fr").advice.size)
+    fun `the page knows what people speak there`() {
         assertEquals("fr", CountryPage(listOf("CH"), at = 46.204 to 6.143).language)
+        assertNull(CountryPage(listOf("CH")).language)
     }
 }

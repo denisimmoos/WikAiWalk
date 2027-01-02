@@ -18,6 +18,9 @@ class FakeStoryModel : StoryModel {
     var refusesGuideLines = false
     private val answers = ArrayDeque<suspend FlowCollector<AiPiece>.() -> Unit>()
 
+    /** What it writes when a test has prepared nothing. Without it, such a request is a mistake of the test. */
+    var otherwise: ((Prompt) -> String?)? = null
+
     override fun refusal() = refused
 
     fun answer(what: suspend FlowCollector<AiPiece>.() -> Unit) = answers.addLast(what)
@@ -39,6 +42,10 @@ class FakeStoryModel : StoryModel {
         }
         prompts += prompt
         keys += key
+        if (answers.isEmpty()) otherwise?.invoke(prompt)?.let {
+            emit(AiPiece.Text(it))
+            return@flow emit(AiPiece.Done(Usage(1000, 500)))
+        }
         check(answers.isNotEmpty()) { "Unexpected request" }
         answers.removeFirst()(this)
     }

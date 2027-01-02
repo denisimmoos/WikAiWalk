@@ -62,7 +62,10 @@ import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.sights.AmenitiesState
 import app.wikaiwalk.core.sights.Amenity
 import app.wikaiwalk.core.sights.AmenityKind
+import app.wikaiwalk.core.sights.CountryAsk
+import app.wikaiwalk.core.sights.CountryGuide
 import app.wikaiwalk.core.sights.CountryPage
+import app.wikaiwalk.core.sights.CountryState
 import app.wikaiwalk.core.sights.CountryTexts
 import app.wikaiwalk.core.sights.EmergencyCountries
 import app.wikaiwalk.core.sights.EmergencyNumberList
@@ -180,6 +183,7 @@ class MapViewModel(
     private val compass: CompassSource,
     private val nearbyAmenities: NearbyAmenities,
     private val emergencyCountries: EmergencyCountries,
+    private val countryGuide: CountryGuide,
     private val clock: WallClock,
 ) : ViewModel() {
     init {
@@ -669,7 +673,15 @@ class MapViewModel(
         amenities = page.copy(country = if (country in page.country.countries) page.country.copy(country = country) else CountryPage(listOf(country), isChosen = true))
     }
 
-    /** The page about the country in the language of the profile (Denis). */
+    val countryStates: StateFlow<Map<CountryAsk, CountryState>> = countryGuide.states
+
+    /** What the AI writes about a country. Saved texts cost nothing. */
+    fun writeCountry(ask: CountryAsk, isNew: Boolean) {
+        fun heading(english: String) = CountryTexts.of(ask.language)[english] ?: english
+        countryGuide.open(ask, heading("Locals like it when you"), heading("Better not"), isNew)
+    }
+
+    /** The fixed words of the page about the country in the language of the profile (Denis). */
     var countryWords by mutableStateOf(CountryWords())
         private set
     private var writing: Job? = null
@@ -678,7 +690,7 @@ class MapViewModel(
     private val written = mutableMapOf<String, Map<String, String>>()
 
     /** The [english] texts that are on the page. Only a tap of the user may load a language with mobile data. */
-    fun writeCountry(english: List<String>, mayUseMobileData: Boolean = false) {
+    fun translateCountry(english: List<String>, mayUseMobileData: Boolean = false) {
         writing?.cancel()
         val language = settings.effective.value.language
         val ready = CountryTexts.of(language)
@@ -997,7 +1009,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.styles, app.languageMaps, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces, app.compass, app.nearbyAmenities, app.emergencyCountries, app.wallClock)
+                MapViewModel(app.tiles, app.images, app.styles, app.languageMaps, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces, app.compass, app.nearbyAmenities, app.emergencyCountries, app.countryGuide, app.wallClock)
             }
         }
     }

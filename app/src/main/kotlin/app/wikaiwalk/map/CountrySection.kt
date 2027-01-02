@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,13 +35,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -49,12 +55,19 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
+import app.wikaiwalk.ai.problemAction
+import app.wikaiwalk.ai.problemText
 import app.wikaiwalk.core.sights.Advice
-import app.wikaiwalk.core.sights.CountryInfoList
+import app.wikaiwalk.core.sights.CountryAsk
+import app.wikaiwalk.core.sights.CountryFact
+import app.wikaiwalk.core.sights.CountryInfo
 import app.wikaiwalk.core.sights.CountryPage
+import app.wikaiwalk.core.sights.CountrySite
+import app.wikaiwalk.core.sights.CountryState
 import app.wikaiwalk.core.sights.CustomsTopic
 import app.wikaiwalk.core.sights.EmergencyNumberList
 import app.wikaiwalk.core.sights.Soon
+import app.wikaiwalk.core.sights.converterWords
 import app.wikaiwalk.core.sights.moneyOf
 import app.wikaiwalk.core.translate.Translation
 import app.wikaiwalk.translate.TranslatedByGoogle
@@ -62,9 +75,15 @@ import app.wikaiwalk.translate.TranslationNotes
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.GuideFace
 import app.wikaiwalk.ui.Message
+import app.wikaiwalk.ui.MessageAction
+import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.SmallText
+import java.net.URLEncoder
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 
 private val SIDE = 20.dp
@@ -96,57 +115,131 @@ internal fun countryTitle(page: CountryPage, words: CountryWords): String = page
 @Composable
 internal fun countryHint(page: CountryPage, words: CountryWords): String = if (page.country == null) stringResource(R.string.emergency_unknown) else words.of(stringResource(R.string.customs_hint))
 
-private val LABELS = listOf(
-    R.string.customs_hint, R.string.customs_likes, R.string.customs_avoid, R.string.customs_ask, R.string.customs_ask_text, R.string.customs_friendly,
-    R.string.customs_facts, R.string.customs_money, R.string.customs_soon, R.string.customs_now, R.string.customs_source, R.string.customs_none, R.string.customs_none_text,
-) + CustomsTopic.entries.map { it.title }
+private val CountryFact.title get() = when (this) {
+    CountryFact.Money -> R.string.customs_money
+    CountryFact.Languages -> R.string.customs_languages
+    CountryFact.Water -> R.string.customs_water
+    CountryFact.Plug -> R.string.customs_plug
+    CountryFact.Shops -> R.string.customs_shops
+    CountryFact.Traffic -> R.string.customs_traffic
+}
 
-/** Customs, do's and don'ts and what else to know about the country. It is the same for every profile, in its language (Denis). */
+private val LABELS = listOf(
+    R.string.customs_hint, R.string.customs_ai, R.string.customs_likes, R.string.customs_avoid, R.string.customs_ask, R.string.customs_ask_text, R.string.customs_friendly,
+    R.string.customs_facts, R.string.customs_soon, R.string.customs_now, R.string.customs_source, R.string.customs_working, R.string.customs_failed,
+    R.string.customs_no_sources, R.string.customs_partly, R.string.customs_write_again, R.string.ai_again,
+) + CustomsTopic.entries.map { it.title } + CountryFact.entries.map { it.title }
+
+/** Stands where the sources say nothing, so that nobody takes a gap for a guess (Denis). */
+private const val UNKNOWN = "-"
+
+class CountryActions(
+    /** The fixed words of the page. Only a tap of the user may load a language with mobile data. */
+    val onWords: (List<String>, Boolean) -> Unit,
+    /** Lets the AI write, unless it has done so before. True writes it once more. */
+    val onWrite: (CountryAsk, Boolean) -> Unit,
+    val onCountry: (String) -> Unit,
+    val onOpenLink: (String) -> Unit,
+    val onOpenKey: () -> Unit,
+    val onOpenUsage: () -> Unit,
+    val onOpenSettings: () -> Unit,
+) {
+    fun openGoogleTranslate() = onOpenLink("https://translate.google.com")
+}
+
+private fun search(words: String, isForPictures: Boolean = false) =
+    "https://www.google.com/search?q=" + URLEncoder.encode(words, "UTF-8") + if (isForPictures) "&tbm=isch" else ""
+
+/** Customs, do's and don'ts and what else to know about the country, by the AI. It is the same for every profile, in its language (Denis). */
 @Composable
-internal fun CountrySection(page: CountryPage, words: CountryWords, language: String, today: LocalDate, onWrite: (List<String>, Boolean) -> Unit, onOpenGoogle: () -> Unit, onCountry: (String) -> Unit) =
+internal fun CountrySection(page: CountryPage, states: Map<CountryAsk, CountryState>, words: CountryWords, language: String, currency: String, today: LocalDate, actions: CountryActions) =
     CompositionLocalProvider(LocalWords provides words) {
         val context = LocalContext.current
-        val region = page.language
-        val english = remember(page.country, region) { page.country?.let(CountryInfoList::of)?.where(region) }
+        val ask = page.country?.let { CountryAsk(it, page.language, language) }
+        val state = ask?.let { states[it] }
+        val info = state?.info
+        val isWorking = state?.isWorking == true
         val friendly = stringArrayResource(R.array.customs_friendly_lines).toList()
         val labels = LABELS.map { stringResource(it) }
-        val all = remember(english, friendly, labels) { (labels + friendly + buildList { english?.written { it.also(::add) } }).filter { it.isNotBlank() }.distinct() }
-        LaunchedEffect(all, language) { onWrite(all, false) }
-        val info = remember(english, words) { english?.written(words::of) }
+        val all = remember(friendly, labels) { (labels + friendly).distinct() }
+        LaunchedEffect(all, language) { actions.onWords(all, false) }
+        LaunchedEffect(ask) { ask?.let { actions.onWrite(it, false) } }
         Column(Modifier.padding(horizontal = SIDE), Arrangement.spacedBy(12.dp)) {
+            // Seen without scrolling (Denis).
+            if (info?.isEmpty == false) Text(
+                written(R.string.customs_ai),
+                Modifier.fillMaxWidth().background(Brand.YellowSoft, MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium.ofWords(),
+            )
             page.seenAtMillis?.let { SmallText(stringResource(R.string.emergency_last, names(page.countries), DateUtils.getRelativeTimeSpanString(context, it, true).toString())) }
             if (page.countries.size > 1) FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
-                for (code in page.countries) CountryChip(nameIn(words.language, code), code == page.country) { onCountry(code) }
+                for (code in page.countries) CountryChip(nameIn(words.language, code), code == page.country) { actions.onCountry(code) }
             }
-            if (page.seenAtMillis != null || page.isChosen || page.country == null) CountryChoice(EmergencyNumberList.countries, onCountry)
-            // The English text is there at once. Why it stays, or that Google writes it, is said above it.
-            words.translation?.takeIf { it !is Translation.Done }?.let { TranslationNotes(it, isOriginal = false, isArticle = false, voice = null, { onWrite(all, true) }, onOpenGoogle) }
+            if (page.seenAtMillis != null || page.isChosen || page.country == null) CountryChoice(EmergencyNumberList.countries, actions.onCountry)
+            // The English words are there at once. Why they stay, or that Google writes them, is said above them.
+            words.translation?.takeIf { it !is Translation.Done }?.let { TranslationNotes(it, isOriginal = false, isArticle = false, voice = null, { actions.onWords(all, true) }, actions::openGoogleTranslate) }
+            if (isWorking) Working()
+            if (state != null && !isWorking) Problem(state, { actions.onWrite(ask, true) }, actions)
             info?.first?.let { AdviceCard(it.title, it.advice, Brand.YellowSoft, Brand.Navy) }
-            if (info != null) {
-                AdviceCard(written(R.string.customs_likes), info.advice.filter { it.isGood }, Brand.GreenSoft, Brand.Green)
-                AdviceCard(written(R.string.customs_avoid), info.advice.filter { !it.isGood }, Brand.RedSoft, Brand.RedText)
-            } else if (page.country != null) {
-                Message(written(R.string.customs_none), written(R.string.customs_none_text), face = GuideFace.Calm)
+            // While the AI writes, what has arrived is there. Afterwards, every part is.
+            fun isShown(isKnown: Boolean) = info != null && (isKnown || !isWorking)
+            for (isGood in listOf(true, false)) {
+                val advice = info?.advice.orEmpty().filter { it.isGood == isGood }
+                if (isShown(advice.isNotEmpty())) AdviceCard(written(if (isGood) R.string.customs_likes else R.string.customs_avoid), advice, if (isGood) Brand.GreenSoft else Brand.RedSoft, if (isGood) Brand.Green else Brand.RedText)
             }
             AskTheLocals()
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Heading(written(R.string.customs_friendly))
                 for (line in friendly) AdviceLine(Advice(words.of(line), isGood = true))
             }
-            if (info != null) for (topic in CustomsTopic.entries) {
-                val text = info.topics[topic] ?: continue
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (topic in CustomsTopic.entries) {
+                val text = info?.topics?.get(topic)
+                if (isShown(text != null)) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Heading(written(topic.title))
-                    if (topic == CustomsTopic.Traditions) remember(info, today) { info.soon(today) }?.let { SoonLine(it, today) }
-                    Text(text, style = MaterialTheme.typography.bodyLarge.ofWords())
+                    if (topic == CustomsTopic.Traditions) remember(info, today) { info?.soon(today) }?.let { SoonLine(it, today) }
+                    Text(text ?: UNKNOWN, style = MaterialTheme.typography.bodyLarge.ofWords())
                 }
             }
-            val facts = info?.facts ?: page.country?.let { moneyOf(it, Locale.forLanguageTag(words.language)) }?.let { listOf(written(R.string.customs_money) to it) }.orEmpty()
-            if (facts.isNotEmpty()) Facts(facts)
-            if (info != null) SmallText(written(R.string.customs_source))
-            words.translation?.takeIf { it is Translation.Done }?.let { TranslatedByGoogle(it.from, isArticle = false, onOpenGoogle) }
+            if (page.country != null && !isWorking) Facts(page.country!!, info, language, currency, actions.onOpenLink)
+            if (info?.isEmpty == false && !isWorking) Sources(state, { actions.onWrite(ask, true) }, actions.onOpenLink)
+            words.translation?.takeIf { it is Translation.Done }?.let { TranslatedByGoogle(it.from, isArticle = false, actions::openGoogleTranslate) }
         }
     }
+
+@Composable
+private fun Working() = Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    CircularProgressIndicator(Modifier.size(20.dp), color = Brand.Blue, strokeWidth = 2.dp)
+    SmallText(written(R.string.customs_working))
+}
+
+/** Why there is no text, or why a part of it is missing. */
+@Composable
+private fun Problem(state: CountryState, onAgain: () -> Unit, actions: CountryActions) {
+    val again = MessageAction(written(R.string.ai_again), onAgain)
+    if (state.problem != null) {
+        val repair = problemAction(state.problem!!, actions.onOpenKey, actions.onOpenUsage, actions.onOpenSettings)
+        Message(written(R.string.customs_failed), problemText(state.problem!!, state.detail, state.service), repair ?: again, if (repair == null) null else again)
+    } else if (state.missing.isNotEmpty()) {
+        val text = written(if (state.sources.isEmpty()) R.string.customs_no_sources else R.string.customs_partly)
+        if (state.sources.isEmpty()) Message(written(R.string.customs_failed), text, again) else Column {
+            SmallText(text)
+            Pill(again.label, onAgain)
+        }
+    }
+}
+
+/** Where it comes from, by whom and when, as the licences want it. */
+@Composable
+private fun Sources(state: CountryState, onAgain: () -> Unit, onOpenLink: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    SmallText(written(R.string.customs_source))
+    val day = Instant.ofEpochMilli(state.writtenAtMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+    val locale = Locale.forLanguageTag(LocalWords.current.language)
+    SmallText(state.writer + ", " + DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(day))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (url in state.sources) Pill(if ("wikivoyage" in url) CountrySite.Wikivoyage.title else CountrySite.TravelAdvice.title, { onOpenLink(url) })
+        Pill(written(R.string.customs_write_again), onAgain)
+    }
+}
 
 @Composable
 private fun CountryChip(name: String, isChosen: Boolean, onChoose: () -> Unit) = Surface(
@@ -170,6 +263,7 @@ private fun AdviceCard(title: String, advice: List<Advice>, color: Color, titleC
 ) {
     Text(title, Modifier.semantics { heading() }, color = titleColor, style = MaterialTheme.typography.titleMedium)
     for (one in advice) AdviceLine(one)
+    if (advice.isEmpty()) Text(UNKNOWN, style = MaterialTheme.typography.bodyLarge)
 }
 
 /** The sign says it too, for who can't tell green from red, and TalkBack reads it. */
@@ -207,21 +301,38 @@ private fun SoonLine(soon: Soon, today: LocalDate) {
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(Brand.BlueText, fontWeight = FontWeight.SemiBold)) { append(start) }
-            append(" " + soon.event.note)
+            if (soon.event.note.isNotEmpty()) append(" " + soon.event.note)
         },
         style = MaterialTheme.typography.bodyLarge.ofWords(),
     )
 }
 
-/** Two next to each other. */
+/** Two next to each other. Money leads to Google's converter, and the plug to pictures of it, both in a browser (Denis). */
 @Composable
-private fun Facts(facts: List<Pair<String, String>>) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Facts(country: String, info: CountryInfo?, language: String, currency: String, onOpenLink: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Heading(written(R.string.customs_facts))
-    for (two in facts.chunked(2)) Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
-        for ((title, text) in two) Column(Modifier.weight(1f).fillMaxHeight().background(Brand.Card, MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 9.dp).semantics(mergeDescendants = true) {}) {
-            SmallText(title)
-            Text(text, style = MaterialTheme.typography.titleSmall)
+    val name = nameIn(language, country)
+    for (two in CountryFact.entries.chunked(2)) Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+        for (fact in two) {
+            val title = written(fact.title)
+            val text = info?.facts?.get(fact) ?: if (fact == CountryFact.Money) moneyOf(country, Locale.forLanguageTag(language)) else null
+            val link = when (fact) {
+                CountryFact.Money -> stringResource(R.string.customs_money_open) to search(converterWords(country, currency) ?: "$title $name")
+                CountryFact.Plug -> stringResource(R.string.customs_plug_open) to search(listOfNotNull(title, name, text).joinToString(" "), isForPictures = true)
+                else -> null
+            }
+            Row(
+                Modifier.weight(1f).fillMaxHeight().clip(MaterialTheme.shapes.medium).background(if (link == null) Brand.Card else Brand.BlueSoft)
+                    .then(if (link == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clickable(onClickLabel = link.first, role = Role.Button) { onOpenLink(link.second) })
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    SmallText(title)
+                    Text(text ?: UNKNOWN, style = MaterialTheme.typography.titleSmall.ofWords())
+                }
+                if (link != null) Icon(painterResource(R.drawable.ic_open_topic), contentDescription = null, Modifier.size(20.dp).rotate(-90f), tint = Brand.BlueText)
+            }
         }
-        if (two.size == 1) Box(Modifier.weight(1f))
     }
 }

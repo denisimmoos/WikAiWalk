@@ -49,6 +49,7 @@ import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.map.ActionButton
 import app.wikaiwalk.map.AmenitiesActions
 import app.wikaiwalk.map.AmenitiesSection
+import app.wikaiwalk.map.CountryActions
 import app.wikaiwalk.map.CountrySection
 import app.wikaiwalk.map.CameraButton
 import app.wikaiwalk.map.CardState
@@ -355,7 +356,18 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     now = map.now(),
                     words = map.countryWords,
                 ) { page ->
-                    CountrySection(page, map.countryWords, user.effective(options.phoneLanguage()).language, map.now().toLocalDate(), map::writeCountry, { apps.openLink("https://translate.google.com") }, map::showCountry)
+                    CountrySection(
+                        page, map.countryStates.collectAsStateWithLifecycle().value, map.countryWords, user.effective(options.phoneLanguage()).language, user.global.currency, map.now().toLocalDate(),
+                        CountryActions(
+                            onWords = map::translateCountry,
+                            onWrite = map::writeCountry,
+                            onCountry = map::showCountry,
+                            onOpenLink = apps::openLink,
+                            onOpenKey = { options.open(SettingsRow.Key) },
+                            onOpenUsage = { options.open(Page.Usage) },
+                            onOpenSettings = { options.open(SettingsRow.Network) },
+                        ),
+                    )
                 }
                 card != null -> Card(card, story, tour, isAsking, ::closeAndReturn, fold, ::unfold)
                 map.tapped != null -> map.tapped?.let {

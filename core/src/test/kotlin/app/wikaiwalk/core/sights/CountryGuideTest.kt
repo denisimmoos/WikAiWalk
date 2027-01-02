@@ -1,0 +1,142 @@
+package app.wikaiwalk.core.sights
+
+import app.wikaiwalk.core.WallClock
+import app.wikaiwalk.core.ai.AiProblem
+import app.wikaiwalk.core.ai.AiService
+import app.wikaiwalk.core.ai.AiStories
+import app.wikaiwalk.core.ai.ApiKey
+import app.wikaiwalk.core.ai.FakeStoryModel
+import app.wikaiwalk.core.ai.KeyCipher
+import app.wikaiwalk.core.ai.KeyKeeper
+import app.wikaiwalk.core.ai.MemoryKeySource
+import app.wikaiwalk.core.settings.Profile
+import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.core.wiki.HttpAnswer
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
+
+class CountryGuideTest {
+    private val store = MemoryTextStore()
+    private val model = FakeStoryModel().apply { otherwise = FakeCountries::page }
+    private val http = FakeHttpClient().apply { otherwise = FakeCountries::site }
+    private val keys = KeyKeeper(store, KeyCipher(MemoryKeySource()))
+    private val settings = SettingsKeeper(store) { "en" }
+    private val ask = CountryAsk("CO", null, "de")
+
+    private fun TestScope.guide() = CountryGuide(CountrySources(http), AiStories({ model }, keys, store, settings), store, WallClock { 5 }, this, EmptyCoroutineContext)
+
+    private fun TestScope.open(guide: CountryGuide, isNew: Boolean = false, what: CountryAsk = ask): CountryState {
+        guide.open(what, "Likes", "Avoid", isNew)
+        advanceUntilIdle()
+        return assertNotNull(guide.states.value[what])
+    }
+
+    private fun saveKey() = keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
+
+    @Test
+    fun `it is written once from both sources, and then kept`() = runTest {
+        saveKey()
+        val state = open(guide())
+        assertEquals("Type F, 230 V", state.info?.facts?.get(CountryFact.Plug))
+        assertEquals(listOf("https://en.wikivoyage.org/wiki/Sample", "https://www.gov.uk/foreign-travel-advice/colombia"), state.sources)
+        assertEquals(5, state.writtenAtMillis)
+        assertFalse(state.isWorking)
+        // After a new start of the app, without internet.
+        http.otherwise = { null }
+        assertEquals(state, open(guide()))
+        assertEquals(1, model.prompts.size)
+    }
+
+    @Test
+    fun `the AI gets the sources in short, the language, and nothing of the profile`() = runTest {
+        saveKey()
+        settings.change { save(Profile(1, "Surfer", "Talk like a surfer dude")) }
+        open(guide(), what = CountryAsk("CH", "fr", "de"))
+        val prompt = model.prompts.single()
+        for (wanted in listOf("Take off your hat.", "Cover your knees.", "electricity: 230V (type F)", "1 August", "illegal to drink in the street & in parks", "drive on the left")) assertTrue(wanted in prompt.material, wanted)
+        for (unwanted in listOf("castle", "Old kings", "Thieves", "Late.", "Hat.jpg", "note")) assertFalse(unwanted in prompt.material, unwanted)
+        assertTrue("Write in German" in prompt.rules && "Likes" in prompt.rules && "people speak French" in prompt.task)
+        assertFalse("surfer" in (prompt.rules + prompt.task + prompt.material).lowercase())
+    }
+
+    @Test
+    fun `without a key nobody is asked`() = runTest {
+        val state = open(guide())
+        assertEquals(AiProblem.NoKey, state.problem)
+        assertNull(state.info)
+        assertTrue(http.requests.isEmpty() && model.prompts.isEmpty())
+    }
+
+    @Test
+    fun `without the sources the AI must not guess`() = runTest {
+        saveKey()
+        http.otherwise = { null }
+        val guide = guide()
+        val state = open(guide)
+        assertEquals(CountrySite.entries, state.missing)
+        assertNull(state.info)
+        assertTrue(model.prompts.isEmpty())
+        // The next look at the page tries again.
+        http.otherwise = FakeCountries::site
+        assertNotNull(open(guide).info)
+    }
+
+    @Test
+    fun `one source is enough, and the page knows that the other one is missing`() = runTest {
+        saveKey()
+        http.otherwise = { if ("wikivoyage" in it) HttpAnswer(429, "", "400") else FakeCountries.site(it) }
+        val guide = guide()
+        assertEquals(listOf(CountrySite.Wikivoyage), open(guide).missing)
+        assertEquals(2, http.requests.size, "400 seconds are too long to wait")
+        // The user wants it complete.
+        http.otherwise = FakeCountries::site
+        assertEquals(emptyList(), open(guide, isNew = true).missing)
+    }
+
+    @Test
+    fun `Wikivoyage gets the time that it asks for`() = runTest {
+        saveKey()
+        var busy = 1
+        http.otherwise = { if ("wikivoyage" in it && busy-- > 0) HttpAnswer(429, "", "22") else FakeCountries.site(it) }
+        assertEquals(emptyList(), open(guide()).missing)
+        assertTrue(currentTime in 22_000..23_000)
+    }
+
+    @Test
+    fun `a country without a page isn't a failure`() = runTest {
+        saveKey()
+        http.otherwise = { if ("gov.uk" in it) HttpAnswer(404, "") else HttpAnswer(200, """{"query":{"pages":[{"title":"Sample","missing":true}]}}""") }
+        val state = open(guide())
+        assertTrue(state.info!!.isEmpty && state.missing.isEmpty() && model.prompts.isEmpty())
+    }
+
+    @Test
+    fun `a failure of the AI keeps what was written before`() = runTest {
+        saveKey()
+        val guide = guide()
+        val first = open(guide)
+        model.fail(AiProblem.Unpaid)
+        val second = open(guide, isNew = true)
+        assertEquals(AiProblem.Unpaid, second.problem)
+        assertEquals(first.info, second.info)
+        model.answer("I can't help with that.")
+        assertEquals(AiProblem.NoAnswer, open(guide, isNew = true).problem)
+    }
+
+    @Test
+    fun `almost every country has a page to read`() {
+        assertTrue(CountrySources.countries.size > 230)
+        assertTrue(CountrySources.countries.containsAll(setOf("CO", "GB", "XK", "TW", "CI")))
+    }
+}

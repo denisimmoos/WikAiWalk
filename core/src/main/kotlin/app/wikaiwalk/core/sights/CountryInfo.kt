@@ -1,9 +1,8 @@
 package app.wikaiwalk.core.sights
 
-import java.io.IOException
+import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.MonthDay
-import java.time.format.DateTimeParseException
 import java.util.Currency
 import java.util.IllformedLocaleException
 import java.util.Locale
@@ -16,52 +15,62 @@ data class FirstAdvice(val title: String, val advice: List<Advice>)
 
 enum class CustomsTopic(val key: String) { Meeting("meet"), Clothes("wear"), Eating("eat"), Traditions("tradition"), Laws("law") }
 
-/** A holiday or a festival. Without a [year], it is on the same days every year. */
-data class CountryEvent(val name: String, val note: String, val from: MonthDay, val to: MonthDay, val year: Int? = null) {
-    /** The next time from [today] on, as first and last day. Null when it is over. */
-    fun next(today: LocalDate): Pair<LocalDate, LocalDate>? = (if (year != null) listOf(year) else listOf(today.year, today.year + 1))
-        .map { from.atYear(it) to to.atYear(it) }.firstOrNull { it.second >= today }
+/** What is good to know, in the order of the page. [key] is the word for the AI. */
+enum class CountryFact(val key: String) { Money("money"), Languages("languages"), Water("water"), Plug("plug"), Shops("shops"), Traffic("traffic") }
+
+/** A holiday or a festival that is on the same days every year. */
+data class CountryEvent(val name: String, val note: String, val from: MonthDay, val to: MonthDay) {
+    /** The next time from [today] on, as first and last day. */
+    fun next(today: LocalDate): Pair<LocalDate, LocalDate> = listOf(today.year - 1, today.year, today.year + 1)
+        .map { from.atYear(it) to to.atYear(if (to < from) it + 1 else it) }.first { it.second >= today }
 }
 
-/** A part of the country with a language of its own. What it has replaces that of the whole country. */
-data class LanguageRegion(val language: String, /** In place of the first one. */ val greeting: Advice?, val topics: Map<CustomsTopic, String>)
-
-/** The same for every profile (Denis). The file is in simple English, and [CountryTexts] has other languages. */
+/** What the AI has written about a country, the same for every profile (Denis). What its sources don't say is missing, and the page shows a "-". */
 data class CountryInfo(
-    val country: String,
-    val first: FirstAdvice?,
-    val advice: List<Advice>,
-    val topics: Map<CustomsTopic, String>,
-    val events: List<CountryEvent>,
-    /** Title and text, for example "Money" and "Euro". */
-    val facts: List<Pair<String, String>>,
-    /** Empty when people greet each other in the same way everywhere. */
-    val regions: List<LanguageRegion> = emptyList(),
+    val first: FirstAdvice? = null,
+    val advice: List<Advice> = emptyList(),
+    val topics: Map<CustomsTopic, String> = emptyMap(),
+    val events: List<CountryEvent> = emptyList(),
+    val facts: Map<CountryFact, String> = emptyMap(),
 ) {
-    /** As it is where people speak this [language], or in the first region when it is unknown. */
-    fun where(language: String?): CountryInfo {
-        val region = regions.firstOrNull { it.language == language } ?: regions.firstOrNull() ?: return this
-        return copy(advice = if (region.greeting == null) advice else listOf(region.greeting) + advice.drop(1), topics = topics + region.topics)
-    }
-
-    /** The same with other texts. [write] gets each English one. */
-    fun written(write: (String) -> String): CountryInfo {
-        fun List<Advice>.written() = map { it.copy(text = write(it.text)) }
-        return copy(
-            first = first?.run { FirstAdvice(write(title), advice.written()) },
-            advice = advice.written(),
-            topics = topics.mapValues { write(it.value) },
-            events = events.map { it.copy(name = write(it.name), note = write(it.note)) },
-            facts = facts.map { write(it.first) to write(it.second) },
-        )
-    }
+    val isEmpty get() = advice.isEmpty() && topics.isEmpty() && facts.isEmpty()
 
     /** The next event that begins soon, or is on now. */
-    fun soon(today: LocalDate): Soon? = events.mapNotNull { event -> event.next(today)?.let { Soon(event, it.first, it.second) } }
+    fun soon(today: LocalDate): Soon? = events.map { event -> event.next(today).let { Soon(event, it.first, it.second) } }
         .filter { it.from <= today.plusDays(SOON_DAYS) }.minByOrNull { it.from }
 
-    private companion object {
-        const val SOON_DAYS = 60L
+    companion object {
+        private const val SOON_DAYS = 60L
+        private const val MOST_TIPS = 4
+        private val LINE = Regex("""^[\s*#•-]*([a-z][a-z-]*)[*\s]*:\s*(.*)$""", RegexOption.IGNORE_CASE)
+        private val DAYS = Regex("""(\d{2}-\d{2})(?:\s+(?:to\s+)?(\d{2}-\d{2}))?""")
+
+        /** The lines of the AI, see [CountryPrompt]. Also while the last one is still being written. */
+        fun read(text: String): CountryInfo {
+            val lines = text.lines().mapNotNull { line -> LINE.find(line)?.let { it.groupValues[1].lowercase() to it.groupValues[2].replace("**", "").trim() } }
+                .filter { (_, value) -> value.any(Char::isLetterOrDigit) }
+            fun all(key: String) = lines.filter { it.first == key }.map { it.second }
+            fun advice(good: String, bad: String) = all(good).take(MOST_TIPS).map { Advice(it, true) } + all(bad).take(MOST_TIPS).map { Advice(it, false) }
+            val first = advice("first-good", "first-bad")
+            return CountryInfo(
+                all("first").firstOrNull()?.takeIf { first.isNotEmpty() }?.let { FirstAdvice(it, first) },
+                advice("good", "bad"),
+                CustomsTopic.entries.mapNotNull { topic -> all(topic.key).firstOrNull()?.let { topic to it } }.toMap(),
+                all("event").mapNotNull(::event),
+                CountryFact.entries.mapNotNull { fact -> all(fact.key).firstOrNull()?.let { fact to it } }.toMap(),
+            )
+        }
+
+        private fun event(line: String): CountryEvent? {
+            val parts = line.split("|").map { it.trim() }
+            val (from, to) = DAYS.matchEntire(parts[0])?.destructured ?: return null
+            val name = parts.getOrNull(1)?.ifEmpty { null } ?: return null
+            return try {
+                CountryEvent(name, parts.getOrElse(2) { "" }.takeIf { it.any(Char::isLetterOrDigit) }.orEmpty(), MonthDay.parse("--$from"), MonthDay.parse("--${to.ifEmpty { from }}"))
+            } catch (_: DateTimeException) {
+                null // A day that doesn't exist.
+            }
+        }
     }
 }
 
@@ -86,63 +95,22 @@ data class CountryPage(
     fun updated(now: CountryPage): CountryPage = if (isChosen) this else if (country in now.countries) now.copy(country = country) else now
 }
 
-/** From a file in the app, so it works without internet and costs nothing. How it was checked is in `docs/COUNTRY_INFO.md`. */
-object CountryInfoList {
-    private const val FILE = "/country-info.txt"
-
-    private val all: Map<String, CountryInfo> by lazy {
-        val text = try {
-            CountryInfoList::class.java.getResourceAsStream(FILE)?.bufferedReader()?.use { it.readText() }.orEmpty()
-        } catch (_: IOException) {
-            "" // Then the app says that it has no information about the country.
-        }
-        read(text).associateBy { it.country }
-    }
-
-    val countries: Set<String> get() = all.keys
-
-    fun of(country: String): CountryInfo? = all[country]
-
-    internal fun read(text: String): List<CountryInfo> =
-        text.lineSequence().filterNot { it.startsWith("#") }.joinToString("\n").split(Regex("^@", RegexOption.MULTILINE)).drop(1).map(::country)
-
-    private fun country(text: String): CountryInfo {
-        val (whole, regions) = text.split(Regex("^~", RegexOption.MULTILINE)).map { part -> part.lines().filter { it.isNotBlank() } }.let { it.first() to it.drop(1) }
-        val (start, end) = whole.indexOfFirst { it.startsWith("= ") } to whole.indexOf("=")
-        return CountryInfo(
-            whole[0].trim(),
-            if (start < 0) null else FirstAdvice(whole[start].drop(2), advice(whole.subList(start, end))),
-            advice(whole.drop(end + 1)),
-            topics(whole),
-            values(whole, "event").map(::event),
-            values(whole, "fact").map { it[0] to it[1] },
-            regions.map { LanguageRegion(it[0].trim(), advice(it).firstOrNull(), topics(it)) },
-        )
-    }
-
-    private fun values(lines: List<String>, key: String) = lines.filter { it.startsWith("$key: ") }.map { it.substringAfter(": ").split("|").map(String::trim) }
-
-    private fun topics(lines: List<String>) = CustomsTopic.entries.mapNotNull { topic -> values(lines, topic.key).firstOrNull()?.let { topic to it[0] } }.toMap()
-
-    private fun advice(lines: List<String>) = lines.filter { it.startsWith("+ ") || it.startsWith("- ") }.map { Advice(it.drop(2), it[0] == '+') }
-
-    private fun event(parts: List<String>): CountryEvent {
-        val days = parts[0].split(" ")
-        val note = parts.getOrElse(2) { "" }
-        return try {
-            val (from, to) = LocalDate.parse(days[0]) to LocalDate.parse(days.last())
-            CountryEvent(parts[1], note, MonthDay.from(from), MonthDay.from(to), from.year)
-        } catch (_: DateTimeParseException) {
-            CountryEvent(parts[1], note, MonthDay.parse("--${days[0]}"), MonthDay.parse("--${days.last()}"))
-        }
-    }
-}
-
-/** For the countries without an entry in the file. Null when there is no money of its own, or nobody knows it. */
-fun moneyOf(country: String, language: Locale = Locale.ENGLISH): String? = try {
-    Currency.getInstance(Locale.Builder().setRegion(country).build())?.getDisplayName(language)
+private fun currencyOf(country: String): Currency? = try {
+    Currency.getInstance(Locale.Builder().setRegion(country).build())
 } catch (_: IllformedLocaleException) {
     null
 } catch (_: IllegalArgumentException) {
     null
+}
+
+/** From Java's own list, for when the AI has nothing. Null when there is no money of its own, or nobody knows it. */
+fun moneyOf(country: String, language: Locale = Locale.ENGLISH): String? = currencyOf(country)?.getDisplayName(language)
+
+/**
+ * Words for Google's currency converter, from the user's [own] currency to that of the [country] (Denis). With the same one at home, it goes
+ * to another big one. Null without a known currency.
+ */
+fun converterWords(country: String, own: String): String? {
+    val there = currencyOf(country)?.currencyCode ?: return null
+    return if (there != own) "1 $own in $there" else "1 $there in ${if (there == "EUR") "USD" else "EUR"}"
 }

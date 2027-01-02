@@ -79,6 +79,8 @@ import app.wikaiwalk.core.share.PhotoBackup
 import app.wikaiwalk.core.share.PhotoReturn
 import app.wikaiwalk.core.share.Sharing
 import app.wikaiwalk.core.sights.GeoapifyClient
+import app.wikaiwalk.core.sights.CountryGuide
+import app.wikaiwalk.core.sights.CountrySources
 import app.wikaiwalk.core.sights.EmergencyCountries
 import app.wikaiwalk.core.sights.NearbyAmenities
 import app.wikaiwalk.core.sights.NearbySights
@@ -450,6 +452,8 @@ open class WikAiWalkApplication : Application() {
             isConnected = network::isConnected,
         )
     }
+
+    val countryGuide: CountryGuide by lazy { CountryGuide(CountrySources(http), stories, safeStore, wallClock, scope, background) }
 
     val tavily: TavilyClient by lazy { TavilyClient(http, usage.searches, usage.allowance(AiService.Tavily)) }
     val liveAccounts: LiveAccounts by lazy {

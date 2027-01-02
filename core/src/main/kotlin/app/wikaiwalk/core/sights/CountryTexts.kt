@@ -3,7 +3,7 @@ package app.wikaiwalk.core.sights
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
-/** What stands on the page about a country, in languages that were written in advance. The translator on the phone writes the others. */
+/** The fixed words of the page about a country, in languages that were written in advance. The translator on the phone writes the others. */
 object CountryTexts {
     private val known = ConcurrentHashMap<String, Map<String, String>>()
 

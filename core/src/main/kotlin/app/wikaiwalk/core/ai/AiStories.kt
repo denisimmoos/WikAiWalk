@@ -302,6 +302,9 @@ class AiStories(
     /** A small job. [onText] gets all that is written so far, again and again. */
     suspend fun sumUp(prompt: Prompt, onText: (String) -> Unit = {}): String = whole(quickModel(), prompt, onText)
 
+    /** Like [sumUp], but by the AI that the user has chosen for the stories. */
+    suspend fun write(prompt: Prompt, onText: (String) -> Unit = {}): String = whole(model(), prompt, onText)
+
     /** What the AI says about the photo in the [prompt]. */
     suspend fun look(prompt: Prompt): String = whole(photoModel(), prompt)
 
@@ -315,6 +318,9 @@ class AiStories(
 
     /** Who answers in [look]. */
     val photoWriter: String get() = photoModel().writer
+
+    /** Who writes the stories, and in [write]. */
+    val writer: String get() = model().writer
 
     /** Who writes in [sumUp]. */
     val quickWriter: String get() = quickModel().writer

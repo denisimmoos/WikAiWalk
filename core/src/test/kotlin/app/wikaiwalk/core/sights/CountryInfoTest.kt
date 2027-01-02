@@ -3,43 +3,43 @@ package app.wikaiwalk.core.sights
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CountryInfoTest {
-    private val all = CountryInfoList.countries.map { checkNotNull(CountryInfoList.of(it)) }
-
     @Test
-    fun `every country has all parts`() {
-        assertTrue(all.size >= 20)
-        for (one in all) {
-            assertTrue(one.country.matches(Regex("[A-Z]{2}")), one.country)
-            assertTrue(one.advice.count { it.isGood } == 3 && one.advice.count { !it.isGood } == 3, one.country)
-            assertTrue(one.topics.keys.containsAll(CustomsTopic.entries - CustomsTopic.Laws) && one.events.isNotEmpty(), one.country)
-            assertTrue(one.facts.any { it.first == "Money" } && one.facts.any { it.first == "Traffic" }, one.country)
-            // A forgotten sign would be read out to the user.
-            val texts = one.advice.map { it.text } + one.topics.values + one.facts.flatMap { it.toList() }
-            assertTrue(texts.none { "|" in it || it.isBlank() }, one.country)
-        }
+    fun `the lines of the AI become the page, and what it doesn't know is missing`() {
+        val info = CountryInfo.read(
+            "Here is the page:\nfirst: In a mosque\nfirst-good: Take off your shoes\n- **good:** smile\ngood: wait\nBAD: shout\nmeet: Hello: with a smile\nwear: -\neat: –\nlaw: n\n" +
+                "event: 08-01 | National Day | With fireworks\nevent: 12-30 01-02 | New Year | -\nevent: 02-30 | No such day | x\nevent: soon | Easter | x\nmoney: Franc\nplug:\nwater: Goo",
+        )
+        assertEquals(FirstAdvice("In a mosque", listOf(Advice("Take off your shoes", true))), info.first)
+        assertEquals(listOf(Advice("smile", true), Advice("wait", true), Advice("shout", false)), info.advice)
+        assertEquals("Hello: with a smile", info.topics[CustomsTopic.Meeting])
+        assertTrue(CustomsTopic.Clothes !in info.topics && CustomsTopic.Eating !in info.topics)
+        assertEquals(listOf("National Day", "New Year"), info.events.map { it.name })
+        assertEquals("", info.events.last().note)
+        assertEquals(setOf(CountryFact.Money, CountryFact.Water), info.facts.keys)
+        assertTrue(CountryInfo.read("I can't help with that.").isEmpty)
     }
 
     @Test
-    fun `what matters most is on its own, and nothing of it is among the rest`() {
-        val turkey = assertNotNull(CountryInfoList.of("TR"))
-        assertEquals("In a mosque", turkey.first?.title)
-        assertEquals(listOf(true, true, true, false), turkey.first?.advice?.map { it.isGood })
-        assertTrue(turkey.advice.none { "scarf" in it.text })
-        assertNull(CountryInfoList.of("CH")?.first)
+    fun `the next event comes only when it is close, and goes when it is over`() {
+        val info = CountryInfo.read("event: 12-30 01-02 | New Year\nevent: 08-01 | National Day")
+        fun on(date: String) = info.soon(LocalDate.parse(date))?.let { it.event.name to "${it.from}" }
+        assertEquals("New Year" to "2026-12-30", on("2027-01-02"), "it is on")
+        assertNull(on("2027-01-03"))
+        assertEquals("National Day" to "2027-08-01", on("2027-06-10"))
+        assertEquals("New Year" to "2027-12-30", on("2027-12-01"))
     }
 
     @Test
-    fun `the languages written in advance have every text, and nothing that is gone`() {
-        val english = buildSet { for (one in all.flatMap { country -> listOf(country.where(null)) + country.regions.map { country.where(it.language) } } + all) one.written { it.also(::add) } } - ""
+    fun `the languages written in advance have the same words`() {
+        val english = CountryTexts.of("de").keys
         for (language in listOf("de", "es", "fr", "it")) {
             val texts = CountryTexts.of(language)
-            assertEquals(emptyList(), english.filter { it !in texts }, language)
-            assertTrue(texts.values.none { it.isBlank() } && texts.keys.none { it.isBlank() }, language)
+            assertEquals(english, texts.keys, language)
+            assertTrue(texts.values.none { it.isBlank() }, language)
         }
         assertEquals(CountryTexts.of("de"), CountryTexts.of("de-CH"))
         assertTrue(CountryTexts.of("pl").isEmpty())
@@ -47,18 +47,11 @@ class CountryInfoTest {
     }
 
     @Test
-    fun `the next event comes only when it is close, and goes when it is over`() {
-        val turkey = assertNotNull(CountryInfoList.of("TR"))
-        fun on(date: String) = turkey.soon(LocalDate.parse(date))?.let { it.event.name.substringBefore(" (") to "${it.from}" }
-        val ramadan = "Ramadan" to "2027-02-08"
-        assertEquals(ramadan, on("2027-01-02"))
-        assertEquals(ramadan, on("2027-03-09"), "it is on")
-        assertNull(on("2027-03-10"))
-        assertEquals("Republic Day" to "2027-10-29", on("2027-10-01"))
-        // A festival that moves is only known for its year.
-        assertNull(on("2028-01-10"))
-        val italy = assertNotNull(CountryInfoList.of("IT"))
-        assertEquals("2028-01-06", "${italy.soon(LocalDate.parse("2027-12-20"))?.from}")
+    fun `the converter goes from the own money to that of the country`() {
+        assertEquals("1 CHF in COP", converterWords("CO", "CHF"))
+        assertEquals("1 CHF in EUR", converterWords("CH", "CHF"))
+        assertEquals("1 EUR in USD", converterWords("ES", "EUR"))
+        assertNull(converterWords("AQ", "CHF"))
     }
 
     @Test
