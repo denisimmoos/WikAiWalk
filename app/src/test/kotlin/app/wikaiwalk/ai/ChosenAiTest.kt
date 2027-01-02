@@ -132,6 +132,7 @@ class ChosenAiTest {
         check("question", model) { app.stories.answer(hall, "", emptyList(), "How old?", WayOn.Nothing) { listOf("Two cubes.") }.toList() }
         check("guide", model) { app.placeGuide.about(restaurant.copy(article = restaurant.article.copy(id = -5)), emptyList()).toList() }
         check("object", model) { app.stories.aboutObject(hall.copy(id = 77)).toList() }
+        check("country", model) { assertEquals("${service.title}, $model", app.stories.pageWriter); app.stories.writePage(Prompt("Rules", "Material", "Task")) }
         check("photo", forPhotos) { app.photoFinder.find(Picture(ByteArray(3)), listOf(Place(hall, 0.0)), null) }
         check("summary", usual) { assertEquals("${service.title}, $usual", writerOfSummary()) }
         check("name", usual) { app.nameHelper.ask(hall, listOf("Sala Vieja", "Muelle 12")) }
