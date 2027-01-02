@@ -54,6 +54,7 @@ print('Android', adb('shell', 'getprop', 'ro.build.version.release').strip(), 'A
 time.sleep(20)
 print(adb('install', '-r', '-g', sys.argv[1]))
 adb('shell', 'settings put global window_animation_scale 0; settings put global transition_animation_scale 0')
+adb('shell', 'wm size 540x1170; wm density 220')
 adb('emu', 'geo', 'fix', '-1.7887', '43.3390')
 adb('logcat', '-b', 'all', '-c', ok=False)
 adb('shell', 'am', 'start', '-W', '-n', f'{APP}/.MainActivity')
@@ -67,7 +68,7 @@ for step in range(25):
     for w in ('Open the map', 'Skip', 'Continue', 'OK', 'Wait', 'Allow', 'While using the app', 'Not now', 'Close'):
         if tap(ns, w): break
     else:
-        adb('shell', 'input', 'swipe', '500', '1700', '500', '700'); time.sleep(1)
+        adb('shell', 'input', 'swipe', '250', '850', '250', '350'); time.sleep(1)
 if not main: sys.exit('FAILED: the map page was not reached')
 check('guided start, map page')
 found = None
