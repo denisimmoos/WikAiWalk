@@ -35,7 +35,7 @@ Wikivoyage answers "too many requests" (429) to whole networks at times. The app
 5. 3 to 6 tips of each kind (Denis). 4 or 5 stay 4 or 5. Only below 3 may it add well-known customs, never laws. If there are still fewer than 3, the app asks once more, without the sources.
 6. Every line must make sense alone. In 0.96.2 it told visitors of Germany not to keep their hands in their pockets: Wikivoyage names that as a rule on signs at some memorials. Rules of single sites stay out now.
 7. The yellow box is only for countries where most visitors meet strict rules, such as in a mosque.
-8. The app uses the model that the user has set, in the profile or for all. It never takes another one by itself (Denis).
+8. The app uses the model that the user has chosen in the global settings. It never takes another one by itself (Denis).
 9. Only festivals whose day is the same every year and stands in the sources. They fill the line "Soon".
 
 The lines are described in `CountryPrompt`. What the AI writes beside them is left out.
