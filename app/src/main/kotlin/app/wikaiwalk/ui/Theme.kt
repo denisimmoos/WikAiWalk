@@ -29,6 +29,8 @@ object Brand {
 
     /** Global settings, the microphone and everything that is lost after a tap. */
     val Red = Color(0xFFD8321F)
+    /** As light as it can be for a white symbol. */
+    val Emergency = Color(0xFFEE5F5B)
     val RedSoft = Color(0xFFFDEEEB)
     val RedText = Color(0xFFB3261A)
 

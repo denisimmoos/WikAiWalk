@@ -38,6 +38,9 @@ internal class OtherApps(activity: MainActivity) : Pages(activity) {
 
     fun openLink(url: String) = open(Intent(Intent.ACTION_VIEW, url.toUri()))
 
+    /** The number is filled in, and the user presses call. So nobody calls by accident, and the app needs no permission. */
+    fun openPhone(number: String) = open(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+
     fun openMaps(link: MapsLink) = try {
         activity.startActivity(Intent(Intent.ACTION_VIEW, link.app.toUri()).setPackage("com.google.android.apps.maps"))
     } catch (_: ActivityNotFoundException) {

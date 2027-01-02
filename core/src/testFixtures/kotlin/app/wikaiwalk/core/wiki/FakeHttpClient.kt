@@ -66,10 +66,11 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
             ]}""",
         )
 
-        /** Made up in the format of Geoapify's documentation, for the kind in the [url]: a bench at 43 m, water at about 100 m, and toilets from 110 m on, of which one is private. */
+        /** Made up in the format of Geoapify's documentation, for the kind in the [url]: a bench at 43 m, water at about 100 m, and toilets from 110 m on, of which one is private. Pharmacies and the others have names and opening hours. */
         fun amenities(url: String): HttpAnswer {
-            fun one(north: Double, raw: String = "") =
-                """{"type":"Feature","properties":{"lat":${43.3172 + north / 111_195},"lon":-1.9821,"place_id":"51aa","categories":["amenity"],"datasource":{"sourcename":"openstreetmap","raw":{"osm_id":7,"osm_type":"n"$raw}}}}"""
+            fun one(north: Double, raw: String = "", name: String? = null) =
+                """{"type":"Feature","properties":{${if (name == null) "" else "\"name\":\"$name\","}"lat":${43.3172 + north / 111_195},"lon":-1.9821,"place_id":"51aa","categories":["amenity"],"datasource":{"sourcename":"openstreetmap","raw":{"osm_id":7,"osm_type":"n"$raw}}}}"""
+            if ("geocode/reverse" in url) return HttpAnswer(200, """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"lat":43.3172,"lon":-1.9821,"country":"Spain","country_code":"es"}}]}""")
             val all = when {
                 // The one without the word can't be trusted.
                 "conditions=wheelchair.yes" in url -> listOf(one(-700.0, ""","wheelchair":"yes" """), one(300.0), one(110.0, ""","fee":"no","wheelchair":"yes" """))
@@ -78,6 +79,13 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
                     one(50.0, ""","access":"private" """), one(60.0, ""","access":"employees" """), one(180.0, ""","access":"customers" """),
                 )
                 "amenity.drinking_water" in url -> listOf(one(100.0))
+                "service.financial.atm" in url -> listOf(one(70.0, ""","operator":"Sample Bank","opening_hours":"24/7" """), one(-165.0))
+                "healthcare.pharmacy" in url -> listOf(
+                    one(90.0, ""","opening_hours":"Mo-Fr 08:00-17:00" """, "Corner Pharmacy"), one(-120.0, ""","opening_hours":"Mo-Su 08:00-20:00" """, "Sample Pharmacy"),
+                    one(-140.0, name = "Blue Pharmacy"), one(200.0, ""","opening_hours":"Mo-Fr 09:00-18:00 \"only in summer\"" """, "Garden Pharmacy"),
+                )
+                "healthcare.hospital" in url -> listOf(one(4_200.0, ""","emergency":"yes","opening_hours":"Mo-Su 14:00-16:00" """, "Sample Hospital"), one(-6_000.0, name = "Clinic by the Sea"))
+                "service.police" in url -> listOf(one(-300.0, ""","opening_hours":"24/7" """, "City Police"), one(250.0))
                 else -> listOf(one(43.0), one(-60.0))
             }
             return HttpAnswer(200, """{"type":"FeatureCollection","features":[${all.joinToString(",")}]}""")

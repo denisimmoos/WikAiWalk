@@ -340,6 +340,8 @@ class TourInAppTest {
         waitUntil("no hurry") { app.questions.quiet.value == Quiet.Reminded && app.questions.state.value.says == null }
         screen.mainClock.advanceTimeBy(10_500)
         waitUntil("the questions are closed") { !app.isAsking.value }
+        // They close while the guide still speaks. A longer voice now would make it speak for a minute.
+        waitUntil("the end of the words") { app.questions.state.value.says == null }
         app.phoneVoice.millisPerPart = SilentVoice.LONG
         walkTo(-1.8991)
         waitForStory("Sight 43300 -1899")
