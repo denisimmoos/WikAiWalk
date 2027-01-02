@@ -542,7 +542,7 @@ open class WikAiWalkApplication : Application() {
                     if (it is StoryState.Preparing) way.onTap(it.article)
                     if (it !is StoryState.Speaking) return@collect
                     // The tour says it at the end, because a place that is skipped doesn't count.
-                    if (tour.state.value.isOn && !it.article.isObject) return@collect
+                    if (tour.state.value.isOn && !it.article.isOffMap) return@collect
                     way.onHeard(it.article)
                     // Writes hundreds of places into a file, so never on the thread that draws.
                     noteHeard(it.article)

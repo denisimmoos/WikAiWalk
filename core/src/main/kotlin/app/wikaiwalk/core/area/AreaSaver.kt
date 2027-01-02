@@ -148,7 +148,7 @@ class AreaSaver(
             for ((number, article) in content.articles.withIndex()) {
                 check()
                 try {
-                    client.text(settings(), article.language, article.id)
+                    client.text(settings(), article)
                     ready += article.key
                     inARow = 0
                     pictures(article)
@@ -277,10 +277,10 @@ class AreaSaver(
 
         /** Without a star. The more people know a place, the more they have written about it. */
         private suspend fun bestKnown(): List<Article> = content.articles.filter { !it.isBroad && it.key in content.ready }
-            .map { it to client.text(settings(), it.language, it.id).length }.sortedByDescending { it.second }.take(BEST_KNOWN).map { it.first }
+            .map { it to client.text(settings(), it).length }.sortedByDescending { it.second }.take(BEST_KNOWN).map { it.first }
 
         private suspend fun paragraphs(article: Article): List<String> =
-            SpeakableText.article(client.text(settings(), article.language, article.id))
+            SpeakableText.article(client.text(settings(), article))
 
         private open inner class Paced : HttpClient by http {
             override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer {

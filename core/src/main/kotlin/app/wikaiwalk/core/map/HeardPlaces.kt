@@ -12,7 +12,7 @@ class HeardPlaces(private val store: TextStore) {
 
     @Synchronized
     fun add(article: Article) {
-        if (!article.isObject && article.key !in keys.value) save(keys.value + article.key)
+        if (!article.isOffMap && article.key !in keys.value) save(keys.value + article.key)
     }
 
     /** From a backup, the oldest first. What is here stays, unless it [replacesAll]. */

@@ -17,11 +17,12 @@ class ArticleTexts(
     @Throws(WikiException::class)
     suspend fun of(article: Article): String {
         article.facts?.let { return it.joinToString("\n") }
-        val address = settings().wikiAddress
+        val settings = settings().of(article)
+        val address = settings.wikiAddress
         val saved = load().firstOrNull { it.address == address && it.language == article.language && it.id == article.id }
         if (saved != null && saved.revision == article.revision) return saved.text
         val text = try {
-            client.text(settings(), article.language, article.id)
+            client.text(settings, article).let { if (article.isVoyage) VoyageText.short(it) else it }
         } catch (e: WikiException) {
             // An older version is better than silence.
             return saved?.text ?: throw e

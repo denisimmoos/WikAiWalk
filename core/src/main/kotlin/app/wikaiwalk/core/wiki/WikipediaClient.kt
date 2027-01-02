@@ -164,6 +164,27 @@ class WikipediaClient(private val http: HttpClient) {
         return request(settings, language, COMMON + which + details).query?.pages.orEmpty().sortedBy { it.index }.mapNotNull { it.toObject(language) }
     }
 
+    /** What Wikivoyage has about the towns around there, the nearest first. Whole regions are left out. */
+    @Throws(WikiException::class)
+    suspend fun townGuides(settings: Settings, language: String, latitude: Double, longitude: Double): List<Article> = pages(
+        settings.copy(wikiAddress = WIKIVOYAGE),
+        language,
+        mapOf(
+            "generator" to "geosearch",
+            "ggscoord" to String.format(Locale.ROOT, "%.4f|%.4f", latitude, longitude),
+            "ggsradius" to WIDEST_METERS.toString(),
+            "ggslimit" to "20",
+            "colimit" to "20",
+            "pilimit" to "20",
+        ),
+    ).filterNot { isRegion(it.title, it.description) }.mapNotNull { it.toArticle(language)?.ofVoyage() }.sortedBy { it.distanceFrom(latitude, longitude) }
+
+    /** The one with this [title] on Wikivoyage, or null when there is none. */
+    @Throws(WikiException::class)
+    suspend fun guide(settings: Settings, language: String, title: String): Article? =
+        pages(settings.copy(wikiAddress = WIKIVOYAGE), language, mapOf("titles" to title, "redirects" to "1"))
+            .firstOrNull { it.pageid != 0L && it.pageprops?.disambiguation == null }?.toArticle(language)?.ofVoyage()
+
     private suspend fun articles(settings: Settings, language: String, which: Map<String, String>): List<Article> =
         pages(settings, language, which).mapNotNull { it.toArticle(language) }
 
@@ -172,12 +193,12 @@ class WikipediaClient(private val http: HttpClient) {
 
     /** The whole article as plain text, with headings like `== History ==`. */
     @Throws(WikiException::class)
-    suspend fun text(settings: Settings, language: String, articleId: Long): String {
+    suspend fun text(settings: Settings, article: Article): String {
         val answer = request(
-            settings,
-            language,
+            settings.of(article),
+            article.language,
             COMMON + mapOf(
-                "pageids" to articleId.toString(),
+                "pageids" to article.id.toString(),
                 "prop" to "extracts",
                 "explaintext" to "1",
             ),
@@ -191,12 +212,14 @@ class WikipediaClient(private val http: HttpClient) {
      * from Wikidata. Without a licence there is no image, because it must be named.
      */
     @Throws(WikiException::class)
-    fun card(settings: Settings, article: Article): Flow<PlaceCard> = flow {
+    fun card(settings: Settings, article: Article): Flow<PlaceCard> = settings.of(article).let { card(it, article, article.language) }
+
+    private fun card(settings: Settings, article: Article, language: String): Flow<PlaceCard> = flow {
         article.facts?.let { facts ->
             val text = PlaceCard(facts.joinToString(" "))
             emit(text)
             val card = try {
-                article.wikidataId?.let { wikidataImage(it) }?.let { withImage(text, settings, article.language, it) }
+                article.wikidataId?.let { wikidataImage(it) }?.let { withImage(text, settings, language, it) }
             } catch (_: WikiException) {
                 null
             }
@@ -205,7 +228,7 @@ class WikipediaClient(private val http: HttpClient) {
         }
         val page = request(
             settings,
-            article.language,
+            language,
             COMMON + mapOf(
                 "pageids" to article.id.toString(),
                 "prop" to "extracts|pageimages",
@@ -218,8 +241,8 @@ class WikipediaClient(private val http: HttpClient) {
         val text = PlaceCard(page.extract?.trim()?.ifEmpty { null })
         emit(text)
         val card = try {
-            page.pageimage?.let { withImage(text, settings, article.language, it) }
-                ?: article.wikidataId?.let { wikidataImage(it) }?.let { withImage(text, settings, article.language, it) }
+            page.pageimage?.let { withImage(text, settings, language, it) }
+                ?: article.wikidataId?.let { wikidataImage(it) }?.let { withImage(text, settings, language, it) }
         } catch (_: WikiException) {
             null
         }
@@ -416,6 +439,7 @@ class WikipediaClient(private val http: HttpClient) {
         const val WIDEST_METERS = 10_000
         const val MOST_SPOTTED = 500
         const val MOST_AT_ONCE = 50
+        internal const val WIKIVOYAGE = "https://{language}.wikivoyage.org/w/api.php"
         private const val WIKIDATA = "https://www.wikidata.org/w/api.php"
         private val COMMON = mapOf("action" to "query", "format" to "json", "formatversion" to "2")
 
@@ -440,6 +464,11 @@ class WikipediaClient(private val http: HttpClient) {
         private const val LONGEST_WAIT_MILLIS = 60_000L
     }
 }
+
+/** With the address where the [article] is. */
+internal fun Settings.of(article: Article): Settings = if (article.isVoyage) copy(wikiAddress = WikipediaClient.WIKIVOYAGE) else this
+
+private fun Article.ofVoyage() = copy(isVoyage = true, isBroad = true, symbol = Symbol.Place)
 
 private fun query(parameters: Map<String, String>) =
     parameters.entries.joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }

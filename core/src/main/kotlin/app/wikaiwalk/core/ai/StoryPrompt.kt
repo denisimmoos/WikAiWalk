@@ -54,6 +54,7 @@ object StoryPrompt {
                 "There is no Wikipedia article about this place, only these few facts from OpenStreetMap. Tell them in " +
                     "two or three sentences, and add nothing that is not there.",
             ),
+            if (article.isVoyage) PromptBlock(BlockKind.Place, VOYAGE) else null,
             askedAt?.let {
                 PromptBlock(
                     BlockKind.Place,
@@ -69,7 +70,7 @@ object StoryPrompt {
                     "Use most of that if the article has enough to say, and less if it has not. Never fill it up with guesses. " +
                     "Come to a proper end within this length.",
             ),
-            PromptBlock(BlockKind.Rules, "$SPOKEN\nLeave out opening hours and prices.\n${if (askedAt == null) begin(opening) else ON_TOPIC}"),
+            PromptBlock(BlockKind.Rules, "$SPOKEN\nLeave out opening hours and prices.\n${if (askedAt == null) begin(if (article.isVoyage && opening == Opening.Look.text) Opening.Surprise.text else opening) else ON_TOPIC}"),
         )
         return Prompt(blocks, material(article, paragraphs), if (askedAt == null) "Tell me about this place." else "Tell me about the subject of this article.", PromptKind.Story)
     }
@@ -325,6 +326,11 @@ object StoryPrompt {
 
     private fun material(article: Article, paragraphs: List<String>) =
         "<article title=\"${article.title.replace('"', '\'')}\">\n${shortened(paragraphs)}\n</article>"
+
+    /** From a travel guide, which has much that nobody wants to hear. */
+    private const val VOYAGE = "This time the article is from a travel guide, and is about the whole town or country that I am visiting. I can be anywhere in it, so " +
+        "do not act as if I stood in front of something. Tell me what makes it special: its history, its people, what to see and what to taste. Pick what fits " +
+        "me, not a bit of everything. Leave out how to get there and around, hotels, addresses and phone numbers."
 
     private const val PLACE = "You are a friendly tour guide walking next to me. I am looking at the place named below, and it has no " +
         "Wikipedia article. Tell me about it: what it is, what I can see, its history and what is special about it."

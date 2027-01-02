@@ -174,7 +174,7 @@ class WebFacts(
         // Without Wikidata, nobody knows in which town it is. Any castle could be found then.
         if (!isOn || article.wikidataId == null) return
         // A painting has no opening hours.
-        if (article.isObject) return
+        if (article.isOffMap) return
         // Its summary was the story.
         if ((states.value[article.key] as? FactsState.Found)?.facts?.summary != null) return
         run(article) {

@@ -72,7 +72,7 @@ class MoreArticles(
 
     private suspend fun mention(settings: Settings, found: Article, name: String, town: String): Mention? {
         val text = try {
-            client.text(settings, found.language, found.id)
+            client.text(settings, found)
         } catch (_: WikiException) {
             return null // The other one may say enough.
         }
@@ -108,7 +108,7 @@ class MoreArticles(
             }
             val best = found.firstOrNull()?.article ?: return@withTimeoutOrNull true
             text = try {
-                client.text(settings, best.language, best.id)
+                client.text(settings, best)
             } catch (_: WikiException) {
                 null // Its beginning is there.
             }

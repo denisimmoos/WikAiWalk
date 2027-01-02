@@ -173,7 +173,7 @@ class WayRecorder(
 
     /** A story that the user has started has begun, while a walk is drawn. The first time counts. */
     fun onHeard(article: Article) {
-        if (article.isObject || !state.value.isByHand) return
+        if (article.isOffMap || !state.value.isByHand) return
         onStory(article)
         add(article)
     }

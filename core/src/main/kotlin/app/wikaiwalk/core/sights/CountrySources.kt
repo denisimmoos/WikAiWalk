@@ -91,6 +91,9 @@ class CountrySources(private val http: HttpClient) {
         }
         val countries: Set<String> get() = PAGES.keys
 
+        /** What the English Wikivoyage calls it. */
+        fun voyageTitle(country: String): String? = PAGES[country]?.first
+
         /** What is wanted of a part: all of it, or only what stands below such a heading. And how much at most. */
         private class Wanted(val part: String, val most: Int, val below: Regex? = null)
 
