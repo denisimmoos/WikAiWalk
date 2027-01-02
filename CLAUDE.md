@@ -10,6 +10,7 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 - Stable before more. Don't start an issue while a bug labelled `stability` is open, unless Denis says so.
 - Work on one issue at a time, in the order of the skill `github-issues`. What Denis asks for comes first. Use the skill `wish-to-version`.
 - All decisions that can run without Android belong in the `core` module, with unit tests.
+- The app uses the AI model that the user has chosen, and never changes it on its own: the skill `chosen-ai-model`.
 - Every outside service (GPS, Wikipedia, AI, voice, clock) sits behind an interface and has a fake for tests.
 - A new request is tried once with the real service. Tests with made-up answers don't show what it really sends: the skill `test-coverage`.
 - No failure may stop a story without a message or crash the app. Each one has a defined fallback in `docs/ARCHITECTURE.md`.
@@ -38,7 +39,7 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 |---|---|
 | Always | `privacy`, `easier-for-users` |
 | Working on an issue | `wish-to-version`, `github-issues`, `branches` |
-| Code | `story-playback`, `tour-and-weather`, `photos-and-postcards`, `wikipedia-api`, `ai-stories`, `ask-questions`, `separate-profiles`, `backups-and-data`, `app-screens` |
+| Code | `story-playback`, `tour-and-weather`, `photos-and-postcards`, `wikipedia-api`, `ai-stories`, `chosen-ai-model`, `ask-questions`, `separate-profiles`, `backups-and-data`, `app-screens` |
 | Checking | `android-build`, `android-review`, `test-coverage`, `duplicate-code`, `battery`, `emulator-testing`, `keep-reviews` |
 | For Denis | `test-plans` |
 | Texts | `docs-style`, `readme-pictures` |
