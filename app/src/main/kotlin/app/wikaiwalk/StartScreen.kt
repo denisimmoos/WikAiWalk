@@ -105,8 +105,7 @@ fun StartScreen(
 ) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.White).imePadding()) {
     val top: @Composable BoxScope.() -> Unit = {
         Column(
-            // Above them, the map has its "i".
-            Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 12.dp),
+            Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 12.dp),
             Arrangement.spacedBy(6.dp),
             Alignment.End,
         ) {
