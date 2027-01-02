@@ -12,6 +12,17 @@ They run the real screens with fakes on simulated Android 12 and 17. See the ski
 
 ## 2. Emulator
 
+**On GitHub, by itself and in parallel** (`.github/workflows/emulators.yml`, Denis, 2 January 2027). It starts the small app, goes through the first start, opens the map, a place, Listen, the country, the settings, and taps at random:
+
+| Pull request to | What runs |
+|---|---|
+| `development` | Android 12 and 17, one round each |
+| `main`, before a release, or started by hand | All app tests and three rounds on each Android from 12 to 17, and an update from the version in `main` |
+
+`.github/scripts/use-app.py` taps by the words on the screen. When a label in it changes in the app, change it there too. What passed for a commit isn't run again. A random round that fails once: look for the cause in its log, then repeat that round alone.
+
+**In a cloud container**, for everything that this doesn't try:
+
 Needed after a new library, a change to `app/shrink.pro`, and for services, notifications and vibration.
 
 - The APK holds only the code for arm64 phones. For an x86_64 emulator, build once with `ndk.abiFilters += "x86_64"` and don't commit that.
