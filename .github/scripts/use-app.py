@@ -33,6 +33,15 @@ def check(where):
     bad = [l for l in log.splitlines() if APP in l]
     anr = [l for l in adb('logcat', '-d').splitlines() if f'ANR in {APP}' in l]
     if bad or anr:
+        all_ = adb('logcat', '-d').splitlines()
+        for i, l in enumerate(all_):
+            if f'ANR in {APP}' in l and 'Manager' in l: print('\n'.join(all_[i:i+30]))
+        adb('root', ok=False); time.sleep(4)
+        for f in adb('shell', 'ls', '/data/anr', ok=False).split():
+            t = adb('shell', 'cat', '/data/anr/' + f, ok=False)
+            for part in t.split('----- pid ')[1:]:
+                if f'Cmd line: {APP}' in part:
+                    print('TRACE', f); [print(b[:3500]) for b in part.split('\n\n') if b.startswith('"main"') or ('app.wikaiwalk' in b and 'held by' in b)]
         print(log[-6000:]); print('\n'.join(anr)); sys.exit(f'FAILED: crash or hang after: {where}')
     if not adb('shell', 'pidof', APP, ok=False).strip(): sys.exit(f'FAILED: app not running after: {where}')
     print('OK', where, flush=True)
@@ -80,7 +89,7 @@ adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP'); time.sleep(10); adb('shell',
 check('screen off and on')
 adb('shell', 'settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(4); check('turned')
 adb('shell', 'settings put system user_rotation 0'); time.sleep(3)
-out = adb('shell', 'monkey', '-p', APP, '-s', '94', '--throttle', '150', '--pct-syskeys', '0', '--pct-anyevent', '0', '--kill-process-after-error', '2500', ok=False)
+out = adb('shell', 'monkey', '-p', APP, '-s', sys.argv[2], '--throttle', '150', '--pct-syskeys', '0', '--pct-anyevent', '0', '--kill-process-after-error', '2500', ok=False)
 print(out[-500:])
 if 'CRASH' in out or 'NOT RESPONDING' in out: print(adb('logcat', '-d', '-b', 'crash')[-6000:]); sys.exit('FAILED: random taps')
 adb('shell', 'am', 'start', '-W', '-n', f'{APP}/.MainActivity'); time.sleep(4)
