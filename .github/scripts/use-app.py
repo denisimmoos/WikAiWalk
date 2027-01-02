@@ -11,7 +11,14 @@ def adb(*a, ok=True):
         subprocess.run(['adb', 'wait-for-device']); time.sleep(20)
         for tag in ('system_server_crash', 'system_server_native_crash', 'system_server_watchdog', 'system_server_anr', 'SYSTEM_TOMBSTONE'):
             d = subprocess.run(['adb', 'shell', 'dumpsys', 'dropbox', '--print', tag], capture_output=True, text=True, errors='replace').stdout
-            print('DROPBOX', tag, len(d)); print('\n'.join(d.splitlines()[:70]))
+            print('DROPBOX', tag, len(d))
+            if 'watchdog' in tag:
+                sub = re.search(r'Subject:.*', d); print(sub and sub.group())
+                blocks = re.split(r'\n(?=")', d)
+                for k in ('"android.fg"', '"main"', '"android.display"', '"android.ui"'):
+                    for b in [b for b in blocks if b.startswith(k)][:2]: print(b[:3500])
+                for b in [b for b in blocks if 'Blocked' in b.split('\n')[0]][:6]: print(b[:1800])
+                print(d[d.find('CriticalEventLog'):][:1500])
         crash = subprocess.run(['adb', 'logcat', '-d', '-b', 'crash'], capture_output=True, text=True, errors='replace').stdout.splitlines()
         print('CRASHBUFFER'); print('\n'.join(crash[:80]))
         sys.exit(f'adb {a} failed: {r.stdout} {r.stderr}')

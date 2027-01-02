@@ -18,8 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['34']
-        try: [1, 2, 3, 94, 95, 96, 97, 98]
-        include: [{api: '31', try: 1}, {api: '31', try: 97}, {api: '31', try: 2}]
+        try: [1, 2, 3, 94, 95, 96, 97, 98, 99, 100]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
