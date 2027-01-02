@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,19 +63,25 @@ class CountryGuide(
     val states: StateFlow<Map<CountryAsk, CountryState>> = mutableStates.asStateFlow()
     private val running = ConcurrentHashMap<CountryAsk, Job>()
 
+    /** Gaps are filled once while the app runs, so that no page asks again and again. */
+    private val completed = ConcurrentHashMap.newKeySet<CountryAsk>()
+
     /**
      * [likes] and [avoid] are the headings above the tips. With [isNew], a saved text is written once more, and stays if that fails.
      * An old one counts as gone, and comes back only when no new one can be written (Denis).
      */
     fun open(ask: CountryAsk, likes: String, avoid: String, isNew: Boolean = false) {
         val now = states.value[ask]
-        if (running[ask]?.isActive == true || !isNew && now?.info != null && now.problem == null && !isOld(now)) return
+        if (running[ask]?.isActive == true || !isNew && now?.info != null && now.problem == null && !isOld(now) && (now.missing.isEmpty() || ask in completed)) return
         running[ask] = scope.launch(background) {
             val saved = load()
             val kept = saved.firstOrNull { it.ask == ask }?.state()
             // Whoever taps "Try again" is reading the old one, so it stays.
             val before = kept?.takeIf { isNew || !isOld(it) }
-            if (before != null && !isNew) return@launch show(ask, before)
+            if (before != null && !isNew) {
+                show(ask, before)
+                return@launch complete(ask, likes, avoid, saved.first { it.ask == ask })
+            }
             show(ask, before?.copy(isWorking = true) ?: CountryState(isWorking = true))
             try {
                 show(ask, write(ask, likes, avoid, before, kept))
@@ -86,6 +93,28 @@ class CountryGuide(
         }
     }
 
+    /** A page that was written without one of its sources, or without the answer about its gaps, gets them by itself when it is opened again (Denis). */
+    private suspend fun complete(ask: CountryAsk, likes: String, avoid: String, written: Written) {
+        if (written.missing.isEmpty() && written.isFilled || !isConnected() || !completed.add(ask)) return
+        val before = written.state()
+        show(ask, before.copy(isWorking = true))
+        show(
+            ask,
+            try {
+                stories.requireAi()
+                val reading = if (written.missing.isEmpty()) null else read(ask.country)
+                when {
+                    // Half of the page was never read, so all of it is written from both.
+                    reading != null && reading.sources.size > written.sources.size -> write(ask, likes, avoid, before, before)
+                    written.isFilled -> before
+                    else -> fill(written, likes, avoid).also(::save).state()
+                }
+            } catch (_: AiException) {
+                before // Nobody has asked for it, so nobody needs to know.
+            },
+        )
+    }
+
     private fun isOld(state: CountryState) = renewal().isOld(state.writtenAtMillis, clock.epochMillis())
 
     private fun show(ask: CountryAsk, state: CountryState) = mutableStates.update { it + (ask to state) }
@@ -95,7 +124,12 @@ class CountryGuide(
         stories.requireAi()
         val writer = stories.pageWriter
         if (!isConnected()) throw AiException(AiProblem.NoConnection)
-        val reading = read(ask.country)
+        var reading = read(ask.country)
+        if (reading.sources.isNotEmpty() && reading.missing.isNotEmpty()) {
+            // A page from one source has many gaps, and writing it again would cost as much once more.
+            delay(SECOND_TRY_MILLIS)
+            reading = read(ask.country)
+        }
         if (reading.sources.isEmpty()) {
             if (reading.missing.isNotEmpty()) return (kept?.copy(isEarlier = true) ?: CountryState()).copy(missing = reading.missing)
             // No site knows the country, and the AI must not guess.
@@ -108,20 +142,29 @@ class CountryGuide(
         }
         val info = CountryInfo.read(text)
         if (info.isEmpty) throw AiException(AiProblem.NoAnswer)
-        val written = Written(ask, CountryPrompt.VERSION, text + more(ask, info, likes, avoid), started.sources, reading.missing, clock.epochMillis(), writer)
-        store.write(FILE, Json.encodeToString((listOf(written) + load().filter { it.ask != ask }).take(MAX_SAVED)))
-        return written.state()
+        val written = Written(ask, CountryPrompt.VERSION, text, started.sources, reading.missing, clock.epochMillis(), writer)
+        // It is paid, so it is kept before anything else is asked.
+        save(written)
+        return fill(written, likes, avoid).also(::save).state()
     }
 
-    /** At least 3 tips of each kind (Denis). Once only, and a page with fewer is still a good one. */
-    private suspend fun more(ask: CountryAsk, info: CountryInfo, likes: String, avoid: String): String {
-        if (listOf(true, false).all { isGood -> info.advice.count { it.isGood == isGood } >= CountryPrompt.LEAST_TIPS }) return ""
+    private fun save(written: Written) = store.write(FILE, Json.encodeToString((listOf(written) + load().filter { it.ask != written.ask }).take(MAX_SAVED)))
+
+    /** At least 3 tips of each kind, and no gap that can be filled (Denis). Once only, and a page with fewer is still a good one. */
+    private suspend fun fill(written: Written, likes: String, avoid: String): Written {
+        val ask = written.ask
+        val info = CountryInfo.read(written.text)
+        val gaps = info.gaps(CountryPrompt.hasOwnNames(ask.country, ask.language))
+        if (gaps.isEmpty() && info.hasTips(true) && info.hasTips(false)) return written.copy(isFilled = true)
         return try {
-            val new = CountryInfo.read(stories.writePage(CountryPrompt.more(ask.country, info, ask.language, likes, avoid)))
-            listOf(true, false).flatMap { isGood -> new.advice.filter { it.isGood == isGood }.take((CountryPrompt.LEAST_TIPS - info.advice.count { it.isGood == isGood }).coerceAtLeast(0)) }
-                .joinToString("") { "\n" + (if (it.isGood) "good: " else "bad: ") + it.text }
+            val answer = stories.writePage(CountryPrompt.more(ask.country, info, gaps, ask.language, likes, avoid))
+            val new = CountryInfo.read(answer)
+            val tips = listOf(true, false).flatMap { isGood -> new.advice.filter { it.isGood == isGood }.take((CountryPrompt.LEAST_TIPS - info.advice.count { it.isGood == isGood }).coerceAtLeast(0)) }
+                .map { (if (it.isGood) "good: " else "bad: ") + it.text }
+            val lines = new.topics.map { it.key.key to it.value } + new.facts.map { it.key.key.orEmpty() to it.value } + new.names.map { "name" to "${it.key} | ${it.value}" }
+            written.copy(text = (listOf(written.text) + tips + lines.filter { it.first in gaps }.map { "${it.first}: ${it.second}" }).joinToString("\n"), isFilled = true)
         } catch (_: AiException) {
-            ""
+            written
         }
     }
 
@@ -142,13 +185,14 @@ class CountryGuide(
     private fun load(): List<Written> = store.saved<List<Written>>(FILE).orEmpty().filter { it.version == CountryPrompt.VERSION }
 
     @Serializable
-    private data class Written(val ask: CountryAsk, val version: Int, val text: String, val sources: List<String>, val missing: List<CountrySite>, val atMillis: Long, val writer: String) {
+    private data class Written(val ask: CountryAsk, val version: Int, val text: String, val sources: List<String>, val missing: List<CountrySite>, val atMillis: Long, val writer: String, val isFilled: Boolean = false) {
         fun state() = CountryState(CountryInfo.read(text), isWorking = false, sources, missing, atMillis, writer)
     }
 
     companion object {
         const val FILE = "countries.json"
         private const val MAX_SAVED = 100
+        private const val SECOND_TRY_MILLIS = 5_000L
         const val SOURCES_FILE = "country-sources.json"
         private const val SOURCES_KEPT_MILLIS = 7 * 24 * 3_600_000L
 

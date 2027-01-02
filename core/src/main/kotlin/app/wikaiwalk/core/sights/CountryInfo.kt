@@ -40,6 +40,12 @@ data class CountryInfo(
 ) {
     val isEmpty get() = advice.isEmpty() && topics.isEmpty() && facts.isEmpty()
 
+    /** What nearly every country has, and still isn't there. Clothes have their own sentence, and laws are never written without a source. */
+    fun gaps(hasOwnNames: Boolean): List<String> = listOf(CustomsTopic.Meeting, CustomsTopic.Eating, CustomsTopic.Traditions).filter { it !in topics }.map { it.key } +
+        listOf(CountryFact.Water, CountryFact.Shops).filter { it !in facts }.mapNotNull { it.key } + if (hasOwnNames && names.isEmpty()) listOf("name") else emptyList()
+
+    fun hasTips(isGood: Boolean) = advice.count { it.isGood == isGood } >= CountryPrompt.LEAST_TIPS
+
     companion object {
         private const val LONGEST_FACT = 45
         private val LINE = Regex("""^[\s*#•-]*([a-z][a-z-]*)[*\s]*:\s*(.*)$""", RegexOption.IGNORE_CASE)

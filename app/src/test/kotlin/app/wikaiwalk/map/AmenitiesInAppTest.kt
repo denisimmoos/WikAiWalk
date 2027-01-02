@@ -338,7 +338,7 @@ class AmenitiesInAppTest {
         tap("Plug")
         assertEquals("https://www.google.com/search?q=Plug+Switzerland+Type+C%2C+J&tbm=isch", opened())
         draw("facts")
-        // Shops.
+        // Laws.
         assertTrue(has("Dress appropriately."))
         assertEquals(1, screen.onAllNodes(hasText("-")).fetchSemanticsNodes().size)
         tap("GOV.UK")

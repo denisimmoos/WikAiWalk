@@ -32,8 +32,8 @@ object FakeCountries {
             "Write in German" in prompt.rules -> "good: Begrüsse die Leute mit „$greeting“\ngood: Nimm dir Zeit für das Essen\ngood: Iss spät\nbad: Am Abend laut sein\nbad: Abfall liegen lassen\nbad: Drängeln\n"
             "Write in Spanish" in prompt.rules -> "good: saludes con «$greeting»\ngood: comas tarde\ngood: tengas paciencia\nbad: hacer ruido por la noche\nbad: tirar basura\nbad: empujar\n"
             else -> "good: say “$greeting” when you enter a small shop\ngood: take your time for lunch and dinner\ngood: ask before you take a picture of somebody\nbad: be loud late at night\nbad: drop litter\nbad: start a talk about politics\n"
-        } + (if ("Write in German" in prompt.rules) "name: National Day | Nationalfeiertag\nname: Ascension Day | Auffahrt\nname: Christmas Day | Weihnachten\n" else "") +
-            "meet: People shake hands. Friends kiss on both cheeks.\nwear: -\neat: Round up the bill.\ntradition: The big festival is in summer.\nlaw: Drinking alcohol in the street is illegal.\n" +
-            "event: 01-20 | Drum Day\nwater: Good to drink\nshops: -\n"
+        } + (if ("Write in English" !in prompt.rules) "name: National Day | Nationalfeiertag\nname: Ascension Day | Auffahrt\nname: Christmas Day | Weihnachten\n" else "") +
+            "meet: People shake hands. Friends kiss on both cheeks.\nwear: -\neat: Round up the bill.\ntradition: The big festival is in summer.\nlaw: -\n" +
+            "event: 01-20 | Drum Day\nwater: Good to drink\nshops: Closed on Sundays\n"
     }
 }
