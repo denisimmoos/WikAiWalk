@@ -23,7 +23,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikaiwalk.R
-import app.wikaiwalk.core.settings.namesOfCountry
+import app.wikaiwalk.core.settings.Profile
+import app.wikaiwalk.core.settings.namesOfCurrency
 import app.wikaiwalk.core.usage.Currencies
 import app.wikaiwalk.core.usage.ExchangeRates
 import app.wikaiwalk.core.usage.Rates
@@ -32,15 +33,15 @@ import app.wikaiwalk.settings.ChoiceField
 import app.wikaiwalk.settings.SearchList
 import app.wikaiwalk.settings.ValueLine
 import app.wikaiwalk.ui.SmallText
-import java.util.Currency
-import java.util.Locale
 
 /** The currency for all profiles. [automatic] is the one that the language and the phone give (Denis). */
 @Composable
-internal fun GlobalCurrency(own: String?, automatic: String, exchange: ExchangeRates, onChange: (String?) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun GlobalCurrency(own: String?, automatic: String, profile: Profile, exchange: ExchangeRates, onChange: (String?) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     val usual = stringResource(R.string.currency_automatic, automatic)
     CurrencyLine(own, usual, stringResource(R.string.currency_automatic_text), isInherited = false, onChange)
     RateLine(own ?: automatic, exchange)
+    // Otherwise a change here would seem to do nothing.
+    profile.currency?.let { SmallText(stringResource(R.string.currency_of_profile, profile.name, it)) }
     SmallText(stringResource(R.string.currency_text))
 }
 
@@ -80,7 +81,7 @@ private fun CurrencyDialog(own: String?, elsewhere: String, about: String?, onCh
         title = { Text(stringResource(R.string.currency_choose)) },
         text = {
             SearchList(
-                Currencies.all, ::namesOfCurrency,
+                Currencies.all, { namesOfCurrency(it) },
                 first = {
                     Column {
                         Choice(elsewhere, own == null) { choose(null) }
@@ -91,10 +92,6 @@ private fun CurrencyDialog(own: String?, elsewhere: String, about: String?, onCh
         },
     )
 }
-
-/** In the language of the phone, in English, and by the countries where people pay with it. */
-private fun namesOfCurrency(code: String): List<String> =
-    Currency.getInstance(code).let { listOf(it.getDisplayName(Locale.getDefault()), it.getDisplayName(Locale.ENGLISH)) } + Currencies.countriesOf(code).flatMap { namesOfCountry(it) }
 
 /** What a dollar costs, because the services charge in dollars. Nothing for the dollar itself. */
 @Composable

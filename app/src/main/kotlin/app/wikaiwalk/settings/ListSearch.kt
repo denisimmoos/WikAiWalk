@@ -20,14 +20,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
-import app.wikaiwalk.core.settings.isFound
+import app.wikaiwalk.core.settings.Searchable
 
 /** A long list for a dialog, with a field that makes it shorter. [first] is only there while nothing is typed. */
 @Composable
 fun SearchList(codes: List<String>, namesOf: (String) -> List<String>, first: (@Composable () -> Unit)? = null, line: @Composable (String) -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }
-    val names = remember(codes) { codes.associateWith(namesOf) }
-    val found = codes.filter { isFound(typed, it, names.getValue(it)) }
+    val names = remember(codes) { codes.associateWith { Searchable(it, namesOf(it)) } }
+    val found = codes.filter { names.getValue(it).isFound(typed) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = typed,

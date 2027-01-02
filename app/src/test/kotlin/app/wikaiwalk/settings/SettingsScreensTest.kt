@@ -151,7 +151,9 @@ class SettingsScreensTest {
         assertEquals(AskWaits(), user().global.askWaits)
     }
 
+    /** Not on the simulated Android 12: there, a dialog with any text field keeps the test busy for ever. */
     @Test
+    @Config(sdk = [37])
     fun `the currency is found by its country, and a profile can have its own, and its own tour`() {
         screen.openSettings("Currency")
         tap("Automatic: USD")

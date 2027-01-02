@@ -64,7 +64,7 @@
         <item>Website, web search and Google Maps</item>
         <item>These buttons open your browser or Google Maps, with the name of the place, its town, or its point on the map. On the page about a country, Money opens Google with two currencies, and Plug with the name of the country. Nothing is sent before you tap one.</item>
         <item>Exchange rates</item>
-        <item>If you choose another currency than the dollar, Frankfurter sends the rates. It gets nothing about you except your internet address.</item>
+        <item>If your currency is not the dollar, Frankfurter sends the rates. It gets nothing about you except your internet address.</item>
     </string-array>
     <string name="privacy_reports">When you report a story</string>
     <string name="privacy_reports_text">We get the story or answer, the name of the place, the name of the AI, your reason and the version of the app. We use it only to improve the app and to keep it safe, and delete it after 6 months. %1$s stores it for us.</string>

@@ -1,10 +1,9 @@
 package app.wikaiwalk.core.sights
 
+import app.wikaiwalk.core.usage.Currencies
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.MonthDay
-import java.util.Currency
-import java.util.IllformedLocaleException
 import java.util.Locale
 
 /** Something to do, or better not. */
@@ -65,7 +64,7 @@ data class CountryInfo(
                 all("event").mapNotNull(::event),
                 all("national").firstNotNullOfOrNull(::event),
                 all("name").map { it.split("|").map(String::trim) }.filter { it.size == 2 && it[1].any(Char::isLetterOrDigit) }.associate { (english, own) -> english to own },
-                CountryFact.entries.mapNotNull { fact -> fact.key?.let(::all)?.firstOrNull()?.let(::short)?.let { fact to it } }.toMap(),
+                CountryFact.entries.mapNotNull { fact -> fact.key?.let(::all)?.firstNotNullOfOrNull(::short)?.let { fact to it } }.toMap(),
             )
         }
 
@@ -106,22 +105,14 @@ data class CountryPage(
     fun updated(now: CountryPage): CountryPage = if (isChosen) this else if (country in now.countries) now.copy(country = country) else now
 }
 
-private fun currencyOf(country: String): Currency? = try {
-    Currency.getInstance(Locale.Builder().setRegion(country).build())
-} catch (_: IllformedLocaleException) {
-    null
-} catch (_: IllegalArgumentException) {
-    null
-}
-
-/** From Java's own list. Null when there is no money of its own, or nobody knows it. */
-fun moneyOf(country: String, language: Locale = Locale.ENGLISH): String? = currencyOf(country)?.getDisplayName(language)
+/** From [Currencies]. Null when there is no money of its own, or nobody knows it. */
+fun moneyOf(country: String, language: Locale = Locale.ENGLISH): String? = Currencies.ofCountry(country)?.getDisplayName(language)
 
 /**
  * Words for Google's currency converter, from the user's [own] currency to that of the [country] (Denis). With the same one at home, it goes
  * to another big one. Null without a known currency.
  */
 fun converterWords(country: String, own: String): String? {
-    val there = currencyOf(country)?.currencyCode ?: return null
+    val there = Currencies.ofCountry(country)?.currencyCode ?: return null
     return if (there != own) "1 $own in $there" else "1 $there in ${if (there == "EUR") "USD" else "EUR"}"
 }

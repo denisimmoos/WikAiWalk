@@ -354,6 +354,8 @@ class MapViewModel(
         elsewhere = null
         searchedFor = null
         if (amenities?.away != null) moveAmenities(null)
+        // The way back from a travel guide leads to where the user is now. Marked as asking, so that [closeGuide] asks.
+        if (pageBelow?.away != null) pageBelow = pageFor(null).let { it.copy(state = it.state.copy(isAsking = true)) }
         // Without a position there is nothing to go back to, only the map that waits for it.
         if (position == null) view = null
         if (around.hasNews || position == null) places = around.places

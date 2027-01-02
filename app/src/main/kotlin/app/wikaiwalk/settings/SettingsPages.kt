@@ -99,7 +99,7 @@ internal class SettingsPages(activity: MainActivity) : Pages(activity) {
                         onChange = options::changeGlobal,
                     )
                 },
-                currency = { GlobalCurrency(global.currency, Currencies.usual(now.language, Locale.getDefault().country), app.exchange) { options.changeGlobal(global.copy(currency = it)) } },
+                currency = { GlobalCurrency(global.currency, Currencies.usual(now.language, Locale.getDefault().country), user.chosen, app.exchange) { options.changeGlobal(global.copy(currency = it)) } },
                 service = { AiServiceSetting(global, options::changeGlobal) },
                 model = { ModelSetting(global, app.money, options::changeGlobal) },
                 keyStatus = { keyStatus(keysOf(it), profile = null) },

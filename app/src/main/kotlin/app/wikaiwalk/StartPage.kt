@@ -38,7 +38,6 @@ import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
-import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.TourState

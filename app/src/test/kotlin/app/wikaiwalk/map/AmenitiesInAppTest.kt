@@ -335,6 +335,11 @@ class AmenitiesInAppTest {
         assertTrue(has("Type C, J · 230 V") && has("German, French, Italian, Romansh") && has("Swiss Franc") && has("On the right"))
         tap("Money")
         assertEquals("https://www.google.com/search?q=1+USD+in+CHF", opened())
+        // A profile can have its own (Denis).
+        app.settings.change { save(chosen.copy(currency = "COP")) }
+        screen.waitForIdle()
+        tap("Money")
+        assertEquals("https://www.google.com/search?q=1+COP+in+CHF", opened())
         tap("Plug")
         assertEquals("https://www.google.com/search?q=Plug+Switzerland+Type+C%2C+J&tbm=isch", opened())
         draw("facts")
@@ -417,6 +422,18 @@ class AmenitiesInAppTest {
         waitFor("“Buongiorno”")
         scenario.onActivity { it.map.follow() }
         waitFor("“Kaixo”")
+        // Also when a travel guide was open above it.
+        screen.onNodeWithContentDescription("Close").performClick()
+        goTo("Lugano", 46.004, 8.951)
+        open()
+        waitFor("“Buongiorno”")
+        scenario.onActivity {
+            it.map.openGuide(Article(7, "en", "Lugano", 46.004, 8.951, "https://en.wikivoyage.org/wiki/Lugano", revision = 1, isVoyage = true))
+            it.map.follow()
+            it.map.closeGuide()
+        }
+        waitFor("“Kaixo”")
+        assertTrue(!has("This is about Lugano."))
     }
 
     private val red = "Emergency numbers"

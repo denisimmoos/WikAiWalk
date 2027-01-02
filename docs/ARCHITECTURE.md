@@ -367,12 +367,13 @@ This one is off until the user switches it on.
 
 - Costs are kept in millionths of a dollar, because the services charge in dollars. Each AI has its own number. The one that older versions kept for all of them belongs to Claude now.
 - A budget keeps the amount and the currency as typed, and follows the rate of the day.
-- Each AI starts with a budget of 5 in the user's currency, or a round number of about the same worth, such as 500 yen. A limit that the user changed in an older version stays.
+- Each AI starts with a budget of 5 in the currency of the global settings, or a round number of about the same worth, such as 500 yen, and 5 dollars while that is automatic or for a currency without such a number. A profile's own currency only changes how it is shown, never how much it is. A limit that the user changed in an older version stays.
+- `Currencies` has the list and finds the automatic one. Versions up to 0.97 wrote down the dollar also when nobody had chosen it, so a saved dollar becomes the automatic one, and every other currency stays.
 - DeepSeek and Tavily tell the real numbers of the account with the user's normal key: the credit left, and the searches used. The page asks for them each time it comes to the screen, and never saves them (`LiveAccounts`). They don't change the budgets, because they count other apps too.
 - Claude and ChatGPT tell costs only to an admin key, and only for days that are over. For Gemini there is no request we know of. So their costs stay an estimate, and a button opens the page with the real ones. Checked on 28 December 2026.
 - The page shows the prices of each service. After checking them again, change `PRICES_CHECKED` too.
 - Google's voice costs nothing up to 1 million characters a month. Without a budget it stops at 950,000.
-- Exchange rates come from [Frankfurter](https://frankfurter.dev/), which collects them from central banks. It needs no key and has no monthly limit. The app asks at most twice a day, only while the usage page is open and the currency is not the dollar. A real answer was read on 25 December 2026.
+- Exchange rates come from [Frankfurter](https://frankfurter.dev/), which collects them from central banks. It needs no key and has no monthly limit. The app asks at most twice a day, only while the global settings or the guided start are open and the currency is not the dollar. It asks for all currencies, so nobody learns which one is used. A real answer was read on 2 January 2027.
 
 ## Limits of the outside services
 

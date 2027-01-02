@@ -5,10 +5,14 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.settings.UserSettings
+import app.wikaiwalk.core.settings.isFound
+import app.wikaiwalk.core.settings.namesOfCountry
+import app.wikaiwalk.core.settings.namesOfCurrency
 import app.wikaiwalk.core.storage.MemoryTextStore
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import app.wikaiwalk.core.wiki.offeredLanguages
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -36,6 +40,13 @@ class CurrenciesTest {
         assertTrue("ES" in Currencies.countriesOf("EUR"))
         assertEquals("CHF, Swiss Franc", Currencies.title("CHF"))
         assertEquals("???", Currencies.title("???"))
+        for (phone in listOf(Locale.ENGLISH, Locale.GERMAN, Locale.JAPANESE)) {
+            fun found(typed: String) = Currencies.all.filter { isFound(typed, it, namesOfCurrency(it, phone)) }
+            for (typed in listOf("Kolumbien", "colombia", "Colombie", "kolumbianischer", "cop")) assertEquals(listOf("COP"), found(typed), "$typed $phone")
+            assertTrue("CHF" in found("Schweiz") && "CHF" in found("franken") && "EUR" in found("Deutschland"))
+            val euro = "AT BE BG CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK".split(' ')
+            for (country in euro) for (name in namesOfCountry(country, phone)) assertTrue("EUR" in found(name), "$name $phone")
+        }
     }
 
     @Test

@@ -648,6 +648,7 @@
     <string name="currency_automatic">Automatic: %1$s</string>
     <string name="currency_automatic_text">From the language of the profile and the country of your phone</string>
     <string name="currency_text">The services charge in dollars. The app converts it for you. A profile can have its own currency.</string>
+    <string name="currency_of_profile">The profile %1$s has its own: %2$s</string>
     <string name="currency_choose">Choose currency</string>
     <string name="currency_rate">1 USD = %1$.4f %2$s on %3$s, from %4$s</string>
     <string name="currency_loading">Looking up the exchange rate…</string>

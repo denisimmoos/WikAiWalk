@@ -15,7 +15,7 @@ object Currencies {
     /** An older Android may not have the newest ones yet. */
     val all: List<String> by lazy { KNOWN.split(' ').filter { find(it) != null } }
 
-    private val countries: Map<String, List<String>> by lazy { Locale.getISOCountries().groupBy { ofCountry(it).orEmpty() } }
+    private val countries: Map<String, List<String>> by lazy { Locale.getISOCountries().groupBy { ofCountry(it)?.currencyCode.orEmpty() } }
 
     private fun find(code: String): Currency? = try {
         Currency.getInstance(code)
@@ -23,11 +23,15 @@ object Currencies {
         null
     }
 
-    private fun ofCountry(country: String): String? = try {
-        Currency.getInstance(Locale.Builder().setRegion(country).build())?.currencyCode
+    /** What people pay with there. Null without money of its own, or when nobody knows it. */
+    fun ofCountry(country: String): Currency? = NEWER[country]?.let(::find) ?: try {
+        Currency.getInstance(Locale.Builder().setRegion(country).build())
     } catch (_: RuntimeException) {
         null // Not a country, or Java doesn't know it.
     }
+
+    /** Changed after the lists in older phones were made. Bulgaria has had the euro since 2026. */
+    private val NEWER = mapOf("BG" to "EUR", "HR" to "EUR", "CW" to "XCG", "SX" to "XCG", "SL" to "SLE", "ZW" to "ZWG", "VE" to "VES", "MR" to "MRU", "ST" to "STN")
 
     /** Where people pay with it, as codes. */
     fun countriesOf(currency: String): List<String> = countries[currency].orEmpty()
@@ -47,7 +51,7 @@ object Currencies {
             plain in HOMES -> HOMES.getValue(plain)
             else -> plain.uppercase().takeIf(::isSpokenIn) ?: return Rates.DOLLAR
         }
-        return ofCountry(country)?.takeIf { it in all } ?: Rates.DOLLAR
+        return ofCountry(country)?.currencyCode?.takeIf { it in all } ?: Rates.DOLLAR
     }
 
     /** Only where the code of the language isn't that of its country. */

@@ -46,6 +46,7 @@ A plan is a list of steps, not a proof that somebody did them. The last column h
 
 | Date | Plan | Reported |
 |---|---|---|
+| 2027-01-02 | [0.98.0](../test-plans/2027-01-02-0.98.0.md) |  |
 | 2027-01-02 | [0.97.1](../test-plans/2027-01-02-0.97.1.md) |  |
 | 2027-01-02 | [0.97.0](../test-plans/2027-01-02-0.97.0.md) |  |
 | 2027-01-02 | [0.97.0, renewing the country info](../test-plans/2027-01-02-0.97.0-country-renewal.md) |  |

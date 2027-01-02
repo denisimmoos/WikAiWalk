@@ -21,6 +21,9 @@ class CountryInfoTest {
         assertEquals(listOf("National Day", "New Year"), info.events.map { it.name })
         assertEquals(mapOf(CountryFact.Water to "Tap water is excellent everywhere"), info.facts)
         assertTrue(CountryInfo.read("I can't help with that.").isEmpty)
+        // A long sentence can't be shown, so the short answer to the second question counts.
+        val long = "water: You should really think about it well before you drink any of the water"
+        assertEquals(mapOf(CountryFact.Water to "Good to drink"), CountryInfo.read("$long\nwater: Good to drink").facts)
     }
 
     private fun holidays(country: String, today: String, text: String = "") =

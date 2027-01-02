@@ -41,6 +41,7 @@ import app.wikaiwalk.core.share.PhotoBackup
 import app.wikaiwalk.core.share.SharedFile
 import app.wikaiwalk.core.share.Sharing
 import app.wikaiwalk.core.storage.MemoryTextStore
+import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import java.io.ByteArrayInputStream
 import kotlin.test.assertEquals
@@ -110,7 +111,9 @@ class GuidedStartScreenTest {
         assertFalse(global.searchesInternet)
     }
 
+    /** Not on the simulated Android 12: there, a dialog with any text field keeps the test busy for ever. */
     @Test
+    @Config(sdk = [37])
     fun `the currency is set up before the prices, for all profiles`() {
         tap("Continue")
         screen.onNodeWithText("Automatic: USD, US Dollar").assertExists()
