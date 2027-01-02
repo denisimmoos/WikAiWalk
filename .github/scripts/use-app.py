@@ -1,0 +1,70 @@
+"""Installs the small app on a running emulator, goes through the first start, opens the main pages, taps at random."""
+import re, subprocess, sys, time
+import xml.etree.ElementTree as E
+APP = 'app.wikaiwalk'
+def adb(*a, ok=True):
+    r = subprocess.run(['adb', *a], capture_output=True, text=True, errors='replace')
+    if ok and r.returncode: sys.exit(f'adb {a} failed: {r.stdout} {r.stderr}')
+    return r.stdout
+def nodes():
+    for _ in range(8):
+        adb('shell', 'rm -f /sdcard/w.xml; uiautomator dump /sdcard/w.xml', ok=False)
+        t = adb('exec-out', 'cat', '/sdcard/w.xml', ok=False)
+        if t.startswith('<?xml'):
+            try: return list(E.fromstring(t.encode()).iter('node'))
+            except E.ParseError: pass
+        time.sleep(2)
+    return []
+def label(n): return (n.get('text') or n.get('content-desc') or '').strip()
+def texts(ns): return [label(n) for n in ns if label(n)]
+def tap(ns, want):
+    for n in ns:
+        if want in (n.get('text'), n.get('content-desc')):
+            x1, y1, x2, y2 = map(int, re.findall(r'-?\d+', n.get('bounds')))
+            adb('shell', 'input', 'tap', str((x1+x2)//2), str((y1+y2)//2)); time.sleep(2); return True
+    return False
+def check(where):
+    log = adb('logcat', '-d', '-b', 'crash')
+    bad = [l for l in log.splitlines() if APP in l]
+    anr = [l for l in adb('logcat', '-d').splitlines() if f'ANR in {APP}' in l]
+    if bad or anr:
+        print(log[-6000:]); print('\n'.join(anr)); sys.exit(f'FAILED: crash or hang after: {where}')
+    if not adb('shell', 'pidof', APP, ok=False).strip(): sys.exit(f'FAILED: app not running after: {where}')
+    print('OK', where, flush=True)
+print('Android', adb('shell', 'getprop', 'ro.build.version.release').strip(), 'API', adb('shell', 'getprop', 'ro.build.version.sdk').strip())
+time.sleep(20)
+print(adb('install', '-r', '-g', sys.argv[1]))
+adb('shell', 'settings put global window_animation_scale 0; settings put global transition_animation_scale 0')
+adb('emu', 'geo', 'fix', '-1.7887', '43.3390')
+adb('logcat', '-b', 'all', '-c', ok=False)
+adb('shell', 'am', 'start', '-W', '-n', f'{APP}/.MainActivity')
+time.sleep(8); check('first start')
+age = 'I am at least 18 years old and of legal age where I live.'
+main = False
+for step in range(25):
+    ns = nodes(); t = texts(ns); print(step, t[:14], flush=True)
+    if 'Global settings' in t: main = True; break
+    if age in t and not globals().get('agreed'): agreed = tap(ns, age); continue
+    for w in ('Skip', 'Continue', 'Start', 'Start walking', "Let's go", 'OK', 'Wait', 'Allow', 'While using the app', 'Not now', 'Close'):
+        if tap(ns, w): break
+    else:
+        adb('shell', 'input', 'swipe', '500', '1700', '500', '700'); time.sleep(1)
+if not main: sys.exit('FAILED: the map page was not reached')
+check('guided start, map page')
+for page in ('Global settings', 'Profiles', 'Toilets and more'):
+    ns = nodes()
+    if tap(ns, page):
+        time.sleep(3); print(page, '->', texts(nodes())[:12]); check(page); adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+        if not adb('shell', 'pidof', APP, ok=False).strip() or 'Global settings' not in texts(nodes()):
+            adb('shell', 'am', 'start', '-n', f'{APP}/.MainActivity'); time.sleep(4)
+    else: print('not on the page:', page)
+adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP'); time.sleep(10); adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'); adb('shell', 'wm', 'dismiss-keyguard'); time.sleep(2)
+check('screen off and on')
+adb('shell', 'settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(4); check('turned')
+adb('shell', 'settings put system user_rotation 0'); time.sleep(3)
+out = adb('shell', 'monkey', '-p', APP, '-s', '94', '--throttle', '150', '--pct-syskeys', '0', '--pct-anyevent', '0', '--kill-process-after-error', '2500', ok=False)
+print(out[-500:])
+if 'CRASH' in out or 'NOT RESPONDING' in out: print(adb('logcat', '-d', '-b', 'crash')[-6000:]); sys.exit('FAILED: random taps')
+adb('shell', 'am', 'start', '-W', '-n', f'{APP}/.MainActivity'); time.sleep(4)
+check('2,500 random taps')
+print('RESULT all passed')
