@@ -599,6 +599,42 @@ class AmenitiesInAppTest {
     }
 
     @Test
+    fun `the baby shows changing tables, asked for then, and where to nurse is looked up in Google Maps`() {
+        start()
+        open()
+        val before = asked.size
+        choose("Baby changing")
+        waitFor("900 m, south")
+        draw("baby")
+        assertEquals(before + 1, asked.size)
+        assertTrue(has("Free, with wheelchair access, for women and men") && has("In the women’s toilet"))
+        tap("Nursing rooms in Google Maps")
+        assertEquals("geo:0,0?q=breastfeeding+room", opened())
+        choose("Toilets")
+        waitFor("Free, with wheelchair access, with changing table")
+        draw("toilets-with-table")
+        assertEquals(before + 1, asked.size)
+        // One for both is behind all three symbols.
+        choose("Accessible toilets")
+        waitFor("700 m, south")
+        assertTrue(has("Free, with wheelchair access, with changing table"))
+        draw("wheelchair-with-table")
+    }
+
+    @Test
+    fun `without a changing table nearby, both ways to Google Maps are there`() {
+        answer = { HttpAnswer(200, """{"type":"FeatureCollection","features":[]}""") }
+        start()
+        open()
+        choose("Baby changing")
+        waitFor("Nothing found nearby")
+        draw("no-baby")
+        assertTrue(has("Look within 3.0 km") && has("Nursing rooms in Google Maps"))
+        tap("Baby changing in Google Maps")
+        assertEquals("geo:0,0?q=baby+changing+room", opened())
+    }
+
+    @Test
     fun `the wheelchair tapped while the others are on their way pays for nothing twice`() {
         val isReady = CountDownLatch(1)
         answer = { isReady.await(10, TimeUnit.SECONDS); FakeHttpClient.amenities(it) }

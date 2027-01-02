@@ -458,6 +458,7 @@
     <string name="emergency_country">Choose the country</string>
     <string name="amenities_toilets">Toilets</string>
     <string name="amenities_accessible">Accessible toilets</string>
+    <string name="amenities_tables">Baby changing</string>
     <string name="amenities_waters">Water</string>
     <string name="amenities_benches">Benches</string>
     <string name="amenities_cashes">Cash machines</string>
@@ -465,6 +466,7 @@
     <string name="amenities_polices">Police</string>
     <string name="amenities_hospitals">Hospitals</string>
     <string name="amenities_toilet">Toilet</string>
+    <string name="amenities_table">Changing table</string>
     <string name="amenities_water">Drinking water</string>
     <string name="amenities_bench">Bench</string>
     <string name="amenities_cash">Cash machine</string>
@@ -488,10 +490,17 @@
     <string name="amenities_wheelchair">with wheelchair access</string>
     <string name="amenities_wheelchair_limited">difficult with a wheelchair</string>
     <string name="amenities_wheelchair_no">no wheelchair access</string>
+    <string name="amenities_with_table">with changing table</string>
+    <string name="amenities_table_all">for women and men</string>
+    <string name="amenities_table_women">in the women’s toilet</string>
+    <string name="amenities_table_men">in the men’s toilet</string>
+    <string name="amenities_table_accessible">in the accessible toilet</string>
+    <string name="amenities_table_room">in a room of its own</string>
     <string name="amenities_asking">Looking around you…</string>
     <string name="amenities_nothing">Nothing found nearby</string>
     <string name="amenities_nothing_toilet">OpenStreetMap knows no toilet within %1$s. There can still be one that nobody has entered.</string>
     <string name="amenities_nothing_accessible">OpenStreetMap knows no toilet with wheelchair access within %1$s. There can still be one that nobody has entered.</string>
+    <string name="amenities_nothing_table">OpenStreetMap knows no changing table within %1$s. There can still be one that nobody has entered.</string>
     <string name="amenities_nothing_water">OpenStreetMap knows no drinking water within %1$s. There can still be some that nobody has entered.</string>
     <string name="amenities_nothing_bench">OpenStreetMap knows no bench within %1$s. There can still be one that nobody has entered.</string>
     <string name="amenities_nothing_cash">OpenStreetMap knows no cash machine within %1$s. There can still be one that nobody has entered.</string>
@@ -502,6 +511,8 @@
     <string name="amenities_failed">Not everything could be looked up</string>
     <string name="amenities_maps_toilet">Toilets in Google Maps</string>
     <string name="amenities_maps_accessible">Accessible toilets in Google Maps</string>
+    <string name="amenities_maps_table">Baby changing in Google Maps</string>
+    <string name="amenities_maps_nursing">Nursing rooms in Google Maps</string>
     <string name="amenities_maps_water">Drinking water in Google Maps</string>
     <string name="amenities_maps_bench">Benches in Google Maps</string>
     <string name="amenities_maps_cash">Cash machines in Google Maps</string>

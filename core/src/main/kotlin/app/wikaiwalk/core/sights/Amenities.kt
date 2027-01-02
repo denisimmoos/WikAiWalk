@@ -26,6 +26,9 @@ enum class AmenityKind(val category: String, val condition: String? = null, /** 
 
     /** Asked for on its own, as there can be 20 other ones that are closer. */
     AccessibleToilet("amenity.toilet", "wheelchair.yes"),
+
+    /** To change a baby. The same as for [AccessibleToilet]. */
+    ChangingTable("amenity.toilet.changing_table"),
     Water("amenity.drinking_water"),
     Bench("amenity.bench"),
     CashMachine("service.financial.atm"),
@@ -42,12 +45,15 @@ enum class AmenityKind(val category: String, val condition: String? = null, /** 
     val isOpenAtTimes get() = this in listOf(CashMachine, Pharmacy, Police)
 
     companion object {
-        /** On the map at once (Denis). An accessible toilet is a toilet, so it is among them. */
-        val TOGETHER = entries - AccessibleToilet
+        /** On the map at once (Denis). The other two are toilets, so they are among them. */
+        val TOGETHER = entries - AccessibleToilet - ChangingTable
     }
 }
 
 enum class WheelchairAccess { Yes, Limited, No }
+
+/** Where the changing table is, so that a father knows if he can get to it. */
+enum class TablePlace { ForAll, WomensToilet, MensToilet, AccessibleToilet, OwnRoom }
 
 /** A toilet, drinking water, a pharmacy and so on. Each of the others is null when OpenStreetMap doesn't say it. */
 @Serializable
@@ -67,6 +73,9 @@ data class Amenity(
     val country: String? = null,
     /** Only of a hospital. */
     val hasEmergencyRoom: Boolean? = null,
+    /** Of a toilet. */
+    val hasChangingTable: Boolean? = null,
+    val tablePlace: TablePlace? = null,
 ) {
     /** Null when it isn't known, and for what is hardly ever closed. */
     fun openNow(now: LocalDateTime): OpenNow? = openingHours?.takeIf { kind.isOpenAtTimes }?.let { openNow(it, now) }
