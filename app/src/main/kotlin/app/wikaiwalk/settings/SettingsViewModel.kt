@@ -74,11 +74,17 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     /** The lower part of the start screen. Each start of the app begins with it open. */
     var isPanelFolded by mutableStateOf(false)
 
+    /** The user reads along, as long as a story is told. */
+    var isReading by mutableStateOf(false)
+
     private var warnings = emptySet<String>()
 
     /** What the user has to know now is in the panel, so a new warning opens it. It can be folded again. */
     fun onWarnings(now: Set<String>) {
-        if ((now - warnings).isNotEmpty()) isPanelFolded = false
+        if ((now - warnings).isNotEmpty()) {
+            isPanelFolded = false
+            isReading = false
+        }
         warnings = now
     }
 

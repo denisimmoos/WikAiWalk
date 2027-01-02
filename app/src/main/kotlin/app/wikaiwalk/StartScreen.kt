@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -63,14 +64,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import app.wikaiwalk.core.stepAfterDrop
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.RoundButton
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** What lies on the edge between the map and the panel, and what stays at the bottom of the panel. */
 class StartActions(
+    /** Takes the whole panel, and scrolls by itself. */
+    val reading: (@Composable () -> Unit)? = null,
+    /** In the lower right corner of the panel, above its text. */
+    val floating: (@Composable () -> Unit)? = null,
     /** In the upright phone, there is room for a small one below them, on the panel. */
     val buttons: @Composable (hasRoomBelow: Boolean) -> Unit = {},
     /** Doesn't scroll away. */
@@ -78,6 +83,9 @@ class StartActions(
     /** Below the round buttons at the top. */
     val below: @Composable () -> Unit = {},
 )
+
+/** The steps of the panel in the upright phone. */
+enum class PanelStep { Folded, Half, Reading }
 
 /** How the content of the panel shows itself. */
 class PanelFold(
@@ -89,7 +97,8 @@ class PanelFold(
 
 /**
  * The [map] fills the upper half, or the left one when the phone is turned. A white panel with round corners
- * lies over its edge, and its content scrolls. In the upright phone, the panel folds down to a low piece.
+ * lies over its edge, and its content scrolls. In the upright phone, the panel folds down to a low piece. While
+ * somebody reads along, it is high, and only a strip of the map stays.
  */
 @Composable
 fun StartScreen(
@@ -98,13 +107,18 @@ fun StartScreen(
     onProfiles: () -> Unit,
     onPlaces: () -> Unit,
     actions: StartActions,
-    isFolded: Boolean,
-    onFold: (Boolean) -> Unit,
+    step: PanelStep,
+    /** Whether there is something to read along. */
+    canRead: Boolean,
+    onStep: (PanelStep) -> Unit,
     scroll: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.(PanelFold) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.White).imePadding()) {
+    val isFolded = step == PanelStep.Folded
+    val isUpright = maxWidth <= maxHeight
     val top: @Composable BoxScope.() -> Unit = {
-        Column(
+        // The strip of the map has no room for them.
+        if (step != PanelStep.Reading || !isUpright) Column(
             Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 12.dp),
             Arrangement.spacedBy(6.dp),
             Alignment.End,
@@ -117,14 +131,21 @@ fun StartScreen(
     }
     @Composable
     fun Panel(modifier: Modifier, top: Dp, fold: PanelFold, onHeight: (Int) -> Unit = {}) = Column(modifier.padding(top = top)) {
-        Column(Modifier.weight(1f).verticalScroll(scroll)) {
-            Column(Modifier.onSizeChanged { onHeight(it.height) }.padding(bottom = if (fold.isFolded) 10.dp else 20.dp), Arrangement.spacedBy(12.dp)) {
-                content(fold)
+        Box(Modifier.weight(1f)) {
+            val reading = actions.reading
+            val floating = actions.floating.takeIf { !fold.isFolded }
+            if (reading != null) reading() else Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                // The last lines can be scrolled out from under the button.
+                val bottom = if (fold.isFolded) 10.dp else if (floating != null) FLOATING_ROOM else 20.dp
+                Column(Modifier.onSizeChanged { onHeight(it.height) }.padding(bottom = bottom), Arrangement.spacedBy(12.dp)) {
+                    content(fold)
+                }
             }
+            if (floating != null) Box(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 12.dp)) { floating() }
         }
         actions.footer?.invoke()
     }
-    if (maxWidth > maxHeight) {
+    if (!isUpright) {
         Row {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 map(Modifier.fillMaxSize(), 0.dp)
@@ -142,17 +163,21 @@ fun StartScreen(
     } else {
         val density = LocalDensity.current
         val whole by rememberUpdatedState(constraints.maxHeight.toFloat())
-        val open = remember { Animatable(if (isFolded) 0f else 1f) }
+        val open = remember { Animatable(step.ordinal.toFloat()) }
         // What is folded says how high it is, so nothing is cut off with large text.
         var foldedHeight by remember { mutableFloatStateOf(with(density) { USUAL_FOLDED.toPx() }) }
         val folded = animateFloatAsState(foldedHeight)
         val half = { whole * MAP_PART }
         val lowest = { maxOf(half(), whole - folded.value) }
         // Read only while laying out, so that a moving edge doesn't build the screen again for every picture.
-        val edge = { lerp(lowest(), half(), open.value) }
-        LaunchedEffect(isFolded) {
+        val statusBar = WindowInsets.statusBars.getTop(density)
+        // One round button and the way to the three on the edge still have room.
+        val high = { maxOf(whole * READING_MAP_PART, statusBar + with(density) { READING_MAP_MIN.toPx() }).coerceAtMost(half()) }
+        val edgeAt = { at: Float -> if (at <= 1f) lerp(lowest(), half(), at) else lerp(half(), high(), at - 1f) }
+        val edge = { edgeAt(open.value) }
+        LaunchedEffect(step) {
             if (isFolded) launch { scroll.animateScrollTo(0) }
-            open.animateTo(if (isFolded) 0f else 1f, tween(FOLD_MILLIS))
+            open.animateTo(step.ordinal.toFloat(), tween(FOLD_MILLIS))
         }
         map(
             Modifier.fillMaxWidth().layout { map, limits ->
@@ -177,19 +202,24 @@ fun StartScreen(
             // While the finger moves it, the panel shows what is in it when it is open.
             val isLow by remember { derivedStateOf { open.value == 0f } }
             val navigation = WindowInsets.navigationBars.getBottom(density)
-            Panel(Modifier.navigationBarsPadding(), GRIP_ROOM, remember(isLow) { PanelFold(isLow) { open.value } }) {
+            Panel(Modifier.navigationBarsPadding(), GRIP_ROOM, remember(isLow) { PanelFold(isLow) { open.value.coerceAtMost(1f) } }) {
                 if (isLow) foldedHeight = it + navigation + with(density) { GRIP_ROOM.toPx() }
             }
         }
         Grip(
-            isFolded,
-            onFold,
-            onDrag = { delta -> open.snapTo((open.value - delta / (lowest() - half()).coerceAtLeast(1f)).coerceIn(0f, 1f)) },
+            step,
+            onStep,
+            onDrag = { delta ->
+                val at = open.value
+                // Below the middle step the way is another one than above it.
+                val isAbove = at > 1f || at == 1f && delta < 0
+                val way = if (isAbove) half() - high() else lowest() - half()
+                open.snapTo((at - delta / way.coerceAtLeast(1f)).coerceIn(0f, if (canRead) 2f else 1f))
+            },
             onDrop = { velocity ->
-                val start = if (isFolded) 0f else 1f
-                val moved = abs(open.value - start) * (lowest() - half())
-                val isThrown = with(density) { (if (isFolded) -velocity else velocity) > THROWN.toPx() }
-                if (isThrown || moved > with(density) { FAR_ENOUGH.toPx() }) onFold(!isFolded) else open.animateTo(start, tween(FOLD_MILLIS))
+                val edges = PanelStep.entries.take(if (canRead) 3 else 2).map { edgeAt(it.ordinal.toFloat()) }
+                val to = with(density) { stepAfterDrop(step.ordinal.coerceAtMost(edges.lastIndex), edges, edge(), velocity, FAR_ENOUGH.toPx(), THROWN.toPx()) }
+                if (to != step.ordinal) onStep(PanelStep.entries[to]) else open.animateTo(to.toFloat(), tween(FOLD_MILLIS))
             },
             Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (edge() - 12.dp.toPx()).roundToInt()) },
         )
@@ -199,9 +229,15 @@ fun StartScreen(
 
 /** The small bar on the edge of the panel. It can be dragged, and a tap does the same. */
 @Composable
-private fun Grip(isFolded: Boolean, onFold: (Boolean) -> Unit, onDrag: suspend (Float) -> Unit, onDrop: suspend (velocity: Float) -> Unit, modifier: Modifier) {
+private fun Grip(step: PanelStep, onStep: (PanelStep) -> Unit, onDrag: suspend (Float) -> Unit, onDrop: suspend (velocity: Float) -> Unit, modifier: Modifier) {
     val scope = rememberCoroutineScope()
-    val label = stringResource(if (isFolded) R.string.panel_unfold else R.string.panel_fold)
+    val label = stringResource(
+        when (step) {
+            PanelStep.Folded -> R.string.panel_unfold
+            PanelStep.Half -> R.string.panel_fold
+            PanelStep.Reading -> R.string.read_along_smaller
+        },
+    )
     Box(
         modifier.size(100.dp, 44.dp)
             .draggable(
@@ -209,7 +245,7 @@ private fun Grip(isFolded: Boolean, onFold: (Boolean) -> Unit, onDrag: suspend (
                 Orientation.Vertical,
                 onDragStopped = { onDrop(it) },
             )
-            .clickable(interactionSource = null, indication = null, role = Role.Button) { onFold(!isFolded) }
+            .clickable(interactionSource = null, indication = null, role = Role.Button) { onStep(if (step == PanelStep.Half) PanelStep.Folded else PanelStep.Half) }
             .semantics { contentDescription = label },
         Alignment.Center,
     ) { Box(Modifier.size(36.dp, 5.dp).background(Brand.Grip, CircleShape)) }
@@ -237,6 +273,10 @@ fun PanelTitle(title: String, note: String? = null, start: (@Composable () -> Un
 
 /** Denis wants half of the screen for the panel. */
 private const val MAP_PART = 0.5f
+
+/** While somebody reads along, for the text. */
+private const val READING_MAP_PART = 0.24f
+private val READING_MAP_MIN = 138.dp
 private const val FOLD_MILLIS = 350
 private val GRIP_ROOM = 24.dp
 
@@ -248,5 +288,6 @@ private val FAR_ENOUGH = 40.dp
 
 /** In a second. */
 private val THROWN = 600.dp
+private val FLOATING_ROOM = 76.dp
 private val OVERLAP = 28.dp
 private val ABOVE_EDGE = 56.dp
