@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +75,8 @@ import app.wikaiwalk.ui.walkedText
 import app.wikaiwalk.usage.alertText
 import app.wikaiwalk.voice.QuestionField
 import app.wikaiwalk.voice.StoryBar
+import app.wikaiwalk.voice.StoryScroll
+import app.wikaiwalk.voice.rememberStoryScroll
 import app.wikaiwalk.walk.SKIP_BELOW
 import app.wikaiwalk.walk.TourButton
 import app.wikaiwalk.walk.TourButtonActions
@@ -107,7 +108,8 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             app.isMapShown.value = true
             onDispose { app.isMapShown.value = false }
         }
-        val scroll = rememberScrollState()
+        val reading = rememberStoryScroll()
+        val scroll = reading.scroll
         // The list may be scrolled far down, and the place begins at the top.
         LaunchedEffect(map.taps) { if (map.card != null || map.tapped != null || map.amenities != null) scroll.scrollTo(0) }
         /** The place that the user asks about. */
@@ -295,7 +297,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 options.isPanelFolded = it
                 if (it && isAsking) closeQuestion()
             },
-            scroll = scroll,
+            reading = reading,
         ) { fold ->
             val hasList = state.location is LocationStatus.Found || state.places.isNotEmpty() || map.looked != null
             fun unfold() {
@@ -323,7 +325,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     hasPosition = map.position != null || !map.isFollowing,
                     now = map.now(),
                 )
-                card != null -> Card(card, story, tour, isAsking, ::closeAndReturn, fold, ::unfold)
+                card != null -> Card(card, story, tour, isAsking, ::closeAndReturn, fold, ::unfold, reading)
                 map.tapped != null -> map.tapped?.let {
                     TappedSection(it, map::choose, apps::openMaps, { options.open(SettingsRow.Sights) }, ::closeAndReturn, fold, ::unfold)
                 }
@@ -483,7 +485,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
     }
 
     @Composable
-    private fun ColumnScope.Card(card: CardState, story: StoryState.About?, tour: TourState, isAsking: Boolean, onBack: () -> Unit, fold: PanelFold, onUnfold: () -> Unit) {
+    private fun ColumnScope.Card(card: CardState, story: StoryState.About?, tour: TourState, isAsking: Boolean, onBack: () -> Unit, fold: PanelFold, onUnfold: () -> Unit, reading: StoryScroll) {
         val user by options.user.collectAsStateWithLifecycle()
         val facts by map.facts.collectAsStateWithLifecycle()
         val saved by map.saved.collectAsStateWithLifecycle()
@@ -524,7 +526,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 if (story != null) stories.StoryProblems(story, user.chosen)
             },
             story = if (story == null || story is StoryState.Failed) null else {
-                { stories.Told(story, ai, user.chosen, card.hours, facts[article.key], stories.storyReport(article, ai)) }
+                { stories.Told(story, ai, user.chosen, card.hours, facts[article.key], stories.storyReport(article, ai), reading) }
             },
             fold = fold,
             onUnfold = onUnfold,

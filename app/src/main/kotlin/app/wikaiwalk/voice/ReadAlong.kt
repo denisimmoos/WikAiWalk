@@ -5,6 +5,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -23,7 +24,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -57,6 +62,7 @@ import app.wikaiwalk.ui.KeepScreenOn
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.softShadow
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -98,16 +104,70 @@ fun ReadAlongText(name: String, words: StoryWords, isSpeaking: Boolean, onRepeat
             val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
             Spacer(Modifier.height(height * 0.35f))
         }
-        if (isAway) LargePill(
-            if (isAbove) R.drawable.ic_up else R.drawable.ic_down, stringResource(R.string.read_along_back),
+        if (isAway) BackToVoice(
+            isAbove,
             {
                 follow.goBack()
                 isAway = false
             },
-            Brand.Navy, Color.White, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
         )
     }
 }
+
+/** What a page scrolls, and the text of a story somewhere in it, which moves along with the voice. */
+@Stable
+class StoryScroll(val scroll: ScrollState) {
+    internal val follow = ReadAlong(movesEachSentence = false)
+
+    /** Everything that scrolls, and the text in it. */
+    internal var content: LayoutCoordinates? = null
+    internal var text: LayoutCoordinates? = null
+    internal var layout: TextLayoutResult? = null
+
+    /** The user has scrolled away from the voice. */
+    internal var isAway by mutableStateOf(false)
+    internal var isAbove by mutableStateOf(false)
+
+    fun goBack() {
+        follow.goBack()
+        isAway = false
+    }
+
+    internal fun place(length: Int, spoken: IntRange, words: StoryWords): SpokenPlace? {
+        val content = content?.takeIf { it.isAttached } ?: return null
+        val text = text?.takeIf { it.isAttached } ?: return null
+        val layout = layout?.takeIf { it.layoutInput.text.length == length && !spoken.isEmpty() } ?: return null
+        return spokenPlace(layout, content.localPositionOf(text, Offset.Zero).y, spoken, words, scroll)
+    }
+}
+
+@Composable
+fun rememberStoryScroll(): StoryScroll {
+    val scroll = rememberScrollState()
+    return remember(scroll) { StoryScroll(scroll) }
+}
+
+/** While the story of this page is told, its page moves along. */
+@Composable
+internal fun FollowStory(on: StoryScroll, length: Int, spoken: IntRange, words: StoryWords) {
+    val place by rememberUpdatedState { on.place(length, spoken, words) }
+    FollowVoice(on.follow, on.scroll, { place() }, glidesFirst = true) { isAway ->
+        on.isAbove = isAway && place()?.let { it.top < it.scroll } == true
+        on.isAway = isAway
+    }
+    DisposableEffect(on) { onDispose { on.isAway = false } }
+}
+
+/** Over the lower edge of what scrolls, while the voice is somewhere else. */
+@Composable
+fun BoxScope.BackToVoice(on: StoryScroll) {
+    if (on.isAway) BackToVoice(on.isAbove, on::goBack, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
+}
+
+@Composable
+private fun BackToVoice(isAbove: Boolean, onClick: () -> Unit, modifier: Modifier) =
+    LargePill(if (isAbove) R.drawable.ic_up else R.drawable.ic_down, stringResource(R.string.read_along_back), onClick, Brand.Navy, Color.White, modifier)
 
 /** The [textTop] is where the text begins in what scrolls. */
 internal fun spokenPlace(layout: TextLayoutResult, textTop: Float, spoken: IntRange, words: StoryWords, scroll: ScrollState): SpokenPlace {
@@ -126,7 +186,14 @@ internal fun spokenPlace(layout: TextLayoutResult, textTop: Float, spoken: IntRa
 
 /** Moves the [scroll] along with the voice, as [follow] decides. Says whether the user is away from it. */
 @Composable
-internal fun FollowVoice(follow: ReadAlong, scroll: ScrollState, place: () -> SpokenPlace?, onAway: (Boolean) -> Unit) {
+internal fun FollowVoice(
+    follow: ReadAlong,
+    scroll: ScrollState,
+    place: () -> SpokenPlace?,
+    /** A short way is always shown as a movement, also the first one. */
+    glidesFirst: Boolean = false,
+    onAway: (Boolean) -> Unit,
+) {
     val lifecycle = LocalLifecycleOwner.current
     LaunchedEffect(follow, lifecycle) {
         // Not while the screen is off.
@@ -147,7 +214,7 @@ internal fun FollowVoice(follow: ReadAlong, scroll: ScrollState, place: () -> Sp
                     follow.target(spoken, now)?.let { target ->
                         movesItself = true
                         // A finger ends this movement, but not the whole following.
-                        launch { if (isFirst) scroll.scrollTo(target) else scroll.animateScrollTo(target) }.join()
+                        launch { if (isFirst && !(glidesFirst && abs(target - scroll.value) < scroll.viewportSize)) scroll.scrollTo(target) else scroll.animateScrollTo(target) }.join()
                         movesItself = false
                     }
                     isFirst = false

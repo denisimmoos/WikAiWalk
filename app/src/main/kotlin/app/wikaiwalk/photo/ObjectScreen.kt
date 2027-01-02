@@ -1,7 +1,6 @@
 package app.wikaiwalk.photo
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,6 +41,9 @@ import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.FloatingPill
 import app.wikaiwalk.ui.RoundButton
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.voice.BackToVoice
+import app.wikaiwalk.voice.StoryScroll
+import app.wikaiwalk.voice.rememberStoryScroll
 
 class ObjectActions(
     val onBack: () -> Unit,
@@ -78,39 +80,43 @@ fun ObjectScreen(
     talk: (@Composable () -> Unit)?,
     /** Doesn't scroll away. */
     footer: (@Composable () -> Unit)?,
-    scroll: ScrollState = rememberScrollState(),
+    /** What the page scrolls. It moves along with the voice. */
+    reading: StoryScroll = rememberStoryScroll(),
 ) = Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().imePadding()) {
-    Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 20.dp), Arrangement.spacedBy(8.dp)) {
-        val height = LocalWindowInfo.current.containerDpSize.height * if (talk == null) 0.45f else 0.25f
-        Box(Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = HALF_BUTTON).height(height).clip(MaterialTheme.shapes.large).background(Brand.Bubble).leadsToMap(actions.onShowOnMap)) {
-                photo.picture?.let { Image(it, stringResource(R.string.photo_yours), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                if (photo.isGone) Text(stringResource(R.string.photo_gone), Modifier.align(Alignment.Center).padding(horizontal = 70.dp))
-                RoundButton(R.drawable.ic_back, stringResource(R.string.back), actions.onBack, Modifier.padding(8.dp), iconColor = Brand.Navy, isRaised = true)
-                ShowOnMap(actions.onShowOnMap)
-                FloatingPill(R.drawable.ic_website, stringResource(R.string.link_search), actions.onWebSearch, Modifier.align(Alignment.BottomStart).padding(8.dp))
+    Box(Modifier.weight(1f)) {
+        Column(Modifier.verticalScroll(reading.scroll).onPlaced { reading.content = it }.padding(bottom = 20.dp), Arrangement.spacedBy(8.dp)) {
+            val height = LocalWindowInfo.current.containerDpSize.height * if (talk == null) 0.45f else 0.25f
+            Box(Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = HALF_BUTTON).height(height).clip(MaterialTheme.shapes.large).background(Brand.Bubble).leadsToMap(actions.onShowOnMap)) {
+                    photo.picture?.let { Image(it, stringResource(R.string.photo_yours), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    if (photo.isGone) Text(stringResource(R.string.photo_gone), Modifier.align(Alignment.Center).padding(horizontal = 70.dp))
+                    RoundButton(R.drawable.ic_back, stringResource(R.string.back), actions.onBack, Modifier.padding(8.dp), iconColor = Brand.Navy, isRaised = true)
+                    ShowOnMap(actions.onShowOnMap)
+                    FloatingPill(R.drawable.ic_website, stringResource(R.string.link_search), actions.onWebSearch, Modifier.align(Alignment.BottomStart).padding(8.dp))
+                }
+                Row(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp), Arrangement.spacedBy(10.dp)) { buttons() }
             }
-            Row(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp), Arrangement.spacedBy(10.dp)) { buttons() }
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) {
-            if (talk != null) {
-                talk()
-                return@Column
-            }
-            Column {
-                Text(thing.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                objectLine(thing).takeIf { it.isNotEmpty() }?.let { SmallText(it) }
-            }
-            notices()
-            when {
-                story != null -> story()
-                text != null -> Beginning(text, language, actions)
-                else -> {
-                    if (thing.about.isNotEmpty()) Text(thing.about)
-                    ReportLine(stringResource(if (thing.isNamedOnSign) R.string.object_from_sign else R.string.object_from_ai), R.string.report_story, actions.onReport)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) {
+                if (talk != null) {
+                    talk()
+                    return@Column
+                }
+                Column {
+                    Text(thing.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+                    objectLine(thing).takeIf { it.isNotEmpty() }?.let { SmallText(it) }
+                }
+                notices()
+                when {
+                    story != null -> story()
+                    text != null -> Beginning(text, language, actions)
+                    else -> {
+                        if (thing.about.isNotEmpty()) Text(thing.about)
+                        ReportLine(stringResource(if (thing.isNamedOnSign) R.string.object_from_sign else R.string.object_from_ai), R.string.report_story, actions.onReport)
+                    }
                 }
             }
         }
+        BackToVoice(reading)
     }
     footer?.invoke()
 }

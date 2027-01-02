@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.result.IntentSenderRequest
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +46,7 @@ import app.wikaiwalk.ui.FullPicture
 import app.wikaiwalk.ui.LocalNames
 import app.wikaiwalk.voice.QuestionField
 import app.wikaiwalk.voice.StoryBar
+import app.wikaiwalk.voice.rememberStoryScroll
 import app.wikaiwalk.wiki.whereabouts
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -255,7 +255,8 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         val talk by app.questions.state.collectAsStateWithLifecycle()
         val shown by produceState(ShownPhoto(), photo.address) { value = photos.picture(photo) }
         val language = user.effective(options.phoneLanguage()).language
-        val scroll = rememberScrollState()
+        val reading = rememberStoryScroll()
+        val scroll = reading.scroll
         if (thing.isFromWikipedia) LaunchedEffect(article.key, language) { objects.show(article) }
         val story = (playing as? StoryState.About)?.takeIf { it.article.key == article.key }
         var isAsking by rememberSaveable(photo.id) { mutableStateOf(stories.answered() == article.key) }
@@ -307,7 +308,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
                 }
             },
             story = if (story == null || story is StoryState.Failed) null else {
-                { stories.Told(story, ai, user.chosen, hours = null, facts = null, stories.storyReport(article, ai)) }
+                { stories.Told(story, ai, user.chosen, hours = null, facts = null, stories.storyReport(article, ai), reading) }
             },
             talk = if (!isAsking) null else {
                 {
@@ -317,7 +318,7 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
             footer = if (!isAsking) null else {
                 { QuestionField(article.key, language, activity::onWriting, app.questions::begin, stories::ask) }
             },
-            scroll,
+            reading,
         )
     }
 

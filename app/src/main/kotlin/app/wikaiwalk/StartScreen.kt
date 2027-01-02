@@ -3,7 +3,6 @@ package app.wikaiwalk
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -32,7 +31,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -52,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -65,6 +64,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.RoundButton
+import app.wikaiwalk.voice.BackToVoice
+import app.wikaiwalk.voice.StoryScroll
+import app.wikaiwalk.voice.rememberStoryScroll
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -100,7 +102,8 @@ fun StartScreen(
     actions: StartActions,
     isFolded: Boolean,
     onFold: (Boolean) -> Unit,
-    scroll: ScrollState = rememberScrollState(),
+    /** What the panel scrolls. It moves along with the voice. */
+    reading: StoryScroll = rememberStoryScroll(),
     content: @Composable ColumnScope.(PanelFold) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.White).imePadding()) {
     val top: @Composable BoxScope.() -> Unit = {
@@ -117,10 +120,14 @@ fun StartScreen(
     }
     @Composable
     fun Panel(modifier: Modifier, top: Dp, fold: PanelFold, onHeight: (Int) -> Unit = {}) = Column(modifier.padding(top = top)) {
-        Column(Modifier.weight(1f).verticalScroll(scroll)) {
-            Column(Modifier.onSizeChanged { onHeight(it.height) }.padding(bottom = if (fold.isFolded) 10.dp else 20.dp), Arrangement.spacedBy(12.dp)) {
-                content(fold)
+        Box(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(reading.scroll)) {
+                Column(
+                    Modifier.onPlaced { reading.content = it }.onSizeChanged { onHeight(it.height) }.padding(bottom = if (fold.isFolded) 10.dp else 20.dp),
+                    Arrangement.spacedBy(12.dp),
+                ) { content(fold) }
             }
+            if (!isFolded) BackToVoice(reading)
         }
         actions.footer?.invoke()
     }
@@ -151,7 +158,7 @@ fun StartScreen(
         // Read only while laying out, so that a moving edge doesn't build the screen again for every picture.
         val edge = { lerp(lowest(), half(), open.value) }
         LaunchedEffect(isFolded) {
-            if (isFolded) launch { scroll.animateScrollTo(0) }
+            if (isFolded) launch { reading.scroll.animateScrollTo(0) }
             open.animateTo(if (isFolded) 0f else 1f, tween(FOLD_MILLIS))
         }
         map(

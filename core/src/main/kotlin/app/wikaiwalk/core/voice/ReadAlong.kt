@@ -25,7 +25,10 @@ class SpokenPlace(
  * Moves the text along with the voice. The user can scroll away from it, and the text never pulls them back while
  * the spoken sentence is off the screen. Once the voice is on the screen again, it goes on with the next sentence.
  */
-class ReadAlong {
+class ReadAlong(
+    /** Each sentence moves to the same height. Otherwise the text stays until the voice comes near the edge, so that it moves less often. */
+    private val movesEachSentence: Boolean = true,
+) {
     private var hasMoved = false
     private var movedAt = 0L
 
@@ -61,6 +64,12 @@ class ReadAlong {
         val length = place.bottom - place.top
         // A sentence that fills the panel moves up while it is spoken, so that its end can be read too.
         val inside = (length - place.height * LONG_PART).coerceAtLeast(0f) * place.progress
+        if (!movesEachSentence) {
+            val isLong = length > place.height * LONG_PART
+            val from = if (isLong) place.top + length * place.progress else place.top
+            val to = if (isLong) from else place.bottom
+            if (from >= place.scroll + place.height * FIRST_CALM && to <= place.scroll + place.height * LAST_CALM) return null
+        }
         val target = (place.top + inside - place.height * SPOKEN_AT).roundToInt().coerceIn(0, place.end.coerceAtLeast(0))
         return target.takeIf { abs(it - place.scroll) > CLOSE_ENOUGH }
     }
@@ -71,6 +80,10 @@ class ReadAlong {
         /** Above it stays what was just said, and below it what comes next. */
         private const val SPOKEN_AT = 0.22f
         private const val LONG_PART = 0.5f
+
+        /** Between these two heights, the voice can go on without moving the text. */
+        private const val FIRST_CALM = 0.05f
+        private const val LAST_CALM = 0.8f
 
         /** Smaller steps would only make the text tremble. */
         private const val CLOSE_ENOUGH = 8

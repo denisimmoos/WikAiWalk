@@ -112,13 +112,14 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
 
     /** The words of a story, with the sentence that is spoken now. */
     @Composable
-    fun Told(story: StoryState.About, ai: AiState, chosen: Profile, hours: HoursState?, facts: FactsState?, onReport: ((List<String>) -> Unit)?) {
+    fun Told(story: StoryState.About, ai: AiState, chosen: Profile, hours: HoursState?, facts: FactsState?, onReport: ((List<String>) -> Unit)?, scroll: StoryScroll) {
         val speed by model.speed.collectAsStateWithLifecycle()
         val parts by model.teller.parts.collectAsStateWithLifecycle()
         val part by model.teller.part.collectAsStateWithLifecycle()
         StorySection(
             story, ai, chosen, speed, StoryWords(parts, part, model.teller::progress), storyActions(chosen), hours, facts,
             onReport = onReport?.let { { it(parts) } },
+            scroll = scroll,
         )
     }
 

@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.getOrNull
@@ -138,13 +139,15 @@ fun StorySection(
     facts: FactsState? = null,
     /** Null while reports can't be sent. */
     onReport: (() -> Unit)? = null,
+    /** What moves along with the voice. */
+    scroll: StoryScroll? = null,
 ) {
     if (state is StoryState.Failed) return // The notices have its text.
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (words.parts.isEmpty()) {
             Text(stringResource(R.string.story_preparing, state.article.name()), color = Brand.SecondText)
         } else {
-            SpokenText(words, isTelling = state is StoryState.Speaking || state is StoryState.Paused)
+            SpokenText(words, isTelling = state is StoryState.Speaking || state is StoryState.Paused, scroll)
         }
         Details(hours, facts)
         if (words.parts.isNotEmpty() && !state.article.isObject) SmallText(stringResource(R.string.disclaimer))
@@ -163,7 +166,11 @@ fun StorySection(
         }
         if (state is StoryState.Preparing) return@Column
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(stringResource(R.string.story_repeat), actions.onRepeat)
+            Pill(stringResource(R.string.story_repeat), {
+                // The button is below the text, and the voice begins at its top.
+                scroll?.goBack()
+                actions.onRepeat()
+            })
             Pill(stringResource(R.string.story_stop), actions.onStop)
             SpeedPills(speed, actions.onSpeed)
         }
@@ -200,8 +207,17 @@ fun storyText(words: StoryWords, spoken: IntRange) = buildAnnotatedString {
 
 /** The spoken sentence is dark and bold, the rest is grey. */
 @Composable
-private fun SpokenText(words: StoryWords, isTelling: Boolean) =
-    Text(storyText(words, spokenRange(words, isTelling)), color = if (isTelling) Brand.SecondText else Brand.Text)
+private fun SpokenText(words: StoryWords, isTelling: Boolean, scroll: StoryScroll?) {
+    val spoken = spokenRange(words, isTelling)
+    val text = storyText(words, spoken)
+    if (scroll != null && isTelling) FollowStory(scroll, text.length, spoken, words)
+    Text(
+        text,
+        Modifier.onPlaced { scroll?.text = it },
+        color = if (isTelling) Brand.SecondText else Brand.Text,
+        onTextLayout = { scroll?.layout = it },
+    )
+}
 
 internal const val LOOK_MILLIS = 300L
 

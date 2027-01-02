@@ -27,6 +27,25 @@ class ReadAlongTest {
     }
 
     @Test
+    fun `in the half panel the text stays until the voice comes near the edge`() {
+        val calm = ReadAlong(movesEachSentence = false)
+        assertNull(calm.target(place(1, 1_000, 900), 0))
+        assertNull(calm.target(place(2, 1_230, 900), 0))
+        assertEquals(1_181, calm.target(place(3, 1_291, 900), 0))
+        // Cut off at the top, for example after "Repeat".
+        assertEquals(890, calm.target(place(1, 1_000, 1_020), 0))
+    }
+
+    @Test
+    fun `in the half panel a long sentence moves on before its end is out of sight`() {
+        val calm = ReadAlong(movesEachSentence = false)
+        assertNull(calm.target(place(1, 1_000, 890, length = 800, progress = 0.3f), 0))
+        // What is spoken now is at 1,400 then, and was at the edge.
+        assertEquals(1_165, calm.target(place(1, 1_000, 890, length = 800, progress = 0.5f), 0))
+        assertNull(calm.target(place(1, 1_000, 1_440, length = 800, progress = 1f), 0))
+    }
+
+    @Test
     fun `whoever scrolls away is left alone until they want to go back`() {
         follow.onUserScroll(0)
         val away = place(1, 1_000, 0)
