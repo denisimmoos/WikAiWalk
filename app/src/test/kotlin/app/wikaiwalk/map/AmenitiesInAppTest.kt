@@ -169,7 +169,7 @@ class AmenitiesInAppTest {
         open()
         draw("open")
         waitFor("United States")
-        // The AI writes them, which takes a moment.
+        // The AI writes it a moment later.
         waitFor("Locals like it when you")
         assertTrue(has("Better not") && has("Not sure? Ask the locals") && has("Friendly everywhere"))
         screen.onNodeWithText("Old mill").assertDoesNotExist()
