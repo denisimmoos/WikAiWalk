@@ -83,7 +83,7 @@ In the **Global settings** under **Languages**, **Names on the map**. As on the 
 A restaurant or a shop without a pin can be tapped too. This needs a [free key from Geoapify](docs/guides/geoapify-key.md).
 
 **Toilets, water, pharmacies and more**\
-The white button with the man and the woman, below the search, shows the nearest toilet, drinking water and bench. Swipe the symbols for cash machines, pharmacies, the police and hospitals. A tap on the wheelchair shows only accessible toilets. Tap one in the list, and Google Maps leads you there. The button appears with a [free key from Geoapify](docs/guides/geoapify-key.md).
+The white button with the man and the woman, below the search, shows the nearest toilet, drinking water and bench. Swipe the symbols for cash machines, pharmacies, the police and hospitals. A tap on the wheelchair shows only accessible toilets. Tap one in the list, and Google Maps leads you there. The red button shows the emergency numbers of the country, also without internet, and a tap opens your phone app with the number. The button appears with a [free key from Geoapify](docs/guides/geoapify-key.md).
 
 **Vibrate near a sight**\
 Has its own card in the **Global settings**, behind the red button. The phone vibrates within 50 m of a sight, also with the screen off. Choose short, twice, long or off, and how soon the same sight may vibrate again: after 5 minutes at first. While you stay there, it keeps still.

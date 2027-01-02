@@ -207,6 +207,12 @@ Drawn on 1 January 2027. The "i" is as small as the name of the profile and stan
 |---|---|
 | ![](screens/97-map-info.png) Before and after | ![](screens/98-map-info-long-name.png) A long name, and an open place |
 
+## Emergency numbers
+
+Approved by Denis on 2 January 2027, without picture 8: the button is only in the list.
+
+![](screens/99-emergency-numbers.png)
+
 ## Added in the app
 
 - A round button above them, which changes what is at the top of the map: the way the user walks, or north

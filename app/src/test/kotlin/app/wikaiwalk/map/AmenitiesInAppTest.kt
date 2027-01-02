@@ -3,6 +3,7 @@ package app.wikaiwalk.map
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.location.Location
@@ -14,6 +15,9 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -171,6 +175,112 @@ class AmenitiesInAppTest {
         assertEquals(3, asked.size)
         screen.onNodeWithContentDescription("Close").performClick()
         waitFor("Old mill")
+    }
+
+    private val red = "Emergency numbers"
+
+    private fun dialled() = shadowOf(app).nextStartedActivity?.let { it.action to it.dataString }
+
+    private fun country(vararg codes: String) {
+        app.country.more = codes.drop(1)
+        app.country.code = codes.firstOrNull()
+    }
+
+    @Test
+    fun `the red button shows the emergency numbers of the country, and a tap fills one in on the phone`() {
+        country("FR")
+        start()
+        open()
+        // "All" is chosen at the start.
+        screen.onNodeWithText("All").assertIsSelected()
+        choose(red)
+        waitFor("France. A tap opens the phone app.")
+        draw("emergency-france")
+        screen.onNodeWithText("Bench").assertDoesNotExist()
+        screen.onNodeWithText("All").assertIsNotSelected()
+        tap("Ambulance")
+        assertEquals(Intent.ACTION_DIAL to "tel:15", dialled())
+        tap("Emergency")
+        assertEquals(Intent.ACTION_DIAL to "tel:112", dialled())
+        assertEquals(3, asked.size)
+        tap("All")
+        waitFor("43 m, north")
+    }
+
+    @Test
+    fun `the red button and all stay in place while the others move`() {
+        start()
+        open()
+        fun left(what: SemanticsMatcher) = screen.onNode(what).fetchSemanticsNode().positionInRoot.x
+        val (before, all) = left(hasContentDescription(red)) to left(hasText("All"))
+        val toilets = left(hasContentDescription("Toilets"))
+        assertTrue(before < all && all < toilets)
+        choose("Hospitals")
+        waitFor("Sample Hospital")
+        draw("emergency-swiped")
+        assertEquals(before to all, left(hasContentDescription(red)) to left(hasText("All")))
+        assertTrue(left(hasContentDescription("Toilets")) < toilets)
+    }
+
+    @Test
+    fun `near a border both countries are there, and what isn't confirmed is said`() {
+        country("ES", "FR")
+        start()
+        open()
+        choose(red)
+        waitFor("You are close to a border: Spain and France")
+        draw("emergency-border")
+        assertTrue(has("Only in France") && !has("Only in Spain"))
+    }
+
+    @Test
+    fun `where no number is confirmed, the app says so`() {
+        country("LY")
+        start()
+        open()
+        choose(red)
+        waitFor("I have no confirmed number here for: Police, Ambulance, Fire brigade")
+        draw("emergency-none")
+    }
+
+    @Test
+    fun `where one is missing, the others are there`() {
+        country("MY")
+        start()
+        open()
+        choose(red)
+        waitFor("I have no confirmed number here for: Fire brigade")
+        assertTrue(has("999"))
+    }
+
+    private fun startWithoutPosition() {
+        app.emergencyCountries.save(listOf("ES"), app.wallClock.epochMillis() - 3_600_000)
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        shadowOf(app).grantPermissions(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        screen.onNodeWithContentDescription(button).performClick()
+        waitFor("Close to you")
+        choose(red)
+    }
+
+    @Test
+    fun `without a position, the last country is named with its time`() {
+        startWithoutPosition()
+        waitFor("You were last in Spain")
+        draw("emergency-no-position")
+        assertTrue(has("112") && has("Choose the country"))
+    }
+
+    /** Not on the simulated Android 12: there, a dialog with any text field keeps the test busy for ever, also one without anything of this app. */
+    @Test
+    @Config(sdk = [37])
+    fun `without a position, another country can be chosen`() {
+        startWithoutPosition()
+        tap("Choose the country")
+        waitFor("Albania")
+        screen.onNodeWithText("Andorra").performClick()
+        waitFor("Andorra. A tap opens the phone app.")
+        assertTrue(has("110") && has("116") && has("118") && has("Choose the country"))
     }
 
     @Test
@@ -435,6 +545,10 @@ class AmenitiesInAppTest {
         choose("Benches")
         waitFor("60 m, south")
         draw("large-benches")
+        choose(red)
+        waitFor("United States")
+        draw("large-emergency")
+        choose("Benches")
         tap("Bench")
         assertEquals("google.navigation:q=43.31759,-1.98210&mode=w", opened())
     }

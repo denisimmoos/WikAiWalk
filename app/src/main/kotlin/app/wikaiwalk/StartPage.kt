@@ -309,6 +309,9 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     amenities, map.listedAmenities(amenities), map::placeOf,
                     AmenitiesActions(
                         onKind = map::chooseAmenities,
+                        onEmergency = map::showEmergency,
+                        onCountry = map::showEmergency,
+                        onCall = apps::openPhone,
                         onOpenMaps = apps::openMaps,
                         onFurther = map::lookFurtherForAmenities,
                         onAgain = map::askForAmenities,

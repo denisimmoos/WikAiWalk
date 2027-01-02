@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,9 +28,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -76,6 +81,11 @@ import kotlin.math.floor
 class AmenitiesActions(
     /** Null for the nearest of each. */
     val onKind: (AmenityKind?) -> Unit,
+    val onEmergency: () -> Unit,
+    /** Its emergency numbers. */
+    val onCountry: (String) -> Unit,
+    /** Opens the phone with the number. */
+    val onCall: (String) -> Unit,
     val onOpenMaps: (MapsLink) -> Unit,
     val onFurther: () -> Unit,
     val onAgain: () -> Unit,
@@ -123,6 +133,7 @@ internal fun AmenitiesSection(page: AmenitiesPage, listed: List<Amenity>, placeO
         // Before the folded look, so that the line stays where the user left it.
         val choices = rememberScrollState()
         val asking = if (hasPosition) R.string.amenities_asking else R.string.location_searching
+        if (isFolded && page.emergency != null) return@Column EmergencyFolded(page.emergency, actions.onCall)
         if (isFolded) {
             listed.firstOrNull()?.let { Box(Modifier.padding(horizontal = SIDE)) { Line(it, placeOf(it), isChosen = false, now, actions.onOpenMaps, isCountryShown = it.kind.isOnlyInOwnCountry && state.found[page.kind]?.country == null) } }
                 ?: SmallText(stringResource(if (state.isAsking) asking else R.string.amenities_title), Modifier.padding(horizontal = SIDE, vertical = 16.dp))
@@ -130,35 +141,50 @@ internal fun AmenitiesSection(page: AmenitiesPage, listed: List<Amenity>, placeO
         }
         Row(Modifier.padding(horizontal = SIDE), Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(page.kind?.names?.many ?: R.string.amenities_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-                SmallText(stringResource(R.string.amenities_hint))
+                Text(stringResource(if (page.emergency != null) R.string.emergency_title else page.kind?.names?.many ?: R.string.amenities_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                SmallText(if (page.emergency != null) emergencyHint(page.emergency) else stringResource(R.string.amenities_hint))
             }
             RoundButton(R.drawable.ic_close, stringResource(R.string.close), actions.onClose, color = Brand.Close, iconColor = Brand.Navy)
         }
         // Symbols alone, so that they stay in one line (Denis). The heading and TalkBack say the word.
-        Choices(page.kind, choices, actions.onKind)
-        Column(Modifier.padding(horizontal = SIDE), Arrangement.spacedBy(10.dp)) { Found(page, listed, placeOf, actions, hasPosition, now) }
+        Choices(page.kind, page.emergency != null, choices, actions.onKind, actions.onEmergency)
+        if (page.emergency != null) EmergencySection(page.emergency, actions.onCall, actions.onCountry) else Column(Modifier.padding(horizontal = SIDE), Arrangement.spacedBy(10.dp)) { Found(page, listed, placeOf, actions, hasPosition, now) }
     }
 
-/** From edge to edge. When they don't all fit, the last one is cut in half, so that everybody sees that more follows. */
+/**
+ * The red button and "All" always stay (Denis). The others slide away below them. When they don't all fit, the last one
+ * is cut in half, so that everybody sees that more follows.
+ */
 @Composable
-private fun Choices(chosen: AmenityKind?, scroll: ScrollState, onKind: (AmenityKind?) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val kinds = listOf(null) + AmenityKind.entries
-    val most = floor((maxWidth - SIDE) / (LEAST_CHOICE + GAP) - 0.5f) + 0.5f
-    val step = if (most >= kinds.size) (maxWidth - SIDE * 2 + GAP) / kinds.size else (maxWidth - SIDE) / most
+private fun Choices(chosen: AmenityKind?, isEmergency: Boolean, scroll: ScrollState, onKind: (AmenityKind?) -> Unit, onEmergency: () -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val kinds = AmenityKind.entries
+    val room = maxWidth - SIDE - (LEAST_CHOICE + GAP) * 2
+    val most = floor(room / (LEAST_CHOICE + GAP) - 0.5f) + 0.5f
+    val step = if (most >= kinds.size) (room - SIDE + GAP) / kinds.size else room / most
     val density = LocalDensity.current
     // One that was cut in half comes into view with a part of the next one.
     LaunchedEffect(chosen, step) {
+        if (chosen == null) return@LaunchedEffect
         val at = with(density) { (step * kinds.indexOf(chosen)).toPx() }
-        val (one, width) = with(density) { step.toPx() to (maxWidth - SIDE).toPx() }
+        val (one, width) = with(density) { step.toPx() to room.toPx() }
         val from = at + one * 1.5f - width
         val to = (at - one / 2).coerceAtLeast(0f)
         if (scroll.value < from) scroll.animateScrollTo(ceil(from).toInt()) else if (scroll.value > to) scroll.animateScrollTo(to.toInt())
     }
-    Row(Modifier.horizontalScroll(scroll).selectableGroup().padding(horizontal = SIDE), Arrangement.spacedBy(GAP)) {
-        for (kind in kinds) {
-            val icon = if (kind == AmenityKind.AccessibleToilet) R.drawable.ic_wheelchair else kind?.icon
-            Chip(stringResource(kind?.names?.many ?: R.string.amenities_all), icon, kind == chosen, Modifier.width(step - GAP)) { onKind(kind) }
+    Row(Modifier.selectableGroup()) {
+        Row(Modifier.padding(start = SIDE), Arrangement.spacedBy(GAP)) {
+            EmergencyButton(isEmergency, Modifier.width(LEAST_CHOICE), onEmergency)
+            Chip(stringResource(R.string.amenities_all), null, chosen == null && !isEmergency, Modifier.width(LEAST_CHOICE)) { onKind(null) }
+        }
+        Box(Modifier.weight(1f)) {
+            Row(Modifier.horizontalScroll(scroll).padding(start = GAP, end = SIDE), Arrangement.spacedBy(GAP)) {
+                for (kind in kinds) {
+                    val icon = if (kind == AmenityKind.AccessibleToilet) R.drawable.ic_wheelchair else kind.icon
+                    Chip(stringResource(kind.names.many), icon, kind == chosen && !isEmergency, Modifier.width(step - GAP)) { onKind(kind) }
+                }
+            }
+            val isMoved by remember { derivedStateOf { scroll.value > 0 } }
+            if (isMoved) Box(Modifier.width(8.dp).height(48.dp).background(Brush.horizontalGradient(listOf(Brand.Navy.copy(alpha = 0.16f), Color.Transparent))))
         }
     }
 }
