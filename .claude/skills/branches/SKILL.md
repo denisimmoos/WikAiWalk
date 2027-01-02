@@ -5,7 +5,7 @@ description: Which branch work goes to in WikAiWalk, how a version reaches main,
 # Branches and versions
 
 - `development` holds the newest state. When a change may go there is in `CLAUDE.md`. Until then its pull request stays open and says so.
-- `main` holds released versions. It only moves forward to a commit of `development`, and only when Denis releases a version. A yes to `development` is not a yes to `main`.
+- `main` holds released versions. It only moves forward to a commit of `development`, and only when Denis releases a version. A yes to `development` is not a yes to `main`. Open a pull request from `development` to `main` for it, which starts the full tests on all Android versions, see `emulator-testing`. When they have passed, push `main` forward to that commit, without a merge commit.
 - Work branches start from an up-to-date `development`. While newer versions wait for Denis, start from the newest of them instead, so that the next test app holds everything that Denis already has. The pull request says which others it contains.
 - A new cloud session shows `main`, with old code and old skills. Fetch `development` first.
 
