@@ -725,10 +725,8 @@ class MainActivityTest {
         screen.onNodeWithContentDescription("Close").performClick()
         screen.onNodeWithText("© OpenStreetMap contributors").assertDoesNotExist()
         screen.onNodeWithContentDescription("Who made this map").performClick()
-        screen.onNodeWithText("Who made this map").assertIsDisplayed()
         screen.onNodeWithText("© OpenStreetMap contributors").performClick()
         assertEquals("https://www.openstreetmap.org/copyright", opened())
-        screen.onNodeWithContentDescription("Close").performClick()
         screen.onNodeWithText("© OpenStreetMap contributors").assertDoesNotExist()
     }
 

@@ -146,9 +146,9 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
     val screen = with(density) { MapScreen(size.width.toDouble(), size.height.toDouble(), TILE.toPx().toDouble()) }
     Box(modifier.clipToBounds().background(Brand.Bubble).onSizeChanged { size = it }) {
         val corner = Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
-            .padding(start = 12.dp, bottom = bottom + 6.dp)
+            .padding(bottom = bottom)
         // An open place has three buttons at the same height, and a long name would lie below them.
-        val nameWidth = if (model.openCard == null) WIDTH_OF_NAME else (with(density) { size.width.toDp() } - WIDTH_OF_ACTIONS).coerceIn(48.dp, WIDTH_OF_NAME)
+        val nameWidth = if (model.openCard == null) WIDTH_OF_NAME else (with(density) { size.width.toDp() } - WIDTH_OF_ACTIONS - CORNER_WIDTH).coerceIn(48.dp, WIDTH_OF_NAME)
         /** At the same height as the round buttons on the other side. */
         @Composable
         fun TopButtons() {
@@ -189,7 +189,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
                 Modifier.align(Alignment.Center).padding(horizontal = 80.dp),
                 color = Brand.SecondText,
             )
-            ProfileName(profile, nameWidth, corner)
+            ProfileName(profile, nameWidth, corner.padding(start = CORNER_START, bottom = 6.dp))
             TopButtons()
             return@Box
         }
@@ -200,21 +200,22 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
         LaunchedEffect(lifecycle, model) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.followCompass() } }
         val languageMap = language?.let { languageMap(model, it) }
         Drawing(model, view, screen, language, languageMap, photo, way)
-        Column(corner, Arrangement.spacedBy(4.dp)) {
-            TurnButton(turnsMap, onTurn)
-            ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
-            ProfileName(profile, nameWidth)
+        val credits = if (languageMap == null) MapCredits.Pictures else MapCredits.Drawn
+        Column(corner) {
+            Column(Modifier.padding(start = CORNER_START), Arrangement.spacedBy(4.dp)) {
+                TurnButton(turnsMap, onTurn)
+                ZoomButtons({ model.zoom { zoomed(2.0, screen) } }, { model.zoom { zoomed(0.5, screen) } })
+            }
+            CornerCredits(
+                credits, credits in model.seenCredits, { model.seenCredits += credits }, onOpenLicence,
+                lineWidth = (with(density) { size.width.toDp() } - CORNER_START - CORNER_WIDTH - WIDTH_OF_CAMERA).coerceAtLeast(WIDTH_OF_NAME),
+                cardBottom = if (bottom > 0.dp) CARD_ABOVE_PANEL else CARD_ABOVE_ACTIONS,
+                isCovered,
+                untilMoved = { snapshotFlow { model.isFollowing to model.openCard }.drop(1).first() },
+            ) { ProfileName(profile, nameWidth) }
         }
         // After the other buttons, so that it lies on top where a small screen has no room for all.
         TopButtons()
-        val credits = if (languageMap == null) MapCredits.Pictures else MapCredits.Drawn
-        CreditsButton(
-            credits, credits in model.seenCredits, { model.seenCredits += credits }, onOpenLicence,
-            // In the middle above the first round button of the start screen.
-            Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 12.dp, end = 10.dp),
-            isCovered,
-            untilMoved = { snapshotFlow { model.isFollowing to model.openCard }.drop(1).first() },
-        )
     }
 }
 
@@ -227,6 +228,13 @@ private val WIDTH_OF_NAME = 160.dp
 
 /** Camera, Listen and Ask, with the space around them and around the name. */
 private val WIDTH_OF_ACTIONS = 252.dp
+
+/** At the lower right when no place is open. */
+private val WIDTH_OF_CAMERA = 70.dp
+
+/** The card about the map lies above the buttons on the edge, or in the corner when the phone is turned. */
+private val CARD_ABOVE_PANEL = 60.dp
+private val CARD_ABOVE_ACTIONS = 92.dp
 
 /** Null when this phone can't draw it. */
 @Composable
@@ -340,7 +348,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
     val amenities = model.amenities
     val signs = AmenityKind.entries.associateWith { painterResource(it.icon) }
     val wheelchair = painterResource(R.drawable.ic_wheelchair)
-    val description = if (amenities == null) stringResource(R.string.map_description, model.places.size) else stringResource(R.string.amenities_map, model.amenitiesOnMap().size)
+    val description = if (amenities == null) stringResource(R.string.map_description, model.places.size) else stringResource(if (amenities.kind?.category?.startsWith("amenity.") == false) R.string.amenities_map_places else R.string.amenities_map, model.amenitiesOnMap().size)
     val writer = rememberTextMeasurer(cacheSize = 2)
     val label = MaterialTheme.typography.labelMedium
     val names = LocalNames.current

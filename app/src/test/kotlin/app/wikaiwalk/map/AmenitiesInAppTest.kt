@@ -3,16 +3,21 @@ package app.wikaiwalk.map
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -23,14 +28,18 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
 import app.wikaiwalk.TestApplication
+import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.sights.AmenityKind
 import app.wikaiwalk.core.sights.NearbyAmenities
+import app.wikaiwalk.core.sights.OwnCountry
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.HttpAnswer
 import java.io.File
 import java.time.Duration
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
@@ -46,25 +55,32 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The button for toilets, drinking water and benches, with made-up ones north and south of the user. */
+/** The button for toilets, drinking water, pharmacies and so on, with made-up ones north and south of the user. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [31, 37], application = TestApplication::class, qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [31, 37], application = AmenitiesInAppTest.Evening::class, qualifiers = "w390dp-h844dp-xhdpi")
 class AmenitiesInAppTest {
+    /** A Monday, 18:00, wherever the computer is. */
+    class Evening : TestApplication() {
+        override val wallClock = WallClock { LocalDateTime.of(2027, 1, 4, 18, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    }
+
     @get:Rule
     val screen = createEmptyComposeRule()
 
     private val app: TestApplication = ApplicationProvider.getApplicationContext()
     private lateinit var scenario: ActivityScenario<MainActivity>
-    private val button = "Toilets, drinking water and benches nearby"
+    private val button = "Toilets, water, pharmacies and more nearby"
     private var answer: (String) -> HttpAnswer = FakeHttpClient::amenities
     private val asked = mutableListOf<String>()
+    private var isCountryKnown = true
 
     private fun start() {
         app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.http.otherwise = { url ->
             when {
-                "categories=amenity" in url -> answer(url).also { asked += url }
+                "/v2/places" in url -> answer(url).also { asked += url }
+                "geocode/reverse" in url -> if (isCountryKnown) FakeHttpClient.amenities(url) else HttpAnswer(503, "")
                 "gscoord" in url -> HttpAnswer(200, """{"query":{"pages":[{"pageid":9,"title":"Old mill","fullurl":"https://x/9","coordinates":[{"lat":43.3174,"lon":-1.9821}]}]}}""")
                 else -> HttpAnswer(404, "")
             }
@@ -96,6 +112,8 @@ class AmenitiesInAppTest {
     }
 
     private fun has(text: String) = screen.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun textOf(part: String) = screen.onAllNodes(hasText(part, substring = true)).onFirst().fetchSemanticsNode().config[SemanticsProperties.Text].joinToString(" ")
 
     private fun waitFor(text: String) = waitUntil(text) { has(text) }
 
@@ -159,6 +177,112 @@ class AmenitiesInAppTest {
         waitFor("Old mill")
     }
 
+    private val red = "Emergency numbers"
+
+    private fun dialled() = shadowOf(app).nextStartedActivity?.let { it.action to it.dataString }
+
+    private fun country(vararg codes: String) {
+        app.country.more = codes.drop(1)
+        app.country.code = codes.firstOrNull()
+    }
+
+    @Test
+    fun `the red button shows the emergency numbers of the country, and a tap fills one in on the phone`() {
+        country("FR")
+        start()
+        open()
+        // "All" is chosen at the start.
+        screen.onNodeWithText("All").assertIsSelected()
+        choose(red)
+        waitFor("France. A tap opens the phone app.")
+        draw("emergency-france")
+        screen.onNodeWithText("Bench").assertDoesNotExist()
+        screen.onNodeWithText("All").assertIsNotSelected()
+        tap("Ambulance")
+        assertEquals(Intent.ACTION_DIAL to "tel:15", dialled())
+        tap("Emergency")
+        assertEquals(Intent.ACTION_DIAL to "tel:112", dialled())
+        assertEquals(3, asked.size)
+        tap("All")
+        waitFor("43 m, north")
+    }
+
+    @Test
+    fun `the red button and all stay in place while the others move`() {
+        start()
+        open()
+        fun left(what: SemanticsMatcher) = screen.onNode(what).fetchSemanticsNode().positionInRoot.x
+        val (before, all) = left(hasContentDescription(red)) to left(hasText("All"))
+        val toilets = left(hasContentDescription("Toilets"))
+        assertTrue(before < all && all < toilets)
+        choose("Hospitals")
+        waitFor("Sample Hospital")
+        draw("emergency-swiped")
+        assertEquals(before to all, left(hasContentDescription(red)) to left(hasText("All")))
+        assertTrue(left(hasContentDescription("Toilets")) < toilets)
+    }
+
+    @Test
+    fun `near a border both countries are there, and what isn't confirmed is said`() {
+        country("ES", "FR")
+        start()
+        open()
+        choose(red)
+        waitFor("You are close to a border: Spain and France")
+        draw("emergency-border")
+        assertTrue(has("Only in France") && !has("Only in Spain"))
+    }
+
+    @Test
+    fun `where no number is confirmed, the app says so`() {
+        country("LY")
+        start()
+        open()
+        choose(red)
+        waitFor("I have no confirmed number here for: Police, Ambulance, Fire brigade")
+        draw("emergency-none")
+    }
+
+    @Test
+    fun `where one is missing, the others are there`() {
+        country("MY")
+        start()
+        open()
+        choose(red)
+        waitFor("I have no confirmed number here for: Fire brigade")
+        assertTrue(has("999"))
+    }
+
+    private fun startWithoutPosition() {
+        app.emergencyCountries.save(listOf("ES"), app.wallClock.epochMillis() - 3_600_000)
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        shadowOf(app).grantPermissions(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        screen.onNodeWithContentDescription(button).performClick()
+        waitFor("Close to you")
+        choose(red)
+    }
+
+    @Test
+    fun `without a position, the last country is named with its time`() {
+        startWithoutPosition()
+        waitFor("You were last in Spain")
+        draw("emergency-no-position")
+        assertTrue(has("112") && has("Choose the country"))
+    }
+
+    /** Not on the simulated Android 12: there, a dialog with any text field keeps the test busy for ever, also one without anything of this app. */
+    @Test
+    @Config(sdk = [37])
+    fun `without a position, another country can be chosen`() {
+        startWithoutPosition()
+        tap("Choose the country")
+        waitFor("Albania")
+        screen.onNodeWithText("Andorra").performClick()
+        waitFor("Andorra. A tap opens the phone app.")
+        assertTrue(has("110") && has("116") && has("118") && has("Choose the country"))
+    }
+
     @Test
     fun `the wheelchair shows only accessible toilets, asked for then, and the others have no sign`() {
         start()
@@ -198,6 +322,118 @@ class AmenitiesInAppTest {
         isReady.countDown()
         waitFor("700 m, south")
         assertEquals(4, asked.size)
+    }
+
+    @Test
+    fun `cash machines and the others are further along the line, cost one credit each, and say if they are open`() {
+        start()
+        open()
+        assertTrue(has("Tap a symbol above for cash machines"))
+        choose("Pharmacies")
+        waitFor("Sample Pharmacy")
+        draw("pharmacies")
+        assertEquals(4, asked.size)
+        screen.onNodeWithContentDescription("Map with 4 places", substring = true).assertExists()
+        fun top(text: String) = screen.onNodeWithText(text, substring = true).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Sample Pharmacy") < top("Blue Pharmacy") && top("Garden Pharmacy") < top("Corner Pharmacy"), "the closed one is last")
+        assertTrue(Regex("Open until (20:00|8:00.PM)").containsMatchIn(textOf("Open until")), textOf("Open until"))
+        assertTrue(Regex("Closed, opens tomorrow at 0?8:00").containsMatchIn(textOf("Closed, opens tomorrow")))
+        assertTrue(has("Opening hours not known") && has("only in summer"))
+        assertTrue(!has("Open pharmacies in Google Maps"))
+        choose("Cash machines")
+        waitFor("Sample Bank")
+        draw("cash")
+        assertTrue(has("Always open") && !has("Opening hours not known"))
+        choose("Police")
+        waitFor("City Police")
+        draw("police")
+        assertTrue(has("Police station"))
+        tap("City Police")
+        assertEquals("google.navigation:q=43.31450,-1.98210&mode=w", opened())
+        choose("Hospitals")
+        waitFor("Sample Hospital")
+        draw("hospitals")
+        assertTrue(has("With emergency room") && has("4.2 km") && !has("Closed"))
+        assertTrue(has("Only your country is searched: Spain.") && "countrycode%3Aes" in asked.last())
+        choose("Pharmacies")
+        waitFor("Sample Pharmacy")
+        assertEquals(7, asked.size)
+    }
+
+    @Test
+    fun `after a hospital far away, the map is as close as before`() {
+        start()
+        open()
+        fun zoom(): Double {
+            var zoom = 0.0
+            scenario.onActivity { zoom = it.map.view!!.zoom }
+            return zoom
+        }
+        val before = zoom()
+        choose("Hospitals")
+        waitFor("Sample Hospital")
+        assertTrue(zoom() < before)
+        choose("Toilets")
+        waitFor("150 m, south")
+        assertEquals(before, zoom())
+        choose("Hospitals")
+        waitFor("Sample Hospital")
+        screen.onNodeWithContentDescription("Close").performClick()
+        waitFor("Old mill")
+        assertEquals(before, zoom())
+        // What the user has chosen with two fingers or a button stays.
+        open()
+        choose("Hospitals")
+        waitFor("Sample Hospital")
+        val far = zoom()
+        screen.onNodeWithContentDescription("Zoom in").performClick()
+        waitUntil("the closer map") { zoom() > far }
+        val own = zoom()
+        screen.onNodeWithContentDescription("Close").performClick()
+        waitFor("Old mill")
+        assertEquals(own, zoom())
+    }
+
+    @Test
+    fun `when every pharmacy is closed, Google Maps looks for an open one`() {
+        answer = { if ("pharmacy" in it) HttpAnswer(200, """{"features":[{"properties":{"name":"Old Pharmacy","lat":43.318,"lon":-1.9821,"opening_hours":"Mo-Fr 09:00-17:30"}}]}""") else FakeHttpClient.amenities(it) }
+        start()
+        open()
+        choose("Pharmacies")
+        waitFor("Old Pharmacy")
+        draw("all-closed")
+        tap("Open pharmacies in Google Maps")
+        assertEquals("geo:0,0?q=pharmacy+open+now", opened())
+    }
+
+    @Test
+    fun `none in the own country says so, and without knowing it, each has its country`() {
+        answer = { if ("countrycode" in it) HttpAnswer(200, """{"features":[]}""") else if ("hospital" in it) HttpAnswer(200, """{"features":[{"properties":{"name":"Hendaye Hospital","lat":43.318,"lon":-1.9821,"country_code":"fr"}}]}""") else FakeHttpClient.amenities(it) }
+        start()
+        open()
+        choose("Police")
+        waitFor("Nothing found nearby")
+        assertTrue(has("no police station within 10 km") && has("Only your country is searched: Spain."))
+        draw("none-in-country")
+        isCountryKnown = false
+        app.safeStore.write(OwnCountry.FILE, "[]")
+        choose("Hospitals")
+        waitFor("Hendaye Hospital")
+        assertTrue(has("France") && !has("Only your country"))
+        draw("country")
+    }
+
+    @Test
+    fun `a failure of one kind isn't shown with the next one`() {
+        answer = { if ("pharmacy" in it) HttpAnswer(503, "") else FakeHttpClient.amenities(it) }
+        start()
+        open()
+        choose("Pharmacies")
+        waitFor("Not everything could be looked up")
+        assertTrue(has("Pharmacies in Google Maps"))
+        choose("Police")
+        waitFor("City Police")
+        assertTrue(!has("Not everything could be looked up"))
     }
 
     @Test
@@ -309,6 +545,10 @@ class AmenitiesInAppTest {
         choose("Benches")
         waitFor("60 m, south")
         draw("large-benches")
+        choose(red)
+        waitFor("United States")
+        draw("large-emergency")
+        choose("Benches")
         tap("Bench")
         assertEquals("google.navigation:q=43.31759,-1.98210&mode=w", opened())
     }

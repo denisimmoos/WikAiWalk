@@ -25,6 +25,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.wikaiwalk.MainUiState
 import app.wikaiwalk.WikAiWalkApplication
+import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiException
 import app.wikaiwalk.core.location.CompassSource
 import app.wikaiwalk.core.location.LocationStatus
@@ -61,6 +62,9 @@ import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.sights.AmenitiesState
 import app.wikaiwalk.core.sights.Amenity
 import app.wikaiwalk.core.sights.AmenityKind
+import app.wikaiwalk.core.sights.EmergencyCountries
+import app.wikaiwalk.core.sights.EmergencyNumberList
+import app.wikaiwalk.core.sights.EmergencyPage
 import app.wikaiwalk.core.sights.HoursState
 import app.wikaiwalk.core.sights.NearbyAmenities
 import app.wikaiwalk.core.sights.OpeningHours
@@ -76,6 +80,9 @@ import app.wikaiwalk.core.wiki.WikipediaClient
 import app.wikaiwalk.core.wiki.thumbnailUrl
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.isWide
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -122,7 +129,7 @@ data class CardState(
     val isWidePictureOpen get() = isPictureOpen && image?.isWide == true
 }
 
-/** Toilets, drinking water and benches, in place of the places. */
+/** Toilets, drinking water, pharmacies and so on, in place of the places. */
 data class AmenitiesPage(
     val state: AmenitiesState = AmenitiesState(isAsking = true),
     /** Null for the nearest of each. */
@@ -132,6 +139,8 @@ data class AmenitiesPage(
     /** What was asked for last, and how far away. */
     val asked: List<AmenityKind> = AmenityKind.FIRST,
     val radiusMeters: Int = NearbyAmenities.NEAR_METERS,
+    /** The emergency numbers, in place of a list. */
+    val emergency: EmergencyPage? = null,
 )
 
 class MapViewModel(
@@ -152,6 +161,8 @@ class MapViewModel(
     private val yourPlaces: YourPlaces,
     private val compass: CompassSource,
     private val nearbyAmenities: NearbyAmenities,
+    private val emergencyCountries: EmergencyCountries,
+    private val clock: WallClock,
 ) : ViewModel() {
     init {
         viewModelScope.launch(Dispatchers.Default) {
@@ -206,12 +217,14 @@ class MapViewModel(
     fun onSurroundings(surroundings: MainUiState) {
         around = surroundings
         if (isFollowing && surroundings.hasNews) places = surroundings.places
+        if (amenities?.emergency?.isChosen == false) amenities = amenities?.copy(emergency = emergencyHere())
         val now = when (val location = surroundings.location) {
             is LocationStatus.Found -> location.position
             is LocationStatus.Lost -> location.last
             else -> null
         } ?: return
         position = now
+        viewModelScope.launch(Dispatchers.Default) { emergencyCountries.on(now.latitude, now.longitude) }
         if (lookingForAmenities == null && amenities?.state?.isAsking == true) askForAmenities()
         walking.on(now)
         walksTo = if (surroundings.location is LocationStatus.Found) walking.fresh(now.timeMillis) else null
@@ -547,6 +560,9 @@ class MapViewModel(
     val openCard: CardState? get() = card.takeIf { amenities == null }
     private var lookingForAmenities: Job? = null
 
+    /** How close the map was before it showed something further away, and how close it is for that. */
+    private var zoomBefore: Pair<Double, Double>? = null
+
     /** They are looked for around the user, wherever the map is. */
     fun openAmenities() {
         clearTapped()
@@ -561,6 +577,7 @@ class MapViewModel(
         lookingForAmenities?.cancel()
         lookingForAmenities = null
         amenities = null
+        zoomBack()
     }
 
     /** What wasn't found nearby is looked for further away, and so is what has failed before. */
@@ -585,9 +602,9 @@ class MapViewModel(
     }
 
     fun chooseAmenities(kind: AmenityKind?) {
-        val page = amenities?.copy(kind = kind, chosen = null) ?: return
+        val page = amenities?.copy(kind = kind, chosen = null, emergency = null) ?: return
         amenities = page
-        // The accessible ones are only asked for when somebody wants them. What is still missing is asked for with them.
+        // All but the first three are only asked for when somebody wants them. What is still missing is asked for with them.
         if (kind != null && kind !in page.state.found && kind !in page.asked) {
             val isOpen = page.state.isAsking || page.state.problem != null
             amenities = if (isOpen) page.copy(asked = page.asked + kind) else page.copy(asked = listOf(kind), radiusMeters = NearbyAmenities.NEAR_METERS)
@@ -598,6 +615,29 @@ class MapViewModel(
         }
     }
 
+    /** The emergency numbers of the country where the user is, or was last. They need no internet and cost nothing. */
+    fun showEmergency() {
+        showEmergency(emergencyHere())
+    }
+
+    private fun emergencyHere(): EmergencyPage {
+        val found = around.location as? LocationStatus.Found
+        val here = found?.position?.let { emergencyCountries.at(it.latitude, it.longitude) }.orEmpty()
+        if (here.isNotEmpty()) return EmergencyNumberList.page(here)
+        // Out at sea, the last country would be a guess. Without a position, it is the best that there is.
+        val last = if (found != null) null else position?.let { old -> emergencyCountries.at(old.latitude, old.longitude).takeIf { it.isNotEmpty() }?.let { it to old.timeMillis } } ?: emergencyCountries.last()
+        return EmergencyNumberList.page(last?.first.orEmpty(), last?.second)
+    }
+
+    fun showEmergency(country: String) {
+        showEmergency(EmergencyNumberList.page(listOf(country)).copy(isChosen = true))
+    }
+
+    private fun showEmergency(page: EmergencyPage) {
+        amenities = amenities?.copy(emergency = page, chosen = null) ?: return
+        zoomBack()
+    }
+
     fun chooseAmenity(amenity: Amenity) {
         taps++
         amenities = amenities?.copy(chosen = amenity)
@@ -606,13 +646,16 @@ class MapViewModel(
     /** Of the list, with what was tapped on the map at the top. */
     fun listedAmenities(page: AmenitiesPage): List<Amenity> {
         val from = amenitiesFrom() ?: return emptyList()
-        val all = page.state.listed(page.kind, from.first, from.second)
+        val all = page.state.listed(page.kind, from.first, from.second, now())
         return listOfNotNull(page.chosen) + (all - setOfNotNull(page.chosen))
     }
 
+    /** By the clock of the phone, which is that of the places around it. */
+    fun now(): LocalDateTime = Instant.ofEpochMilli(clock.epochMillis()).atZone(ZoneId.systemDefault()).toLocalDateTime()
+
     fun amenitiesOnMap(): List<Amenity> {
         val from = amenitiesFrom() ?: return emptyList()
-        return amenities?.run { state.onMap(kind, from.first, from.second) }.orEmpty()
+        return amenities?.takeIf { it.emergency == null }?.run { state.onMap(kind, from.first, from.second) }.orEmpty()
     }
 
     fun placeOf(amenity: Amenity): Place = (position ?: Position(amenity.latitude, amenity.longitude, 0.0, 0)).let { amenity.seenFrom(it.latitude, it.longitude) }
@@ -621,9 +664,20 @@ class MapViewModel(
     private fun amenitiesFrom(): Pair<Double, Double>? = position?.let { it.latitude to it.longitude } ?: view?.let { it.latitude to it.longitude }
 
     private fun showNearestAmenities() {
-        val page = amenities ?: return
+        val page = amenities?.takeIf { it.emergency == null } ?: return
         val now = screen ?: return
+        // After a hospital far away, the next toilet would be a dot among others.
+        zoomBack()
+        val before = view?.zoom ?: return
         for (one in listedAmenities(page).take(AmenityKind.of(page.kind).size)) view = view?.showing(one.latitude, one.longitude, now)
+        zoomBefore = view?.zoom?.takeIf { it != before }?.let { before to it }
+    }
+
+    /** Not when the user has changed it since. */
+    private fun zoomBack() {
+        val (before, shown) = zoomBefore ?: return
+        zoomBefore = null
+        view = view?.let { if (it.zoom == shown) it.copy(zoom = before) else it }
     }
 
     private var summarizing: Job? = null
@@ -850,7 +904,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.styles, app.languageMaps, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces, app.compass, app.nearbyAmenities)
+                MapViewModel(app.tiles, app.images, app.styles, app.languageMaps, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces, app.compass, app.nearbyAmenities, app.emergencyCountries, app.wallClock)
             }
         }
     }

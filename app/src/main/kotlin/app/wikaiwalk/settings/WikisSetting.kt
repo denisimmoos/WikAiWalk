@@ -104,4 +104,4 @@ private fun CountrySetting(country: String?, onChange: (String?) -> Unit) {
 
 private fun wikiName(wiki: String) = languageName(languageOfWiki(wiki))
 
-private fun countryName(code: String): String = Locale.Builder().setRegion(code).build().displayCountry
+internal fun countryName(code: String): String = Locale.Builder().setRegion(code).build().displayCountry

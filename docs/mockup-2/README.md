@@ -219,6 +219,20 @@ Drawn on 1 January 2027. The toilets, water and benches are made up. In the app,
 | ![](screens/95-toilets-water-benches.png) The button, the list, one kind, a tapped sign, the way and nothing nearby |
 | ![](screens/96-accessible-toilets.png) Accessible toilets |
 
+## Who made the map, in the corner
+
+Drawn on 1 January 2027. The "i" is as small as the name of the profile and stands before it, and the coloured buttons move up (Denis).
+
+| | |
+|---|---|
+| ![](screens/97-map-info.png) Before and after | ![](screens/98-map-info-long-name.png) A long name, and an open place |
+
+## Emergency numbers
+
+Approved by Denis on 2 January 2027, without picture 8: the button is only in the list.
+
+![](screens/99-emergency-numbers.png)
+
 ## Added in the app
 
 - A round button above them, which changes what is at the top of the map: the way the user walks, or north

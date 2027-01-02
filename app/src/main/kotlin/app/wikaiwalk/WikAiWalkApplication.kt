@@ -79,9 +79,11 @@ import app.wikaiwalk.core.share.PhotoBackup
 import app.wikaiwalk.core.share.PhotoReturn
 import app.wikaiwalk.core.share.Sharing
 import app.wikaiwalk.core.sights.GeoapifyClient
+import app.wikaiwalk.core.sights.EmergencyCountries
 import app.wikaiwalk.core.sights.NearbyAmenities
 import app.wikaiwalk.core.sights.NearbySights
 import app.wikaiwalk.core.sights.OpeningHours
+import app.wikaiwalk.core.sights.OwnCountry
 import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.storage.SafeStore
 import app.wikaiwalk.core.storage.TextStore
@@ -416,7 +418,8 @@ open class WikAiWalkApplication : Application() {
     val openingHours: OpeningHours by lazy {
         OpeningHours(geoapify, safeStore, wallClock, background, areas::sightOf) { keys.key(AiService.Geoapify.name, null) }
     }
-    val nearbyAmenities: NearbyAmenities by lazy { NearbyAmenities(geoapify, safeStore, wallClock, background) { keys.key(AiService.Geoapify.name, null) } }
+    val emergencyCountries: EmergencyCountries by lazy { EmergencyCountries(country, safeStore, wallClock) }
+    val nearbyAmenities: NearbyAmenities by lazy { NearbyAmenities(geoapify, OwnCountry(geoapify, safeStore, country), safeStore, wallClock, background) { keys.key(AiService.Geoapify.name, null) } }
     open val nameReader: NameReader by lazy { MlKitNameReader() }
     open val translator: Translator by lazy { MlKitTranslator() }
     val translations: Translations by lazy { Translations(translator, network, scope) { settings.effective.value.language } }
