@@ -38,3 +38,24 @@ Type	Tipo
 On the left	A sinistra
 On the right	A destra
 Listen in your style	Ascolta nel tuo stile
+Dos and don’ts	Cosa fare e cosa no
+For mothers and fathers	Per mamme e papà
+Breastfeeding in public	Allattare in pubblico
+Child seat in a car	Seggiolino in auto
+Child seat in a taxi	Seggiolino in taxi
+Free on trains with an adult	Gratis in treno con un adulto
+Protected by law	Protetto dalla legge
+Allowed	Permesso
+Allowed, but a café can say no	Permesso, ma un bar può dire di no
+Unknown, ask the locals	Non si sa, chiedi alla gente del posto
+From your AI, not checked	Dalla tua IA, non verificato
+Needed for small children	Necessario per i bambini piccoli
+Up to	Fino a
+or	o
+years	anni
+Not needed if the taxi has none	Non serve se il taxi non ce l’ha
+Half price	Metà prezzo
+Around you	Vicino a te
+Changing tables and nursing rooms	Fasciatoi e sale per l’allattamento
+Big supermarkets often have a changing table. Look there on your way too.	I grandi supermercati hanno spesso un fasciatoio. Guarda anche lì lungo la strada.
+Lines without a note are from official pages, January 2027. Small children often travel without their own seat. Rules can change and differ from region to region.	Le righe senza nota vengono da pagine ufficiali, gennaio 2027. I bambini piccoli viaggiano spesso senza un posto proprio. Le regole possono cambiare e variare da regione a regione.

@@ -38,3 +38,24 @@ Type	Typ
 On the left	Links
 On the right	Rechts
 Listen in your style	In deinem Stil anhören
+Dos and don’ts	Was man tut und was nicht
+For mothers and fathers	Für Mütter und Väter
+Breastfeeding in public	Stillen in der Öffentlichkeit
+Child seat in a car	Kindersitz im Auto
+Child seat in a taxi	Kindersitz im Taxi
+Free on trains with an adult	Gratis im Zug mit Erwachsenen
+Protected by law	Vom Gesetz geschützt
+Allowed	Erlaubt
+Allowed, but a café can say no	Erlaubt, aber ein Café darf Nein sagen
+Unknown, ask the locals	Unbekannt, frag die Einheimischen
+From your AI, not checked	Von deiner KI, nicht geprüft
+Needed for small children	Für kleine Kinder nötig
+Up to	Bis
+or	oder
+years	Jahre
+Not needed if the taxi has none	Nicht nötig, wenn das Taxi keinen hat
+Half price	Halber Preis
+Around you	In deiner Nähe
+Changing tables and nursing rooms	Wickeltische und Stillräume
+Big supermarkets often have a changing table. Look there on your way too.	Grosse Supermärkte haben oft einen Wickeltisch. Schau unterwegs auch dort.
+Lines without a note are from official pages, January 2027. Small children often travel without their own seat. Rules can change and differ from region to region.	Zeilen ohne Hinweis stammen von offiziellen Seiten, Januar 2027. Kleine Kinder reisen oft ohne eigenen Sitzplatz. Regeln können sich ändern und je nach Region anders sein.

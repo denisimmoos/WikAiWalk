@@ -163,9 +163,12 @@ class AmenitiesTest {
         val state = nearby().around(LATITUDE, LONGITUDE, kinds = listOf(AmenityKind.ChangingTable), known = near)
         assertEquals(4, http.requests.size)
         assertTrue("categories=amenity.toilet.changing_table&" in http.requests.last() && "conditions" !in http.requests.last())
-        // The one that says "no" is left out. One without a word is there, because it was asked for.
+        // The two that say "no" and "limited" are left out. One without a word is there, because it was asked for.
         assertEquals(listOf(TablePlace.ForAll, null, TablePlace.WomensToilet), state.listed(AmenityKind.ChangingTable, LATITUDE, LONGITUDE, NOON).map { it.tablePlace })
         assertTrue(AmenityKind.ChangingTable !in AmenityKind.TOGETHER, "it costs a credit only after a tap")
+        // A father can go to the accessible toilet, so this one is named.
+        http.otherwise = { HttpAnswer(200, """{"features":[{"properties":{"lat":$LATITUDE,"lon":$LONGITUDE,"datasource":{"raw":{"changing_table":"yes","changing_table:location":"female_toilet;wheelchair_toilet"}}}}]}""") }
+        assertEquals(TablePlace.AccessibleToilet, nearby().around(LATITUDE + 1, LONGITUDE, listOf(AmenityKind.ChangingTable)).found.getValue(AmenityKind.ChangingTable).amenities.single().tablePlace)
     }
 
     @Test

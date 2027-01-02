@@ -58,6 +58,7 @@ import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.sights.Amenity
 import app.wikaiwalk.core.sights.AmenityKind
 import app.wikaiwalk.core.sights.CountryPage
+import app.wikaiwalk.core.sights.FamilyFacts
 import app.wikaiwalk.core.sights.NearbyAmenities
 import app.wikaiwalk.core.sights.OpenNow
 import app.wikaiwalk.core.sights.TablePlace
@@ -216,6 +217,8 @@ private fun Choices(page: AmenitiesPage, scroll: ScrollState, actions: Amenities
 private fun Found(page: AmenitiesPage, listed: List<Amenity>, placeOf: (Amenity) -> Place, actions: AmenitiesActions, hasPosition: Boolean, now: LocalDateTime) {
     val state = page.state
     val country = state.found[page.kind]?.country
+    // On top, also when some were found (Denis).
+    if (page.kind == AmenityKind.ChangingTable && page.country.country?.let(FamilyFacts::isInEurope) == true) Supermarkets(stringResource(R.string.family_supermarket))
     for (one in listed) Line(one, placeOf(one), one == page.chosen, now, actions.onOpenMaps, isCountryShown = one.kind.isOnlyInOwnCountry && country == null)
     // Without a position, the message about it stands below.
     if (state.isAsking && hasPosition) SmallText(stringResource(R.string.amenities_asking), Modifier.semantics { liveRegion = LiveRegionMode.Polite })

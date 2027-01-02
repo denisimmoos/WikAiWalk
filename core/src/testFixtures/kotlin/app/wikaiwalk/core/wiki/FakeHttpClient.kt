@@ -78,7 +78,7 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
                 "conditions=wheelchair.yes" in url -> listOf(one(-700.0, ""","wheelchair":"yes" """), one(300.0), one(110.0, ""","fee":"no","wheelchair":"yes","changing_table":"yes" """))
                 "amenity.toilet.changing_table" in url -> listOf(
                     one(-900.0, ""","changing_table":"yes","changing_table:location":"female_toilet" """), one(110.0, ""","fee":"no","wheelchair":"yes","changing_table":"yes","changing_table:location":"female_toilet; male_toilet" """),
-                    one(20.0, ""","changing_table":"no" """), one(400.0),
+                    one(20.0, ""","changing_table":"no" """), one(30.0, ""","changing_table":"limited" """), one(400.0),
                 )
                 "amenity.toilet" in url -> listOf(
                     one(-150.0, ""","fee":"0.50","wheelchair":"no","opening_hours":"Mo-Su 09:00-21:00" """), one(110.0, ""","fee":"no","wheelchair":"yes","changing_table":"yes" """),

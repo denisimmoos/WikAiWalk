@@ -38,3 +38,24 @@ Type	Tipo
 On the left	Por la izquierda
 On the right	Por la derecha
 Listen in your style	Escúchalo a tu estilo
+Dos and don’ts	Qué hacer y qué no
+For mothers and fathers	Para madres y padres
+Breastfeeding in public	Dar el pecho en público
+Child seat in a car	Silla infantil en el coche
+Child seat in a taxi	Silla infantil en el taxi
+Free on trains with an adult	Gratis en tren con un adulto
+Protected by law	Protegido por la ley
+Allowed	Permitido
+Allowed, but a café can say no	Permitido, pero un café puede decir que no
+Unknown, ask the locals	No se sabe, pregunta a la gente de aquí
+From your AI, not checked	De tu IA, sin comprobar
+Needed for small children	Necesaria para niños pequeños
+Up to	Hasta
+or	o
+years	años
+Not needed if the taxi has none	No hace falta si el taxi no tiene
+Half price	Mitad de precio
+Around you	Cerca de ti
+Changing tables and nursing rooms	Cambiadores y salas de lactancia
+Big supermarkets often have a changing table. Look there on your way too.	Los supermercados grandes suelen tener un cambiador. Mira también allí por el camino.
+Lines without a note are from official pages, January 2027. Small children often travel without their own seat. Rules can change and differ from region to region.	Las líneas sin nota vienen de páginas oficiales, enero de 2027. Los niños pequeños suelen viajar sin asiento propio. Las reglas pueden cambiar y variar según la región.

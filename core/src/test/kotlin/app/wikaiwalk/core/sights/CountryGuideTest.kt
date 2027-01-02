@@ -176,6 +176,37 @@ class CountryGuideTest {
     }
 
     @Test
+    fun `mothers and fathers get what no official page says from the AI, in the same question`() = runTest {
+        saveKey()
+        val info = open(guide()).info!!
+        assertEquals(setOf(FamilyFact.Breastfeeding, FamilyFact.CarSeat), info.family.keys, "what the AI isn't sure of is missing")
+        val rules = model.prompts.single().rules
+        for (fact in FamilyFact.entries) assertTrue("\n${fact.key}: " in rules, fact.key)
+        // The list in the app knows the rest. How people do it is always asked.
+        open(guide(), what = ask.copy(country = "GB"))
+        val british = model.prompts.last().rules
+        assertTrue("\nfeed: " in british && "\nseat: " !in british && "\ntaxi: " !in british && "\ntrain: " !in british)
+    }
+
+    @Test
+    fun `a page from before gets only the lines for mothers and fathers, once`() = runTest {
+        saveKey()
+        val first = open(guide())
+        fun makeOld() = store.write(CountryGuide.FILE, store.read(CountryGuide.FILE)!!.replace(",\"hasFamily\":true", "").replace(Regex("""(feed|seat|taxi|train): [^\\"]*(\\n)?"""), ""))
+        makeOld()
+        model.fail(AiProblem.Unpaid)
+        assertEquals(emptyMap(), open(guide()).info?.family)
+        model.answer("feed: Mostly covered\nseat: -\ntaxi: Seldom\ntrain: -\nlaw: No gum.\ngood: one more")
+        val info = open(guide()).info!!
+        val small = model.prompts.last()
+        assertTrue("\nfeed: " in small.rules && "\nmeet: " !in small.rules && "never say that something is a law" in small.rules && "source" !in small.material)
+        assertEquals(first.info!!.copy(family = mapOf(FamilyFact.Breastfeeding to "Mostly covered", FamilyFact.TaxiSeat to "Seldom")), info)
+        open(guide())
+        assertEquals(3, model.prompts.size)
+        assertEquals(2, http.requests.size)
+    }
+
+    @Test
     fun `a connection that breaks off while the AI writes costs no second question to the sites, and another language neither`() = runTest {
         saveKey()
         val guide = guide()

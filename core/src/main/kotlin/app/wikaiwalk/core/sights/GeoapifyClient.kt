@@ -240,7 +240,8 @@ class GeoapifyClient(
                     else -> null
                 },
                 hasChangingTable = if (kind !in TOILETS) null else when (tag("changing_table")) {
-                    "no" -> false
+                    // "limited" is a place that isn't made for it.
+                    "no", "limited" -> false
                     null -> if (kind == AmenityKind.ChangingTable || AmenityKind.ChangingTable.category in categories) true else null
                     else -> true
                 },
@@ -253,9 +254,10 @@ class GeoapifyClient(
             return when {
                 "unisex_toilet" in places || "female_toilet" in places && "male_toilet" in places -> TablePlace.ForAll
                 "dedicated_room" in places -> TablePlace.OwnRoom
+                // Before the next two, because fathers and mothers can both go there.
+                "wheelchair_toilet" in places -> TablePlace.AccessibleToilet
                 "female_toilet" in places -> TablePlace.WomensToilet
                 "male_toilet" in places -> TablePlace.MensToilet
-                "wheelchair_toilet" in places -> TablePlace.AccessibleToilet
                 else -> null
             }
         }

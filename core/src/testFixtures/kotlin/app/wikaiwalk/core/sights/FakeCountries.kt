@@ -34,6 +34,7 @@ object FakeCountries {
             else -> "good: say “$greeting” when you enter a small shop\ngood: take your time for lunch and dinner\ngood: ask before you take a picture of somebody\nbad: be loud late at night\nbad: drop litter\nbad: start a talk about politics\n"
         } + (if ("Write in English" !in prompt.rules) "name: National Day | Nationalfeiertag\nname: Ascension Day | Auffahrt\nname: Christmas Day | Weihnachten\n" else "") +
             "meet: People shake hands. Friends kiss on both cheeks.\nwear: -\neat: Round up the bill.\ntradition: The big festival is in summer.\nlaw: -\n" +
-            "event: 01-20 | Drum Day\nwater: Good to drink\nshops: Closed on Sundays\n"
+            "event: 01-20 | Drum Day\nwater: Good to drink\nshops: Closed on Sundays\n" +
+            "feed: Most mothers do it openly, some with a light cloth\nseat: Usual for small children\ntaxi: -\ntrain: -\n"
     }
 }

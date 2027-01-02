@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onFirst
@@ -376,6 +377,45 @@ class AmenitiesInAppTest {
         assertEquals(1, screen.onAllNodes(hasText("-")).fetchSemanticsNodes().size)
         tap("GOV.UK")
         assertEquals("https://www.gov.uk/foreign-travel-advice/switzerland", opened())
+    }
+
+    private fun show(text: String) = screen.onAllNodes(hasText(text, substring = true)).onFirst().performScrollTo()
+
+    @Test
+    fun `mothers and fathers see what official pages say, what the AI knows, and what nobody knows`() {
+        country("CH")
+        start()
+        open()
+        waitFor("Good to drink")
+        assertTrue(has("Dos and don’ts") && has("For mothers and fathers"))
+        draw("dos")
+        assertTrue(has("Up to 150 cm") && has("0–5 years") && has("Half price: 6–15 years"))
+        assertEquals(1, screen.onAllNodes(hasText("Most mothers do it openly", substring = true) and hasText("From your AI, not checked")).fetchSemanticsNodes().size)
+        assertEquals(1, screen.onAllNodes(hasText("Child seat in a taxi") and hasText("Unknown, ask the locals")).fetchSemanticsNodes().size)
+        show("Lines without a note")
+        draw("family")
+        assertTrue(has("Big supermarkets often have a changing table."))
+        tap("Changing tables and nursing rooms")
+        waitFor("Nursing rooms in Google Maps")
+        // On top, above what was found, and in view although the button was far below.
+        screen.onNode(hasText("Big supermarkets", substring = true)).assertIsDisplayed()
+        val tip = screen.onNode(hasText("Big supermarkets", substring = true)).fetchSemanticsNode().positionInRoot.y
+        assertTrue(tip < screen.onNode(hasText("Nursing rooms in Google Maps")).fetchSemanticsNode().positionInRoot.y)
+        draw("family-baby")
+    }
+
+    @Test
+    fun `outside Europe there is no word about supermarkets, and the page is in the user's language`() {
+        country("EG")
+        speaks("de")
+        start()
+        open()
+        waitFor("Was man tut und was nicht")
+        waitFor("Für Mütter und Väter")
+        waitFor("Unbekannt, frag die Einheimischen")
+        show("Wickeltische und Stillräume")
+        draw("family-de")
+        assertTrue(!has("Supermärkte") && !has("offiziellen Seiten") && !has("Breastfeeding"))
     }
 
     @Test
@@ -874,11 +914,20 @@ class AmenitiesInAppTest {
         start()
         open()
         draw("large")
+        waitFor("For mothers and fathers")
+        show("Child seat in a taxi")
+        draw("large-family")
+        show("Customs and good to know")
         val rows = listOf("Toilets", "Accessible toilets", "Water", "Benches").map { screen.onNodeWithContentDescription(it).fetchSemanticsNode().positionInRoot.y }
         assertEquals(1, rows.distinct().size, "all in one line")
         choose("Benches")
         waitFor("60 m, south")
         draw("large-benches")
+        choose("Baby changing")
+        waitFor("900 m, south")
+        draw("large-baby")
+        tap("Nursing rooms in Google Maps")
+        assertEquals("geo:0,0?q=breastfeeding+room", opened())
         choose(red)
         waitFor("United States")
         draw("large-emergency")

@@ -22,6 +22,8 @@ Money, languages, plug and the side of the road never come from the AI (Denis). 
 | Holidays | `holidays.txt`, the days off in the whole country until 2036, from the Python library [holidays](https://github.com/vacanza/holidays) (MIT licence). Holidays of single regions are missing |
 | Side of the road | `country-facts.txt`, checked against "Left- and right-hand traffic" of the English Wikipedia |
 
+| For mothers and fathers | `family-facts.txt`, 41 countries, see below |
+
 `tools/make-holidays.py` writes `holidays.txt`. Run it again when a country changes a day, and before 2036.
 
 The national day comes first and always has its date (Denis). Then come the next three holidays. The AI writes their names in the language of the user, but not their days. Days that follow the moon can be a day earlier or later, and the page says so. 8 places have no national day on the list: the United Kingdom, Western Sahara, the Antarctic, Montserrat, Pitcairn, Saint Helena, South Georgia and the British Indian Ocean Territory. There the AI gives one with its date, or none (Denis).
@@ -34,9 +36,26 @@ Tap water and shops are by the AI, four words at most. The app cuts a longer ans
 
 Wikivoyage answers "too many requests" (429) to whole networks at times. The app asks one question per country, waits as long as the answer says, up to 30 seconds, and tries 4 times at most.
 
+## For mothers and fathers
+
+At the end of the page (Denis, 2 January 2027). `family-facts.txt` holds only what an official page says, all looked up on 2 January 2027:
+
+| What | From where |
+|---|---|
+| Child seats | The WHO's road safety country profiles of 2023, and the British travel advice for Oman, Panama and Uruguay, GOV.UK for the United Kingdom. "No" in these profiles is left out, because it may be out of date. The USA and Canada are only "needed", as it differs from state to state |
+| Child seats in taxis | GOV.UK for the United Kingdom |
+| Trains | The railways: National Rail, Trenitalia, Renfe, Deutsche Bahn, SBB, ÖBB, SNCF, JR Central, Amtrak, Irish Rail, DSB, CP, ČD. For Belgium, the Netherlands and Poland the [European Consumer Centre Germany](https://www.evz.de/en/topics/transport/train/travelling-with-children/). In Germany, older children travel free with an adult on long-distance trains, which isn't shown |
+| Breastfeeding in public | United Kingdom: NHS. Ireland: [HSE](https://www2.hse.ie/babies-children/breastfeeding/tips-techniques/in-public). USA: [NCSL](https://www.ncsl.org/research/health/breastfeeding-state-laws.aspx). Poland: [commissioner for human rights](https://bip.brpo.gov.pl/pl/content/zawstydzanie-matki-karmi%C4%85cej-dziecko-w-miejscu-publicznym-jest-niezgodn%C4%85-z-prawem-form%C4%85-nier%C3%B3wnego). France: [a bill of the National Assembly](https://www.assemblee-nationale.fr/dyn/17/textes/l17b0677_proposition-loi.pdf) says that no law forbids it. Italy: [health institute ISS](https://www.epicentro.iss.it/allattamento/politiche-di-protezione). Germany: [research service of the Bundestag](https://www.bundestag.de/blob/436874/562f377b30a97efb9d18ad95112eedb3/wd-7-092-16-pdf-data.pdf). Singapore: answer of the Ministry of Home Affairs in parliament. Denmark: a decision of the equality board in 2013, [as reported](https://cphpost.dk/2013-06-03/general/restaurants-can-just-say-no-to-breasts-equality-board-rules/) |
+
+No official page on breastfeeding was found for an Arab country. The chosen AI fills in what is missing, in the same question that writes the page (Denis). It says what is usual and never names a law, because a wrong one could hurt a mother. How people breastfeed there is always asked, as a custom matters as much as the law. These lines have the note "From your AI, not checked". What it isn't sure of is "Unknown, ask the locals".
+
+Pages from before 0.99.1 get only these lines, with the small question for gaps. `VERSION` stays, so nobody pays for a page twice.
+
+The tip about changing tables in big supermarkets is for the countries of Europe and comes from Denis, not from a source.
+
 ## Rules for the AI
 
-1. Only what the sources say. Where they say nothing, it writes "-", and the page shows that (Denis). Only tips, festivals and the gaps described below may come from what it knows, never laws.
+1. Only what the sources say. Where they say nothing, it writes "-", and the page shows that (Denis). Only tips, festivals and the gaps described below and the lines for mothers and fathers may come from what it knows, never laws.
 2. A custom of one place, such as a mosque, is no rule for the whole country.
 3. A law is one only when a source calls it so.
 4. Nothing of the profile but its language: no style, interests, age or position (Denis).

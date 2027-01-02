@@ -193,6 +193,6 @@ class NearbyAmenities(
         private const val ASK_AGAIN_MILLIS = 30 * 24 * 3_600_000L
 
         /** One for each kind, so these are 20 areas and more. */
-        private const val MAX_SAVED = 160
+        private const val MAX_SAVED = 180
     }
 }

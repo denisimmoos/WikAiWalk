@@ -95,7 +95,7 @@ class CountryGuide(
 
     /** A page that was written without one of its sources, or without the answer about its gaps, gets them by itself when it is opened again (Denis). */
     private suspend fun complete(ask: CountryAsk, likes: String, avoid: String, written: Written) {
-        if (written.missing.isEmpty() && written.isFilled || !isConnected() || !completed.add(ask)) return
+        if (written.missing.isEmpty() && written.isComplete || !isConnected() || !completed.add(ask)) return
         val before = written.state()
         show(ask, before.copy(isWorking = true))
         show(
@@ -106,7 +106,7 @@ class CountryGuide(
                 when {
                     // Half of the page was never read, so all of it is written from both.
                     reading != null && reading.sources.size > written.sources.size -> write(ask, likes, avoid, before, before)
-                    written.isFilled -> before
+                    written.isComplete -> before
                     else -> fill(written, likes, avoid).also(::save).state()
                 }
             } catch (_: AiException) {
@@ -142,7 +142,7 @@ class CountryGuide(
         }
         val info = CountryInfo.read(text)
         if (info.isEmpty) throw AiException(AiProblem.NoAnswer)
-        val written = Written(ask, CountryPrompt.VERSION, text, started.sources, reading.missing, clock.epochMillis(), writer)
+        val written = Written(ask, CountryPrompt.VERSION, text, started.sources, reading.missing, clock.epochMillis(), writer, hasFamily = true)
         // It is paid, so it is kept before anything else is asked.
         save(written)
         return fill(written, likes, avoid).also(::save).state()
@@ -154,15 +154,16 @@ class CountryGuide(
     private suspend fun fill(written: Written, likes: String, avoid: String): Written {
         val ask = written.ask
         val info = CountryInfo.read(written.text)
-        val gaps = info.gaps(CountryPrompt.hasOwnNames(ask.country, ask.language))
+        // Pages from before 0.99.0 have no lines for mothers and fathers. They get them with this small question, and aren't written anew.
+        val gaps = info.gaps(CountryPrompt.hasOwnNames(ask.country, ask.language)) + if (written.hasFamily) emptyList() else CountryPrompt.familyGaps(ask.country)
         if (gaps.isEmpty() && info.hasTips(true) && info.hasTips(false)) return written.copy(isFilled = true)
         return try {
             val answer = stories.writePage(CountryPrompt.more(ask.country, info, gaps, ask.language, likes, avoid))
             val new = CountryInfo.read(answer)
             val tips = listOf(true, false).flatMap { isGood -> new.advice.filter { it.isGood == isGood }.take((CountryPrompt.LEAST_TIPS - info.advice.count { it.isGood == isGood }).coerceAtLeast(0)) }
                 .map { (if (it.isGood) "good: " else "bad: ") + it.text }
-            val lines = new.topics.map { it.key.key to it.value } + new.facts.map { it.key.key.orEmpty() to it.value } + new.names.map { "name" to "${it.key} | ${it.value}" }
-            written.copy(text = (listOf(written.text) + tips + lines.filter { it.first in gaps }.map { "${it.first}: ${it.second}" }).joinToString("\n"), isFilled = true)
+            val lines = new.topics.map { it.key.key to it.value } + new.facts.map { it.key.key.orEmpty() to it.value } + new.family.map { it.key.key to it.value } + new.names.map { "name" to "${it.key} | ${it.value}" }
+            written.copy(text = (listOf(written.text) + tips + lines.filter { it.first in gaps }.map { "${it.first}: ${it.second}" }).joinToString("\n"), isFilled = true, hasFamily = true)
         } catch (_: AiException) {
             written
         }
@@ -185,7 +186,10 @@ class CountryGuide(
     private fun load(): List<Written> = store.saved<List<Written>>(FILE).orEmpty().filter { it.version == CountryPrompt.VERSION }
 
     @Serializable
-    private data class Written(val ask: CountryAsk, val version: Int, val text: String, val sources: List<String>, val missing: List<CountrySite>, val atMillis: Long, val writer: String, val isFilled: Boolean = false) {
+    private data class Written(val ask: CountryAsk, val version: Int, val text: String, val sources: List<String>, val missing: List<CountrySite>, val atMillis: Long, val writer: String, val isFilled: Boolean = false, val hasFamily: Boolean = false) {
+        /** Nothing is left to ask. */
+        val isComplete get() = isFilled && hasFamily
+
         fun state() = CountryState(CountryInfo.read(text), isWorking = false, sources, missing, atMillis, writer)
     }
 

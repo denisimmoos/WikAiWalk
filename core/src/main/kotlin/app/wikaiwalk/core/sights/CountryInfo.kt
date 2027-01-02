@@ -36,6 +36,8 @@ data class CountryInfo(
     /** The holidays of that list, from English to the language of the user. */
     val names: Map<String, String> = emptyMap(),
     val facts: Map<CountryFact, String> = emptyMap(),
+    /** What the AI knows for [FamilyFacts]. Nobody has checked it. */
+    val family: Map<FamilyFact, String> = emptyMap(),
 ) {
     val isEmpty get() = advice.isEmpty() && topics.isEmpty() && facts.isEmpty()
 
@@ -47,6 +49,7 @@ data class CountryInfo(
 
     companion object {
         private const val LONGEST_FACT = 45
+        private const val LONGEST_FAMILY_FACT = 90
         private val LINE = Regex("""^[\s*#•-]*([a-z][a-z-]*)[*\s]*:\s*(.*)$""", RegexOption.IGNORE_CASE)
         private val DAYS = Regex("""(\d{2}-\d{2})(?:\s+(?:to\s+)?(\d{2}-\d{2}))?""")
 
@@ -64,13 +67,14 @@ data class CountryInfo(
                 all("event").mapNotNull(::event),
                 all("national").firstNotNullOfOrNull(::event),
                 all("name").map { it.split("|").map(String::trim) }.filter { it.size == 2 && it[1].any(Char::isLetterOrDigit) }.associate { (english, own) -> english to own },
-                CountryFact.entries.mapNotNull { fact -> fact.key?.let(::all)?.firstNotNullOfOrNull(::short)?.let { fact to it } }.toMap(),
+                CountryFact.entries.mapNotNull { fact -> fact.key?.let(::all)?.firstNotNullOfOrNull { short(it) }?.let { fact to it } }.toMap(),
+                FamilyFact.entries.mapNotNull { fact -> all(fact.key).firstNotNullOfOrNull { short(it, LONGEST_FAMILY_FACT) }?.let { fact to it } }.toMap(),
             )
         }
 
         /** A few words (Denis). Of a sentence only its beginning is taken, and a long one without a comma is left out. */
-        private fun short(text: String): String? = text.trimEnd('.').let { all ->
-            if (all.length <= LONGEST_FACT) all else all.split(Regex("""[.,;:(–]\s?""")).first().trim().takeIf { it.length in 3..LONGEST_FACT }
+        private fun short(text: String, longest: Int = LONGEST_FACT): String? = text.trimEnd('.').let { all ->
+            if (all.length <= longest) all else all.split(Regex("""[.,;:(–]\s?""")).first().trim().takeIf { it.length in 3..longest }
         }
 
         private fun event(line: String): CountryEvent? {
