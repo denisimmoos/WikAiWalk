@@ -312,4 +312,59 @@ class AiStoriesTest {
         val page = FakeHttpClient(HttpAnswer(502, "<html>"))
         assertEquals(null, assertFailsWith<AiException> { ClaudeStoryModel(page).write(prompt, global).toList() }.detail)
     }
+
+    private val quick = FakeStoryModel("cheap")
+    private val small = AiStories({ model }, keys, store, settings, quickModel = { quick })
+    private val job = Prompt("Rules", "Material", "Task")
+
+    @Test
+    fun `a small job goes to the chosen model only when the cheap one fails, and only once`() = runTest {
+        keys.save(AiService.Claude.name, null, global)
+        quick.answer("Good.")
+        assertEquals("Claude, cheap", small.sumUp(job).writer)
+        assertTrue(model.prompts.isEmpty())
+
+        for (problem in listOf(AiProblem.NotFound, AiProblem.TooManyRequests, AiProblem.NoAnswer)) {
+            quick.fail(problem, "Half")
+            model.answer("Bet", "ter.")
+            val seen = mutableListOf<String>()
+            val written = small.sumUp(job) { seen += it }
+            assertEquals("Better." to "Claude, fake", written.text to written.writer)
+            assertEquals(listOf("Half", "Bet", "Better."), seen)
+        }
+        quick.answer(" ")
+        model.answer("Better.")
+        assertEquals("Better.", small.sumUp(job).text)
+        quick.answer("No list")
+        model.answer("Also no list")
+        assertEquals("Also no list", small.sumUp(job, isGood = { false }).text)
+        assertEquals(5, model.prompts.size)
+    }
+
+    @Test
+    fun `the chosen model isn't asked when it has the same problem, and its own failure changes nothing`() = runTest {
+        keys.save(AiService.Claude.name, null, global)
+        for (problem in listOf(AiProblem.Refused, AiProblem.Unpaid, AiProblem.LimitReached, AiProblem.OnlyWifi, AiProblem.SwitchedOff)) {
+            quick.fail(problem)
+            assertEquals(problem, assertFailsWith<AiException> { small.sumUp(job) }.problem)
+        }
+        repeat(2) { quick.fail(AiProblem.NoConnection) }
+        assertEquals(AiProblem.NoConnection, assertFailsWith<AiException> { small.sumUp(job) }.problem)
+        model.refused = AiProblem.LimitReached
+        quick.fail(AiProblem.NotFound)
+        assertEquals(AiProblem.NotFound, assertFailsWith<AiException> { small.sumUp(job) }.problem)
+        assertTrue(model.prompts.isEmpty())
+
+        model.refused = null
+        quick.fail(AiProblem.NotFound)
+        model.fail(AiProblem.TooManyRequests)
+        assertEquals(AiProblem.NotFound, assertFailsWith<AiException> { small.sumUp(job) }.problem)
+        quick.answer("")
+        model.fail(AiProblem.TooManyRequests)
+        assertEquals("", small.sumUp(job).text)
+        // Whoever has chosen the cheap one has no other.
+        quick.fail(AiProblem.NotFound)
+        assertFailsWith<AiException> { AiStories({ quick }, keys, store, settings, quickModel = { quick }).sumUp(job) }
+        assertEquals(2, model.prompts.size)
+    }
 }

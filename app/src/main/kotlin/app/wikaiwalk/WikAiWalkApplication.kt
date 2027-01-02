@@ -265,7 +265,7 @@ open class WikAiWalkApplication : Application() {
 
     /**
      * Built anew every time, because the user can change the model. A small job, which only sums up pages, always
-     * gets the usual and cheapest one. So does a photo, when the chosen model can't see.
+     * gets the usual and cheapest one first, see [AiStories.sumUp]. So does a photo, when the chosen model can't see.
      */
     fun modelOf(service: AiService, isQuick: Boolean = false, isForPhotos: Boolean = false): StoryModel {
         val chosen = settings.effective.value.aiModels[service]?.takeUnless { isQuick }
@@ -589,7 +589,7 @@ open class WikAiWalkApplication : Application() {
     /** What people use where the phone is from. */
     open val usualDistances: Distances get() = phoneDistances()
 
-    private val guideWords by lazy { GuideWords(safeStore, { settings.effective.value.language }, { settings.effective.value.audience }, wishes = { settings.user.value.chosen.words }) { stories.sumUp(it) } }
+    private val guideWords by lazy { GuideWords(safeStore, { settings.effective.value.language }, { settings.effective.value.audience }, wishes = { settings.user.value.chosen.words }) { prompt, isGood -> stories.sumUp(prompt, isGood).text } }
 
     val guide: SpokenGuide by lazy {
         SpokenGuide(

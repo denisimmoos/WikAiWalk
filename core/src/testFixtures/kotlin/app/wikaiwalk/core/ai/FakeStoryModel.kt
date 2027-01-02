@@ -5,9 +5,8 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 
 /** Writes what the test says, one answer for each request. */
-class FakeStoryModel : StoryModel {
+class FakeStoryModel(override val name: String = "fake") : StoryModel {
     override val service = AiService.Claude
-    override val name = "fake"
     override val price = Price(4, 20)
     val prompts = mutableListOf<Prompt>()
     val keys = mutableListOf<ApiKey>()

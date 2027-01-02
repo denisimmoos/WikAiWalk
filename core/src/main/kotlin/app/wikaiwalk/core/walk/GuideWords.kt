@@ -50,7 +50,8 @@ class GuideWords(
     private val wishes: () -> String = { "" },
     /** Of the day, from 0 to 23, where the user is. */
     private val hour: () -> Int = { LocalTime.now().hour },
-    private val write: suspend (Prompt) -> String,
+    /** The second one says whether an answer can be used. */
+    private val write: suspend (Prompt, (String) -> Boolean) -> String,
 ) : WordsBack {
     /** For whom the sentences are. Without [wishes] they are the usual ones. */
     private data class Listener(val language: String, val audience: Audience, val wishes: String = "")
@@ -97,14 +98,16 @@ class GuideWords(
         if (heard.isBlank()) return null
         val language = language()
         val answer = try {
-            write(linkPrompt(language, place, heard, audience(), LINK_MOODS.random(random), wishes().trim()))
+            write(linkPrompt(language, place, heard, audience(), LINK_MOODS.random(random), wishes().trim())) { linkIn(it) != null }
         } catch (_: AiException) {
             return null
         }
-        val words = answer.trim().trim { it.isWhitespace() || it in QUOTES }
-        // Anything longer is not what was asked for, and the user would hear it.
-        return if (words.isEmpty() || words.length > LONGEST_LINK || words.any { it in "{}<>[]\n" }) null else Words(words, language, canBeSaid = true)
+        return linkIn(answer)?.let { Words(it, language, canBeSaid = true) }
     }
+
+    /** Null for anything longer than what was asked for, because the user would hear it. */
+    private fun linkIn(answer: String): String? = answer.trim().trim { it.isWhitespace() || it in QUOTES }
+        .takeUnless { words -> words.isEmpty() || words.length > LONGEST_LINK || words.any { it in "{}<>[]\n" } }
 
     /** The last ones for whom [prepareTour] has done what it could. */
     private var triedFor: Listener? = null
@@ -141,13 +144,14 @@ class GuideWords(
             val name = part.keyOf(listener)
             val missing = part.sentences.filter { it.name !in known[name].orEmpty() }
             if (missing.isEmpty() || incomplete.getOrDefault(name + part, 0) >= MOST_TRIES) continue
+            fun rightIn(answer: String) = read(answer).filterKeys { found -> missing.any { it.name == found } }
             val answer = try {
-                write(promptFor(listener.language, part, listener.audience, missing, listener.wishes))
+                write(promptFor(listener.language, part, listener.audience, missing, listener.wishes)) { rightIn(it).isNotEmpty() }
             } catch (_: AiException) {
                 return@withLock
             }
             // What is right is paid for and stays. Only the rest is asked for the next time.
-            val sentences = read(answer).filterKeys { found -> missing.any { it.name == found } }
+            val sentences = rightIn(answer)
             if (sentences.size < missing.size) incomplete.merge(name + part, 1, Int::plus)
             if (sentences.isEmpty()) continue
             // Those of an older version spoke of sunshine at night.

@@ -46,6 +46,8 @@ sealed interface FactsState {
         val foundAtMillis: Long,
         /** Of its summary, see [AiStories.manner]. */
         val manner: Int? = null,
+        /** Only when it wasn't the usual one for this job. */
+        val writer: String? = null,
     ) : FactsState
     data class Failed(val problem: AiProblem, val detail: String?, val service: AiService, val isSearch: Boolean) : FactsState
 }
@@ -109,7 +111,7 @@ class WebFacts(
         val summary = found.facts.summary ?: return null
         val text = "${article.title}. $summary"
         return flowOf(
-            StoryPiece.Start(settings.effective.value.language, isSaved = true, settings.user.value.chosen, writer = stories.quickWriter),
+            StoryPiece.Start(settings.effective.value.language, isSaved = true, settings.user.value.chosen, writer = found.writer ?: stories.quickWriter),
             StoryPiece.Text(text),
             StoryPiece.End(Usage(0, 0)),
         )
@@ -242,17 +244,17 @@ class WebFacts(
         val urls = search.pages.map { it.url }
         fun show(state: FactsState) = mutableStates.update { it + (article.key to state) }
         if (wantsSummary) show(FactsState.Searching(urls))
-        val answer = try {
+        val written = try {
             stories.sumUp(prompt) { text ->
                 if (wantsSummary) FactsPrompt.readBeginning(text, search.pages)?.let { (summary, own) -> show(FactsState.Searching(own, summary)) }
             }
         } catch (e: AiException) {
             throw Failure(e, stories.service, isSearch = false)
         }
-        val facts = FactsPrompt.read(answer, search.pages).let { if (wantsSummary) it else it.copy(summary = null, summaryUrls = emptyList()) }
-        val summary = Summary(style, facts)
+        val facts = FactsPrompt.read(written.text, search.pages).let { if (wantsSummary) it else it.copy(summary = null, summaryUrls = emptyList()) }
+        val summary = Summary(style, facts, written.writer.takeIf { it != style.writer })
         save(search.copy(summaries = (listOf(summary) + search.summaries).take(MAX_SUMMARIES)))
-        return FactsState.Found(summary.facts, search.foundAtMillis)
+        return FactsState.Found(summary.facts, search.foundAtMillis, writer = summary.writer)
     }
 
     private fun requireAi() = try {
@@ -332,7 +334,7 @@ class WebFacts(
     )
 
     @Serializable
-    private data class Summary(val style: Style, val facts: Facts)
+    private data class Summary(val style: Style, val facts: Facts, /** See [FactsState.Found.writer]. */ val writer: String? = null)
 
     @Serializable
     private data class Search(
@@ -343,7 +345,7 @@ class WebFacts(
         val foundAtMillis: Long,
         val summaries: List<Summary> = emptyList(),
     ) {
-        fun found(style: Style) = summaries.firstOrNull { it.style == style }?.let { FactsState.Found(it.facts, foundAtMillis) }
+        fun found(style: Style) = summaries.firstOrNull { it.style == style }?.let { FactsState.Found(it.facts, foundAtMillis, writer = it.writer) }
     }
 
     companion object {

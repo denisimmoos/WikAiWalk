@@ -41,9 +41,12 @@ class NameHelperTest {
     private val hall = Article(9, "es", "Sala Vieja", 43.317234, -1.982156, "https://x/9", 1, wikidataId = "Q9")
     private val names = listOf("Sala Vieja", "Muelle 12", "Circo")
 
-    private val helper = AiStories({ model }, keys, store, settings).let { stories ->
+    private val quick = FakeStoryModel("cheap")
+    private val helper = helper(AiStories({ model }, keys, store, settings))
+
+    private fun helper(stories: AiStories): NameHelper {
         val web = WebFacts({ TavilyClient(http, SearchMeter(store, clock), FakeAllowance(SearchMeter.LIMIT)) }, PlaceNames(http), stories, keys, store, settings, clock)
-        NameHelper(PlaceNames(http), web, stories, settings, clock) { "A hall for concerts." }
+        return NameHelper(PlaceNames(http), web, stories, settings, clock) { "A hall for concerts." }
     }
 
     private fun addKey(service: AiService) = keys.save(service.name, null, ApiKey.of("not-a-real-key-1234")!!)
@@ -138,5 +141,13 @@ class NameHelperTest {
             namesToChoose(hall, "Muelle 12", listOf("MUELLE 12", "Circo")),
         )
         assertEquals(NameSource.OpenStreetMap, namesToChoose(hall.copy(facts = emptyList()), null, emptyList()).single().source)
+    }
+
+    @Test
+    fun `an answer that can't be read goes to the chosen model`() = runTest {
+        addKey(AiService.Claude)
+        quick.answer("It is Muelle 12, I think.")
+        model.answer("""{"name":"Muelle 12"}""")
+        assertEquals(NameAdvice("Muelle 12"), helper(AiStories({ model }, keys, store, settings, quickModel = { quick })).ask(hall, names))
     }
 }
