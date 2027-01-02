@@ -233,6 +233,40 @@ Approved by Denis on 2 January 2027, without picture 8: the button is only in th
 
 ![](screens/99-emergency-numbers.png)
 
+## Pictures of the issues filed on 2 January 2027
+
+Places, tours and weather are made up. Where it says "sketch", the picture was drawn after the function was built, and the app can look a little different.
+
+**Cash machines, pharmacies, police and hospitals.** Built in version 0.93.1.
+
+![](screens/200-cash-pharmacies-police-hospitals.jpg)
+
+**Info about the country.** Being built.
+
+![](screens/201-country-info.jpg)
+
+**Read along, and a place pulled up.** Built in version 0.95.0. Screens of the app itself.
+
+| | |
+|---|---|
+| ![](screens/202-read-along.jpg) The story, before and after "Read along" | ![](screens/203-place-pulled-up.jpg) A place pulled up without the voice |
+
+**Ask.** Built in versions 0.89.1 and 0.91.0. The first one is a sketch.
+
+| | | |
+|---|---|---|
+| ![](screens/210-ask-articles.jpg) Articles from an answer | ![](screens/204-ask-waiting-times.jpg) How long the guide waits | ![](screens/205-ask-microphone.jpg) The microphone stays |
+
+**The folder of the backups.** Built in version 0.90.0.
+
+![](screens/206-backup-folder.jpg)
+
+**Sketches.** The weather of the place on the map (0.89.0), deleting a tour at its end (0.88.2) and the vibration near a sight (0.32.0 and 0.50.0).
+
+| | | |
+|---|---|---|
+| ![](screens/207-weather-there.jpg) | ![](screens/208-delete-tour.jpg) | ![](screens/209-vibrate.jpg) |
+
 ## Added in the app
 
 - A round button above them, which changes what is at the top of the map: the way the user walks, or north
