@@ -1,0 +1,74 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 40481,
+    "ns": 0,
+    "title": "Zurich",
+    "index": -1,
+    "coordinates": [
+     {
+      "lat": 47.36842,
+      "lon": 8.54045,
+      "primary": true
+     }
+    ],
+    "description": "most populous city in Switzerland and capital of the canton of Zurich",
+    "descriptionsource": "central",
+    "thumbnail": {
+     "source": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Z%C3%BCrich_%28Schweiz%29%2C_Ufer_der_Limmat_--_2011_--_1390.jpg/960px-Z%C3%BCrich_%28Schweiz%29%2C_Ufer_der_Limmat_--_2011_--_1390.jpg?utm_source=en.wikivoyage.org&utm_campaign=api&utm_content=thumbnail",
+     "width": 640,
+     "height": 360
+    },
+    "pageprops": {
+     "wikibase_item": "Q72"
+    },
+    "contentmodel": "wikitext",
+    "pagelanguage": "en",
+    "pagelanguagehtmlcode": "en",
+    "pagelanguagedir": "ltr",
+    "touched": "2026-12-30T00:03:14Z",
+    "lastrevid": 5475167,
+    "length": 121664,
+    "fullurl": "https://en.wikivoyage.org/wiki/Zurich",
+    "canonicalurl": "https://en.wikivoyage.org/wiki/Zurich"
+   },
+   {
+    "pageid": 40483,
+    "ns": 0,
+    "title": "Zurich (region)",
+    "index": 0,
+    "coordinates": [
+     {
+      "lat": 47.44,
+      "lon": 8.62,
+      "primary": true
+     }
+    ],
+    "description": "economic region of Switzerland",
+    "descriptionsource": "central",
+    "thumbnail": {
+     "source": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/S-Bahn-Zuerich-Linienplan_ab_Ende_2018.svg/960px-S-Bahn-Zuerich-Linienplan_ab_Ende_2018.svg.png?utm_source=en.wikivoyage.org&utm_campaign=api&utm_content=thumbnail",
+     "width": 640,
+     "height": 536
+    },
+    "pageprops": {
+     "wikibase_item": "Q30998"
+    },
+    "contentmodel": "wikitext",
+    "pagelanguage": "en",
+    "pagelanguagehtmlcode": "en",
+    "pagelanguagedir": "ltr",
+    "touched": "2026-11-29T01:00:04Z",
+    "lastrevid": 5246493,
+    "length": 4833,
+    "fullurl": "https://en.wikivoyage.org/wiki/Zurich_(region)",
+    "canonicalurl": "https://en.wikivoyage.org/wiki/Zurich_(region)"
+   }
+  ]
+ },
+ "limits": {
+  "categories": 500
+ }
+}

@@ -120,6 +120,10 @@
     <string name="story_speed">Speaking speed: %1$.2f</string>
     <string name="story_slower">Slower</string>
     <string name="story_faster">Faster</string>
+    <string name="read_voyage">From Wikivoyage. Read the whole article</string>
+    <string name="voyage_open">Open in Wikivoyage</string>
+    <string name="voyage_source">From Wikivoyage (CC BY-SA).</string>
+    <string name="story_retold_voyage">Retold by AI for \"%1$s\" from Wikivoyage (CC BY-SA).</string>
     <string name="story_retold">Retold by AI for \"%1$s\" from the Wikipedia article.</string>
     <string name="story_retold_facts">Retold by AI for \"%1$s\" from what is known about this place.</string>
     <string name="story_saved">Saved story, no new costs.</string>
@@ -405,6 +409,7 @@
     <string name="customs_now">Now</string>
     <string name="customs_facts">Good to know</string>
     <string name="customs_money">Money</string>
+    <string name="customs_listen">Listen in your style</string>
     <string name="customs_ai">Written by AI, so it can be wrong. If you are unsure, always ask the people here.</string>
     <string name="customs_working">Reading Wikivoyage and the travel advice. Then your AI writes.</string>
     <string name="customs_failed">I can’t write about this country right now</string>

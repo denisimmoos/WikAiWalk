@@ -61,6 +61,7 @@ import app.wikaiwalk.core.places.TappedState
 import app.wikaiwalk.core.search.FactsState
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.search.WebLink
+import app.wikaiwalk.core.sights.CountrySite
 import app.wikaiwalk.core.translate.Translation
 import app.wikaiwalk.core.voice.of
 import app.wikaiwalk.core.wiki.Article
@@ -241,7 +242,8 @@ class PlaceActions(
     val onHoldImage: () -> Unit,
     val onStar: (Boolean) -> Unit,
     /** As a postcard. */
-    val onShare: () -> Unit,
+    /** Null for what has no postcard. */
+    val onShare: (() -> Unit)?,
     val onOriginal: (Boolean) -> Unit,
     /** The user has asked for it, so it may use mobile data. */
     val onTranslate: () -> Unit,
@@ -255,7 +257,8 @@ fun PlaceSection(
     state: CardState,
     /** With the distance of now. */
     place: Place,
-    isStarred: Boolean,
+    /** Null for what can't be starred. */
+    isStarred: Boolean?,
     /** Null when nothing was searched. */
     facts: FactsState?,
     link: WebLink,
@@ -298,7 +301,7 @@ fun PlaceSection(
         onUnfold = onUnfold,
         onHoldImage = actions.onHoldImage,
         onShare = actions.onShare,
-    ) { StarButton(isStarred, article.name(), actions.onStar, Modifier.size(44.dp)) }
+    ) { isStarred?.let { StarButton(it, article.name(), actions.onStar, Modifier.size(44.dp)) } }
     if (fold.isFolded) return
     Texts {
         if (talk != null) {
@@ -309,11 +312,11 @@ fun PlaceSection(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(article.name(), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 // Its picture ends where the text ends.
-                StarButton(isStarred, article.name(), actions.onStar, Modifier.offset(x = 10.dp))
+                isStarred?.let { StarButton(it, article.name(), actions.onStar, Modifier.offset(x = 10.dp)) }
             }
             // The switch moves to its own line when there is no room.
             FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-                SmallText(listOfNotNull(whereabouts(place).ifEmpty { null }, place.sight?.kind).joinToString(" · "), Modifier.padding(end = 8.dp))
+                SmallText(if (article.isVoyage) CountrySite.Wikivoyage.title else listOfNotNull(whereabouts(place).ifEmpty { null }, place.sight?.kind).joinToString(" · "), Modifier.padding(end = 8.dp))
                 if (translation != null && translation !is Translation.Impossible) {
                     LanguageSwitch(translation, language, isOriginal) { wantsOriginal ->
                         actions.onOriginal(wantsOriginal)
@@ -331,11 +334,11 @@ fun PlaceSection(
                 story == null -> Introduction(state, article, facts, isOriginal, isLarge, actions)
                 isToldInOriginal && translation != null -> {
                     story()
-                    TranslationNotes(translation, isOriginal = true, article.facts == null, voice = null, actions.onTranslate, actions::openGoogleTranslate)
+                    TranslationNotes(translation, isOriginal = true, article.isFromWikipedia, voice = null, actions.onTranslate, actions::openGoogleTranslate)
                 }
                 isOriginal -> {
                     TextIn(article.language, original.ifEmpty { listOfNotNull(state.card?.introduction) }.joinToString(" "))
-                    TranslationNotes(translation, isOriginal = true, article.facts == null, voice = language, actions.onTranslate, actions::openGoogleTranslate)
+                    TranslationNotes(translation, isOriginal = true, article.isFromWikipedia, voice = language, actions.onTranslate, actions::openGoogleTranslate)
                 }
                 else -> story()
             }
@@ -352,7 +355,7 @@ private fun Introduction(state: CardState, article: Article, facts: FactsState?,
     fun Translated(introduction: String) {
         ProvideTextStyle(if (isLarge) readingStyle() else LocalTextStyle.current) { TextIn(done?.to ?: article.language, done?.text ?: introduction) }
         state.translation?.let {
-            TranslationNotes(it, isOriginal, article.facts == null, voice = null, actions.onTranslate, actions::openGoogleTranslate)
+            TranslationNotes(it, isOriginal, article.isFromWikipedia, voice = null, actions.onTranslate, actions::openGoogleTranslate)
         }
     }
     if (article.facts != null) {
@@ -380,7 +383,7 @@ private fun Introduction(state: CardState, article: Article, facts: FactsState?,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            stringResource(if (article.facts == null) R.string.read else R.string.read_map),
+            stringResource(if (article.isVoyage) R.string.read_voyage else if (article.facts == null) R.string.read else R.string.read_map),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleSmall,
         )

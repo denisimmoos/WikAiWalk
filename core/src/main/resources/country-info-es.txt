@@ -34,3 +34,4 @@ Try again	Intentar de nuevo
 Type	Tipo
 On the left	Por la izquierda
 On the right	Por la derecha
+Listen in your style	Escúchalo a tu estilo

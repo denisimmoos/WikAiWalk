@@ -34,3 +34,4 @@ Try again	Nochmals versuchen
 Type	Typ
 On the left	Links
 On the right	Rechts
+Listen in your style	In deinem Stil anhören

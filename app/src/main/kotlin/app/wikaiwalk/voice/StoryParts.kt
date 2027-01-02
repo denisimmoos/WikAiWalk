@@ -129,7 +129,7 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
     fun ReadAlong(story: StoryState.About, name: String, onSmaller: () -> Unit) {
         val parts by model.teller.parts.collectAsStateWithLifecycle()
         val part by model.teller.part.collectAsStateWithLifecycle()
-        ReadAlongText(name, StoryWords(parts, part, model.teller::progress), isSpeaking = story is StoryState.Speaking, model.teller::repeat, onSmaller)
+        ReadAlongText(name, StoryWords(parts, part, model.teller::progress), isSpeaking = story is StoryState.Speaking, model.teller::repeat, onSmaller, if (story.article.isVoyage) { { read(story.article) } } else null)
     }
 
     /** What went wrong with the current story, also when the user already looks at another place. */
@@ -158,6 +158,7 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
             onStop = model.teller::stop,
             onSpeed = model::onSpeed,
             onTellAgain = onTellAgain,
+            onRead = ::read,
             onOpenKey = {
                 // The key that was used is the profile's own one, if it has one.
                 if (savedKeys.status(chosen.id) == KeyStatus.None) options.open(SettingsRow.Key) else options.edit(chosen)
@@ -203,6 +204,12 @@ internal class StoryParts(activity: MainActivity) : Pages(activity) {
     fun read(article: Article) = apps.openLink(article.url)
 
     fun tell(article: Article) = speak { model.teller.tell(article) }
+
+    /** About the whole town or country, so it is no stop of a tour that runs. */
+    fun tellGuide(article: Article) {
+        app.questions.stop()
+        tell(article)
+    }
 
     fun tellObject(article: Article) = speak { model.teller.tell(article, if (article.facts == null) null else { { app.stories.aboutObject(article) } }) }
 

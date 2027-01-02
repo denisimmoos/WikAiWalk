@@ -41,10 +41,11 @@ The reviews up to 0.91.0 were written down on 1 January 2027, from the pull requ
 A plan is a list of steps, not a proof that somebody did them. The last column has only what Denis reported and what is written down. Empty means: nothing written down, not "passed". Some versions were replaced by the next one on the same day.
 
 <details>
-<summary><code>All 111 plans, 0.39.0 and later</code></summary>
+<summary><code>All 112 plans, 0.39.0 and later</code></summary>
 
 | Date | Plan | Reported |
 |---|---|---|
+| 2027-01-02 | [0.97.0](../test-plans/2027-01-02-0.97.0.md) |  |
 | 2027-01-02 | [0.96.3](../test-plans/2027-01-02-0.96.3.md) |  |
 | 2027-01-02 | [0.96.2](../test-plans/2027-01-02-0.96.2.md) | No plug, texts too long, partly in English, and nonsense about Germany. At least 3 tips and at most 6 wanted. Changed in 0.96.3 |
 | 2027-01-02 | [0.96.1](../test-plans/2027-01-02-0.96.1.md) |  |

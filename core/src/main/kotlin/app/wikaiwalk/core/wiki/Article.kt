@@ -32,6 +32,8 @@ data class Article(
     /** The same number can mean another article in another language. */
     val key: String get() = if (isVoyage) "voyage:$language:$id" else "$language:$id"
 
+    val isFromWikipedia: Boolean get() = facts == null && !isVoyage
+
     /** Neither a stop of a tour nor one of "Your places". */
     val isOffMap: Boolean get() = isObject || isVoyage
 

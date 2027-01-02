@@ -86,6 +86,7 @@ import app.wikaiwalk.core.sights.NearbyAmenities
 import app.wikaiwalk.core.sights.NearbySights
 import app.wikaiwalk.core.sights.OpeningHours
 import app.wikaiwalk.core.sights.OwnCountry
+import app.wikaiwalk.core.sights.TravelGuideFinder
 import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.storage.SafeStore
 import app.wikaiwalk.core.storage.TextStore
@@ -453,6 +454,7 @@ open class WikAiWalkApplication : Application() {
         )
     }
 
+    val travelGuides: TravelGuideFinder by lazy { TravelGuideFinder(WikipediaClient(http), safeStore, wallClock, background) { settings.effective.value } }
     val countryGuide: CountryGuide by lazy { CountryGuide(CountrySources(http), stories, safeStore, wallClock, scope, background, network::isConnected) }
 
     val tavily: TavilyClient by lazy { TavilyClient(http, usage.searches, usage.allowance(AiService.Tavily)) }

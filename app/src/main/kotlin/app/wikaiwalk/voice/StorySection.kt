@@ -74,6 +74,8 @@ class StoryActions(
     val onStop: () -> Unit,
     val onSpeed: (Float) -> Unit,
     val onTellAgain: (Article) -> Unit,
+    /** The whole article in the browser. */
+    val onRead: (Article) -> Unit,
     val onOpenKey: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onOpenUsage: () -> Unit,
@@ -155,7 +157,7 @@ fun StorySection(
                 Pill(stringResource(R.string.story_tell_for, chosen.name), { actions.onTellAgain(state.article) }, color = Brand.Yellow)
             }
         } else {
-            ai.translatedFrom?.let { TranslatedByGoogle(it, state.article.facts == null, actions.onOpenGoogleTranslate) }
+            ai.translatedFrom?.let { TranslatedByGoogle(it, state.article.isFromWikipedia, actions.onOpenGoogleTranslate) }
             ai.problem?.takeIf { !ai.isNews }?.let {
                 SmallText(stringResource(R.string.ai_still_plain) + " " + problemText(it, ai.detail, ai.service))
                 Pill(stringResource(R.string.ai_again), { actions.onTellAgain(state.article) }, color = Brand.Yellow)
@@ -165,6 +167,7 @@ fun StorySection(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(stringResource(R.string.story_repeat), actions.onRepeat)
             Pill(stringResource(R.string.story_stop), actions.onStop)
+            if (state.article.isVoyage) Pill(stringResource(R.string.voyage_open), { actions.onRead(state.article) })
             SpeedPills(speed, actions.onSpeed)
         }
         SmallText(stringResource(R.string.story_speed, speed))
@@ -212,6 +215,7 @@ private fun retoldText(ai: AiState, article: Article): String {
         when {
             ai.isGuide && article.isObject -> R.string.object_told
             ai.isGuide -> R.string.guide_told
+            article.isVoyage -> R.string.story_retold_voyage
             article.facts == null -> R.string.story_retold
             else -> R.string.story_retold_facts
         },

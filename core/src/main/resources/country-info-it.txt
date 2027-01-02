@@ -34,3 +34,4 @@ Try again	Riprova
 Type	Tipo
 On the left	A sinistra
 On the right	A destra
+Listen in your style	Ascolta nel tuo stile

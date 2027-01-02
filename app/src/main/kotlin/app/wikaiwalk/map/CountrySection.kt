@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -68,9 +69,11 @@ import app.wikaiwalk.core.sights.CountryState
 import app.wikaiwalk.core.sights.CustomsTopic
 import app.wikaiwalk.core.sights.EmergencyNumberList
 import app.wikaiwalk.core.sights.Soon
+import app.wikaiwalk.core.sights.TravelGuides
 import app.wikaiwalk.core.sights.converterWords
 import app.wikaiwalk.core.sights.moneyOf
 import app.wikaiwalk.core.translate.Translation
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.translate.TranslatedByGoogle
 import app.wikaiwalk.translate.TranslationNotes
 import app.wikaiwalk.ui.Brand
@@ -79,6 +82,7 @@ import app.wikaiwalk.ui.Message
 import app.wikaiwalk.ui.MessageAction
 import app.wikaiwalk.ui.Pill
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.ui.name
 import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDate
@@ -128,7 +132,7 @@ private val CountryFact.title get() = when (this) {
 private val LABELS = listOf(
     R.string.customs_hint, R.string.customs_ai, R.string.customs_likes, R.string.customs_avoid, R.string.customs_ask, R.string.customs_ask_text, R.string.customs_friendly,
     R.string.customs_facts, R.string.customs_type, R.string.customs_left, R.string.customs_right, R.string.customs_soon, R.string.customs_now, R.string.customs_source, R.string.customs_working, R.string.customs_failed,
-    R.string.customs_no_sources, R.string.customs_partly, R.string.customs_write_again, R.string.ai_again,
+    R.string.customs_listen, R.string.customs_no_sources, R.string.customs_partly, R.string.customs_write_again, R.string.ai_again,
 ) + CustomsTopic.entries.map { it.title } + CountryFact.entries.map { it.title }
 
 /** Stands where the sources say nothing, so that nobody takes a gap for a guess (Denis). */
@@ -144,6 +148,10 @@ class CountryActions(
     val onOpenKey: () -> Unit,
     val onOpenUsage: () -> Unit,
     val onOpenSettings: () -> Unit,
+    /** Looks for the articles of Wikivoyage about the town and the country. */
+    val onGuides: (CountryPage) -> Unit,
+    /** Has one of them told like a place. */
+    val onListen: (Article) -> Unit,
 ) {
     fun openGoogleTranslate() = onOpenLink("https://translate.google.com")
 }
@@ -153,7 +161,7 @@ private fun search(words: String, isForPictures: Boolean = false) =
 
 /** Customs, do's and don'ts and what else to know about the country, by the AI. It is the same for every profile, in its language (Denis). */
 @Composable
-internal fun CountrySection(page: CountryPage, states: Map<CountryAsk, CountryState>, words: CountryWords, language: String, currency: String, today: LocalDate, actions: CountryActions) =
+internal fun CountrySection(page: CountryPage, states: Map<CountryAsk, CountryState>, words: CountryWords, language: String, currency: String, today: LocalDate, guides: TravelGuides, profile: String, actions: CountryActions) =
     CompositionLocalProvider(LocalWords provides words) {
         val context = LocalContext.current
         val ask = page.country?.let { CountryAsk(it, page.language, language) }
@@ -165,6 +173,8 @@ internal fun CountrySection(page: CountryPage, states: Map<CountryAsk, CountrySt
         val all = remember(friendly, labels) { (labels + friendly).distinct() }
         LaunchedEffect(all, language) { actions.onWords(all, false) }
         LaunchedEffect(ask) { ask?.let { actions.onWrite(it, false) } }
+        // Every 100 m is often enough to notice another town.
+        LaunchedEffect(ask, page.at?.let { (latitude, longitude) -> Math.round(latitude * 1000) to Math.round(longitude * 1000) }) { actions.onGuides(page) }
         Column(Modifier.padding(horizontal = SIDE), Arrangement.spacedBy(12.dp)) {
             // Seen without scrolling (Denis).
             if (info?.isEmpty == false) Text(
@@ -172,6 +182,7 @@ internal fun CountrySection(page: CountryPage, states: Map<CountryAsk, CountrySt
                 Modifier.fillMaxWidth().background(Brand.YellowSoft, MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium.ofWords(),
             )
+            if (guides.all.isNotEmpty()) ListenCard(guides.all, profile, actions.onListen)
             page.seenAtMillis?.let { SmallText(stringResource(R.string.emergency_last, names(page.countries), DateUtils.getRelativeTimeSpanString(context, it, true).toString())) }
             if (page.countries.size > 1) FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
                 for (code in page.countries) CountryChip(nameIn(words.language, code), code == page.country) { actions.onCountry(code) }
@@ -211,6 +222,30 @@ internal fun CountrySection(page: CountryPage, states: Map<CountryAsk, CountrySt
 private fun Working() = Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
     CircularProgressIndicator(Modifier.size(20.dp), color = Brand.Blue, strokeWidth = 2.dp)
     SmallText(written(R.string.customs_working))
+}
+
+/** The guide tells what Wikivoyage has, in the style of the [profile]. Everything else on this page is neutral (Denis). */
+@Composable
+private fun ListenCard(guides: List<Article>, profile: String, onListen: (Article) -> Unit) = Column(
+    Modifier.fillMaxWidth().background(Brand.BlueSoft, MaterialTheme.shapes.large).padding(horizontal = 16.dp, vertical = 12.dp),
+    Arrangement.spacedBy(2.dp),
+) {
+    Text(written(R.string.customs_listen), Modifier.semantics { heading() }, color = Brand.BlueText, style = MaterialTheme.typography.titleMedium.ofWords())
+    SmallText("$profile · ${CountrySite.Wikivoyage.title}")
+    FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(8.dp)) {
+        for ((i, guide) in guides.withIndex()) ListenPill(guide.name(), if (i == 0) Brand.Yellow else Color.White) { onListen(guide) }
+    }
+}
+
+@Composable
+private fun ListenPill(name: String, color: Color, onListen: () -> Unit) {
+    val label = stringResource(R.string.listen) + ": " + name
+    Surface(onListen, Modifier.semantics { contentDescription = label }, shape = CircleShape, color = color, contentColor = Brand.Navy) {
+        Row(Modifier.heightIn(min = 48.dp).padding(start = 14.dp, end = 18.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_play), null, Modifier.size(22.dp))
+            Text(name, style = MaterialTheme.typography.titleSmall)
+        }
+    }
 }
 
 /** Why there is no text, or why a part of it is missing. */

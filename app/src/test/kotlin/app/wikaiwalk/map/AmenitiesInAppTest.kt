@@ -260,6 +260,46 @@ class AmenitiesInAppTest {
     }
 
     @Test
+    fun `the guide tells about the town from Wikivoyage in the style of the profile, and the way back leads to the country`() {
+        country("CH")
+        start()
+        val site = app.http.otherwise!!
+        fun page(id: Int, title: String) = """{"query":{"pages":[{"pageid":$id,"title":"$title","fullurl":"https://en.wikivoyage.org/wiki/$title","lastrevid":1,"coordinates":[{"lat":43.3175,"lon":-1.9822}],"extract":"$title is old. It has a tower."}]}}"""
+        app.http.otherwise = { url ->
+            when {
+                "wikivoyage.org" !in url || "rvprop" in url -> site(url)
+                "geosearch" in url || "pageids=5" in url -> HttpAnswer(200, page(5, "Milltown"))
+                "titles=Switzerland" in url -> HttpAnswer(200, page(6, "Switzerland"))
+                else -> HttpAnswer(200, "{}")
+            }
+        }
+        app.storyModel.otherwise = { if ("<article title=" in it.material) "Dude, this town has a tower. It is very old." else FakeCountries.page(it) }
+        open()
+        waitFor("Listen in your style")
+        waitFor("Written by AI, so it can be wrong.")
+        assertTrue(has("Listen: Milltown") && has("Listen: Switzerland"))
+        draw("listen")
+        fun told() = app.storyModel.prompts.count { "<article title=\"Milltown\">" in it.material }
+        assertEquals(0, told())
+        screen.onNodeWithContentDescription("Listen: Milltown").performScrollTo().performClick()
+        waitFor("Dude, this town has a tower.")
+        draw("listening")
+        waitFor("From Wikivoyage (CC BY-SA).")
+        tap("Open in Wikivoyage")
+        assertEquals("https://en.wikivoyage.org/wiki/Milltown", opened())
+        assertEquals(1, told())
+        // Nothing of it is a place on the map.
+        assertTrue(app.heard.keys.value.isEmpty() && app.yourPlaces.places.value.isEmpty())
+        // First the small panel, then the country again.
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Retold by AI for")
+        draw("listening-small")
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Better not")
+        assertEquals(1, told())
+    }
+
+    @Test
     fun `near a border both countries can be chosen, and the customs follow`() {
         country("ES", "FR")
         start()

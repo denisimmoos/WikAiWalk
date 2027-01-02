@@ -28,6 +28,15 @@ class HighPanelTest {
     }
 
     @Test
+    fun `what the app opens high stays high while it is told`() {
+        assertTrue(stays(null))
+        panel.opensHigh("guide")
+        assertTrue(stays("guide"))
+        assertTrue(stays("guide", isTold = true))
+        assertFalse(stays("guide"))
+    }
+
+    @Test
     fun `on a tour the next story goes on in the high panel`() {
         stays("mill", isTold = true, isTour = true)
         assertTrue(stays("mill", isTour = true))

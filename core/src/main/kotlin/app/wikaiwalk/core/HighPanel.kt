@@ -24,4 +24,11 @@ class HighPanel {
         wasTold = isTold || isTour && wasTold && (isSame || place == null)
         return stays
     }
+
+    /** The app opens this [place] in the high panel by itself, so it is not one that takes the height away. */
+    fun opensHigh(place: String) {
+        isFirst = false
+        this.place = place
+        wasTold = false
+    }
 }

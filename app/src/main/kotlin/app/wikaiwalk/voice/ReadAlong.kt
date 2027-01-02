@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
 
 /** The story in large letters. The spoken sentence always comes to the same height, unless the user scrolls away from it. */
 @Composable
-fun ReadAlongText(name: String, words: StoryWords, isSpeaking: Boolean, onRepeat: () -> Unit, onSmaller: () -> Unit) {
+fun ReadAlongText(name: String, words: StoryWords, isSpeaking: Boolean, onRepeat: () -> Unit, onSmaller: () -> Unit, /** For an article of Wikivoyage, which has to be named. */ onOpenVoyage: (() -> Unit)? = null) {
     // Nobody touches the screen while reading, and it would go dark in the middle of a sentence.
     if (isSpeaking) KeepScreenOn()
     val scroll = rememberScrollState()
@@ -90,10 +90,11 @@ fun ReadAlongText(name: String, words: StoryWords, isSpeaking: Boolean, onRepeat
                 style = readingStyle(),
                 onTextLayout = { layout = it },
             )
-            SmallText(stringResource(R.string.disclaimer), Modifier.padding(top = 16.dp, bottom = 12.dp))
+            SmallText(listOfNotNull(onOpenVoyage?.let { stringResource(R.string.voyage_source) }, stringResource(R.string.disclaimer)).joinToString(" "), Modifier.padding(top = 16.dp, bottom = 12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill(stringResource(R.string.story_repeat), onRepeat)
                 Pill(stringResource(R.string.read_along_smaller), onSmaller)
+                onOpenVoyage?.let { Pill(stringResource(R.string.voyage_open), it) }
             }
             // Also the last sentence comes up to where the others are.
             val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }

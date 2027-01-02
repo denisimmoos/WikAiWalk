@@ -35,6 +35,7 @@ class StorySectionTest {
     private val clicks = mutableListOf<String>()
 
     private val actions = StoryActions(
+        onRead = {},
         onPause = { clicks += "pause" },
         onResume = { clicks += "resume" },
         onRepeat = { clicks += "repeat" },

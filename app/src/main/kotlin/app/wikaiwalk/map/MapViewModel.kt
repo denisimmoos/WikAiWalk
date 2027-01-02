@@ -67,6 +67,8 @@ import app.wikaiwalk.core.sights.CountryGuide
 import app.wikaiwalk.core.sights.CountryPage
 import app.wikaiwalk.core.sights.CountryState
 import app.wikaiwalk.core.sights.CountryTexts
+import app.wikaiwalk.core.sights.TravelGuideFinder
+import app.wikaiwalk.core.sights.TravelGuides
 import app.wikaiwalk.core.sights.EmergencyCountries
 import app.wikaiwalk.core.sights.EmergencyNumberList
 import app.wikaiwalk.core.sights.EmergencyPage
@@ -184,6 +186,7 @@ class MapViewModel(
     private val nearbyAmenities: NearbyAmenities,
     private val emergencyCountries: EmergencyCountries,
     private val countryGuide: CountryGuide,
+    private val travelGuides: TravelGuideFinder,
     private val clock: WallClock,
 ) : ViewModel() {
     init {
@@ -429,6 +432,7 @@ class MapViewModel(
         loading?.cancel()
         translating?.cancel()
         summarizing?.cancel()
+        pageBelow = null
         card = CardState(place, isTappedPoint = isTappedPoint)
         shown.put(place.article.key, place to isTappedPoint)
         yourPlaces.onOpened(place, isTappedPoint)
@@ -674,6 +678,40 @@ class MapViewModel(
     }
 
     val countryStates: StateFlow<Map<CountryAsk, CountryState>> = countryGuide.states
+
+    /** What Wikivoyage has for the page about the country. */
+    var guides by mutableStateOf(TravelGuides())
+        private set
+    private var findingGuides: Job? = null
+
+    /** Free. What is there stays until the answer comes, unless it is about another country. */
+    fun findGuides(page: CountryPage) {
+        findingGuides?.cancel()
+        if (page.country != guidesFor) guides = TravelGuides()
+        guidesFor = page.country
+        findingGuides = viewModelScope.launch { guides = travelGuides.of(page.country, page.at) }
+    }
+
+    private var guidesFor: String? = null
+
+    /** The page about the country to which the way back from an article of Wikivoyage leads. */
+    private var pageBelow: AmenitiesPage? = null
+
+    fun openGuide(guide: Article) {
+        val page = amenities
+        select(Place(guide, 0.0), isTappedPoint = false)
+        pageBelow = page
+    }
+
+    /** False when the card wasn't opened from there. */
+    fun closeGuide(): Boolean {
+        val page = pageBelow ?: return false
+        closeCard()
+        amenities = page
+        // What was still on its way was given up with the page.
+        if (page.state.isAsking) askForAmenities()
+        return true
+    }
 
     /** What the AI writes about a country. Saved texts cost nothing. */
     fun writeCountry(ask: CountryAsk, isNew: Boolean) {
@@ -964,6 +1002,7 @@ class MapViewModel(
         loadingHours?.cancel()
         loadingName?.cancel()
         summarizing?.cancel()
+        pageBelow = null
         card = null
     }
 
@@ -1009,7 +1048,7 @@ class MapViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as WikAiWalkApplication
-                MapViewModel(app.tiles, app.images, app.styles, app.languageMaps, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces, app.compass, app.nearbyAmenities, app.emergencyCountries, app.countryGuide, app.wallClock)
+                MapViewModel(app.tiles, app.images, app.styles, app.languageMaps, app.wikipedia, app.settings, app.openingHours, app.lookAround, app.heard, app.webFacts, app.placeNames, app.tappedPlaces, app.nameReader, app.translations, app.yourPlaces, app.compass, app.nearbyAmenities, app.emergencyCountries, app.countryGuide, app.travelGuides, app.wallClock)
             }
         }
     }

@@ -179,7 +179,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         fun close() = when {
             isAsking -> closeQuestion()
             card != null -> {
-                map.closeCard()
+                if (map.closeGuide()) options.isReading = false else map.closeCard()
                 // Its message belongs to this place, and says what to tap there.
                 if (story is StoryState.Failed) model.teller.stop() else Unit
             }
@@ -358,6 +358,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 ) { page ->
                     CountrySection(
                         page, map.countryStates.collectAsStateWithLifecycle().value, map.countryWords, user.effective(options.phoneLanguage()).language, user.global.currency, map.now().toLocalDate(),
+                        map.guides, user.chosen.name,
                         CountryActions(
                             onWords = map::translateCountry,
                             onWrite = map::writeCountry,
@@ -366,6 +367,15 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                             onOpenKey = { options.open(SettingsRow.Key) },
                             onOpenUsage = { options.open(Page.Usage) },
                             onOpenSettings = { options.open(SettingsRow.Network) },
+                            onGuides = map::findGuides,
+                            onListen = { guide ->
+                                map.openGuide(guide)
+                                // It is told in the large panel, to read along.
+                                options.highPanel.opensHigh(guide.key)
+                                options.isReading = true
+                                val isTold = (playing as? StoryState.About)?.takeIf { it is StoryState.Preparing || it is StoryState.Speaking || it is StoryState.Paused }?.article?.key == guide.key
+                                if (isTold) model.teller.resume() else stories.tellGuide(guide)
+                            },
                         ),
                     )
                 }
@@ -539,7 +549,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             state = card,
             isLarge = options.isReading,
             place = map.placeOf(card),
-            isStarred = saved.any { it.isStarred && it.isAbout(article) },
+            isStarred = if (article.isVoyage) null else saved.any { it.isStarred && it.isAbout(article) },
             facts = facts[article.key],
             link = map.linkOf(card),
             actions = PlaceActions(
@@ -557,7 +567,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     map.star(card, it)
                     options.toast = Toast(if (it) R.string.toast_star else R.string.toast_star_gone)
                 },
-                onShare = { activity.placeCards.open(YourPlace(article, card.place.sight, card.isTappedPoint)) },
+                onShare = { activity.placeCards.open(YourPlace(article, card.place.sight, card.isTappedPoint)) }.takeUnless { article.isVoyage },
                 onOriginal = map::showOriginal,
                 onTranslate = { map.translate(mayUseMobileData = true) },
             ),
@@ -579,7 +589,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 tour.phase == TourPhase.Paused -> stringResource(if (tour.canVisit(article)) R.string.tour_paused_here else R.string.tour_paused)
                 tour.canAdd && story != null -> lastMinutesText(tour, app.clock, user.global.tourAddsMinutes)
                 tour.isOn && story != null -> tour.next?.let { stringResource(R.string.tour_next, it.name()) }
-                tour.isOn || tour.phase == TourPhase.Stopped || story != null || article.facts != null -> null
+                tour.isOn || tour.phase == TourPhase.Stopped || story != null || article.facts != null || article.isVoyage -> null
                 else -> stringResource(R.string.tour_hint)
             },
             photos = {

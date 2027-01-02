@@ -54,6 +54,10 @@ It costs about 0.1 US cents with Claude Haiku 5.5, 3 with Sonnet 5.6, 5 with Opu
 
 `CountryPrompt.VERSION` goes up when saved texts aren't good enough any more. Then each is written anew when it is opened.
 
+## Listen in your style
+
+The box below the note tells the article of Wikivoyage about the town or the country in the style of the profile. It is a story like that of a place, and nothing of it goes into the written info, which stays the same for every profile. See "Listen in your style" in [REQUIREMENTS.md](REQUIREMENTS.md). A story costs about 0.1 US cents with the cheapest Claude and up to about 9 with the dearest, worked out and not measured. It is saved with the version of its article, so the same one is not paid for twice.
+
 ## The fixed words
 
 Headings, the general advice and the note about the AI stand in `strings.xml` in English and in `country-info-de.txt`, `-es`, `-fr` and `-it`: the English text, a tab, the other language. Claude wrote them, no native speaker has read them. ML Kit translates them on the phone for every other language, and its mark stands below.
