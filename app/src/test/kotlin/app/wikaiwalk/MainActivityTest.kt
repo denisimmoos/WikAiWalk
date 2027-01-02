@@ -15,6 +15,8 @@ import android.location.LocationManager
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentDialog
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -41,6 +43,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -1058,7 +1061,9 @@ class MainActivityTest {
         assertEquals("Schaut mal, ein Garten!", app.phoneVoice.spoken.first())
         // Whatever is wrong with it can be told, and nobody is thanked for what hasn't arrived.
         app.reportSender.isWorking = false
-        screen.onNodeWithText("Report").performScrollTo().performClick()
+        // To the end of the card, where nothing lies below "Read along".
+        screen.onNodeWithText("Speaking speed", substring = true).performScrollTo()
+        screen.onNodeWithText("Report").performClick()
         screen.onNodeWithText("Not suitable").performScrollTo().performClick()
         screen.onNodeWithText("Send report").performScrollTo().performClick()
         waitFor("This could not be sent. Try again later.")
@@ -1865,6 +1870,178 @@ class MainActivityTest {
         grip(isFolded = false).performClick()
         screen.waitUntil(15_000) { screen.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
         grip(isFolded = true).assertExists()
+    }
+
+    /** A story that is longer than the panel, in the large text. */
+    private fun openLongStory() {
+        openMap()
+        app.http.addFirst(HttpAnswer(404, ""))
+        screen.onNodeWithText("Old mill").performScrollTo().performClick()
+        waitFor("There is no introduction right now. You can still listen.")
+        val text = (1..30).joinToString(" ") { "This is sentence number $it about the old mill by the river." }
+        app.http.add(HttpAnswer(200, """{"query":{"pages":[{"pageid":9,"title":"Old mill","extract":"$text"}]}}"""))
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        waitFor("Read along")
+    }
+
+    private fun smaller() = screen.onNodeWithContentDescription("Smaller text, more map")
+
+    private fun hasButton(description: String) = screen.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitForSize(isLarge: Boolean) {
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            hasButton("Smaller text, more map") == isLarge
+        }
+        screen.waitForIdle()
+    }
+
+    private fun keepsScreenOn(): Boolean {
+        var isOn = false
+        fun View.any(): Boolean = keepScreenOn || this is ViewGroup && (0 until childCount).any { getChildAt(it).any() }
+        scenario!!.onActivity { isOn = it.window.decorView.any() }
+        return isOn
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `Read along makes the panel high with a strip of the map, and everything comes back`() {
+        // For the button that finds toilets. It knows nothing about the mill.
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.http.otherwise = { url -> HttpAnswer(404, "").takeIf { "geoapify" in url } }
+        openLongStory()
+        fun edge() = map.fetchSemanticsNode().boundsInRoot.bottom
+        val half = edge()
+        assertFalse(keepsScreenOn())
+        screen.onNodeWithText("Read along").performClick()
+        waitForSize(isLarge = true)
+        assertTrue(edge() < half * 0.65f, "${edge()} and $half")
+        assertTrue(keepsScreenOn(), "screen")
+        // These stay, and the others have no room.
+        for (button in listOf("Pause", "Ask")) screen.onNodeWithText(button).assertIsDisplayed()
+        screen.onNodeWithContentDescription("Take a photo").assertIsDisplayed()
+        assertTrue(hasButton("Toilets, water, pharmacies and more nearby"))
+        for (button in listOf("Global settings", "Profiles", "Search a place or a town", "Zoom in")) assertFalse(hasButton(button), button)
+        screen.onNodeWithText("Read along").assertDoesNotExist()
+        // A pause keeps it, but the screen may go dark.
+        screen.onNodeWithText("Pause").performClick()
+        waitForStory("Old mill", isPaused = true)
+        screen.waitForIdle()
+        smaller().assertExists()
+        assertFalse(keepsScreenOn())
+        smaller().performClick()
+        waitForSize(isLarge = false)
+        assertEquals(half, edge(), 2f)
+        assertTrue(hasButton("Global settings"))
+        screen.onNodeWithText("Read along").assertExists()
+        app.storyTeller.stop()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `the grip and the way back lead out of reading, and a pull upwards into it`() {
+        openLongStory()
+        grip(isFolded = false).performTouchInput { swipeUp(centerY, centerY - 150.dp.toPx(), 600) }
+        waitForSize(isLarge = true)
+        smaller().performTouchInput { swipeDown(centerY, centerY + 150.dp.toPx(), 600) }
+        waitForSize(isLarge = false)
+        grip(isFolded = false).assertExists()
+        screen.onNodeWithText("Read along").performClick()
+        waitForSize(isLarge = true)
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitForSize(isLarge = false)
+        // A new message is in the small panel, so it has to be seen.
+        screen.onNodeWithText("Read along").performClick()
+        waitForSize(isLarge = true)
+        app.usage.alerts.raise(AiService.Claude, AlertKind.Costs)
+        waitForSize(isLarge = false)
+        // The place is still open.
+        screen.onNodeWithText("Read along").assertExists()
+        app.storyTeller.stop()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `a question makes the panel small, and the end of the story too`() {
+        openLongStory()
+        screen.onNodeWithText("Read along").performClick()
+        waitForSize(isLarge = true)
+        screen.onNodeWithText("Ask").performClick()
+        screen.waitUntil(15_000) { screen.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        waitForSize(isLarge = false)
+        screen.onNodeWithText("Read along").assertDoesNotExist()
+        screen.onNodeWithContentDescription("Back from the questions").performClick()
+        // Back to the story means back to its large text.
+        waitForSize(isLarge = true)
+        app.storyTeller.stop()
+        waitForSize(isLarge = false)
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        waitFor("Read along")
+        screen.onNodeWithText("Read along").assertExists()
+        assertFalse(hasButton("Smaller text, more map"))
+        app.storyTeller.stop()
+    }
+
+    @Test
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `a place is pulled up to read it without a story, and Listen goes on there`() {
+        openMap()
+        fun edge() = map.fetchSemanticsNode().boundsInRoot.bottom
+        fun pullUp() {
+            grip(isFolded = false).performTouchInput { swipeUp(centerY, centerY - 150.dp.toPx(), 600) }
+            waitForSize(isLarge = true)
+        }
+        // The list has nothing to read, so it stays where it is.
+        val half = edge()
+        grip(isFolded = false).performTouchInput { swipeUp(centerY, centerY - 150.dp.toPx(), 600) }
+        screen.waitForIdle()
+        assertEquals(half, edge(), 2f)
+        app.http.addFirst(HttpAnswer(404, ""))
+        screen.onNodeWithText("Old mill").performScrollTo().performClick()
+        waitFor("There is no introduction right now. You can still listen.")
+        pullUp()
+        assertTrue(edge() < half * 0.65f, "${edge()} and $half")
+        // The picture with its buttons, the text, and the big buttons.
+        for (text in listOf("Google Maps", "There is no introduction right now. You can still listen.", "Listen", "Ask")) screen.onNodeWithText(text).assertIsDisplayed()
+        assertFalse(keepsScreenOn())
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitForSize(isLarge = false)
+        screen.onNodeWithText("Google Maps").assertExists()
+        // TalkBack can't pull.
+        grip(isFolded = false).performCustomAccessibilityActionWithLabel("Larger panel, for reading")
+        waitForSize(isLarge = true)
+        // Closed while it is high, the next place begins small.
+        screen.onNodeWithContentDescription("Back").performClick()
+        waitForSize(isLarge = false)
+        app.http.addFirst(HttpAnswer(404, ""))
+        screen.onNodeWithText("Old mill").performScrollTo().performClick()
+        waitFor("There is no introduction right now. You can still listen.")
+        assertFalse(hasButton("Smaller text, more map"))
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `Listen in the high panel goes on with the large text of the story`() {
+        // The message that there is no key for an AI comes with the first story, and it makes the panel small.
+        openLongStory()
+        app.storyTeller.stop()
+        waitFor("Listen")
+        grip(isFolded = false).performTouchInput { swipeUp(centerY, centerY - 150.dp.toPx(), 600) }
+        waitForSize(isLarge = true)
+        screen.onNodeWithText("Google Maps").assertIsDisplayed()
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            screen.onAllNodes(hasText("Google Maps")).fetchSemanticsNodes().isEmpty()
+        }
+        assertTrue(hasButton("Smaller text, more map"))
+        assertTrue(keepsScreenOn())
+        app.storyTeller.stop()
+        waitForSize(isLarge = false)
     }
 
     @Test

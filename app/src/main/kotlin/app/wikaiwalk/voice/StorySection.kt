@@ -171,9 +171,9 @@ fun StorySection(
     }
 }
 
-/** The spoken sentence is dark and bold, the rest is grey. */
+/** Where the spoken sentence is in the whole text, or nothing. */
 @Composable
-private fun SpokenText(words: StoryWords, isTelling: Boolean) {
+fun spokenRange(words: StoryWords, isTelling: Boolean): IntRange {
     var spoken by remember { mutableStateOf(IntRange.EMPTY) }
     val part = words.parts.getOrNull(words.part).orEmpty()
     // The player doesn't say where it is, so it is asked. This ends with the screen.
@@ -187,20 +187,23 @@ private fun SpokenText(words: StoryWords, isTelling: Boolean) {
             }
         }
     }
-    val text = buildAnnotatedString {
-        words.parts.forEachIndexed { index, text ->
-            if (index > 0) append(' ')
-            val start = length
-            append(text)
-            if (isTelling && index == words.part && !spoken.isEmpty() && spoken.last < text.length) {
-                addStyle(SpanStyle(Brand.Text, fontWeight = FontWeight.SemiBold), start + spoken.first, start + spoken.last + 1)
-            }
-        }
-    }
-    Text(text, color = if (isTelling) Brand.SecondText else Brand.Text)
+    if (!isTelling || spoken.isEmpty() || spoken.last >= part.length) return IntRange.EMPTY
+    val start = words.parts.take(words.part).sumOf { it.length + 1 }
+    return start + spoken.first..start + spoken.last
 }
 
-private const val LOOK_MILLIS = 300L
+/** The whole text with its [spoken] sentence in dark and bold. */
+fun storyText(words: StoryWords, spoken: IntRange) = buildAnnotatedString {
+    append(words.parts.joinToString(" "))
+    if (!spoken.isEmpty()) addStyle(SpanStyle(Brand.Text, fontWeight = FontWeight.SemiBold), spoken.first, spoken.last + 1)
+}
+
+/** The spoken sentence is dark and bold, the rest is grey. */
+@Composable
+private fun SpokenText(words: StoryWords, isTelling: Boolean) =
+    Text(storyText(words, spokenRange(words, isTelling)), color = if (isTelling) Brand.SecondText else Brand.Text)
+
+internal const val LOOK_MILLIS = 300L
 
 /** The numbers are for testing: how soon the voice starts, and what a story costs. */
 @Composable

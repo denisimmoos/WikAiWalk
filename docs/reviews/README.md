@@ -38,10 +38,13 @@ The reviews up to 0.91.0 were written down on 1 January 2027, from the pull requ
 A plan is a list of steps, not a proof that somebody did them. The last column has only what Denis reported and what is written down. Empty means: nothing written down, not "passed". Some versions were replaced by the next one on the same day.
 
 <details>
-<summary><code>All 100 plans, 0.39.0 and later</code></summary>
+<summary><code>All 103 plans, 0.39.0 and later</code></summary>
 
 | Date | Plan | Reported |
 |---|---|---|
+| 2027-01-02 | [0.95.0](../test-plans/2027-01-02-0.95.0.md) |  |
+| 2027-01-02 | [0.95.0, idea 2](../test-plans/2027-01-02-0.95.0-idea-2.md) | Chosen by Denis |
+| 2027-01-02 | [0.95.0, idea 1](../test-plans/2027-01-02-0.95.0-idea-1.md) | Not chosen |
 | 2027-01-02 | [0.94.0](../test-plans/2027-01-02-0.94.0.md) | Tried, and good to merge. No details given |
 | 2027-01-02 | [0.93.1](../test-plans/2027-01-02-0.93.1.md) |  |
 | 2027-01-02 | [0.93.0](../test-plans/2027-01-02-0.93.0.md) |  |
