@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onFirst
@@ -337,8 +338,8 @@ class AmenitiesInAppTest {
         start()
         open()
         waitFor("Nationalfeiertag: ")
-        assertTrue(has("1. August") && has("Auffahrt: ") && has("Kleide dich angemessen.") && !has("National Day") && !has("Ascension"))
-        screen.onNode(hasText("Auffahrt: ", substring = true)).performScrollTo()
+        assertTrue(has("1. August") && has("Auffahrt: ") && has("Kleide dich angemessen.") && has("Offen, sonntags meist geschlossen") && has("Trinkbar") && !has("National Day") && !has("Ascension"))
+        screen.onNode(hasText("Trinkbar")).performScrollTo()
         draw("holidays")
     }
 
@@ -359,7 +360,7 @@ class AmenitiesInAppTest {
         country("CH")
         start()
         open()
-        waitFor("Good to drink")
+        waitFor("Safe to drink")
         assertTrue(has("Type C, J · 230 V") && has("German, French, Italian, Romansh") && has("Swiss Franc") && has("On the right"))
         tap("Money")
         assertEquals("https://www.google.com/search?q=1+USD+in+CHF", opened())
@@ -378,18 +379,57 @@ class AmenitiesInAppTest {
         assertEquals("https://www.gov.uk/foreign-travel-advice/switzerland", opened())
     }
 
+    private fun show(text: String) = screen.onAllNodes(hasText(text, substring = true)).onFirst().performScrollTo()
+
+    @Test
+    fun `mothers and fathers see what official pages say, what the AI knows, and what nobody knows`() {
+        country("CH")
+        start()
+        open()
+        waitFor("Safe to drink")
+        assertTrue(has("Dos and don’ts") && has("For mothers and fathers"))
+        draw("dos")
+        assertTrue(has("Up to 150 cm") && has("0–5 years") && has("Half price: 6–15 years"))
+        assertEquals(1, screen.onAllNodes(hasText("Most mothers do it openly", substring = true) and hasText("From your AI, not checked")).fetchSemanticsNodes().size)
+        assertEquals(1, screen.onAllNodes(hasText("Child seat in a taxi") and hasText("Unknown, ask the locals")).fetchSemanticsNodes().size)
+        show("Lines without a note")
+        draw("family")
+        assertTrue(has("Big supermarkets often have a changing table."))
+        tap("Changing tables and nursing rooms")
+        waitFor("Nursing rooms in Google Maps")
+        // On top, above what was found, and in view although the button was far below.
+        screen.onNode(hasText("Big supermarkets", substring = true)).assertIsDisplayed()
+        val tip = screen.onNode(hasText("Big supermarkets", substring = true)).fetchSemanticsNode().positionInRoot.y
+        assertTrue(tip < screen.onNode(hasText("Nursing rooms in Google Maps")).fetchSemanticsNode().positionInRoot.y)
+        draw("family-baby")
+    }
+
+    @Test
+    fun `outside Europe there is no word about supermarkets, and the page is in the user's language`() {
+        country("EG")
+        speaks("de")
+        start()
+        open()
+        waitFor("Was man tut und was nicht")
+        waitFor("Für Mütter und Väter")
+        waitFor("Unbekannt, frag die Einheimischen")
+        show("Wickeltische und Stillräume")
+        draw("family-de")
+        assertTrue(!has("Supermärkte") && !has("offiziellen Seiten") && !has("Breastfeeding"))
+    }
+
     @Test
     fun `an old text that can't be renewed is still there, with its date`() {
         country("CH")
         start()
         open()
-        waitFor("Good to drink")
+        waitFor("Safe to drink")
         app.settings.change { copy(global = global.copy(countryRenewal = CountryRenewal(sinceMillis = Long.MAX_VALUE))) }
         app.keys.remove(AiService.Claude.name, null)
         screen.onAllNodes(hasContentDescription("Close")).onFirst().performClick()
         open()
         waitFor("I can’t write about this country right now")
-        assertTrue(has("Good to drink") && screen.onAllNodes(hasText("Written on: ", substring = true)).fetchSemanticsNodes().size == 1)
+        assertTrue(has("Safe to drink") && screen.onAllNodes(hasText("Written on: ", substring = true)).fetchSemanticsNodes().size == 1)
         draw("old-text")
     }
 
@@ -401,7 +441,7 @@ class AmenitiesInAppTest {
         open()
         waitFor("I can’t write about this country right now")
         draw("no-texts")
-        assertTrue(has("National day: ") && has("Friendly everywhere") && has("Polish Zloty") && has("Type C, E · 230 V") && !has("Good to drink"))
+        assertTrue(has("National day: ") && has("Friendly everywhere") && has("Polish Zloty") && has("Type C, E · 230 V") && !has("Safe to drink"))
     }
 
     @Test
@@ -414,7 +454,7 @@ class AmenitiesInAppTest {
         draw("no-sources")
         isOffline = false
         tap("Try again")
-        waitFor("Good to drink")
+        waitFor("Safe to drink")
     }
 
     private fun goTo(title: String, latitude: Double, longitude: Double) = scenario.onActivity {
@@ -596,6 +636,42 @@ class AmenitiesInAppTest {
         choose("Water")
         waitFor("100 m, north")
         assertTrue(!has("Not everything could be looked up"))
+    }
+
+    @Test
+    fun `the baby shows changing tables, asked for then, and where to nurse is looked up in Google Maps`() {
+        start()
+        open()
+        val before = asked.size
+        choose("Baby changing")
+        waitFor("900 m, south")
+        draw("baby")
+        assertEquals(before + 1, asked.size)
+        assertTrue(has("Free, with wheelchair access, for women and men") && has("In the women’s toilet"))
+        tap("Nursing rooms in Google Maps")
+        assertEquals("geo:0,0?q=breastfeeding+room", opened())
+        choose("Toilets")
+        waitFor("Free, with wheelchair access, with changing table")
+        draw("toilets-with-table")
+        assertEquals(before + 1, asked.size)
+        // One for both is behind all three symbols.
+        choose("Accessible toilets")
+        waitFor("700 m, south")
+        assertTrue(has("Free, with wheelchair access, with changing table"))
+        draw("wheelchair-with-table")
+    }
+
+    @Test
+    fun `without a changing table nearby, both ways to Google Maps are there`() {
+        answer = { HttpAnswer(200, """{"type":"FeatureCollection","features":[]}""") }
+        start()
+        open()
+        choose("Baby changing")
+        waitFor("Nothing found nearby")
+        draw("no-baby")
+        assertTrue(has("Look within 3.0 km") && has("Nursing rooms in Google Maps"))
+        tap("Baby changing in Google Maps")
+        assertEquals("geo:0,0?q=baby+changing+room", opened())
     }
 
     @Test
@@ -838,11 +914,20 @@ class AmenitiesInAppTest {
         start()
         open()
         draw("large")
+        waitFor("For mothers and fathers")
+        show("Child seat in a taxi")
+        draw("large-family")
+        show("Customs and good to know")
         val rows = listOf("Toilets", "Accessible toilets", "Water", "Benches").map { screen.onNodeWithContentDescription(it).fetchSemanticsNode().positionInRoot.y }
         assertEquals(1, rows.distinct().size, "all in one line")
         choose("Benches")
         waitFor("60 m, south")
         draw("large-benches")
+        choose("Baby changing")
+        waitFor("900 m, south")
+        draw("large-baby")
+        tap("Nursing rooms in Google Maps")
+        assertEquals("geo:0,0?q=breastfeeding+room", opened())
         choose(red)
         waitFor("United States")
         draw("large-emergency")

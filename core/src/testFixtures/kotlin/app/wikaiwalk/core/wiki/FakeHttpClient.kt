@@ -75,9 +75,13 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
             if ("geocode/reverse" in url) return HttpAnswer(200, """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"lat":43.3172,"lon":-1.9821,"country":"Spain","country_code":"es"}}]}""")
             val all = when {
                 // The one without the word can't be trusted.
-                "conditions=wheelchair.yes" in url -> listOf(one(-700.0, ""","wheelchair":"yes" """), one(300.0), one(110.0, ""","fee":"no","wheelchair":"yes" """))
+                "conditions=wheelchair.yes" in url -> listOf(one(-700.0, ""","wheelchair":"yes" """), one(300.0), one(110.0, ""","fee":"no","wheelchair":"yes","changing_table":"yes" """))
+                "amenity.toilet.changing_table" in url -> listOf(
+                    one(-900.0, ""","changing_table":"yes","changing_table:location":"female_toilet" """), one(110.0, ""","fee":"no","wheelchair":"yes","changing_table":"yes","changing_table:location":"female_toilet; male_toilet" """),
+                    one(20.0, ""","changing_table":"no" """), one(30.0, ""","changing_table":"limited" """), one(400.0),
+                )
                 "amenity.toilet" in url -> listOf(
-                    one(-150.0, ""","fee":"0.50","wheelchair":"no","opening_hours":"Mo-Su 09:00-21:00" """), one(110.0, ""","fee":"no","wheelchair":"yes" """),
+                    one(-150.0, ""","fee":"0.50","wheelchair":"no","opening_hours":"Mo-Su 09:00-21:00" """), one(110.0, ""","fee":"no","wheelchair":"yes","changing_table":"yes" """),
                     one(50.0, ""","access":"private" """), one(60.0, ""","access":"employees" """), one(180.0, ""","access":"customers" """),
                 )
                 "amenity.drinking_water" in url -> listOf(one(100.0))

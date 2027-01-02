@@ -70,6 +70,7 @@ class GeoapifyClient(
         val amenities = answer.mapNotNull { it.toAmenity(kind) }
             // Nobody in a wheelchair may be sent to one of which that isn't known.
             .filter { kind != AmenityKind.AccessibleToilet || it.wheelchair == WheelchairAccess.Yes }
+            .filter { kind != AmenityKind.ChangingTable || it.hasChangingTable == true }
             .filter { country == null || it.country == null || it.country == country }
             .distinctBy { it.latitude to it.longitude }
             .sortedBy { distanceMeters(latitude, longitude, it.latitude, it.longitude) }
@@ -238,7 +239,27 @@ class GeoapifyClient(
                     "no" -> false
                     else -> null
                 },
+                hasChangingTable = if (kind !in TOILETS) null else when (tag("changing_table")) {
+                    // "limited" is a place that isn't made for it.
+                    "no", "limited" -> false
+                    null -> if (kind == AmenityKind.ChangingTable || AmenityKind.ChangingTable.category in categories) true else null
+                    else -> true
+                },
+                tablePlace = if (kind in TOILETS) tablePlace() else null,
             )
+        }
+
+        private fun tablePlace(): TablePlace? {
+            val places = tag("changing_table:location").orEmpty().split(';').map { it.trim() }
+            return when {
+                "unisex_toilet" in places || "female_toilet" in places && "male_toilet" in places -> TablePlace.ForAll
+                "dedicated_room" in places -> TablePlace.OwnRoom
+                // Before the next two, because fathers and mothers can both go there.
+                "wheelchair_toilet" in places -> TablePlace.AccessibleToilet
+                "female_toilet" in places -> TablePlace.WomensToilet
+                "male_toilet" in places -> TablePlace.MensToilet
+                else -> null
+            }
         }
 
         fun toSight(now: Long): Sight? {
@@ -308,6 +329,7 @@ class GeoapifyClient(
         private const val CLOSE_METERS = 250
         private const val MOST_NAMES = 20
         /** Nobody else may use these. */
+        private val TOILETS = setOf(AmenityKind.Toilet, AmenityKind.AccessibleToilet, AmenityKind.ChangingTable)
         private val CLOSED = setOf("private", "no", "permit", "residents", "employees", "members")
 
         private const val PLACES_PER_CREDIT = 20

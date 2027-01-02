@@ -34,6 +34,7 @@ import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.photo.whereabouts
 import app.wikaiwalk.core.places.TappedState
 import app.wikaiwalk.core.places.YourPlace
+import app.wikaiwalk.core.sights.AmenityKind
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.settings.GlobalSettings
@@ -112,7 +113,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         }
         val scroll = rememberScrollState()
         // The list may be scrolled far down, and the place begins at the top.
-        LaunchedEffect(map.taps) { if (map.card != null || map.tapped != null || map.amenities != null) scroll.scrollTo(0) }
+        LaunchedEffect(map.taps, map.amenities?.kind) { if (map.card != null || map.tapped != null || map.amenities != null) scroll.scrollTo(0) }
         /** The place that the user asks about. */
         // An answer that was still spoken while another page was open has its button to stop it again.
         var asked by rememberSaveable { mutableStateOf(stories.answered()) }
@@ -375,6 +376,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                 val isTold = (playing as? StoryState.About)?.takeIf { it is StoryState.Preparing || it is StoryState.Speaking || it is StoryState.Paused }?.article?.key == guide.key
                                 if (isTold) model.teller.resume() else stories.tellGuide(guide)
                             },
+                            onChangingTables = { map.chooseAmenities(AmenityKind.ChangingTable) },
                         ),
                     )
                 }
