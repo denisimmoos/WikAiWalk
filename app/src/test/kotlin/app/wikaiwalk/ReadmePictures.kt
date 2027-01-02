@@ -188,6 +188,9 @@ class ReadmePictures {
         Sight("Zurriola", "beach in San Sebastián, Spain", 43.3262, -1.9745, "zurriola"),
     )
 
+    private var story = "Look at the two glass cubes by the sea. This is the Kursaal, opened in 1999. " +
+        "The Spanish architect Rafael Moneo designed it. The large hall inside has 1,800 seats. "
+
     @Test
     fun draw() {
         start()
@@ -413,6 +416,33 @@ class ReadmePictures {
         save("weather-setting")
     }
 
+    /** The high panel with large text. */
+    @Test
+    fun drawReading() = reading("read-along")
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
+    fun drawReadingLarge() = reading("read-along-large")
+
+    private fun reading(name: String) {
+        story = "Look at the two glass cubes by the sea. This is the Kursaal, opened in 1999. " +
+            "The Spanish architect Rafael Moneo designed it. The large hall inside has 1,800 seats. " +
+            "But another Kursaal stood here long before these cubes. It opened in 1921, on land that was won from the sea, right beside the mouth of the river. " +
+            "It had a casino, a restaurant, a cinema and a theatre with 859 seats. Then gambling was forbidden in Spain, and the palace lost its guests. " +
+            "In 1973 it was pulled down. In 1989 six famous architects were asked for ideas. Moneo won with a plan that he called Two Stranded Rocks. " +
+            "So think of two big rocks that the sea has left on the beach. "
+        app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
+        app.phoneVoice.millisPerPart = 20_000
+        start()
+        tap("Kursaal Congress Centre and Auditorium")
+        tap("Listen")
+        save("$name-half")
+        tap("Read along")
+        repeat(14) { settle() }
+        save(name)
+        app.storyTeller.stop()
+    }
+
     @Test
     fun drawPlaceCard() {
         app.photoFiles.picture = { address -> picture(address).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
@@ -495,10 +525,7 @@ class ReadmePictures {
         app.keys.save(AiService.Claude.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.keys.save(AiService.OpenWeather.name, null, ApiKey.of("not-a-real-key-1234")!!)
         app.settings.change { copy(global = global.copy(degrees = Degrees.Celsius)) }
-        app.storyModel.answer(
-            "Look at the two glass cubes by the sea. This is the Kursaal, opened in 1999. " +
-                "The Spanish architect Rafael Moneo designed it. The large hall inside has 1,800 seats. ",
-        )
+        app.storyModel.answer(story)
         app.storyModel.answer("Rafael Moneo wanted it to look like two rocks that the sea has washed up at the mouth of the river.")
         app.http.otherwise = ::wikipedia
 

@@ -71,11 +71,14 @@ fun ReadAlongText(name: String, words: StoryWords, isSpeaking: Boolean, onRepeat
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var textTop by remember { mutableFloatStateOf(0f) }
     var isAway by remember { mutableStateOf(false) }
-    val text = storyText(words, spoken)
+    var isAbove by remember { mutableStateOf(false) }
+    val text = remember(words.parts, spoken) { storyText(words, spoken) }
     val place by rememberUpdatedState { layout?.takeIf { it.layoutInput.text.length == text.length && !spoken.isEmpty() }?.let { spokenPlace(it, textTop, spoken, words, scroll) } }
-    FollowVoice(follow, scroll, { place() }) { isAway = it }
-    // The voice can be above or below what the user reads.
-    val isAbove = isAway && place()?.let { it.top < it.scroll } == true
+    FollowVoice(follow, scroll, { place() }) { away ->
+        // The voice can be above or below what the user reads. Asked here and not while drawing, or each answer would draw it again.
+        isAbove = away && place()?.let { it.top < it.scroll } == true
+        isAway = away
+    }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp)) {
             Text(name, Modifier.padding(top = 4.dp, bottom = 12.dp).semantics { heading() }, color = Brand.SecondText, style = MaterialTheme.typography.titleMedium)

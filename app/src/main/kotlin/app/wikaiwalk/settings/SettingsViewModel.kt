@@ -59,6 +59,9 @@ data class AddressState(
     val isSaved: Boolean = false,
 )
 
+/** The warning that the position is missing for now. */
+const val NO_POSITION = "location"
+
 /** Which page is open, and the profile that is being edited. Both survive turning the phone. */
 class SettingsViewModel(private val settings: SettingsKeeper, private val addressCheck: AddressCheck) : ViewModel() {
     val user: StateFlow<UserSettings> = settings.user
@@ -81,10 +84,10 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
 
     /** What the user has to know now is in the panel, so a new warning opens it. It can be folded again. */
     fun onWarnings(now: Set<String>) {
-        if ((now - warnings).isNotEmpty()) {
-            isPanelFolded = false
-            isReading = false
-        }
+        val new = now - warnings
+        if (new.isNotEmpty()) isPanelFolded = false
+        // Indoors GPS comes and goes, and the story goes on without it.
+        if (new.any { it != NO_POSITION }) isReading = false
         warnings = now
     }
 

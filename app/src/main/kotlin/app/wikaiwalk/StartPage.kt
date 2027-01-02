@@ -57,6 +57,7 @@ import app.wikaiwalk.map.PlaceActions
 import app.wikaiwalk.map.PlaceSection
 import app.wikaiwalk.map.TappedSection
 import app.wikaiwalk.map.imageSource
+import app.wikaiwalk.settings.NO_POSITION
 import app.wikaiwalk.settings.Page
 import app.wikaiwalk.settings.SettingsRow
 import app.wikaiwalk.settings.Toast
@@ -493,7 +494,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             alerts.firstOrNull()?.let { "costs $it" },
             backup.problem?.takeIf { backup.isDaily }?.let { "backup $it" },
             state.permission.takeIf { it != LocationPermission.Precise }?.let { "permission $it" },
-            if (location is LocationStatus.Lost || location == LocationStatus.SwitchedOff) "location" else null,
+            if (location is LocationStatus.Lost || location == LocationStatus.SwitchedOff) NO_POSITION else null,
             // Something to read or to choose from.
             map.tapped?.takeIf { it !is TappedState.Asking }?.let { "tapped ${it.point}" },
         )
