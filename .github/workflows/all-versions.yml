@@ -11,13 +11,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   emulator:
-    name: Emulator, API ${{ matrix.api }}
+    name: Emulator, API ${{ matrix.api }}, try ${{ matrix.try }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         api: ['31', '32', '33', '34', '35', '36', '37.0']
+        try: [1]
+        include: [{api: '34', try: 2}, {api: '34', try: 3}]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7

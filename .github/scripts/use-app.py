@@ -4,7 +4,12 @@ import xml.etree.ElementTree as E
 APP = 'app.wikaiwalk'
 def adb(*a, ok=True):
     r = subprocess.run(['adb', *a], capture_output=True, text=True, errors='replace')
-    if ok and r.returncode: sys.exit(f'adb {a} failed: {r.stdout} {r.stderr}')
+    if ok and r.returncode:
+        time.sleep(5)
+        log = subprocess.run(['adb', 'logcat', '-d', '-b', 'all'], capture_output=True, text=True, errors='replace').stdout.splitlines()
+        print('uptime', subprocess.run(['adb', 'shell', 'uptime; pidof system_server; getprop sys.boot_completed; free -m'], capture_output=True, text=True).stdout)
+        print('\n'.join([l for l in log if re.search(r'SYSTEM PROCESS|WATCHDOG|Watchdog|system_server|lowmemorykiller|FATAL|F DEBUG|am_crash|' + APP, l)][-60:]))
+        sys.exit(f'adb {a} failed: {r.stdout} {r.stderr}')
     return r.stdout
 def nodes():
     for _ in range(8):
@@ -54,7 +59,7 @@ check('guided start, map page')
 found = None
 for _ in range(8):
     adb('emu', 'geo', 'fix', '-1.7887', '43.3390'); time.sleep(4); ns = nodes()
-    found = next((label(n) for n in ns if re.search(r'\b\d+ (m|km)\b', label(n))), None)
+    found = next((label(n) for n in ns if re.search(r'\b\d+ (m|km|ft|mi),', label(n))), None)
     if found: break
 print('map page:', texts(ns)[:40]); print('place:', found)
 if found and tap(ns, found):
