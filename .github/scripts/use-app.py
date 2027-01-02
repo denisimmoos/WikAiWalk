@@ -41,7 +41,7 @@ def check(where):
             t = adb('shell', 'cat', '/data/anr/' + f, ok=False)
             for part in t.split('----- pid ')[1:]:
                 if f'Cmd line: {APP}' in part:
-print('TRACE', f)
+                    print('TRACE', f)
                     blocks = re.split(r'\n(?=")', part)
                     for b in blocks:
                         if b.startswith('"main"'): print(b[:5000])
