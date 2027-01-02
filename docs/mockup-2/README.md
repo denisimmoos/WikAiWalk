@@ -190,6 +190,15 @@ Drawn on 29 December 2026. Built in version 0.64.1. In the app, the button to de
 | ![](screens/90-postcard.png) A horizontal and a vertical photo | ![](screens/91-postcard-select.png) The new button | ![](screens/92-postcard-preview.png) What will be sent |
 | ![](screens/93-postcard-received.png) Several photos: only pictures arrive | ![](screens/94-postcard-single.png) One photo: its postcard with the links | |
 
+## Toilets, drinking water and benches
+
+Drawn on 1 January 2027. The toilets, water and benches are made up. In the app, the choices became "All" and four symbols in one line (Denis): man and woman, wheelchair, drop and bench.
+
+| |
+|---|
+| ![](screens/95-toilets-water-benches.png) The button, the list, one kind, a tapped sign, the way and nothing nearby |
+| ![](screens/96-accessible-toilets.png) Accessible toilets |
+
 ## Added in the app
 
 - A round button above them, which changes what is at the top of the map: the way the user walks, or north

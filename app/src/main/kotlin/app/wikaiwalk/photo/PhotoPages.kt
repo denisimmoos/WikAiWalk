@@ -161,9 +161,9 @@ internal class PhotoPages(activity: MainActivity) : Pages(activity) {
         val places = if (spot != null) around.places else near
         val shown by produceState(ShownPhoto(), photo.address) { value = photos.picture(photo) }
         // The place whose card is open on the map, because the photo is probably of it.
-        val open = map.card?.takeIf { options.page == Page.Start && photo.isOpen }?.let(map::placeOf)
+        val open = map.openCard?.takeIf { options.page == Page.Start && photo.isOpen }?.let(map::placeOf)
         fun choose(place: Place) {
-            val isTappedPoint = map.card?.takeIf { it.place.article.key == place.article.key }?.isTappedPoint
+            val isTappedPoint = map.openCard?.takeIf { it.place.article.key == place.article.key }?.isTappedPoint
                 ?: (place.article.facts != null && places.none { it.article.key == place.article.key })
             val chosen = YourPlace(place.article, place.sight, isTappedPoint)
             photos.give(photo, chosen)

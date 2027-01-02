@@ -13,6 +13,7 @@ The reviews up to 0.91.0 were written down on 1 January 2027, from the pull requ
 | Date | Version | Review |
 |---|---|---|
 | 2027-01-01 | 0.91.2 | [Ask and the article of another place](2027-01-01-0.91.2-ask-mixup.md) |
+| 2027-01-01 | 0.92.2 | [Toilets, drinking water and benches](2027-01-01-0.92.2-toilets-water-benches.md) |
 | 2027-01-01 | 0.91.0 | [Full review of 0.91.0](2027-01-01-0.91.0-full-review.md) |
 | 2027-01-01 | 0.91.0 | [The whole code: clean-up, costs and the user's data](2027-01-01-0.91.0-clean-up.md) |
 | 2027-01-01 | 0.91.0 | [Ask in every situation](2027-01-01-0.91.0-ask.md) |
@@ -35,10 +36,14 @@ The reviews up to 0.91.0 were written down on 1 January 2027, from the pull requ
 A plan is a list of steps, not a proof that somebody did them. The last column has only what Denis reported and what is written down. Empty means: nothing written down, not "passed". Some versions were replaced by the next one on the same day.
 
 <details>
-<summary><code>All 95 plans, 0.39.0 and later</code></summary>
+<summary><code>All 99 plans, 0.39.0 and later</code></summary>
 
 | Date | Plan | Reported |
 |---|---|---|
+| 2027-01-01 | [0.92.3](../test-plans/2027-01-01-0.92.3.md) |  |
+| 2027-01-01 | [0.92.2](../test-plans/2027-01-01-0.92.2.md) |  |
+| 2027-01-01 | [0.92.1](../test-plans/2027-01-01-0.92.1.md) |  |
+| 2027-01-01 | [0.92.0](../test-plans/2027-01-01-0.92.0.md) | Toilets are found with a real key. The choices broke into two lines, so they became symbols |
 | 2027-01-01 | [0.91.2](../test-plans/2027-01-01-0.91.2.md) |  |
 | 2027-01-01 | [0.91.1](../test-plans/2027-01-01-0.91.1.md) |  |
 | 2027-01-01 | [0.91.0](../test-plans/2027-01-01-0.91.0.md) |  |
