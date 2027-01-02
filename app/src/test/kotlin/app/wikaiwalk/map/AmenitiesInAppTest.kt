@@ -168,7 +168,9 @@ class AmenitiesInAppTest {
         open()
         draw("open")
         waitFor("United States")
-        assertTrue(has("Locals like it when you") && has("Better not") && has("Not sure? Ask the locals") && has("Friendly everywhere"))
+        // The AI writes it a moment later.
+        waitFor("Locals like it when you")
+        assertTrue(has("Better not") && has("Not sure? Ask the locals") && has("Friendly everywhere"))
         screen.onNodeWithText("Old mill").assertDoesNotExist()
         // Seven kinds, one credit each.
         waitUntil("all signs") { scenario.run { var n = 0; onActivity { n = it.map.amenitiesOnMap().map { one -> one.kind }.distinct().size }; n == 7 } }
