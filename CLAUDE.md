@@ -20,6 +20,7 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 - This repository is public. No private details in files, commits or issues: the skill `privacy`. New pictures for the README are shown to Denis before they go online.
 - No APK on GitHub. Denis gets each version in the chat, with a test plan: the skill `test-plans`.
 - Every version has its `review-<version>.md`, `test-protocol-<version>.md` and `mockup-<version>.md` in `docs/reviews`, `docs/test-plans` and `docs/mockup-2`. None is ever deleted, and there is no index. Mockups always as pictures, never as a link to Claude: the skill `keep-reviews`.
+- Facts in the code that can change, such as prices and emergency numbers, are checked again after 6 months. Before a release, and when work goes on after a break, run the command in the skill `fixed-facts`.
 - App name: WikAiWalk, exactly like that. Texts in the app are in simple English.
 
 ## Few tokens
@@ -40,6 +41,6 @@ Android walking tours from Wikipedia, retold by an AI for the user's profile. Re
 | Always | `privacy`, `easier-for-users` |
 | Working on an issue | `wish-to-version`, `github-issues`, `branches` |
 | Code | `story-playback`, `tour-and-weather`, `photos-and-postcards`, `wikipedia-api`, `ai-stories`, `chosen-ai-model`, `ask-questions`, `separate-profiles`, `backups-and-data`, `app-screens` |
-| Checking | `android-build`, `android-review`, `test-coverage`, `duplicate-code`, `battery`, `emulator-testing`, `keep-reviews` |
+| Checking | `android-build`, `android-review`, `test-coverage`, `duplicate-code`, `battery`, `emulator-testing`, `keep-reviews`, `fixed-facts` |
 | For Denis | `test-plans` |
 | Texts | `docs-style`, `readme-pictures` |

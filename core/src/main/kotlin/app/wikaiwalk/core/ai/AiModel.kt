@@ -18,7 +18,7 @@ data class AiModel(
 
 /**
  * The models to choose from, the usual one first. That is the cheapest, as Denis decided. Names and prices are
- * from the pages of the services, December 2026.
+ * from the pages of the services, see docs/FIXED_FACTS.md.
  */
 object AiModels {
     private val claude = listOf(
@@ -34,7 +34,6 @@ object AiModels {
         AiModel("gpt-6.3-astra", "GPT-6.3 Astra", Price(8, 40), ModelNote.Strongest),
     )
 
-    /** Until the end of 2026, Google charges half for 3.8 Flash. The app counts the price after that. */
     private val gemini = listOf(
         AiModel("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", Price(30, 250, parts = 100), ModelNote.Usual),
         AiModel("gemini-3.8-flash", "Gemini 3.8 Flash", Price(150, 750, parts = 100), ModelNote.Better),

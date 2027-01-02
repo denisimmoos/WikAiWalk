@@ -32,4 +32,4 @@ A line is: country, the number that reaches all three services, police, ambulanc
 
 ## Again
 
-Look through the sources once a year and before a release, and change the date in `emergency_source` in `strings.xml`.
+Look through the sources again after 6 months, see the skill `fixed-facts`. Then change the date in `emergency_source` in `strings.xml`, above and in [FIXED_FACTS.md](FIXED_FACTS.md).
