@@ -31,3 +31,6 @@ Be patient, and say thank you	Sois patient et dis merci
 Respect what people believe, also when you see it differently	Respecte ce que les gens croient, même si tu vois les choses autrement
 If you did something wrong, a friendly “sorry” helps	Si tu as fait une erreur, un « pardon » aimable aide
 Try again	Réessayer
+Type	Type
+On the left	À gauche
+On the right	À droite

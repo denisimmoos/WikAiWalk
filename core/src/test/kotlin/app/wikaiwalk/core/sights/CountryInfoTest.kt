@@ -3,6 +3,7 @@ package app.wikaiwalk.core.sights
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -11,7 +12,7 @@ class CountryInfoTest {
     fun `the lines of the AI become the page, and what it doesn't know is missing`() {
         val info = CountryInfo.read(
             "Here is the page:\nfirst: In a mosque\nfirst-good: Take off your shoes\n- **good:** smile\ngood: wait\nBAD: shout\nmeet: Hello: with a smile\nwear: -\neat: –\nlaw: n\n" +
-                "event: 08-01 | National Day | With fireworks\nevent: 12-30 01-02 | New Year | -\nevent: 02-30 | No such day | x\nevent: soon | Easter | x\nmoney: Franc\nplug:\nwater: Goo",
+                "event: 08-01 | National Day | With fireworks\nevent: 12-30 01-02 | New Year | -\nevent: 02-30 | No such day | x\nevent: soon | Easter | x\nmoney: Franc\nshops: Most shops and companies in the whole country are closed on Sundays\nwater: Tap water is excellent everywhere, and you can drink it from every tap.",
         )
         assertEquals(FirstAdvice("In a mosque", listOf(Advice("Take off your shoes", true))), info.first)
         assertEquals(listOf(Advice("smile", true), Advice("wait", true), Advice("shout", false)), info.advice)
@@ -19,7 +20,7 @@ class CountryInfoTest {
         assertTrue(CustomsTopic.Clothes !in info.topics && CustomsTopic.Eating !in info.topics)
         assertEquals(listOf("National Day", "New Year"), info.events.map { it.name })
         assertEquals("", info.events.last().note)
-        assertEquals(setOf(CountryFact.Money, CountryFact.Water), info.facts.keys)
+        assertEquals(mapOf(CountryFact.Water to "Tap water is excellent everywhere"), info.facts)
         assertTrue(CountryInfo.read("I can't help with that.").isEmpty)
     }
 
@@ -44,6 +45,18 @@ class CountryInfoTest {
         assertEquals(CountryTexts.of("de"), CountryTexts.of("de-CH"))
         assertTrue(CountryTexts.of("pl").isEmpty())
         assertEquals("Mejor no", CountryTexts.of("es")["Better not"])
+    }
+
+    @Test
+    fun `what never changes is in the app, in the language of the user`() {
+        val swiss = assertNotNull(CountryFacts.of("CH"))
+        assertEquals("Deutsch, Französisch, Italienisch, Rätoromanisch", swiss.languagesIn("de"))
+        assertEquals("Allemand, français, italien, romanche", swiss.languagesIn("fr"))
+        assertEquals(listOf("C", "J") to "230", swiss.plugs to swiss.volts)
+        assertEquals(false to true, swiss.drivesLeft to CountryFacts.of("GB")?.drivesLeft)
+        assertEquals(CountrySources.countries, CountryFacts.countries)
+        // Only the Antarctic has no road.
+        assertEquals(listOf("AQ"), CountryFacts.countries.filter { CountryFacts.of(it)?.drivesLeft == null })
     }
 
     @Test

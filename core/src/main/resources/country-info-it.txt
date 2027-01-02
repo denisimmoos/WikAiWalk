@@ -31,3 +31,6 @@ Be patient, and say thank you	Abbi pazienza e ringrazia
 Respect what people believe, also when you see it differently	Rispetta ciò in cui la gente crede, anche se la vedi diversamente
 If you did something wrong, a friendly “sorry” helps	Se hai sbagliato, uno «scusi» gentile aiuta
 Try again	Riprova
+Type	Tipo
+On the left	A sinistra
+On the right	A destra

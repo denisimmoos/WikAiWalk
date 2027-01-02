@@ -53,6 +53,7 @@ class CountryGuide(
     /** What was begun is paid, so it goes on when the page is closed. */
     private val scope: CoroutineScope,
     private val background: CoroutineContext,
+    private val isConnected: () -> Boolean = { true },
 ) {
     private val mutableStates = MutableStateFlow<Map<CountryAsk, CountryState>>(emptyMap())
     val states: StateFlow<Map<CountryAsk, CountryState>> = mutableStates.asStateFlow()
@@ -63,13 +64,16 @@ class CountryGuide(
         val now = states.value[ask]
         if (running[ask]?.isActive == true || !isNew && now?.info != null && now.problem == null) return
         running[ask] = scope.launch(background) {
-            val before = load().firstOrNull { it.ask == ask && it.version == CountryPrompt.VERSION }?.state()
+            val saved = load()
+            val before = saved.firstOrNull { it.ask == ask }?.state()
             if (before != null && !isNew) return@launch show(ask, before)
             show(ask, before?.copy(isWorking = true) ?: CountryState(isWorking = true))
             try {
                 show(ask, write(ask, likes, avoid, before))
             } catch (e: AiException) {
-                show(ask, (before ?: CountryState()).copy(problem = e.problem, detail = e.detail, service = stories.service))
+                // The text for another part of the country is better than none.
+                val instead = before ?: saved.firstOrNull { it.ask.copy(region = ask.region) == ask }?.state() ?: CountryState()
+                show(ask, instead.copy(problem = e.problem, detail = e.detail, service = stories.service))
             }
         }
     }
@@ -79,25 +83,53 @@ class CountryGuide(
     private suspend fun write(ask: CountryAsk, likes: String, avoid: String, before: CountryState?): CountryState {
         // Nobody is asked when the AI can't write anyway.
         stories.requireAi()
-        val writer = stories.writer
-        val reading = sources.read(ask.country)
+        val writer = stories.pageWriter
+        if (!isConnected()) throw AiException(AiProblem.NoConnection)
+        val reading = read(ask.country)
         if (reading.sources.isEmpty()) {
             if (reading.missing.isNotEmpty()) return (before ?: CountryState()).copy(isWorking = false, missing = reading.missing)
             // No site knows the country, and the AI must not guess.
             return CountryState(CountryInfo())
         }
         val started = CountryState(isWorking = true, sources = reading.sources.map { it.url }, missing = reading.missing, writer = writer)
-        val text = stories.write(CountryPrompt.of(ask.country, ask.region, ask.language, reading.sources, likes, avoid)) { soFar ->
+        val text = stories.writePage(CountryPrompt.of(ask.country, ask.region, ask.language, reading.sources, likes, avoid)) { soFar ->
             // Only whole lines, so that no half word is on the page.
             if (before == null) CountryInfo.read(soFar.substringBeforeLast('\n', "")).takeUnless { it.isEmpty }?.let { show(ask, started.copy(info = it)) }
         }
-        if (CountryInfo.read(text).isEmpty) throw AiException(AiProblem.NoAnswer)
-        val written = Written(ask, CountryPrompt.VERSION, text, started.sources, reading.missing, clock.epochMillis(), writer)
+        val info = CountryInfo.read(text)
+        if (info.isEmpty) throw AiException(AiProblem.NoAnswer)
+        val written = Written(ask, CountryPrompt.VERSION, text + more(ask, info, likes, avoid), started.sources, reading.missing, clock.epochMillis(), writer)
         store.write(FILE, Json.encodeToString((listOf(written) + load().filter { it.ask != ask }).take(MAX_SAVED)))
         return written.state()
     }
 
-    private fun load(): List<Written> = store.saved<List<Written>>(FILE).orEmpty()
+    /** At least 3 tips of each kind (Denis). Once only, and a page with fewer is still a good one. */
+    private suspend fun more(ask: CountryAsk, info: CountryInfo, likes: String, avoid: String): String {
+        if (listOf(true, false).all { isGood -> info.advice.count { it.isGood == isGood } >= CountryPrompt.LEAST_TIPS }) return ""
+        return try {
+            val new = CountryInfo.read(stories.writePage(CountryPrompt.more(ask.country, info, ask.language, likes, avoid)))
+            listOf(true, false).flatMap { isGood -> new.advice.filter { it.isGood == isGood }.take((CountryPrompt.LEAST_TIPS - info.advice.count { it.isGood == isGood }).coerceAtLeast(0)) }
+                .joinToString("") { "\n" + (if (it.isGood) "good: " else "bad: ") + it.text }
+        } catch (_: AiException) {
+            ""
+        }
+    }
+
+    /** Another language, or another try after the AI has failed, needs no new questions. Only a site that is missing is asked again. */
+    private suspend fun read(country: String): CountryReading {
+        val now = clock.epochMillis()
+        val known = store.saved<List<Read>>(SOURCES_FILE).orEmpty().filter { now - it.atMillis in 0 until SOURCES_KEPT_MILLIS }
+        val own = known.filter { it.country == country }
+        val reading = sources.read(country, own.map { it.source })
+        val new = reading.sources.filter { one -> own.none { it.source == one } }.map { Read(country, now, it) }
+        if (new.isNotEmpty()) store.write(SOURCES_FILE, Json.encodeToString((new + known).take(MAX_SOURCES)))
+        return reading
+    }
+
+    @Serializable
+    private data class Read(val country: String, val atMillis: Long, val source: CountrySource)
+
+    private fun load(): List<Written> = store.saved<List<Written>>(FILE).orEmpty().filter { it.version == CountryPrompt.VERSION }
 
     @Serializable
     private data class Written(val ask: CountryAsk, val version: Int, val text: String, val sources: List<String>, val missing: List<CountrySite>, val atMillis: Long, val writer: String) {
@@ -107,5 +139,10 @@ class CountryGuide(
     companion object {
         const val FILE = "countries.json"
         private const val MAX_SAVED = 100
+        const val SOURCES_FILE = "country-sources.json"
+        private const val SOURCES_KEPT_MILLIS = 7 * 24 * 3_600_000L
+
+        /** Each has up to 40,000 letters. */
+        private const val MAX_SOURCES = 10
     }
 }

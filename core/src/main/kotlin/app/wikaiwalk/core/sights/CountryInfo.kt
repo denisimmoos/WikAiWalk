@@ -15,8 +15,8 @@ data class FirstAdvice(val title: String, val advice: List<Advice>)
 
 enum class CustomsTopic(val key: String) { Meeting("meet"), Clothes("wear"), Eating("eat"), Traditions("tradition"), Laws("law") }
 
-/** What is good to know, in the order of the page. [key] is the word for the AI. */
-enum class CountryFact(val key: String) { Money("money"), Languages("languages"), Water("water"), Plug("plug"), Shops("shops"), Traffic("traffic") }
+/** What is good to know, in the order of the page. [key] is the word for the AI, and the others are in the app, see [CountryFacts]. */
+enum class CountryFact(val key: String? = null) { Money, Languages, Water("water"), Plug, Shops("shops"), Traffic }
 
 /** A holiday or a festival that is on the same days every year. */
 data class CountryEvent(val name: String, val note: String, val from: MonthDay, val to: MonthDay) {
@@ -41,7 +41,7 @@ data class CountryInfo(
 
     companion object {
         private const val SOON_DAYS = 60L
-        private const val MOST_TIPS = 4
+        private const val LONGEST_FACT = 45
         private val LINE = Regex("""^[\s*#•-]*([a-z][a-z-]*)[*\s]*:\s*(.*)$""", RegexOption.IGNORE_CASE)
         private val DAYS = Regex("""(\d{2}-\d{2})(?:\s+(?:to\s+)?(\d{2}-\d{2}))?""")
 
@@ -50,15 +50,20 @@ data class CountryInfo(
             val lines = text.lines().mapNotNull { line -> LINE.find(line)?.let { it.groupValues[1].lowercase() to it.groupValues[2].replace("**", "").trim() } }
                 .filter { (_, value) -> value.any(Char::isLetterOrDigit) }
             fun all(key: String) = lines.filter { it.first == key }.map { it.second }
-            fun advice(good: String, bad: String) = all(good).take(MOST_TIPS).map { Advice(it, true) } + all(bad).take(MOST_TIPS).map { Advice(it, false) }
+            fun advice(good: String, bad: String) = all(good).distinct().take(CountryPrompt.MOST_TIPS).map { Advice(it, true) } + all(bad).distinct().take(CountryPrompt.MOST_TIPS).map { Advice(it, false) }
             val first = advice("first-good", "first-bad")
             return CountryInfo(
                 all("first").firstOrNull()?.takeIf { first.isNotEmpty() }?.let { FirstAdvice(it, first) },
                 advice("good", "bad"),
                 CustomsTopic.entries.mapNotNull { topic -> all(topic.key).firstOrNull()?.let { topic to it } }.toMap(),
                 all("event").mapNotNull(::event),
-                CountryFact.entries.mapNotNull { fact -> all(fact.key).firstOrNull()?.let { fact to it } }.toMap(),
+                CountryFact.entries.mapNotNull { fact -> fact.key?.let(::all)?.firstOrNull()?.let(::short)?.let { fact to it } }.toMap(),
             )
+        }
+
+        /** A few words (Denis). Of a sentence only its beginning is taken, and a long one without a comma is left out. */
+        private fun short(text: String): String? = text.trimEnd('.').let { all ->
+            if (all.length <= LONGEST_FACT) all else all.split(Regex("""[.,;:(–]\s?""")).first().trim().takeIf { it.length in 3..LONGEST_FACT }
         }
 
         private fun event(line: String): CountryEvent? {
@@ -103,7 +108,7 @@ private fun currencyOf(country: String): Currency? = try {
     null
 }
 
-/** From Java's own list, for when the AI has nothing. Null when there is no money of its own, or nobody knows it. */
+/** From Java's own list. Null when there is no money of its own, or nobody knows it. */
 fun moneyOf(country: String, language: Locale = Locale.ENGLISH): String? = currencyOf(country)?.getDisplayName(language)
 
 /**

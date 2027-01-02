@@ -416,6 +416,9 @@
     <string name="customs_languages">Languages</string>
     <string name="customs_water">Tap water</string>
     <string name="customs_plug">Plug</string>
+    <string name="customs_type">Type</string>
+    <string name="customs_left">On the left</string>
+    <string name="customs_right">On the right</string>
     <string name="customs_traffic">Traffic</string>
     <string name="customs_money_open">Currency converter</string>
     <string name="customs_plug_open">Pictures of it</string>

@@ -276,11 +276,12 @@ class AmenitiesInAppTest {
         country("CH")
         start()
         open()
-        waitFor("Type F, 230 V")
+        waitFor("Good to drink")
+        assertTrue(has("Type C, J · 230 V") && has("German, French, Italian, Romansh") && has("Swiss Franc") && has("On the right"))
         tap("Money")
         assertEquals("https://www.google.com/search?q=1+USD+in+CHF", opened())
         tap("Plug")
-        assertEquals("https://www.google.com/search?q=Plug+Switzerland+Type+F%2C+230+V&tbm=isch", opened())
+        assertEquals("https://www.google.com/search?q=Plug+Switzerland+Type+C%2C+J&tbm=isch", opened())
         draw("facts")
         // Clothes and shops.
         assertEquals(2, screen.onAllNodes(hasText("-")).fetchSemanticsNodes().size)
@@ -296,7 +297,7 @@ class AmenitiesInAppTest {
         open()
         waitFor("I can’t write about this country right now")
         draw("no-texts")
-        assertTrue(has("Friendly everywhere") && has("Polish Zloty") && has("Type F, 230 V").not())
+        assertTrue(has("Friendly everywhere") && has("Polish Zloty") && has("Type C, E · 230 V") && !has("Good to drink"))
     }
 
     @Test
@@ -309,7 +310,7 @@ class AmenitiesInAppTest {
         draw("no-sources")
         isOffline = false
         tap("Try again")
-        waitFor("Type F, 230 V")
+        waitFor("Good to drink")
     }
 
     private fun goTo(title: String, latitude: Double, longitude: Double) = scenario.onActivity {

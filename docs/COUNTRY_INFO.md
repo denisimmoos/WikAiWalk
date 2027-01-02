@@ -1,52 +1,63 @@
 # The country: customs and good to know
 
-What stands behind the info button. The texts are in `core/src/main/resources/country-info.txt`, in the app, the same for every profile, in its language (Denis). No AI writes them while the app runs, so they work without internet and cost nothing.
+What stands behind the info button. The AI that the user has chosen writes it for every country, from two sources (Denis, 2 January 2027). Until 0.96.1 the texts were in the app, written in advance for 21 countries.
 
-21 countries have texts: Switzerland, Germany, Austria, Liechtenstein, France, Italy, Spain, Portugal, the United Kingdom, the Netherlands, Greece, Croatia, Turkey, Morocco, Egypt, the United Arab Emirates, Thailand, Japan, Indonesia, the United States and Colombia. In every other country the app says that they are missing, and shows the general advice and the money.
+## Sources
 
-## Sources, 2 January 2027
-
-| Source | For |
+| Source | What the AI gets of it |
 |---|---|
-| [Wikivoyage](https://en.wikivoyage.org/), "Respect", "Talk", "Buy" and others of each country, CC BY-SA 4.0 | Customs, clothes, tips |
-| [Travel advice of the British government](https://www.gov.uk/foreign-travel-advice), "Laws and cultural differences" | Laws, clothes at religious places |
-| For Colombia: [Lonely Planet](https://www.lonelyplanet.com/articles/things-to-know-before-traveling-to-colombia) and [Frommer's](https://www.frommers.com/destinations/colombia/planning-a-trip/etiquette), because Wikivoyage couldn't be reached | Customs, clothes, tips |
-| Java's own list of currencies | The money of countries without a text |
+| [Wikivoyage](https://en.wikivoyage.org/), English, CC BY-SA 4.0 | "Respect", "Talk", "Eat", "Drink", "Stay healthy", "Cope", and the parts on holidays, culture, money and tips. Up to 33,000 letters |
+| [Travel advice of the British government](https://www.gov.uk/foreign-travel-advice), Open Government Licence 3.0 | "Laws and cultural differences". Up to 9,000 letters |
 
-The app names the first two below the texts. They were shortened by Claude. No local has read them yet.
+## What is in the app
 
-## Rules
+Money, languages, plug and the side of the road never come from the AI (Denis). In 0.96.2 it wrote long sentences there, partly in English, and no plug.
 
-1. Only what a source says. Customs differ from person to person, so the texts say what is usual and never what people are.
-2. No rule that isn't one. In many countries with a Muslim majority, a scarf is for the mosque and not for the street.
-3. A law stands there only when the travel advice names it.
-4. The most important thing comes first, for example the rules in a mosque.
-
-## A line
-
-`@CH` begins a country. Then, in this order:
-
-| Line | Meaning |
+| What | From where |
 |---|---|
-| `= In a mosque` … `=` | What comes before everything else, with its own tips |
-| `+` and `-` | What locals like, and what is better not done. 3 each |
-| `meet:` `wear:` `eat:` `tradition:` `law:` | One or two sentences. `law:` can be left out |
-| `event: 08-01 \| Name \| Note` | A day of every year, or from and to. With a year for one that moves |
-| `fact: Title \| Text` | Money, languages, tap water, plug |
-| `~fr` | A language region. What follows replaces the first tip and the topics |
+| Money | Java's own list, in the language of the user |
+| Languages | `country-facts.txt`, from the official languages in CLDR, by hand for about 40 countries. At most 4 |
+| Plug and volts | `country-facts.txt`, from the article "Mains electricity by country" of the English Wikipedia, 2 January 2027. Where it names several voltages, the one of a household was chosen by hand |
+| Side of the road | `country-facts.txt`, checked against "Left- and right-hand traffic" of the English Wikipedia |
 
-Events that move are known for 2027 only. They need new dates every year.
+Tap water and shops are by the AI, four words at most. The app cuts a longer answer.
 
-## The language of the profile
+`core/src/main/resources/country-sources.txt` has the address of each country on both sites, made on 2 January 2027. 13 have no travel advice, among them the United Kingdom.
 
-- German, Spanish, French and Italian were written by Claude in advance, in `country-info-de.txt` and so on. A line is the English text, a tab and the other language. A text that is changed in English needs its four lines again, otherwise the test `the languages written in advance have every text` fails, and the phone translates it until then.
-- Every other language is translated on the phone by ML Kit, as the articles of Wikipedia are. It loads about 35 MB once, and asks first with mobile data. Until then the page is in English and says why. The mark of Google stands below it.
-- No native speaker has read any of them yet.
+Wikivoyage answers "too many requests" (429) to whole networks at times. The app asks one question per country, waits as long as the answer says, up to 30 seconds, and tries 4 times at most.
+
+## Rules for the AI
+
+1. Only what the sources say. Where they say nothing, it writes "-", and the page shows that (Denis).
+2. A custom of one place, such as a mosque, is no rule for the whole country.
+3. A law is one only when a source calls it so.
+4. Nothing of the profile but its language: no style, interests, age or position (Denis).
+5. 3 to 6 tips of each kind (Denis). 4 or 5 stay 4 or 5. Only below 3 may it add well-known customs, never laws. If there are still fewer than 3, the app asks once more, without the sources.
+6. Every line must make sense alone. In 0.96.2 it told visitors of Germany not to keep their hands in their pockets: Wikivoyage names that as a rule on signs at some memorials. Rules of single sites stay out now.
+7. The yellow box is only for countries where most visitors meet strict rules, such as in a mosque.
+8. The app uses the model that the user has set, in the profile or for all. It never takes another one by itself (Denis).
+9. Only festivals whose day is the same every year and stands in the sources. They fill the line "Soon".
+
+The lines are described in `CountryPrompt`. What the AI writes beside them is left out.
+
+## When it is written
+
+| What | When |
+|---|---|
+| A country for the first time | The page is open, there is internet, a key and budget, and at least one source answers |
+| Again | Only after "Write it again" or "Try again" |
+| One source missing | It is written from the other one, and the page says so. "Try again" asks only for the missing one |
+| It breaks off | Nothing is saved, and the sources are kept for 7 days |
+| No internet | The saved text. For another part of the same country, the one that is there. Otherwise general advice |
+
+It costs about 0.1 US cents with Claude Haiku 5.5, 3 with Sonnet 5.6, 5 with Opus 5.6 and 10 with Fable 5.2, worked out from the length of Turkey's sources.
+
+`CountryPrompt.VERSION` goes up when saved texts aren't good enough any more. Then each is written anew when it is opened.
+
+## The fixed words
+
+Headings, the general advice and the note about the AI stand in `strings.xml` in English and in `country-info-de.txt`, `-es`, `-fr` and `-it`: the English text, a tab, the other language. Claude wrote them, no native speaker has read them. ML Kit translates them on the phone for every other language, and its mark stands below.
 
 ## Languages by region
 
 In Switzerland, Italy and Spain, people greet each other in other languages in some regions, so the first tip and some customs follow the region (Denis). `language-places.txt` has about 300 towns with their language, and the nearest one decides. Right at a language border it can be wrong. The positions are those of Wikipedia and Wikidata. The ones of Galicia, Ponferrada and Puebla de Sanabria were written by hand, to about 1 km.
-
-## Again
-
-Once a year and before a release: the events, the laws, and the date in `customs_source` in `strings.xml`.

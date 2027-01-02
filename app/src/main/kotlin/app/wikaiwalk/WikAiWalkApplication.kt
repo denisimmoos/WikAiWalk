@@ -453,7 +453,7 @@ open class WikAiWalkApplication : Application() {
         )
     }
 
-    val countryGuide: CountryGuide by lazy { CountryGuide(CountrySources(http), stories, safeStore, wallClock, scope, background) }
+    val countryGuide: CountryGuide by lazy { CountryGuide(CountrySources(http), stories, safeStore, wallClock, scope, background, network::isConnected) }
 
     val tavily: TavilyClient by lazy { TavilyClient(http, usage.searches, usage.allowance(AiService.Tavily)) }
     val liveAccounts: LiveAccounts by lazy {
