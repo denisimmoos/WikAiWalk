@@ -19,10 +19,12 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.core.WallClock
@@ -423,6 +425,23 @@ class ReadmePictures {
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
     fun drawReadingLarge() = reading("read-along-large")
+
+    @Test
+    fun drawReadingPlace() = readingPlace("read-place")
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
+    fun drawReadingPlaceLarge() = readingPlace("read-place-large")
+
+    private fun readingPlace(name: String) {
+        app.photoFiles.picture = { address -> picture(address).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
+        start()
+        tap("Kursaal Congress Centre and Auditorium")
+        settle()
+        screen.onNodeWithContentDescription("Fold down, more map").performTouchInput { swipeUp(centerY, centerY - 300f, 600) }
+        repeat(14) { settle() }
+        save(name)
+    }
 
     private fun reading(name: String) {
         story = "Look at the two glass cubes by the sea. This is the Kursaal, opened in 1999. " +

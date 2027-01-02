@@ -49,7 +49,7 @@ class ReadAlongTextTest {
             StartScreen(
                 { modifier, _ -> Box(modifier) }, {}, {}, {},
                 StartActions(reading = { ReadAlongText("Hallstatt", StoryWords(parts, part) { progress }, isSpeaking = true, { repeats++ }, {}) }),
-                PanelStep.Reading, canRead = true, onStep = {},
+                PanelStep.Reading, canRise = true, onStep = {},
             ) {}
         }
         pass()

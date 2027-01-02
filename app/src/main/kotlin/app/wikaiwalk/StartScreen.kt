@@ -57,7 +57,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -97,8 +99,8 @@ class PanelFold(
 
 /**
  * The [map] fills the upper half, or the left one when the phone is turned. A white panel with round corners
- * lies over its edge, and its content scrolls. In the upright phone, the panel folds down to a low piece. While
- * somebody reads along, it is high, and only a strip of the map stays.
+ * lies over its edge, and its content scrolls. In the upright phone, the panel folds down to a low piece. To read
+ * a place or its story, it is high, and only a strip of the map stays.
  */
 @Composable
 fun StartScreen(
@@ -108,8 +110,8 @@ fun StartScreen(
     onPlaces: () -> Unit,
     actions: StartActions,
     step: PanelStep,
-    /** Whether there is something to read along. */
-    canRead: Boolean,
+    /** Whether there is something to read in the high panel. */
+    canRise: Boolean,
     onStep: (PanelStep) -> Unit,
     scroll: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.(PanelFold) -> Unit,
@@ -208,16 +210,17 @@ fun StartScreen(
         }
         Grip(
             step,
+            canRise,
             onStep,
             onDrag = { delta ->
                 val at = open.value
                 // Below the middle step the way is another one than above it.
                 val isAbove = at > 1f || at == 1f && delta < 0
                 val way = if (isAbove) half() - high() else lowest() - half()
-                open.snapTo((at - delta / way.coerceAtLeast(1f)).coerceIn(0f, if (canRead) 2f else 1f))
+                open.snapTo((at - delta / way.coerceAtLeast(1f)).coerceIn(0f, if (canRise) 2f else 1f))
             },
             onDrop = { velocity ->
-                val edges = PanelStep.entries.take(if (canRead) 3 else 2).map { edgeAt(it.ordinal.toFloat()) }
+                val edges = PanelStep.entries.take(if (canRise) 3 else 2).map { edgeAt(it.ordinal.toFloat()) }
                 val to = with(density) { stepAfterDrop(step.ordinal.coerceAtMost(edges.lastIndex), edges, edge(), velocity, FAR_ENOUGH.toPx(), THROWN.toPx()) }
                 if (to != step.ordinal) onStep(PanelStep.entries[to]) else open.animateTo(to.toFloat(), tween(FOLD_MILLIS))
             },
@@ -229,7 +232,7 @@ fun StartScreen(
 
 /** The small bar on the edge of the panel. It can be dragged, and a tap does the same. */
 @Composable
-private fun Grip(step: PanelStep, onStep: (PanelStep) -> Unit, onDrag: suspend (Float) -> Unit, onDrop: suspend (velocity: Float) -> Unit, modifier: Modifier) {
+private fun Grip(step: PanelStep, canRise: Boolean, onStep: (PanelStep) -> Unit, onDrag: suspend (Float) -> Unit, onDrop: suspend (velocity: Float) -> Unit, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val label = stringResource(
         when (step) {
@@ -238,6 +241,7 @@ private fun Grip(step: PanelStep, onStep: (PanelStep) -> Unit, onDrag: suspend (
             PanelStep.Reading -> R.string.read_along_smaller
         },
     )
+    val larger = stringResource(R.string.panel_larger)
     Box(
         modifier.size(100.dp, 44.dp)
             .draggable(
@@ -246,7 +250,11 @@ private fun Grip(step: PanelStep, onStep: (PanelStep) -> Unit, onDrag: suspend (
                 onDragStopped = { onDrop(it) },
             )
             .clickable(interactionSource = null, indication = null, role = Role.Button) { onStep(if (step == PanelStep.Half) PanelStep.Folded else PanelStep.Half) }
-            .semantics { contentDescription = label },
+            .semantics {
+                contentDescription = label
+                // For TalkBack, which can't pull it.
+                if (canRise && step != PanelStep.Reading) customActions = listOf(CustomAccessibilityAction(larger) { onStep(PanelStep.Reading).let { true } })
+            },
         Alignment.Center,
     ) { Box(Modifier.size(36.dp, 5.dp).background(Brand.Grip, CircleShape)) }
 }

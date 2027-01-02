@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -82,14 +83,11 @@ fun ReadAlongText(name: String, words: StoryWords, isSpeaking: Boolean, onRepeat
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp)) {
             Text(name, Modifier.padding(top = 4.dp, bottom = 12.dp).semantics { heading() }, color = Brand.SecondText, style = MaterialTheme.typography.titleMedium)
-            val scale = LocalDensity.current.fontScale
-            // Large, but for somebody with a very large font not more than that, or a sentence would fill the panel.
-            val size = maxOf(LARGE * scale.coerceAtMost(LARGEST), USUAL * scale) / scale
             Text(
                 text,
                 Modifier.fillMaxWidth().onPlaced { textTop = it.positionInParent().y },
                 color = Brand.SecondText,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = size.sp, lineHeight = (size * 1.42f).sp),
+                style = readingStyle(),
                 onTextLayout = { layout = it },
             )
             SmallText(stringResource(R.string.disclaimer), Modifier.padding(top = 16.dp, bottom = 12.dp))
@@ -110,6 +108,14 @@ fun ReadAlongText(name: String, words: StoryWords, isSpeaking: Boolean, onRepeat
             Brand.Navy, Color.White, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
         )
     }
+}
+
+/** For reading in the high panel. Somebody with a very large font gets not more than that, or a sentence would fill the panel. */
+@Composable
+fun readingStyle(): TextStyle {
+    val scale = LocalDensity.current.fontScale
+    val size = maxOf(LARGE * scale.coerceAtMost(LARGEST), USUAL * scale) / scale
+    return MaterialTheme.typography.bodyLarge.copy(fontSize = size.sp, lineHeight = (size * 1.42f).sp)
 }
 
 /** The [textTop] is where the text begins in what scrolls. */

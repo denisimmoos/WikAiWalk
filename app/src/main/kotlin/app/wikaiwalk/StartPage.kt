@@ -154,11 +154,15 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val told = followTour(tour, playing, isAsking)
         val isTelling = story is StoryState.Speaking || story is StoryState.Paused
         val words by model.teller.parts.collectAsStateWithLifecycle()
-        val canRead = isTelling && words.isNotEmpty() && !isAsking
-        val isReading = canRead && options.isReading && !options.isPanelFolded
-        // At the end of its story the panel is small again. On a tour the next story opens it, and a list of toilets only lies over it.
-        val isOver = !isTelling && story !is StoryState.Preparing && !tour.isOn && amenities == null
-        LaunchedEffect(isOver) { if (isOver) options.isReading = false }
+        // Every place can be read in the high panel. While it is told, the text there moves along with the voice.
+        val canRise = card != null && !isAsking
+        val isHigh = canRise && options.isReading && !options.isPanelFolded
+        val canRead = canRise && isTelling && words.isNotEmpty()
+        val isTold = isTelling || story is StoryState.Preparing
+        LaunchedEffect(article?.key, isTold, tour.isOn, amenities == null) {
+            // A list of toilets only lies over the place.
+            if (amenities == null && !options.highPanel.staysHigh(article?.key, isTold, tour.isOn)) options.isReading = false
+        }
         val way by app.way.state.collectAsStateWithLifecycle()
         val step = user.global.tourAddsMinutes
         val kept by app.tours.all.collectAsStateWithLifecycle()
@@ -197,7 +201,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         BackHandler(enabled = photoOnMap != null, onBack = activity.photoPages::backToPhoto)
         BackHandler(enabled = (card != null && (photoOnMap == null || ownPhoto.place?.article?.key != article?.key)) || map.tapped != null, onBack = ::closeAndReturn)
         BackHandler(enabled = amenities != null, onBack = map::closeAmenities)
-        BackHandler(enabled = isReading) { options.isReading = false }
+        BackHandler(enabled = isHigh) { options.isReading = false }
         Warnings(state, playing)
         val picture = card?.image
         if (picture != null && card.isPictureOpen) {
@@ -231,7 +235,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                             }
                         },
                         weather = { weather.OnMap(user.global) },
-                        isLow = isReading && covered > 0.dp,
+                        isLow = isHigh && covered > 0.dp,
                     )
                 }
             },
@@ -239,14 +243,14 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             onProfiles = { options.open(Page.Profiles) },
             onPlaces = { options.open(Page.Places) },
             actions = StartActions(
-                reading = if (!isReading || article == null || story == null) null else {
+                reading = if (!isHigh || !canRead || article == null || story == null) null else {
                     { key(article.key) { stories.ReadAlong(story, article.name()) { options.isReading = false } } }
                 },
-                floating = if (!canRead || isReading) null else {
+                floating = if (!canRead || isHigh) null else {
                     { ReadAlongButton { options.isReading = true } }
                 },
                 buttons = {
-                    Row(Modifier.padding(bottom = if (it || isReading || told == null && !tour.canAdd) 0.dp else SKIP_BELOW), Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.padding(bottom = if (it || isHigh || told == null && !tour.canAdd) 0.dp else SKIP_BELOW), Arrangement.spacedBy(10.dp)) {
                         CameraButton(onClick = { apps.takePhoto(null) }, onHold = { apps.choosePhoto(null) })
                         if (card != null || tour.isOn) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
                             // An article that is told comes before everything else, also on a tour.
@@ -276,7 +280,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                                     },
                                     onMore = app.tour::extend, onLess = app.tour::reduce),
                                     // They would cover the answers, or the text. "Back" is there, and brings them back.
-                                    hasSmallButtons = !isAsking && !isReading,
+                                    hasSmallButtons = !isAsking && !isHigh,
                                 )
                             } else if (card != null) {
                                 val hold = OnHold(stringResource(R.string.tour_start), ::startTour)
@@ -307,8 +311,8 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 },
                 below = { activity.tourPages.FeetButton(::startTour, tour.isOn) },
             ),
-            step = if (options.isPanelFolded) PanelStep.Folded else if (isReading) PanelStep.Reading else PanelStep.Half,
-            canRead = canRead,
+            step = if (options.isPanelFolded) PanelStep.Folded else if (isHigh) PanelStep.Reading else PanelStep.Half,
+            canRise = canRise,
             onStep = {
                 options.isPanelFolded = it == PanelStep.Folded
                 options.isReading = it == PanelStep.Reading
@@ -510,6 +514,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val article = card.place.article
         PlaceSection(
             state = card,
+            isLarge = options.isReading,
             place = map.placeOf(card),
             isStarred = saved.any { it.isStarred && it.isAbout(article) },
             facts = facts[article.key],

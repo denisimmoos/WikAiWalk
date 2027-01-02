@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -80,6 +82,7 @@ import app.wikaiwalk.ui.SmallText
 import app.wikaiwalk.ui.StarButton
 import app.wikaiwalk.ui.name
 import app.wikaiwalk.ui.softShadow
+import app.wikaiwalk.voice.readingStyle
 import app.wikaiwalk.wiki.whereabouts
 import kotlin.math.min
 
@@ -275,6 +278,8 @@ fun PlaceSection(
     photos: @Composable () -> Unit = {},
     /** About the automatic tour. */
     hint: String? = null,
+    /** The panel is high, for reading. */
+    isLarge: Boolean = false,
 ) {
     val article = place.article
     val translation = state.translation
@@ -323,7 +328,7 @@ fun PlaceSection(
         photos()
         Bubbles(article.key, state.hours, facts, actions.onOpenSettings) {
             when {
-                story == null -> Introduction(state, article, facts, isOriginal, actions)
+                story == null -> Introduction(state, article, facts, isOriginal, isLarge, actions)
                 isToldInOriginal && translation != null -> {
                     story()
                     TranslationNotes(translation, isOriginal = true, article.facts == null, voice = null, actions.onTranslate, actions::openGoogleTranslate)
@@ -339,13 +344,13 @@ fun PlaceSection(
 }
 
 @Composable
-private fun Introduction(state: CardState, article: Article, facts: FactsState?, isOriginal: Boolean, actions: PlaceActions) {
+private fun Introduction(state: CardState, article: Article, facts: FactsState?, isOriginal: Boolean, isLarge: Boolean, actions: PlaceActions) {
     val card = state.card
     val done = (state.translation as? Translation.Done)?.takeUnless { isOriginal }
 
     @Composable
     fun Translated(introduction: String) {
-        TextIn(done?.to ?: article.language, done?.text ?: introduction)
+        ProvideTextStyle(if (isLarge) readingStyle() else LocalTextStyle.current) { TextIn(done?.to ?: article.language, done?.text ?: introduction) }
         state.translation?.let {
             TranslationNotes(it, isOriginal, article.facts == null, voice = null, actions.onTranslate, actions::openGoogleTranslate)
         }

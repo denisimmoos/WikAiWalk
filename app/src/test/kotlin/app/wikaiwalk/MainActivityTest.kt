@@ -43,6 +43,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -1981,6 +1982,66 @@ class MainActivityTest {
         screen.onNodeWithText("Read along").assertExists()
         assertFalse(hasButton("Smaller text, more map"))
         app.storyTeller.stop()
+    }
+
+    @Test
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `a place is pulled up to read it without a story, and Listen goes on there`() {
+        openMap()
+        fun edge() = map.fetchSemanticsNode().boundsInRoot.bottom
+        fun pullUp() {
+            grip(isFolded = false).performTouchInput { swipeUp(centerY, centerY - 150.dp.toPx(), 600) }
+            waitForSize(isLarge = true)
+        }
+        // The list has nothing to read, so it stays where it is.
+        val half = edge()
+        grip(isFolded = false).performTouchInput { swipeUp(centerY, centerY - 150.dp.toPx(), 600) }
+        screen.waitForIdle()
+        assertEquals(half, edge(), 2f)
+        app.http.addFirst(HttpAnswer(404, ""))
+        screen.onNodeWithText("Old mill").performScrollTo().performClick()
+        waitFor("There is no introduction right now. You can still listen.")
+        pullUp()
+        assertTrue(edge() < half * 0.65f, "${edge()} and $half")
+        // The picture with its buttons, the text, and the big buttons.
+        for (text in listOf("Google Maps", "There is no introduction right now. You can still listen.", "Listen", "Ask")) screen.onNodeWithText(text).assertIsDisplayed()
+        assertFalse(keepsScreenOn())
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitForSize(isLarge = false)
+        screen.onNodeWithText("Google Maps").assertExists()
+        // TalkBack can't pull.
+        grip(isFolded = false).performCustomAccessibilityActionWithLabel("Larger panel, for reading")
+        waitForSize(isLarge = true)
+        // Closed while it is high, the next place begins small.
+        screen.onNodeWithContentDescription("Back").performClick()
+        waitForSize(isLarge = false)
+        app.http.addFirst(HttpAnswer(404, ""))
+        screen.onNodeWithText("Old mill").performScrollTo().performClick()
+        waitFor("There is no introduction right now. You can still listen.")
+        assertFalse(hasButton("Smaller text, more map"))
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `Listen in the high panel goes on with the large text of the story`() {
+        // The message that there is no key for an AI comes with the first story, and it makes the panel small.
+        openLongStory()
+        app.storyTeller.stop()
+        waitFor("Listen")
+        grip(isFolded = false).performTouchInput { swipeUp(centerY, centerY - 150.dp.toPx(), 600) }
+        waitForSize(isLarge = true)
+        screen.onNodeWithText("Google Maps").assertIsDisplayed()
+        screen.onNodeWithText("Listen").performClick()
+        waitForStory("Old mill")
+        screen.waitUntil(15_000) {
+            shadowOf(app.mainLooper).idleFor(Duration.ofMillis(10))
+            screen.onAllNodes(hasText("Google Maps")).fetchSemanticsNodes().isEmpty()
+        }
+        assertTrue(hasButton("Smaller text, more map"))
+        assertTrue(keepsScreenOn())
+        app.storyTeller.stop()
+        waitForSize(isLarge = false)
     }
 
     @Test

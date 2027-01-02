@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.wikaiwalk.R
 import app.wikaiwalk.WikAiWalkApplication
+import app.wikaiwalk.core.HighPanel
 import app.wikaiwalk.core.ai.Prompt
 import app.wikaiwalk.core.ai.StoryPrompt
 import app.wikaiwalk.core.settings.AddressCheck
@@ -77,8 +78,9 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     /** The lower part of the start screen. Each start of the app begins with it open. */
     var isPanelFolded by mutableStateOf(false)
 
-    /** The user reads along, as long as a story is told. */
+    /** The user has made the panel high, to read a place or its story. */
     var isReading by mutableStateOf(false)
+    val highPanel = HighPanel()
 
     private var warnings = emptySet<String>()
 
