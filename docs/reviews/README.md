@@ -41,7 +41,7 @@ A plan is a list of steps, not a proof that somebody did them. The last column h
 
 | Date | Plan | Reported |
 |---|---|---|
-| 2027-01-02 | [0.94.0](../test-plans/2027-01-02-0.94.0.md) |  |
+| 2027-01-02 | [0.94.0](../test-plans/2027-01-02-0.94.0.md) | Tried, and good to merge. No details given |
 | 2027-01-02 | [0.93.1](../test-plans/2027-01-02-0.93.1.md) |  |
 | 2027-01-02 | [0.93.0](../test-plans/2027-01-02-0.93.0.md) |  |
 | 2027-01-01 | [0.92.2](../test-plans/2027-01-01-0.92.2.md) |  |
