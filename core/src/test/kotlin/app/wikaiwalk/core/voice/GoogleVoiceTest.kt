@@ -61,6 +61,19 @@ class GoogleVoiceTest {
     }
 
     @Test
+    fun `a Swiss greeting is read with its own sounds, or as it is written when Google does not know them`() = runTest {
+        http.add(good)
+        assertEquals(VoiceResult.Done, google.speakToFile("Grüezi", file, kore))
+        assertTrue(""""customPronunciations":{"pronunciations":[{"phrase":"Grüezi","phoneticEncoding":"PHONETIC_ENCODING_IPA","pronunciation":"ˈɡʁyːətsi"}]}""" in http.bodies.last())
+        http.add(HttpAnswer(400, ""))
+        http.add(good)
+        assertEquals(VoiceResult.Done, google.speakToFile("Grüezi", file, kore))
+        assertEquals(3, http.bodies.size)
+        assertTrue("customPronunciations" !in http.bodies.last())
+        assertEquals(12, meter.used.value)
+    }
+
+    @Test
     fun `every failure has its reason`() = runTest {
         for ((answer, problem) in listOf(
             // The first one is what Google really answers to a wrong key.

@@ -16,8 +16,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.io.File
 import java.io.IOException
@@ -87,7 +89,7 @@ class GoogleVoice(
     }
 
     /** Null when the budget is used up. */
-    private suspend fun ask(text: String, voice: String, key: ApiKey): ByteArray? {
+    private suspend fun ask(text: String, voice: String, key: ApiKey, sounds: String? = SOUNDS[text].takeIf { voice.startsWith("de-") }): ByteArray? {
         if (!allowance.isOn) throw AiException(AiProblem.SwitchedOff)
         when (withContext(background) { meter.take(text.length.toLong(), allowance.limit) }) {
             Take.Taken -> Unit
@@ -98,7 +100,18 @@ class GoogleVoice(
             Take.NotSaved -> throw AiException(AiProblem.NotCounted)
         }
         val body = buildJsonObject {
-            putJsonObject("input") { put("text", text) }
+            putJsonObject("input") {
+                put("text", text)
+                if (sounds != null) putJsonObject("customPronunciations") {
+                    putJsonArray("pronunciations") {
+                        addJsonObject {
+                            put("phrase", text)
+                            put("phoneticEncoding", "PHONETIC_ENCODING_IPA")
+                            put("pronunciation", sounds)
+                        }
+                    }
+                }
+            }
             putJsonObject("voice") {
                 put("languageCode", voice.split('-').take(2).joinToString("-"))
                 put("name", voice)
@@ -117,7 +130,10 @@ class GoogleVoice(
         if (answer.status != 200) {
             // Google charges only for what it has spoken. Nobody knows if a lost answer was charged, so that one stays in the count.
             withContext(background) { meter.correct(text.length.toLong(), 0) }
-            throw problem(answer.status, answer.body, key)
+            val problem = problem(answer.status, answer.body, key)
+            // Google may not know one of the sounds. The word as it is written is better than none.
+            if (sounds != null && problem.problem == AiProblem.of(400)) return ask(text, voice, key, sounds = null)
+            throw problem
         }
         if (meter.used.value > CharacterMeter.FREE) allowance.onCosts()
         return withContext(background) {
@@ -159,6 +175,8 @@ class GoogleVoice(
         const val ADDRESS = "https://texttospeech.googleapis.com/v1/text:synthesize"
         const val PAUSE_MILLIS = 60_000L
         const val LONGEST_WAIT_MILLIS = 15_000L
+        /** Words that a German voice reads wrongly, with the sounds of their own dialect. */
+        private val SOUNDS = mapOf("Grüezi" to "ˈɡʁyːətsi")
         private const val TEST_VOICE = "en-US-Chirp3-HD-Kore"
     }
 }
@@ -181,7 +199,7 @@ class AllVoices(
     override suspend fun options(language: String): List<VoiceOption> =
         (if (hasGoogleKey()) googleOptions(language, phoneCountry()) else emptyList()) + phone.options(language)
 
-    /** The voice for somebody who has not chosen one. Null means that the phone chooses. */
-    suspend fun usual(language: String, gender: VoiceGender? = null): String? =
-        if (hasGoogleKey()) googleOptions(language, phoneCountry()).usual(gender) else null
+    /** The voice for somebody who has not chosen one, from this [country] if there is one. Null means that the phone chooses. */
+    suspend fun usual(language: String, gender: VoiceGender? = null, country: String = phoneCountry()): String? =
+        if (hasGoogleKey()) googleOptions(language, country).usual(gender) else null
 }

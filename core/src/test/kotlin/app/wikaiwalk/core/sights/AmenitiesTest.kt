@@ -34,13 +34,13 @@ class AmenitiesTest {
     private fun TestScope.nearby() = GeoapifyClient(http, CreditMeter(store, time()), allowance, time()).let { NearbyAmenities(it, OwnCountry(it, store, borders), store, time()) { key } }
     /** Without the question for the country. */
     private fun asked() = http.requests.filter { "/v2/places" in it }
-    private suspend fun NearbyAmenities.here(north: Double = 0.0) = around(LATITUDE + north / 111_195, LONGITUDE)
+    private suspend fun NearbyAmenities.here(north: Double = 0.0) = around(LATITUDE + north / 111_195, LONGITUDE, THREE)
 
     @Test
     fun `finds the nearest of each kind for one credit each, and asks for no names`() = runTest {
         http.otherwise = FakeHttpClient::amenities
         val state = nearby().here()
-        assertEquals(listOf(AmenityKind.Bench, AmenityKind.Water, AmenityKind.Toilet), state.listed(null, LATITUDE, LONGITUDE, NOON).map { it.kind })
+        assertEquals(THREE.toSet(), state.found.keys)
         assertEquals(3, http.requests.size)
         assertEquals(3, CreditMeter(store, time()).also { it.refresh() }.used.value)
         assertTrue(http.requests.all { "circle%3A-1.9821%2C43.3172%2C1000" in it && "named" !in it && "limit=20" in it }, "${http.requests}")
@@ -61,9 +61,8 @@ class AmenitiesTest {
     fun `the nearest is the nearest from where the user is now`() = runTest {
         http.otherwise = FakeHttpClient::amenities
         val state = nearby().here()
-        val (first, second) = state.listed(AmenityKind.Toilet, LATITUDE, LONGITUDE, NOON)
+        val second = state.listed(AmenityKind.Toilet, LATITUDE, LONGITUDE, NOON)[1]
         assertEquals(second, state.listed(AmenityKind.Toilet, second.latitude, second.longitude, NOON).first())
-        assertEquals(first, state.listed(null, LATITUDE, LONGITUDE, NOON).last())
     }
 
     @Test
@@ -116,7 +115,7 @@ class AmenitiesTest {
         val state = nearby().here()
         assertEquals(setOf(AmenityKind.Toilet, AmenityKind.Bench), state.found.keys)
         assertEquals(AiProblem.ServiceDown, state.problem)
-        assertTrue(state.missing(null).isEmpty(), "nobody knows if there is water")
+        assertTrue(THREE.none(state::isMissing), "nobody knows if there is water")
         http.otherwise = FakeHttpClient::amenities
         assertEquals(3, nearby().here().found.size)
         assertEquals(4, http.requests.size)
@@ -127,19 +126,19 @@ class AmenitiesTest {
         val nothing = HttpAnswer(200, """{"type":"FeatureCollection","features":[]}""")
         http.otherwise = { if ("amenity.toilet" in it && "%2C1000" in it) nothing else FakeHttpClient.amenities(it) }
         val near = nearby().here()
-        assertEquals(listOf(AmenityKind.Toilet), near.missing(null))
-        assertEquals(listOf(AmenityKind.Toilet), near.widenable(AmenityKind.Toilet))
-        assertTrue(near.widenable(AmenityKind.Bench).isEmpty())
-        val far = nearby().around(LATITUDE, LONGITUDE, NearbyAmenities.FAR_METERS, near.widenable(null), near)
+        assertEquals(listOf(AmenityKind.Toilet), THREE.filter(near::isMissing))
+        assertTrue(near.isWidenable(AmenityKind.Toilet))
+        assertTrue(!near.isWidenable(AmenityKind.Bench))
+        val far = nearby().around(LATITUDE, LONGITUDE, THREE.filter(near::isWidenable), NearbyAmenities.FAR_METERS, near)
         assertEquals(4, http.requests.size)
-        assertEquals(3, far.listed(null, LATITUDE, LONGITUDE, NOON).size)
-        assertTrue(far.missing(null).isEmpty())
+        assertEquals(THREE.toSet(), far.found.keys)
+        assertTrue(THREE.none(far::isMissing))
 
         http.otherwise = { nothing }
-        val empty = nearby().around(LATITUDE + 1, LONGITUDE, NearbyAmenities.FAR_METERS)
-        assertEquals(AmenityKind.FIRST to emptyList(), empty.missing(null) to empty.widenable(null))
+        val empty = nearby().around(LATITUDE + 1, LONGITUDE, THREE, NearbyAmenities.FAR_METERS)
+        assertTrue(THREE.all(empty::isMissing) && THREE.none(empty::isWidenable))
         // "Nothing" is remembered too, also for a smaller circle.
-        nearby().around(LATITUDE + 1, LONGITUDE)
+        nearby().around(LATITUDE + 1, LONGITUDE, THREE)
         assertEquals(7, http.requests.size)
     }
 
@@ -153,7 +152,7 @@ class AmenitiesTest {
         assertTrue("categories=amenity.toilet&" in http.requests.last() && "conditions=wheelchair.yes" in http.requests.last())
         val found = state.listed(AmenityKind.AccessibleToilet, LATITUDE, LONGITUDE, NOON)
         assertEquals(listOf(WheelchairAccess.Yes, WheelchairAccess.Yes), found.map { it.wheelchair })
-        assertEquals(near.listed(null, LATITUDE, LONGITUDE, NOON), state.listed(null, LATITUDE, LONGITUDE, NOON), "they don't come twice")
+        assertEquals(near.found, state.found - AmenityKind.AccessibleToilet, "the others stay")
     }
 
     @Test
@@ -176,7 +175,6 @@ class AmenitiesTest {
         assertEquals(listOf("Sample Hospital", "Clinic by the Sea"), names(AmenityKind.Hospital, 12))
         assertEquals(listOf(true, null), state.listed(AmenityKind.Hospital, LATITUDE, LONGITUDE, NOON).map { it.hasEmergencyRoom })
         assertEquals(listOf("1000", "1000", "10000", "10000"), asked().drop(3).map { it.substringAfter("circle%3A-1.9821%2C43.3172%2C").substringBefore('&').substringBefore("%7C") })
-        assertEquals(3, state.listed(null, LATITUDE, LONGITUDE, NOON).size, "\"All\" stays as it was")
         // Saved with their names, also for the next start of the app.
         assertEquals("City Police", nearby().around(LATITUDE, LONGITUDE, kinds = listOf(AmenityKind.Police)).listed(AmenityKind.Police, LATITUDE, LONGITUDE, NOON).last().name)
         assertEquals(8, http.requests.size)
@@ -262,6 +260,7 @@ class AmenitiesTest {
     }
 
     private companion object {
+        val THREE = listOf(AmenityKind.Toilet, AmenityKind.Water, AmenityKind.Bench)
         const val LATITUDE = 43.3172
         const val LONGITUDE = -1.9821
 

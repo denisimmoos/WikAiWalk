@@ -370,13 +370,54 @@
     <string name="tapped_no_key">To find out what is here, the app needs a free key from Geoapify. Google Maps works without a key.</string>
     <string name="tapped_failed">The app can\'t find out what is here.</string>
     <string name="tapped_source">From © OpenStreetMap contributors. Powered by Geoapify.</string>
-    <string name="amenities_open">Toilets, water, pharmacies and more nearby</string>
-    <string name="amenities_map">Map with %1$d toilets, fountains and benches. They are also in the list below.</string>
+    <string name="amenities_open">The country, toilets, pharmacies and more</string>
     <string name="amenities_map_places">Map with %1$d places. They are also in the list below.</string>
-    <string name="amenities_title">Close to you</string>
     <string name="amenities_hint">A tap shows the way in Google Maps</string>
     <string name="amenities_way">Show the way in Google Maps</string>
-    <string name="amenities_all">All</string>
+    <string name="amenities_title">Close to you</string>
+    <string name="amenities_hint_away">Distance from the middle of %1$s</string>
+    <string name="away">This is about %1$s.</string>
+    <string name="away_emergency">These numbers are for %1$s, not for where you are.</string>
+    <string name="away_back">Back to me</string>
+    <string name="customs_info">About the country</string>
+    <string name="customs_hint">Customs and good to know</string>
+    <string name="customs_likes">Locals like it when you</string>
+    <string name="customs_avoid">Better not</string>
+    <string name="customs_do">Good</string>
+    <string name="customs_do_not">Not good</string>
+    <string name="customs_ask">Not sure? Ask the locals</string>
+    <string name="customs_ask_text">Most people are happy to help when you ask in a friendly way.</string>
+    <string name="customs_friendly">Friendly everywhere</string>
+    <string-array name="customs_friendly_lines">
+        <item>Smile and say hello first, in their language if you can</item>
+        <item>Watch what the others do, and do the same</item>
+        <item>Be patient, and say thank you</item>
+        <item>Respect what people believe, also when you see it differently</item>
+        <item>If you did something wrong, a friendly “sorry” helps</item>
+    </string-array>
+    <string name="customs_meet">Meeting people</string>
+    <string name="customs_wear">Clothes and religion</string>
+    <string name="customs_eat">Eating and tips</string>
+    <string name="customs_tradition">Traditions and holidays</string>
+    <string name="customs_law">Laws that surprise visitors</string>
+    <string name="customs_soon">Soon: %1$s, %2$s.</string>
+    <string name="customs_now">Now: %1$s, %2$s.</string>
+    <string name="customs_days">%1$s to %2$s</string>
+    <string name="customs_facts">Good to know</string>
+    <string name="customs_money">Money</string>
+    <string name="customs_words">A few words</string>
+    <string name="customs_romansh">There is no voice for Romansh yet.</string>
+    <string name="customs_word">%1$s, in %2$s</string>
+    <string name="customs_sound">Say: %1$s</string>
+    <string name="customs_say">Listen to “%1$s”</string>
+    <string name="customs_say_stop">Stop “%1$s”</string>
+    <string name="customs_no_voice">This word couldn\'t be read aloud</string>
+    <string name="customs_no_voice_text">The phone has no voice for this language yet, or there is no connection. You can install a voice for free.</string>
+    <string name="customs_install_voice">Install a voice</string>
+    <string name="customs_none">Customs of this country are still missing</string>
+    <string name="customs_none_text">I have nothing checked about it yet. What helps everywhere is below.</string>
+    <string name="customs_unknown">Where are you?</string>
+    <string name="customs_source">From Wikivoyage (CC BY-SA 4.0) and the travel advice of the British government, shortened. Checked in January 2027. Works without internet. Customs differ from person to person.</string>
     <string name="emergency_title">Emergency numbers</string>
     <string name="emergency_hint">%1$s. A tap opens the phone app.</string>
     <string name="emergency_border">You are close to a border: %1$s</string>
@@ -402,7 +443,6 @@
     <string name="amenities_pharmacies">Pharmacies</string>
     <string name="amenities_polices">Police</string>
     <string name="amenities_hospitals">Hospitals</string>
-    <string name="amenities_more">Tap a symbol above for cash machines, pharmacies, the police and hospitals.</string>
     <string name="amenities_toilet">Toilet</string>
     <string name="amenities_water">Drinking water</string>
     <string name="amenities_bench">Bench</string>
@@ -419,7 +459,7 @@
     <string name="amenities_opens_tomorrow">Closed, opens tomorrow at %1$s</string>
     <string name="amenities_opens_on">Closed, opens on %1$s at %2$s</string>
     <string name="amenities_hours_unknown">Opening hours not known</string>
-    <string name="amenities_only_country">Only your country is searched: %1$s.</string>
+    <string name="amenities_only_country">Only this country is searched: %1$s.</string>
     <string name="amenities_open_pharmacies">Open pharmacies in Google Maps</string>
     <string name="amenities_free">free</string>
     <string name="amenities_paid">costs money</string>
@@ -429,7 +469,6 @@
     <string name="amenities_wheelchair_no">no wheelchair access</string>
     <string name="amenities_asking">Looking around you…</string>
     <string name="amenities_nothing">Nothing found nearby</string>
-    <string name="amenities_nothing_all">OpenStreetMap knows no toilet, drinking water or bench within %1$s. There can still be one that nobody has entered.</string>
     <string name="amenities_nothing_toilet">OpenStreetMap knows no toilet within %1$s. There can still be one that nobody has entered.</string>
     <string name="amenities_nothing_accessible">OpenStreetMap knows no toilet with wheelchair access within %1$s. There can still be one that nobody has entered.</string>
     <string name="amenities_nothing_water">OpenStreetMap knows no drinking water within %1$s. There can still be some that nobody has entered.</string>

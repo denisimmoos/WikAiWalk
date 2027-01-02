@@ -49,6 +49,7 @@ import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.map.ActionButton
 import app.wikaiwalk.map.AmenitiesActions
 import app.wikaiwalk.map.AmenitiesSection
+import app.wikaiwalk.map.CountrySection
 import app.wikaiwalk.map.CameraButton
 import app.wikaiwalk.map.CardState
 import app.wikaiwalk.map.MapSection
@@ -155,9 +156,10 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val isTelling = story is StoryState.Speaking || story is StoryState.Paused
         val words by model.teller.parts.collectAsStateWithLifecycle()
         // Every place can be read in the high panel. While it is told, the text there moves along with the voice.
-        val canRise = card != null && !isAsking
-        val isHigh = canRise && options.isReading && !options.isPanelFolded
-        val canRead = canRise && isTelling && words.isNotEmpty()
+        val isCountryOpen = amenities?.isCountryOpen == true
+        val canRise = card != null && !isAsking || isCountryOpen
+        val isHigh = canRise && (if (isCountryOpen) options.isReadingCountry else options.isReading) && !options.isPanelFolded
+        val canRead = card != null && !isAsking && isTelling && words.isNotEmpty()
         val isTold = isTelling || story is StoryState.Preparing
         LaunchedEffect(article?.key, isTold, tour.isOn, amenities == null) {
             // A list of toilets only lies over the place.
@@ -169,6 +171,10 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val finished = kept.firstOrNull { tour.phase == TourPhase.Over && it.id == tour.savedId }
         // Whatever the user opens now is more important than the end of the tour.
         if (finished != null && card == null && map.tapped == null && amenities == null && !isAsking) return activity.tourPages.Goodbye(finished) { map.follow() }
+        fun read(isWanted: Boolean) {
+            if (isCountryOpen) options.isReadingCountry = isWanted else options.isReading = isWanted
+        }
+        LaunchedEffect(amenities == null) { if (amenities == null) options.isReadingCountry = false }
         fun close() = when {
             isAsking -> closeQuestion()
             card != null -> {
@@ -201,7 +207,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         BackHandler(enabled = photoOnMap != null, onBack = activity.photoPages::backToPhoto)
         BackHandler(enabled = (card != null && (photoOnMap == null || ownPhoto.place?.article?.key != article?.key)) || map.tapped != null, onBack = ::closeAndReturn)
         BackHandler(enabled = amenities != null, onBack = map::closeAmenities)
-        BackHandler(enabled = isHigh) { options.isReading = false }
+        BackHandler(enabled = isHigh) { read(false) }
         Warnings(state, playing)
         val picture = card?.image
         if (picture != null && card.isPictureOpen) {
@@ -315,7 +321,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             canRise = canRise,
             onStep = {
                 options.isPanelFolded = it == PanelStep.Folded
-                options.isReading = it == PanelStep.Reading
+                read(it == PanelStep.Reading)
                 if (options.isPanelFolded && isAsking) closeQuestion()
             },
             scroll = scroll,
@@ -332,8 +338,10 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     amenities, map.listedAmenities(amenities), map::placeOf,
                     AmenitiesActions(
                         onKind = map::chooseAmenities,
+                        onInfo = map::showCountry,
                         onEmergency = map::showEmergency,
                         onCountry = map::showEmergency,
+                        onHere = map::follow,
                         onCall = apps::openPhone,
                         onOpenMaps = apps::openMaps,
                         onFurther = map::lookFurtherForAmenities,
@@ -345,7 +353,13 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     fold.isFolded,
                     hasPosition = map.position != null || !map.isFollowing,
                     now = map.now(),
-                )
+                ) { page ->
+                    CountrySection(
+                        page, voices.state.collectAsStateWithLifecycle().value.sample, map.now().toLocalDate(),
+                        onSay = { voices.say(it.spoken, it.voiceLanguage, page.country.orEmpty(), user.effective(options.phoneLanguage()).voiceGender) },
+                        onSilence = voices::silence, onInstallVoice = apps::installVoice, onCountry = map::showCountry, onLanguage = map::speak,
+                    )
+                }
                 card != null -> Card(card, story, tour, isAsking, ::closeAndReturn, fold, ::unfold)
                 map.tapped != null -> map.tapped?.let {
                     TappedSection(it, map::choose, apps::openMaps, { options.open(SettingsRow.Sights) }, ::closeAndReturn, fold, ::unfold)

@@ -62,6 +62,7 @@ import app.wikaiwalk.core.settings.SettingsKeeper
 import app.wikaiwalk.core.sights.AmenitiesState
 import app.wikaiwalk.core.sights.Amenity
 import app.wikaiwalk.core.sights.AmenityKind
+import app.wikaiwalk.core.sights.CountryPage
 import app.wikaiwalk.core.sights.EmergencyCountries
 import app.wikaiwalk.core.sights.EmergencyNumberList
 import app.wikaiwalk.core.sights.EmergencyPage
@@ -129,19 +130,28 @@ data class CardState(
     val isWidePictureOpen get() = isPictureOpen && image?.isWide == true
 }
 
+/** A place that the user has searched for. The panel is about it, and not about where the user is (Denis). */
+data class Away(val name: String, val latitude: Double, val longitude: Double)
+
 /** Toilets, drinking water, pharmacies and so on, in place of the places. */
 data class AmenitiesPage(
-    val state: AmenitiesState = AmenitiesState(isAsking = true),
-    /** Null for the nearest of each. */
+    val state: AmenitiesState = AmenitiesState(),
+    /** Null while the emergency numbers or the information about the country are open. */
     val kind: AmenityKind? = null,
     /** Its sign on the map was tapped. */
     val chosen: Amenity? = null,
     /** What was asked for last, and how far away. */
-    val asked: List<AmenityKind> = AmenityKind.FIRST,
+    val asked: List<AmenityKind> = emptyList(),
     val radiusMeters: Int = NearbyAmenities.NEAR_METERS,
     /** The emergency numbers, in place of a list. */
     val emergency: EmergencyPage? = null,
-)
+    /** About the country. It is open at the start (Denis). */
+    val country: CountryPage = CountryPage(emptyList()),
+    /** Null where the user is. */
+    val away: Away? = null,
+) {
+    val isCountryOpen get() = kind == null && emergency == null
+}
 
 class MapViewModel(
     private val tiles: WebFiles,
@@ -217,7 +227,10 @@ class MapViewModel(
     fun onSurroundings(surroundings: MainUiState) {
         around = surroundings
         if (isFollowing && surroundings.hasNews) places = surroundings.places
-        if (amenities?.emergency?.isChosen == false) amenities = amenities?.copy(emergency = emergencyHere())
+        amenities?.takeIf { it.away == null }?.let { page ->
+            val here = emergencyHere()
+            amenities = page.copy(emergency = page.emergency?.let { if (it.isChosen) it else here }, country = page.country.updated(here.asCountry(null)))
+        }
         val now = when (val location = surroundings.location) {
             is LocationStatus.Found -> location.position
             is LocationStatus.Lost -> location.last
@@ -324,6 +337,8 @@ class MapViewModel(
         looked = null
         searched = null
         elsewhere = null
+        searchedFor = null
+        if (amenities?.away != null) moveAmenities(null)
         // Without a position there is nothing to go back to, only the map that waits for it.
         if (position == null) view = null
         if (around.hasNews || position == null) places = around.places
@@ -563,14 +578,25 @@ class MapViewModel(
     /** How close the map was before it showed something further away, and how close it is for that. */
     private var zoomBefore: Pair<Double, Double>? = null
 
-    /** They are looked for around the user, wherever the map is. */
+    /** Around the user, wherever the map is. Only after a search they are about the place that was found (Denis). */
     fun openAmenities() {
         clearTapped()
-        if (!isFollowing && position != null) follow()
+        val away = searchedFor.takeIf { !isFollowing }
+        if (!isFollowing && position != null && away == null) follow()
         taps++
-        amenities = AmenitiesPage()
-        // Without a position, it waits for the first one.
-        if (position != null || !isFollowing) askForAmenities()
+        amenities = pageFor(away)
+    }
+
+    private fun pageFor(away: Away?) = AmenitiesPage(away = away, country = emergencyAt(away).asCountry(away))
+
+    /** What is open stays open, for another place. */
+    private fun moveAmenities(away: Away?) {
+        val page = amenities ?: return
+        lookingForAmenities?.cancel()
+        lookingForAmenities = null
+        zoomBefore = null
+        amenities = pageFor(away).copy(emergency = page.emergency?.let { emergencyAt(away) })
+        page.kind?.let(::chooseAmenities)
     }
 
     fun closeAmenities() {
@@ -582,18 +608,20 @@ class MapViewModel(
 
     /** What wasn't found nearby is looked for further away, and so is what has failed before. */
     fun lookFurtherForAmenities() {
-        amenities = amenities?.run { copy(asked = AmenityKind.FIRST - state.found.keys + state.widenable(kind), radiusMeters = NearbyAmenities.FAR_METERS) }
+        amenities = amenities?.run { copy(asked = listOfNotNull(kind?.takeIf(state::isWidenable)), radiusMeters = NearbyAmenities.FAR_METERS) }
         askForAmenities()
     }
 
     /** Also once more after a failure. What did arrive was saved and isn't paid again. */
     fun askForAmenities() {
         val page = amenities ?: return
+        if (page.asked.isEmpty()) return
+        // Without a position, it waits for the first one.
+        amenities = page.copy(state = page.state.copy(isAsking = true, problem = null, detail = null))
         val from = amenitiesFrom() ?: return
         lookingForAmenities?.cancel()
-        amenities = page.copy(state = page.state.copy(isAsking = true, problem = null, detail = null))
         lookingForAmenities = viewModelScope.launch {
-            val state = nearbyAmenities.around(from.first, from.second, page.radiusMeters, page.asked, page.state)
+            val state = nearbyAmenities.around(from.first, from.second, page.asked, page.radiusMeters, page.state)
             amenities = amenities?.copy(state = state)
             showNearestAmenities()
             // Chosen in the meantime. What has just arrived is saved and costs nothing.
@@ -601,11 +629,11 @@ class MapViewModel(
         }
     }
 
-    fun chooseAmenities(kind: AmenityKind?) {
+    fun chooseAmenities(kind: AmenityKind) {
         val page = amenities?.copy(kind = kind, chosen = null, emergency = null) ?: return
         amenities = page
-        // All but the first three are only asked for when somebody wants them. What is still missing is asked for with them.
-        if (kind != null && kind !in page.state.found && kind !in page.asked) {
+        // Each is only asked for when somebody wants it. What is still missing is asked for with it.
+        if (kind !in page.state.found && kind !in page.asked) {
             val isOpen = page.state.isAsking || page.state.problem != null
             amenities = if (isOpen) page.copy(asked = page.asked + kind) else page.copy(asked = listOf(kind), radiusMeters = NearbyAmenities.NEAR_METERS)
             // Breaking off what is on its way would pay for it twice.
@@ -617,8 +645,29 @@ class MapViewModel(
 
     /** The emergency numbers of the country where the user is, or was last. They need no internet and cost nothing. */
     fun showEmergency() {
-        showEmergency(emergencyHere())
+        showEmergency(emergencyAt(amenities?.away))
     }
+
+    fun showCountry() {
+        amenities = amenities?.copy(kind = null, chosen = null, emergency = null) ?: return
+        zoomBack()
+    }
+
+    /** One near the border, or one from the list of all. */
+    fun showCountry(country: String) {
+        val page = amenities ?: return
+        amenities = page.copy(country = if (country in page.country.countries) page.country.copy(country = country, chosenLanguage = null) else CountryPage(listOf(country), isChosen = true))
+    }
+
+    /** Another language of the same country. */
+    fun speak(language: String) {
+        amenities = amenities?.run { copy(country = country.copy(chosenLanguage = language)) }
+    }
+
+    private fun EmergencyPage.asCountry(away: Away?) =
+        CountryPage(countries, seenAtMillis = seenAtMillis, at = away?.let { it.latitude to it.longitude } ?: position?.let { it.latitude to it.longitude })
+
+    private fun emergencyAt(away: Away?) = if (away == null) emergencyHere() else EmergencyNumberList.page(emergencyCountries.at(away.latitude, away.longitude))
 
     private fun emergencyHere(): EmergencyPage {
         val found = around.location as? LocationStatus.Found
@@ -645,8 +694,9 @@ class MapViewModel(
 
     /** Of the list, with what was tapped on the map at the top. */
     fun listedAmenities(page: AmenitiesPage): List<Amenity> {
+        val kind = page.kind ?: return emptyList()
         val from = amenitiesFrom() ?: return emptyList()
-        val all = page.state.listed(page.kind, from.first, from.second, now())
+        val all = page.state.listed(kind, from.first, from.second, now())
         return listOfNotNull(page.chosen) + (all - setOfNotNull(page.chosen))
     }
 
@@ -654,22 +704,24 @@ class MapViewModel(
     fun now(): LocalDateTime = Instant.ofEpochMilli(clock.epochMillis()).atZone(ZoneId.systemDefault()).toLocalDateTime()
 
     fun amenitiesOnMap(): List<Amenity> {
-        val from = amenitiesFrom() ?: return emptyList()
-        return amenities?.takeIf { it.emergency == null }?.run { state.onMap(kind, from.first, from.second) }.orEmpty()
+        val kind = amenities?.kind ?: return emptyList()
+        return amenities?.state?.found?.get(kind)?.amenities.orEmpty()
     }
 
-    fun placeOf(amenity: Amenity): Place = (position ?: Position(amenity.latitude, amenity.longitude, 0.0, 0)).let { amenity.seenFrom(it.latitude, it.longitude) }
+    /** Away from the user there is no left and right, only the distance from the place that was found. */
+    fun placeOf(amenity: Amenity): Place = amenities?.away?.let { amenity.seenFrom(it.latitude, it.longitude).copy(bearing = null) }
+        ?: (position ?: Position(amenity.latitude, amenity.longitude, 0.0, 0)).let { amenity.seenFrom(it.latitude, it.longitude) }
 
     /** Without a position, where the user looks. */
-    private fun amenitiesFrom(): Pair<Double, Double>? = position?.let { it.latitude to it.longitude } ?: view?.let { it.latitude to it.longitude }
+    private fun amenitiesFrom(): Pair<Double, Double>? = amenities?.away?.let { it.latitude to it.longitude } ?: position?.let { it.latitude to it.longitude } ?: view?.let { it.latitude to it.longitude }
 
     private fun showNearestAmenities() {
-        val page = amenities?.takeIf { it.emergency == null } ?: return
+        val page = amenities?.takeIf { it.kind != null } ?: return
         val now = screen ?: return
         // After a hospital far away, the next toilet would be a dot among others.
         zoomBack()
         val before = view?.zoom ?: return
-        for (one in listedAmenities(page).take(AmenityKind.of(page.kind).size)) view = view?.showing(one.latitude, one.longitude, now)
+        listedAmenities(page).firstOrNull()?.let { view = view?.showing(it.latitude, it.longitude, now) }
         zoomBefore = view?.zoom?.takeIf { it != before }?.let { before to it }
     }
 
@@ -750,6 +802,9 @@ class MapViewModel(
     var elsewhere by mutableStateOf<Elsewhere?>(null)
         private set
 
+    /** What the user has searched for, until the map goes back to the user. */
+    private var searchedFor: Away? = null
+
     private fun lookAt(at: Article) {
         // Close to the user, the weather is the same.
         val isNear = position?.let { at.distanceFrom(it.latitude, it.longitude) <= PlaceWeather.SAME_METERS } == true
@@ -767,13 +822,19 @@ class MapViewModel(
     fun goTo(found: FoundPlace) {
         val at = found.article
         if (!found.isArea && isFollowing && places.any { it.article.key == at.key }) return selectFromList(placeOf(YourPlace(at)))
+        val open = amenities
         closeCard()
         clearTapped()
         view = (view ?: MapView.of(at.latitude, at.longitude)).centredOn(at.latitude, at.longitude).copy(zoom = found.zoom)
         places = emptyList()
         startLooking()
         lookAt(at)
-        if (found.isArea) searched = at.title else select(placeOf(YourPlace(at)))
+        searchedFor = Away(at.title, at.latitude, at.longitude).takeIf { elsewhere != null }
+        if (!found.isArea) return select(placeOf(YourPlace(at)))
+        searched = at.title
+        // The panel was open before the search, so it is about the town now.
+        amenities = open
+        moveAmenities(searchedFor)
     }
 
     /** How the map was before it showed the spot of a photo. */

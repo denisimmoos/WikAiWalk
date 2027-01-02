@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
@@ -34,7 +35,10 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.sights.AmenityKind
 import app.wikaiwalk.core.sights.NearbyAmenities
 import app.wikaiwalk.core.sights.OwnCountry
+import app.wikaiwalk.core.voice.VoiceResult
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
+import app.wikaiwalk.core.wiki.FoundPlace
 import app.wikaiwalk.core.wiki.HttpAnswer
 import java.io.File
 import java.time.Duration
@@ -70,7 +74,7 @@ class AmenitiesInAppTest {
 
     private val app: TestApplication = ApplicationProvider.getApplicationContext()
     private lateinit var scenario: ActivityScenario<MainActivity>
-    private val button = "Toilets, water, pharmacies and more nearby"
+    private val button = "The country, toilets, pharmacies and more"
     private var answer: (String) -> HttpAnswer = FakeHttpClient::amenities
     private val asked = mutableListOf<String>()
     private var isCountryKnown = true
@@ -111,7 +115,7 @@ class AmenitiesInAppTest {
         isTrue()
     }
 
-    private fun has(text: String) = screen.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    private fun has(text: String) = screen.onAllNodes(hasText(text, substring = true) or hasContentDescription(text)).fetchSemanticsNodes().isNotEmpty()
 
     private fun textOf(part: String) = screen.onAllNodes(hasText(part, substring = true)).onFirst().fetchSemanticsNode().config[SemanticsProperties.Text].joinToString(" ")
 
@@ -124,8 +128,7 @@ class AmenitiesInAppTest {
 
     private fun open() {
         screen.onNodeWithContentDescription(button).performClick()
-        waitFor("Close to you")
-        waitUntil("the answer") { !has("Looking around you…") }
+        waitFor("About the country")
     }
 
     private fun opened() = shadowOf(app).nextStartedActivity?.dataString
@@ -154,27 +157,137 @@ class AmenitiesInAppTest {
     }
 
     @Test
-    fun `a tap shows the nearest of each, and one on a line leads there on foot`() {
+    fun `it opens with the country and asks for nothing, and one on a line leads there on foot`() {
         start()
         draw("closed")
         open()
         draw("open")
-        assertEquals(3, asked.size)
-        waitFor("43 m, north")
-        waitFor("Free, with wheelchair access")
+        waitFor("United States")
+        assertTrue(has("Locals like it when you") && has("Better not") && has("Not sure? Ask the locals") && has("Friendly everywhere"))
         screen.onNodeWithText("Old mill").assertDoesNotExist()
-        screen.onNodeWithContentDescription("Map with 6 toilets, fountains and benches", substring = true).assertExists()
-        tap("Toilet")
-        assertEquals("google.navigation:q=43.31819,-1.98210&mode=w", opened())
+        assertEquals(0, asked.size)
         choose("Toilets")
         waitFor("150 m, south")
         draw("toilets")
+        assertEquals(1, asked.size)
+        waitFor("Free, with wheelchair access")
         assertTrue(has("Costs money, no wheelchair access") && has("Only for customers"))
-        screen.onNodeWithText("Drinking water").assertDoesNotExist()
+        screen.onNodeWithText("Better not").assertDoesNotExist()
+        tap("Toilet")
+        assertEquals("google.navigation:q=43.31819,-1.98210&mode=w", opened())
         // The same again costs nothing.
-        assertEquals(3, asked.size)
+        choose(info)
+        waitFor("Better not")
+        choose("Toilets")
+        waitFor("150 m, south")
+        assertEquals(1, asked.size)
         screen.onNodeWithContentDescription("Close").performClick()
         waitFor("Old mill")
+    }
+
+    private val info = "About the country"
+
+    @Test
+    fun `a word is read by a voice of its own language, whatever the profile speaks`() {
+        country("ES")
+        app.settings.change { save(chosen.copy(language = "fr", voice = "fr-FR-Chirp3-HD-Kore")) }
+        start()
+        open()
+        // San Sebastián.
+        waitFor("Kaixo")
+        draw("words")
+        assertTrue(has("Hello, in Basque") && has("Say: KYE-sho"))
+        choose("Listen to “Kaixo”")
+        waitUntil("the word") { "Kaixo" in app.phoneVoice.spoken }
+        assertEquals("eu" to null, app.phoneVoice.languages.last() to app.phoneVoice.voices.last())
+        tap("Spanish")
+        waitFor("Hola")
+        assertTrue(!has("Kaixo"))
+        app.phoneVoice.result = { VoiceResult.Failed }
+        choose("Listen to “Hola”")
+        waitFor("This word couldn't be read aloud")
+        draw("no-voice")
+        assertEquals("es", app.phoneVoice.languages.last())
+    }
+
+    @Test
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    fun `the country can be pulled up, and the way back makes it small first`() {
+        country("CH")
+        start()
+        open()
+        fun isLarge() = has("Smaller text, more map")
+        waitUntil("the grip") { has("Fold down, more map") }
+        assertTrue(!isLarge())
+        screen.onNodeWithContentDescription("Fold down, more map").performCustomAccessibilityActionWithLabel("Larger panel, for reading")
+        waitUntil("the large panel", ::isLarge)
+        draw("high")
+        choose("Toilets")
+        waitUntil("the small panel") { !isLarge() }
+        choose(info)
+        waitUntil("the large panel again", ::isLarge)
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitUntil("the small panel") { !isLarge() }
+        waitFor("Better not")
+    }
+
+    @Test
+    fun `near a border both countries can be chosen, and the customs follow`() {
+        country("ES", "FR")
+        start()
+        open()
+        waitFor("Kaixo")
+        tap("France")
+        waitFor("Bonjour")
+        draw("border")
+        assertTrue(!has("Kaixo"))
+    }
+
+    @Test
+    fun `a country without texts has general advice and its money`() {
+        country("PL")
+        start()
+        open()
+        waitFor("Customs of this country are still missing")
+        draw("no-texts")
+        assertTrue(has("Friendly everywhere") && has("Polish Zloty"))
+        screen.onNodeWithText("A few words").assertDoesNotExist()
+    }
+
+    private fun goTo(title: String, latitude: Double, longitude: Double) = scenario.onActivity {
+        it.map.goTo(FoundPlace(Article(77, "en", title, latitude, longitude, "https://x/77", 1, placeType = "city", isBroad = true)))
+    }
+
+    @Test
+    fun `the panel follows the town that was searched for, and comes back`() {
+        app.country.find = { latitude, _ -> if (latitude > 45) "CH" else "ES" }
+        start()
+        open()
+        waitFor("Kaixo")
+        goTo("Geneva", 46.204, 6.143)
+        waitFor("This is about Geneva.")
+        waitFor("Bonjour")
+        draw("away")
+        assertTrue(has("Switzerland") && !has("Kaixo"))
+        choose(red)
+        waitFor("These numbers are for Geneva, not for where you are.")
+        draw("away-emergency")
+        assertTrue(has("117"))
+        choose("Toilets")
+        waitUntil("the question") { asked.isNotEmpty() }
+        assertTrue("6.143" in asked.last(), asked.last())
+        tap("Back to me")
+        waitUntil("the toilets here") { has("150 m, south") }
+        assertTrue(!has("Geneva"))
+        choose(info)
+        waitFor("Kaixo")
+        // Opened only after the search, it is about the town too.
+        screen.onNodeWithContentDescription("Close").performClick()
+        goTo("Lugano", 46.004, 8.951)
+        open()
+        waitFor("Buongiorno")
+        scenario.onActivity { it.map.follow() }
+        waitFor("Kaixo")
     }
 
     private val red = "Emergency numbers"
@@ -191,34 +304,34 @@ class AmenitiesInAppTest {
         country("FR")
         start()
         open()
-        // "All" is chosen at the start.
-        screen.onNodeWithText("All").assertIsSelected()
+        // The country is chosen at the start.
+        screen.onNodeWithContentDescription(info).assertIsSelected()
         choose(red)
         waitFor("France. A tap opens the phone app.")
         draw("emergency-france")
-        screen.onNodeWithText("Bench").assertDoesNotExist()
-        screen.onNodeWithText("All").assertIsNotSelected()
+        screen.onNodeWithText("Better not").assertDoesNotExist()
+        screen.onNodeWithContentDescription(info).assertIsNotSelected()
         tap("Ambulance")
         assertEquals(Intent.ACTION_DIAL to "tel:15", dialled())
         tap("Emergency")
         assertEquals(Intent.ACTION_DIAL to "tel:112", dialled())
-        assertEquals(3, asked.size)
-        tap("All")
-        waitFor("43 m, north")
+        assertEquals(0, asked.size)
+        choose(info)
+        waitFor("Better not")
     }
 
     @Test
-    fun `the red button and all stay in place while the others move`() {
+    fun `the red button and the country stay in place while the others move`() {
         start()
         open()
         fun left(what: SemanticsMatcher) = screen.onNode(what).fetchSemanticsNode().positionInRoot.x
-        val (before, all) = left(hasContentDescription(red)) to left(hasText("All"))
+        val (before, all) = left(hasContentDescription(red)) to left(hasContentDescription(info))
         val toilets = left(hasContentDescription("Toilets"))
         assertTrue(before < all && all < toilets)
         choose("Hospitals")
         waitFor("Sample Hospital")
         draw("emergency-swiped")
-        assertEquals(before to all, left(hasContentDescription(red)) to left(hasText("All")))
+        assertEquals(before to all, left(hasContentDescription(red)) to left(hasContentDescription(info)))
         assertTrue(left(hasContentDescription("Toilets")) < toilets)
     }
 
@@ -259,7 +372,7 @@ class AmenitiesInAppTest {
         shadowOf(app).grantPermissions(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         scenario = ActivityScenario.launch(MainActivity::class.java)
         screen.onNodeWithContentDescription(button).performClick()
-        waitFor("Close to you")
+        waitFor("About the country")
         choose(red)
     }
 
@@ -290,14 +403,13 @@ class AmenitiesInAppTest {
         choose("Accessible toilets")
         waitFor("700 m, south")
         draw("accessible")
-        assertEquals(4, asked.size)
-        screen.onNodeWithText("Bench").assertDoesNotExist()
+        assertEquals(1, asked.size)
         assertTrue(!has("300 m"))
-        tap("All")
+        choose("Benches")
         waitFor("43 m, north")
         choose("Accessible toilets")
         waitFor("700 m, south")
-        assertEquals(4, asked.size)
+        assertEquals(2, asked.size)
         // Without internet, the failure belongs to this choice alone.
         screen.onNodeWithContentDescription("Close").performClick()
         answer = { if ("conditions" in it) HttpAnswer(503, "") else FakeHttpClient.amenities(it) }
@@ -317,22 +429,22 @@ class AmenitiesInAppTest {
         answer = { isReady.await(10, TimeUnit.SECONDS); FakeHttpClient.amenities(it) }
         start()
         screen.onNodeWithContentDescription(button).performClick()
+        choose("Toilets")
         waitFor("Looking around you…")
         choose("Accessible toilets")
         isReady.countDown()
         waitFor("700 m, south")
-        assertEquals(4, asked.size)
+        assertEquals(2, asked.size)
     }
 
     @Test
     fun `cash machines and the others are further along the line, cost one credit each, and say if they are open`() {
         start()
         open()
-        assertTrue(has("Tap a symbol above for cash machines"))
         choose("Pharmacies")
         waitFor("Sample Pharmacy")
         draw("pharmacies")
-        assertEquals(4, asked.size)
+        assertEquals(1, asked.size)
         screen.onNodeWithContentDescription("Map with 4 places", substring = true).assertExists()
         fun top(text: String) = screen.onNodeWithText(text, substring = true).fetchSemanticsNode().positionInRoot.y
         assertTrue(top("Sample Pharmacy") < top("Blue Pharmacy") && top("Garden Pharmacy") < top("Corner Pharmacy"), "the closed one is last")
@@ -354,10 +466,10 @@ class AmenitiesInAppTest {
         waitFor("Sample Hospital")
         draw("hospitals")
         assertTrue(has("With emergency room") && has("4.2 km") && !has("Closed"))
-        assertTrue(has("Only your country is searched: Spain.") && "countrycode%3Aes" in asked.last())
+        assertTrue(has("Only this country is searched: Spain.") && "countrycode%3Aes" in asked.last())
         choose("Pharmacies")
         waitFor("Sample Pharmacy")
-        assertEquals(7, asked.size)
+        assertEquals(4, asked.size)
     }
 
     @Test
@@ -413,13 +525,13 @@ class AmenitiesInAppTest {
         open()
         choose("Police")
         waitFor("Nothing found nearby")
-        assertTrue(has("no police station within 10 km") && has("Only your country is searched: Spain."))
+        assertTrue(has("no police station within 10 km") && has("Only this country is searched: Spain."))
         draw("none-in-country")
         isCountryKnown = false
         app.safeStore.write(OwnCountry.FILE, "[]")
         choose("Hospitals")
         waitFor("Hendaye Hospital")
-        assertTrue(has("France") && !has("Only your country"))
+        assertTrue(has("France") && !has("Only this country"))
         draw("country")
     }
 
@@ -466,16 +578,21 @@ class AmenitiesInAppTest {
     fun `a tap on a sign puts it at the top, and one beside the signs does nothing`() {
         start()
         open()
+        choose("Toilets")
+        waitFor("150 m, south")
         var at = Offset.Zero
         scenario.onActivity {
             val now = it.map.screen!!
             val far = it.map.amenitiesOnMap().last { one -> one.kind == AmenityKind.Toilet && one.latitude < 43.3172 }
             at = it.map.view!!.onScreen(far.latitude, far.longitude, now).let { spot -> Offset(spot.x.toFloat(), spot.y.toFloat()) }
         }
-        val map = screen.onNodeWithContentDescription("Map with 6 toilets", substring = true)
+        val map = screen.onNodeWithContentDescription("They are also in the list below", substring = true)
         map.performTouchInput { click(at) }
-        waitFor("150 m, south")
-        scenario.onActivity { assertNotNull(it.map.amenities?.chosen) }
+        waitUntil("the chosen one") {
+            var isChosen = false
+            scenario.onActivity { isChosen = it.map.amenities?.chosen != null }
+            isChosen
+        }
         draw("chosen")
         map.performTouchInput { click(at + Offset(200f, 0f)) }
         shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(1))
@@ -503,6 +620,7 @@ class AmenitiesInAppTest {
         answer = { HttpAnswer(200, """{"type":"FeatureCollection","features":[]}""") }
         start()
         open()
+        choose("Toilets")
         waitFor("Nothing found nearby")
         draw("nothing")
         val nothing = answer
@@ -512,8 +630,8 @@ class AmenitiesInAppTest {
         answer = nothing
         asked.clear()
         tap("Try again")
-        waitUntil("the wider look") { asked.size == 3 && !has("Looking around you…") }
-        assertTrue(asked.takeLast(3).all { "3000" in it })
+        waitUntil("the wider look") { asked.size == 1 && !has("Looking around you…") }
+        assertTrue(asked.all { "3000" in it })
         assertTrue(!has("Look within"))
         tap("Toilets in Google Maps")
         assertEquals("geo:0,0?q=public+toilet", opened())
@@ -524,12 +642,13 @@ class AmenitiesInAppTest {
         answer = { HttpAnswer(503, "") }
         start()
         open()
+        choose("Toilets")
         waitFor("Not everything could be looked up")
         draw("failed")
         assertTrue(has("Toilets in Google Maps"))
         answer = FakeHttpClient::amenities
         tap("Try again")
-        waitFor("43 m, north")
+        waitFor("150 m, south")
         assertTrue(!has("Not everything could be looked up"))
     }
 

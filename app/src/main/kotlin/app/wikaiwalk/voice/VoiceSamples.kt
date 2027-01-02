@@ -22,8 +22,7 @@ import java.io.File
 /** Lets the user hear a voice. Use it on the main thread only. */
 class VoiceSamples(private val context: Context, private val voice: Voice, private val folder: File) {
     /** Google counts every character, so each of its samples is asked for only once. */
-    private suspend fun file(language: String, name: String?): File? {
-        val text = sampleText(language)
+    private suspend fun file(language: String, name: String?, text: String): File? {
         val kept = if (name != null && isGoogleVoice(name)) File(folder, "$name-${text.hashCode()}") else null
         val new = File(folder, "sample.wav")
         val isKept = withContext(Dispatchers.IO) {
@@ -37,8 +36,8 @@ class VoiceSamples(private val context: Context, private val voice: Voice, priva
     }
 
     /** Returns when the sample has ended, and says if it could be heard. Cancelling it silences it. */
-    suspend fun play(language: String, name: String?, sound: VoiceSound, onSound: () -> Unit): Boolean {
-        val file = file(language, name) ?: return false
+    suspend fun play(language: String, name: String?, sound: VoiceSound, text: String = sampleText(language), onSound: () -> Unit): Boolean {
+        val file = file(language, name, text) ?: return false
         val ended = CompletableDeferred<Boolean>()
         val player = ExoPlayer.Builder(context)
             .setAudioAttributes(

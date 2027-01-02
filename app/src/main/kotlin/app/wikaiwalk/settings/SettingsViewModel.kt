@@ -82,6 +82,9 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     var isReading by mutableStateOf(false)
     val highPanel = HighPanel()
 
+    /** The same for the information about a country. */
+    var isReadingCountry by mutableStateOf(false)
+
     private var warnings = emptySet<String>()
 
     /** What the user has to know now is in the panel, so a new warning opens it. It can be folded again. */

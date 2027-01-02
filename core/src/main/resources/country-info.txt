@@ -1,0 +1,557 @@
+# Customs and general information. How it was checked, and how to write a line, is in docs/COUNTRY_INFO.md.
+
+@CH
++ say “Grüezi” when you enter a small shop
++ come on time, to the minute
++ ask before you take a picture of somebody
+- be loud on Sundays and after 10 at night
+- drop litter, it can cost a fine
+- talk loudly or phone in the quiet zone of a train
+meet: Shake hands the first time. Three kisses on the cheek are for friends. Don’t use first names before somebody offers it.
+wear: No special rules in everyday life. In churches, speak quietly.
+eat: Service is in the bill. People round up, or give 5 to 10% in a nice restaurant.
+tradition: People like rules and quiet. Sunday is the day of rest.
+law: Filming or photographing people without asking is not allowed. Trams and buses are checked often, and travelling without a ticket is expensive.
+event: 2027-02-15 2027-02-17 | Basel Carnival | It starts at 4 in the morning.
+event: 08-01 | Swiss National Day | With fireworks in many places.
+fact: Money | Swiss franc
+fact: Languages | German, French, Italian, Romansh
+fact: Tap water | Good to drink
+fact: Plug | Type J, 230 V
+fact: Shops on Sunday | Mostly closed
+fact: Traffic | On the right
+~de German
+word: Hello | Grüezi | gsw | GRÜ-eh-tsi, ü as in French “tu”
+word: Thank you | Danke | de | DAHN-keh
+word: Please | Bitte | de | BIT-teh
+word: Goodbye | Auf Wiedersehen | de | owf VEE-der-zay-en
+~fr French
++ say “Bonjour” when you enter a small shop
+meet: Shake hands the first time. Friends kiss three times on the cheek, which is more usual here than in the German part. Say “vous” until somebody offers “tu”.
+word: Hello | Bonjour | fr | bon-ZHOOR
+word: Thank you | Merci | fr | mair-SEE
+word: Please | S’il vous plaît | fr | seel voo PLEH
+word: Goodbye | Au revoir | fr | oh ruh-VWAHR
+~it Italian
++ say “Buongiorno” when you enter a small shop
+meet: Shake hands the first time. Say “Lei” until somebody offers “tu”.
+word: Hello | Buongiorno | it | bwon-JOR-no
+word: Thank you | Grazie | it | GRAH-tsyeh
+word: Please | Per favore | it | pair fa-VO-reh
+word: Goodbye | Arrivederci | it | ah-ree-veh-DAIR-chee
+~rm Romansh
++ say “Allegra” or “Grüezi” when you enter a small shop
+word: Hello | Allegra | rm | ah-LEH-grah
+word: Thank you | Grazia | rm | GRAH-tsyah
+word: Please | Per plaschair | rm | pair plah-ZHAIR
+word: Goodbye | A revair | rm | ah reh-VAIR
+
+@DE
++ come on time
++ say clearly what you think, in a friendly way
++ wait at a red light, even when no car comes
+- walk on the cycle path
+- be loud on Sundays or late at night
+- use first names at once with older people
+meet: Shake hands and say your name. Many people give their surname first. Honest words are not meant to be rude.
+wear: No special rules in everyday life. In churches, speak quietly.
+eat: Round up, or give up to 10%. Tell the waiter the sum before you pay.
+tradition: Sunday is a quiet day. Carnival is big along the Rhine.
+law: Nazi symbols and the Hitler salute are forbidden, also as a joke.
+event: 2027-02-08 2027-02-08 | Rose Monday | Large carnival parades, for example in Cologne.
+event: 10-03 | Day of German Unity | Shops are closed.
+fact: Money | Euro
+fact: Language | German
+fact: Tap water | Good to drink
+fact: Plug | Type F, 230 V
+fact: Shops on Sunday | Mostly closed
+fact: Traffic | On the right
+word: Hello | Guten Tag | de | GOO-ten tahk
+word: Thank you | Danke | de | DAHN-keh
+word: Please | Bitte | de | BIT-teh
+word: Goodbye | Auf Wiedersehen | de | owf VEE-der-zay-en
+
+@AT
++ say “Grüß Gott” when you enter a shop, and “Auf Wiedersehen” when you leave
++ look people in the eye when you greet them or drink a toast
++ take off your shoes in somebody’s home
+- raise your voice in public
+- drink before everybody has said “Prost”
+- call an Austrian a German
+meet: Shake hands, say your name and look at the other person. Titles such as “Doktor” matter to older people.
+wear: No special rules in everyday life. In churches, speak quietly.
+eat: 5 to 10% is usual in a restaurant.
+tradition: Good manners are important. On hikes, people greet each other with “Servus” or “Grüß Gott”.
+law: Nazi symbols and the Hitler salute are forbidden, also as a joke. Covering your face in public can cost a fine. Stamp your ticket before the ride.
+event: 01-06 | Epiphany | Shops are closed.
+event: 10-26 | Austrian National Day | Shops are closed.
+fact: Money | Euro
+fact: Language | German
+fact: Tap water | Good to drink
+fact: Plug | Type F, 230 V
+fact: Shops on Sunday | Mostly closed
+fact: Traffic | On the right
+word: Hello | Grüß Gott | de | grüss GOT, ü as in French “tu”
+word: Thank you | Danke | de | DAHN-keh
+word: Please | Bitte | de | BIT-teh
+word: Goodbye | Auf Wiedersehen | de | owf VEE-der-zay-en
+
+@LI
++ greet people in small shops and on hikes
++ speak of the Prince with respect
++ keep Sundays quiet
+- call the people Swiss, Austrian or German
+- drop litter
+- be loud late at night
+meet: Shake hands the first time. Three kisses on the cheek are for friends.
+wear: No special rules in everyday life. In churches, speak quietly.
+eat: Service is in the bill. People round up when they were happy.
+tradition: The country is small, old and proud of its princely family. It is mostly Catholic.
+event: 01-06 | Epiphany | Shops are closed.
+event: 08-15 | National Day of Liechtenstein | With fireworks in Vaduz.
+fact: Money | Swiss franc
+fact: Language | German
+fact: Tap water | Good to drink
+fact: Plug | Type J, 230 V
+fact: Shops on Sunday | Mostly closed
+fact: Traffic | On the right
+word: Hello | Guten Tag | de | GOO-ten tahk
+word: Thank you | Danke | de | DAHN-keh
+word: Please | Bitte | de | BIT-teh
+word: Goodbye | Auf Wiedersehen | de | owf VEE-der-zay-en
+
+@FR
++ say “Bonjour” first, before you ask for anything
++ greet the staff when you enter a shop
++ say “Monsieur” or “Madame”
+- be loud in a restaurant or museum
+- start in English without a greeting
+- wear swimwear away from the beach
+meet: A greeting comes before everything else. Friends kiss on the cheek, others shake hands.
+wear: People dress with some care. In churches, cover your shoulders and speak quietly.
+eat: Service is in the price. People leave some coins or a few euros when they were happy. Bread and a “carafe d’eau” are free.
+tradition: A good discussion is a pleasure, not a quarrel. Lunch is taken seriously.
+law: Covering your face in public is illegal and can cost up to 150 euros. In public pools, loose swimming shorts are not allowed.
+event: 07-14 | National Day | With fireworks and parades.
+fact: Money | Euro
+fact: Language | French
+fact: Tap water | Good to drink
+fact: Plug | Type E, 230 V
+fact: Traffic | On the right
+word: Hello | Bonjour | fr | bon-ZHOOR
+word: Thank you | Merci | fr | mair-SEE
+word: Please | S’il vous plaît | fr | seel voo PLEH
+word: Goodbye | Au revoir | fr | oh ruh-VWAHR
+
+@IT
++ say “Buongiorno” or “Buonasera” when you enter a shop
++ ask “Parla inglese?” before you speak English
++ cover your shoulders and knees in a church
+- sit on the steps of monuments
+- order a cappuccino after a meal
+- walk around in swimwear away from the beach
+meet: People are friendly and give advice freely. Loud talking with many gestures is often no quarrel.
+wear: People dress well, also in everyday life. In churches, shoulders and knees are covered.
+eat: A tip is not expected. Many restaurants add “coperto” for each person.
+tradition: Cappuccino is a drink for the morning. The evening walk, the “passeggiata”, is for seeing friends.
+law: Stamp your ticket before the ride. Eating next to churches and monuments, or sitting on their steps, can cost a fine in some towns. Buying fake brands is an offence.
+event: 01-06 | Epiphany, the day of the Befana | A public holiday.
+event: 06-02 | Republic Day | A public holiday.
+event: 08-15 | Ferragosto | Many shops are closed around this day.
+fact: Money | Euro
+fact: Language | Italian
+fact: Tap water | Mostly good to drink
+fact: Plug | Type L, C and F, 230 V
+fact: Traffic | On the right
+~it Italian
+word: Hello | Buongiorno | it | bwon-JOR-no
+word: Thank you | Grazie | it | GRAH-tsyeh
+word: Please | Per favore | it | pair fa-VO-reh
+word: Goodbye | Arrivederci | it | ah-ree-veh-DAIR-chee
+~de German
++ say “Guten Tag” or “Buongiorno” when you enter a shop
+tradition: In South Tyrol, most people speak German and are proud of their own customs. Signs are in both languages.
+word: Hello | Guten Tag | de | GOO-ten tahk
+word: Thank you | Danke | de | DAHN-keh
+word: Please | Bitte | de | BIT-teh
+word: Goodbye | Auf Wiedersehen | de | owf VEE-der-zay-en
+
+@ES
++ greet people with “Hola” or “Buenos días”
++ take your time for lunch and dinner
++ try a few words of the language of the region
+- speak badly of somebody’s family
+- walk in the street in swimwear
+- expect dinner before 8 in the evening
+meet: People are warm and talk freely. They may interrupt you, and mean it well.
+wear: Light clothes are fine. In churches, cover your shoulders and speak quietly.
+eat: A tip is not expected. For very good service, 5 to 10%. Tap water is free when you ask for “agua del grifo”.
+tradition: Lunch is late and long, and small shops close in the afternoon. Family and festivals are important.
+law: In some towns, drinking alcohol in the street, or going bare-chested or in swimwear away from the beach, costs a fine.
+event: 01-06 | Three Kings | Parades on the evening before.
+event: 03-15 03-19 | Fallas in Valencia | Large figures are burnt on the last night.
+event: 10-12 | National Day | A public holiday.
+fact: Money | Euro
+fact: Languages | Spanish, and Catalan, Galician or Basque in some regions
+fact: Tap water | Safe to drink
+fact: Plug | Type F, 230 V
+fact: Traffic | On the right
+~es Spanish
+word: Hello | Hola | es | OH-lah
+word: Thank you | Gracias | es | GRAH-thyahs
+word: Please | Por favor | es | por fah-VOR
+word: Goodbye | Adiós | es | ah-DYOHS
+~ca Catalan
++ greet people with “Bon dia” or “Hola”
+word: Hello | Bon dia | ca | bon DEE-ah
+word: Thank you | Gràcies | ca | GRAH-see-es
+word: Please | Si us plau | ca | see oos PLOW
+word: Goodbye | Adéu | ca | ah-DEH-oo
+~eu Basque
++ greet people with “Kaixo” or “Hola”
+word: Hello | Kaixo | eu | KYE-sho
+word: Thank you | Eskerrik asko | eu | es-KEH-rrik AHS-ko
+word: Please | Mesedez | eu | meh-SEH-des
+word: Goodbye | Agur | eu | ah-GOOR
+~gl Galician
++ greet people with “Bo día” or “Ola”
+word: Hello | Ola | gl | OH-lah
+word: Thank you | Grazas | gl | GRAH-thahs
+word: Please | Por favor | gl | por fah-VOR
+word: Goodbye | Adeus | gl | ah-DEH-oos
+
+@PT
++ greet people with “Bom dia” or “Boa tarde”
++ try some Portuguese
++ keep silence in churches
+- speak Spanish as if it were the same
+- smoke on the beach outside the marked areas
+- expect a busy waiter to hurry
+meet: People are polite and a little reserved. Shake hands the first time.
+wear: Light clothes are fine. Dress properly in churches.
+eat: A tip is not expected. For very good service, about 10%. Bread and olives on the table are often on the bill if you eat them.
+tradition: Most people are Catholic, but few are strict. In the country, people are more traditional than in Lisbon.
+law: Smoking indoors in public places is mostly forbidden. Some resorts, such as Albufeira, have fines for bad behaviour in the street.
+event: 04-25 | Freedom Day | A public holiday.
+event: 06-10 | Portugal Day | A public holiday.
+fact: Money | Euro
+fact: Language | Portuguese
+fact: Plug | Type F, 230 V
+fact: Traffic | On the right
+word: Hello | Olá | pt | oh-LAH
+word: Thank you (said by a man) | Obrigado | pt | oh-bree-GAH-doo
+word: Thank you (said by a woman) | Obrigada | pt | oh-bree-GAH-dah
+word: Please | Por favor | pt | poor fah-VOR
+word: Goodbye | Adeus | pt | ah-DEH-oos
+
+@GB
++ stand in the queue and wait for your turn
++ say “please”, “thank you” and “sorry” often
++ leave some space between you and others
+- ask what somebody earns
+- imitate an accent
+- phone or play music in the quiet coach of a train
+meet: “You all right?” is only a hello. Shake hands the first time. Kisses between strangers are not usual.
+wear: No special rules in everyday life.
+eat: In restaurants, 10 to 15% for good service. Look first if it is already on the bill. In a pub, you order and pay at the bar.
+tradition: People are polite and not very direct. England, Scotland, Wales and Northern Ireland are each proud of their own ways.
+event: 11-05 | Guy Fawkes Night | With bonfires and fireworks.
+fact: Money | Pound sterling
+fact: Language | English, and Welsh in Wales
+fact: Tap water | Good to drink
+fact: Plug | Type G, 230 V
+fact: Traffic | On the left
+
+@NL
++ be direct and honest
++ treat waiters and staff as equals
++ look for bicycles before every step
+- walk on the cycle path
+- talk about how rich you are
+- call the whole country Holland
+meet: Shake hands the first time. Among friends, three kisses on the cheek.
+wear: No special rules in everyday life.
+eat: Service is in the price. For good service, 5 to 10%.
+tradition: Bicycles come first. On King’s Day, everybody wears orange.
+law: Swimming in the canals of Amsterdam costs a fine.
+event: 04-27 | King’s Day | Street markets and everybody in orange.
+fact: Money | Euro
+fact: Language | Dutch, and Frisian in Friesland
+fact: Tap water | Very good to drink
+fact: Plug | Type F, 230 V
+fact: Traffic | On the right
+word: Hello | Hallo | nl | HAH-lo
+word: Thank you | Dank u wel | nl | dahnk ü VEL, ü as in French “tu”
+word: Please | Alstublieft | nl | ahl-stü-BLEEFT
+word: Goodbye | Tot ziens | nl | tot SEENS
+
+@GR
++ say hello first, people then turn friendly
++ try everything on your plate when you are invited
++ respect older people
+- call somebody unreliable
+- speak badly of Greek history
+- sunbathe without clothes outside the marked beaches
+meet: People are warm and ask personal questions. They talk with their hands.
+wear: In churches and monasteries, cover your shoulders and knees. Often there is something to put on at the entrance.
+eat: Round up or leave some coins. A fixed percentage is not usual.
+tradition: Family and hospitality come first. Easter is the largest festival.
+law: Don’t take pictures of soldiers, military buildings or the border. Rowdy or indecent behaviour can end with the police.
+event: 01-06 | Epiphany | The blessing of the waters, in many harbours.
+event: 03-25 | Independence Day | With parades.
+event: 2027-05-02 2027-05-02 | Greek Easter | Many shops are closed around it.
+fact: Money | Euro
+fact: Language | Greek
+fact: Tap water | Good in most places, ask on islands
+fact: Plug | Type F, 230 V
+fact: Traffic | On the right
+word: Hello | Yia sas | el | yah SAHS | Γεια σας
+word: Thank you | Efcharistó | el | ef-hah-ree-STOH | Ευχαριστώ
+word: Please | Parakaló | el | pah-rah-kah-LOH | Παρακαλώ
+word: Goodbye | Antío | el | ahn-DEE-oh | Αντίο
+
+@HR
++ greet people with “Dobar dan”
++ raise a hand to thank a driver who lets you pass
++ listen first when people talk about the war
+- call the country Yugoslavia
+- call the language Serbo-Croatian
+- walk through the old town in swimwear
+meet: Shake hands and look at the other person.
+wear: Light clothes are fine. In churches, cover your shoulders and knees.
+eat: Round up for a drink. For dinner, 5 to 10%.
+tradition: Most people are Catholic. The war of the 1990s still hurts.
+law: In town centres such as Split and Dubrovnik, drinking alcohol in the street or walking without a shirt can cost a fine.
+event: 01-06 | Epiphany | A public holiday.
+event: 05-30 | Statehood Day | A public holiday.
+fact: Money | Euro
+fact: Language | Croatian
+fact: Tap water | Good to drink
+fact: Plug | Type F, 230 V
+fact: Traffic | On the right
+word: Hello | Dobar dan | hr | DOH-bar dahn
+word: Thank you | Hvala | hr | HVAH-lah
+word: Please | Molim | hr | MOH-leem
+word: Goodbye | Doviđenja | hr | doh-vee-JEN-yah
+
+@TR
+= In a mosque
++ Women cover their hair with a scarf
++ Everybody covers shoulders and knees
++ Take off your shoes at the carpet
+- No visit during prayers, above all at noon on Fridays
+=
++ accept a glass of tea
++ take off your shoes at somebody’s door
++ ask before you take a picture of somebody
+- photograph people who are praying
+- show the soles of your feet
+- speak badly of the country, its president or Atatürk
+meet: A light handshake is usual. With a woman, wait until she offers her hand.
+wear: In the street there is no rule to wear a scarf. In mosques and at shrines, dress modestly.
+eat: In restaurants, about 10%. Leave it in cash.
+tradition: Guests are very welcome. Older people are treated with great respect.
+law: You must always carry an identity document with a photo. Insulting the state or the president can mean prison. So can taking old things out of the country.
+event: 2027-02-08 2027-03-09 | Ramadan (the exact days depend on the moon) | Many people don’t eat or drink in the daytime. Better not do it in front of them in the street.
+event: 10-29 | Republic Day | A public holiday.
+fact: Money | Turkish lira
+fact: Language | Turkish
+fact: Tap water | Better from a bottle
+fact: Plug | Type F, 230 V
+fact: “No” without words | Chin up, click of the tongue
+fact: Traffic | On the right
+word: Hello | Merhaba | tr | MEHR-hah-bah
+word: Thank you | Teşekkürler | tr | teh-sheh-kür-LEHR
+word: Please | Lütfen | tr | LÜT-fen, ü as in French “tu”
+word: Goodbye | Hoşça kal | tr | hosh-chah KAHL
+
+@MA
+= Mosques and clothes
++ Cover shoulders and knees in towns and villages
++ Dress modestly and take off your shoes where you may enter a mosque
+- Most mosques are only for Muslims, so ask before you go in
+=
++ greet people with “Salam alaykum”
++ give and take with your right hand
++ ask before you take a picture of somebody
+- kiss or hug in public
+- speak badly of the king, the flag or religion
+- blame somebody in front of others
+meet: Shake hands with your right hand, then touch your heart. Between men and women, wait for the hand.
+wear: Women don’t have to cover their hair. Loose clothes over arms and legs are the better choice outside the beach.
+eat: Small tips are usual. Eat with your right hand when people share a dish.
+tradition: Mint tea is a sign of welcome. In the market, a friendly talk about the price is part of it.
+law: Insulting the king or Islam, kissing in public and drinking alcohol in the street can lead to arrest. Same-sex relations are illegal. Don’t take pictures near military places.
+event: 2027-02-08 2027-03-09 | Ramadan (the exact days depend on the moon) | Many people don’t eat or drink in the daytime. Better not do it in front of them in the street.
+event: 07-30 | Throne Day | A public holiday.
+fact: Money | Moroccan dirham
+fact: Languages | Arabic, Berber, and French
+fact: Tap water | Better from a bottle
+fact: Plug | Type C and E, 220 V
+fact: Traffic | On the right
+word: Hello | Salam alaykum | ar | sah-LAHM ah-LAY-koom | السلام عليكم
+word: Thank you | Shukran | ar | SHOOK-rahn | شكرا
+word: Please | Min fadlak | ar | min FAHD-lahk | من فضلك
+word: Goodbye | Ma‘a salama | ar | mah sah-LAH-mah | مع السلامة
+
+@EG
+= In a mosque
++ Women cover their hair with a scarf
++ Everybody covers arms and legs
++ Take off your shoes before you go in
+- No visit during prayers, above all at noon on Fridays
+=
++ smile when you greet somebody
++ say “Salam alaykum” when you come to people
++ give and take with your right hand
+- kiss or hug in public
+- blame somebody in front of others
+- take pictures of people without asking
+meet: A smile and a greeting open every door. Between men and women, wait for the hand.
+wear: Women don’t have to cover their hair in the street. Clothes over shoulders and knees are better, above all outside the resorts.
+eat: Small tips, “baksheesh”, are usual for many services.
+tradition: Hospitality is a matter of honour. Religion is important, and a topic for careful words.
+law: Drinking alcohol in the street is illegal. So is encouraging people to change their religion. Don’t bring a drone. Don’t take pictures of military places or of anything that makes the country look bad.
+event: 01-07 | Coptic Christmas | A public holiday.
+event: 2027-02-08 2027-03-09 | Ramadan (the exact days depend on the moon) | Many people don’t eat or drink in the daytime. Better not do it in front of them in the street.
+fact: Money | Egyptian pound
+fact: Language | Arabic
+fact: Tap water | Better from a bottle
+fact: Plug | Type C and F, 220 V
+fact: Traffic | On the right
+word: Hello | Salam alaykum | ar | sah-LAHM ah-LAY-koom | السلام عليكم
+word: Thank you | Shukran | ar | SHOOK-rahn | شكرا
+word: Please | Min fadlak | ar | min FAHD-lahk | من فضلك
+word: Goodbye | Ma‘a salama | ar | mah sah-LAH-mah | مع السلامة
+
+@AE
+= In a mosque
++ Women cover their hair with a scarf, and their arms and legs
++ Men wear long trousers
++ Take off your shoes before you go in
+- No visit during prayers, and only where visitors are welcome
+=
++ cover shoulders and knees in shopping malls
++ give and take with your right hand
++ ask before you take a picture of somebody
+- kiss in public
+- swear or make rude gestures, also online
+- speak badly of somebody’s family
+meet: Be calm and polite. Between men and women, wait for the hand.
+wear: Women don’t have to wear a scarf in the street. Swimwear is for the beach and the pool only.
+eat: Small tips are welcome. Often service is already on the bill.
+tradition: Family and honour come first. Sharjah is the strictest of the emirates.
+law: Kissing in public, swearing, being drunk in public and crossing the road in the wrong place can lead to a fine or prison. Alcohol is forbidden in Sharjah. Don’t take pictures of government buildings.
+event: 2027-02-08 2027-03-09 | Ramadan (the exact days depend on the moon) | Better not eat, drink or smoke in the street in the daytime.
+event: 12-02 12-03 | National Day | A public holiday.
+fact: Money | UAE dirham
+fact: Languages | Arabic, and English almost everywhere
+fact: Plug | Type G, 230 V
+fact: Traffic | On the right
+word: Hello | Salam alaykum | ar | sah-LAHM ah-LAY-koom | السلام عليكم
+word: Thank you | Shukran | ar | SHOOK-rahn | شكرا
+word: Please | Min fadlak | ar | min FAHD-lahk | من فضلك
+word: Goodbye | Ma‘a salama | ar | mah sah-LAH-mah | مع السلامة
+
+@TH
+= In a temple
++ Cover shoulders and knees
++ Take off your shoes before you go in
+- Women don’t touch a monk
+- Don’t point your feet at a Buddha
+=
++ smile and stay calm
++ answer a “wai”, the greeting with both hands together
++ take off your shoes before you enter a home
+- touch somebody’s head, not even a child’s
+- point at people with your feet
+- say anything bad about the king
+meet: People greet with the “wai”. Say “Khun” and the first name. Nobody wants to lose face, so stay polite when something goes wrong.
+wear: Light clothes are fine. In temples and palaces, cover shoulders and knees.
+eat: A tip is not usual. People leave the small change.
+tradition: Monks are highly respected, give them your seat. Buddhism is a part of everyday life.
+law: Speaking badly of the royal family means many years in prison. Vapes are illegal. Smoking in public can cost a fine.
+event: 04-13 04-15 | Songkran, the Thai New Year | Everybody throws water in the street.
+fact: Money | Thai baht
+fact: Language | Thai
+fact: Tap water | Better from a bottle
+fact: Plug | Type A, B, C and O, 230 V
+fact: Traffic | On the left
+word: Hello (said by a man) | Sawatdee khrap | th | sah-waht-DEE krahp | สวัสดีครับ
+word: Hello (said by a woman) | Sawatdee kha | th | sah-waht-DEE kah | สวัสดีค่ะ
+word: Thank you (said by a man) | Khop khun khrap | th | kawp koon krahp | ขอบคุณครับ
+word: Thank you (said by a woman) | Khop khun kha | th | kawp koon kah | ขอบคุณค่ะ
+
+@JP
++ take off your shoes before you step on a tatami mat or into a home
++ bow a little when you greet or thank
++ give and take things with both hands
+- talk loudly or phone in a train
+- leave your chopsticks standing in the rice
+- give a tip
+meet: A small bow is enough. Many people also offer a hand.
+wear: No special rules. Wear good socks, because you take off your shoes often. Some baths and pools don’t let in people with tattoos.
+eat: No tips, people may run after you with the money. Wash before you get into a bath.
+tradition: Don’t disturb others, and keep everything clean. There are few bins, so take your rubbish with you.
+law: Smoking in the street is forbidden in Tokyo and some other cities. Smoking and drinking are allowed from 20 years.
+event: 01-01 01-03 | New Year | Many shops and museums are closed.
+event: 04-29 05-05 | Golden Week | Trains and hotels are very full.
+fact: Money | Japanese yen
+fact: Language | Japanese
+fact: Tap water | Good to drink
+fact: Plug | Type A, 100 V
+fact: Traffic | On the left
+word: Hello | Konnichiwa | ja | kon-nee-chee-wah | こんにちは
+word: Thank you | Arigatō gozaimasu | ja | ah-ree-gah-toh go-zah-ee-mahss | ありがとうございます
+word: Please | Onegai shimasu | ja | oh-neh-gah-ee shee-mahss | お願いします
+word: Goodbye | Sayōnara | ja | sah-yoh-nah-rah | さようなら
+
+@US
++ smile and make some small talk
++ tip in restaurants, people live on it
++ come on time
+- make jokes about race or religion
+- start a talk about politics with people you don’t know
+- drink alcohol in the street
+meet: “How are you?” is only a hello. Shake hands. First names are usual soon.
+wear: No special rules in everyday life.
+eat: In restaurants, 15 to 20%. Tax comes on top of the price on the menu.
+tradition: Customs differ much from region to region. On the West Coast, people are more relaxed.
+law: Alcohol is allowed from 21 years, and an open bottle in the street or in the car is illegal in most places.
+event: 07-04 | Independence Day | With fireworks and parades.
+event: 2027-11-25 2027-11-25 | Thanksgiving | Families are at home, and many shops are closed.
+fact: Money | US dollar
+fact: Language | English, and Spanish in many places
+fact: Tap water | Mostly safe to drink
+fact: Plug | Type A and B, 120 V
+fact: Traffic | On the right
+
+@ID
+= In a temple or a mosque
++ Cover shoulders and knees
++ In a mosque, women cover their hair with a scarf
++ Take off your shoes before you enter a mosque
+- No visit during prayers
+=
++ give and take with your right hand
++ bend a little when you greet older people
++ smile and stay calm
+- use your left hand to eat or to give
+- show anger in public
+- kiss in public
+meet: A light handshake is usual. With a woman, wait until she offers her hand.
+wear: On the beaches of Bali, swimwear is fine. Everywhere else, dress modestly.
+eat: A tip is not necessary, but welcome in tourist places. Service is often on the bill.
+tradition: Most people are Muslim, on Bali most are Hindu. On the Balinese day of silence, Nyepi, in March, everybody stays inside.
+law: In Aceh, Islamic law applies to visitors too, for example on alcohol and gambling. In other parts of the country, sex outside marriage can be punished if the family complains.
+event: 2027-02-08 2027-03-09 | Ramadan (the exact days depend on the moon) | Better not eat, drink or smoke in the street in the daytime.
+event: 08-17 | Independence Day | With games and parades.
+fact: Money | Indonesian rupiah
+fact: Language | Indonesian
+fact: Tap water | Don’t drink it
+fact: Plug | Type C and F, 230 V
+fact: Traffic | On the left
+word: Hello | Halo | id | HAH-lo
+word: Thank you | Terima kasih | id | teh-REE-mah KAH-see
+word: Please | Tolong | id | TOH-long
+word: Goodbye | Sampai jumpa | id | sahm-pye JOOM-pah

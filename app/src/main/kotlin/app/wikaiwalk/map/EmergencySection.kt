@@ -69,7 +69,7 @@ private val EmergencyService.icon get() = when (this) {
 
 /** "Spain", or "Spain and France". */
 @Composable
-private fun names(countries: List<String>): String {
+internal fun names(countries: List<String>): String {
     val names = countries.map(::countryName)
     return if (names.size < 2) names.joinToString() else stringResource(R.string.emergency_and, names.dropLast(1).joinToString(), names.last())
 }
@@ -111,7 +111,7 @@ internal fun EmergencySection(page: EmergencyPage, onCall: (String) -> Unit, onC
         }
         Numbers(numbers, isForAllShown = page.forAll == null, onCall)
     }
-    if (page.seenAtMillis != null || page.isChosen || page.countries.isEmpty()) CountryChoice(onCountry)
+    if (page.seenAtMillis != null || page.isChosen || page.countries.isEmpty()) CountryChoice(EmergencyNumberList.countries, onCountry)
     if (page.forAll != null || page.each.any { it.forAll != null || it.own.isNotEmpty() }) SmallText(stringResource(R.string.emergency_source))
 }
 
@@ -160,11 +160,11 @@ private fun CallLine(number: String, title: String, onCall: (String) -> Unit, is
 }
 
 @Composable
-private fun CountryChoice(onCountry: (String) -> Unit) {
+internal fun CountryChoice(countries: Set<String>, onCountry: (String) -> Unit) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
     Pill(stringResource(R.string.emergency_country), { isOpen = true }, color = Brand.Yellow)
     if (!isOpen) return
-    val offered = remember { EmergencyNumberList.countries.sortedBy(::countryName) }
+    val offered = remember(countries) { countries.sortedBy(::countryName) }
     AlertDialog(
         onDismissRequest = { isOpen = false },
         confirmButton = { TextButton({ isOpen = false }) { Text(stringResource(R.string.cancel)) } },
