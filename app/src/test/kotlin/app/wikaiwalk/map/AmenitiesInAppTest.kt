@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.wikaiwalk.MainActivity
+import app.wikaiwalk.R
 import app.wikaiwalk.TestApplication
 import app.wikaiwalk.core.WallClock
 import app.wikaiwalk.core.ai.AiService
@@ -243,7 +244,7 @@ class AmenitiesInAppTest {
 
     @Test
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
-    fun `the country can be pulled up, and the way back makes it small first`() {
+    fun `the panel stays pulled up from the country to every list, and the way back makes it small first`() {
         country("CH")
         start()
         open()
@@ -253,13 +254,40 @@ class AmenitiesInAppTest {
         screen.onNodeWithContentDescription("Fold down, more map").performCustomAccessibilityActionWithLabel("Larger panel, for reading")
         waitUntil("the large panel", ::isLarge)
         draw("high")
-        choose("Toilets")
-        waitUntil("the small panel") { !isLarge() }
-        choose(info)
-        waitUntil("the large panel again", ::isLarge)
+        for (kind in listOf("Toilets", "Emergency numbers", "Pharmacies", info)) {
+            choose(kind)
+            screen.waitForIdle()
+            assertTrue(isLarge(), kind)
+            draw("high-$kind")
+        }
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitUntil("the small panel") { !isLarge() }
         waitFor("Better not")
+    }
+
+    @Test
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    fun `every list can be pulled up by itself, and the next opening begins small`() {
+        start()
+        open()
+        fun isLarge() = has("Smaller text, more map")
+        for (kind in listOf("Emergency numbers", "Toilets", app.getString(R.string.amenities_accessible), "Water", "Benches", "Cash machines", "Pharmacies", "Police", "Hospitals")) {
+            choose(kind)
+            screen.waitForIdle()
+            assertTrue(!isLarge(), kind)
+            screen.onNodeWithContentDescription("Fold down, more map").performCustomAccessibilityActionWithLabel("Larger panel, for reading")
+            waitUntil("large: $kind", ::isLarge)
+            screen.onNodeWithContentDescription("Smaller text, more map").performClick()
+            waitUntil("small: $kind") { !isLarge() }
+        }
+        screen.onNodeWithContentDescription("Fold down, more map").performCustomAccessibilityActionWithLabel("Larger panel, for reading")
+        waitUntil("the large panel", ::isLarge)
+        screen.onNodeWithContentDescription("Close").performClick()
+        waitFor("Old mill")
+        assertTrue(!isLarge())
+        open()
+        screen.waitForIdle()
+        assertTrue(!isLarge())
     }
 
     @Test

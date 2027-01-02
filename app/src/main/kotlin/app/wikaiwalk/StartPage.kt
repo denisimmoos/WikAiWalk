@@ -156,9 +156,9 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val isTelling = story is StoryState.Speaking || story is StoryState.Paused
         val words by model.teller.parts.collectAsStateWithLifecycle()
         // Every place can be read in the high panel. While it is told, the text there moves along with the voice.
-        val isCountryOpen = amenities?.isCountryOpen == true
-        val canRise = card != null && !isAsking || isCountryOpen
-        val isHigh = canRise && (if (isCountryOpen) options.isReadingCountry else options.isReading) && !options.isPanelFolded
+        // So can the country, the emergency numbers and each list behind the same button. It stays high from one to the next.
+        val canRise = card != null && !isAsking || amenities != null
+        val isHigh = canRise && (if (amenities != null) options.isReadingAmenities else options.isReading) && !options.isPanelFolded
         val canRead = card != null && !isAsking && isTelling && words.isNotEmpty()
         val isTold = isTelling || story is StoryState.Preparing
         LaunchedEffect(article?.key, isTold, tour.isOn, amenities == null) {
@@ -172,9 +172,9 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         // Whatever the user opens now is more important than the end of the tour.
         if (finished != null && card == null && map.tapped == null && amenities == null && !isAsking) return activity.tourPages.Goodbye(finished) { map.follow() }
         fun read(isWanted: Boolean) {
-            if (isCountryOpen) options.isReadingCountry = isWanted else options.isReading = isWanted
+            if (amenities != null) options.isReadingAmenities = isWanted else options.isReading = isWanted
         }
-        LaunchedEffect(amenities == null) { if (amenities == null) options.isReadingCountry = false }
+        LaunchedEffect(amenities == null) { if (amenities == null) options.isReadingAmenities = false }
         fun close() = when {
             isAsking -> closeQuestion()
             card != null -> {
