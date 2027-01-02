@@ -593,9 +593,10 @@ class MapViewModel(
         if (!isFollowing && position != null && away == null) follow()
         taps++
         amenities = pageFor(away)
+        askForAmenities()
     }
 
-    private fun pageFor(away: Away?) = AmenitiesPage(away = away, country = emergencyAt(away).asCountry(away))
+    private fun pageFor(away: Away?) = AmenitiesPage(asked = AmenityKind.TOGETHER, away = away, country = emergencyAt(away).asCountry(away))
 
     /** What is open stays open, for another place. */
     private fun moveAmenities(away: Away?) {
@@ -604,7 +605,8 @@ class MapViewModel(
         lookingForAmenities = null
         zoomBefore = null
         amenities = pageFor(away).copy(emergency = page.emergency?.let { emergencyAt(away) })
-        page.kind?.let(::chooseAmenities)
+        page.kind?.let { amenities = amenities?.copy(kind = it, asked = (AmenityKind.TOGETHER + it).distinct()) }
+        askForAmenities()
     }
 
     fun closeAmenities() {
@@ -717,7 +719,8 @@ class MapViewModel(
 
     fun chooseAmenity(amenity: Amenity) {
         taps++
-        amenities = amenities?.copy(chosen = amenity)
+        // From all signs together, it opens the list of its kind.
+        amenities = amenities?.run { copy(kind = kind ?: amenity.kind, chosen = amenity, emergency = null) }
     }
 
     /** Of the list, with what was tapped on the map at the top. */
@@ -732,8 +735,9 @@ class MapViewModel(
     fun now(): LocalDateTime = Instant.ofEpochMilli(clock.epochMillis()).atZone(ZoneId.systemDefault()).toLocalDateTime()
 
     fun amenitiesOnMap(): List<Amenity> {
-        val kind = amenities?.kind ?: return emptyList()
-        return amenities?.state?.found?.get(kind)?.amenities.orEmpty()
+        val page = amenities ?: return emptyList()
+        val from = amenitiesFrom() ?: return emptyList()
+        return page.state.onMap(page.kind, from.first, from.second)
     }
 
     /** Away from the user there is no left and right, only the distance from the place that was found. */

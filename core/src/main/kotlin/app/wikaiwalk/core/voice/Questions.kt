@@ -184,11 +184,16 @@ class Questions(
                     told = article?.key
                     // In another language the sentences around the questions are written once. When the user asks, they have to be there.
                     if (article != null) prepareWords()
+                    // A tour whose story waits for a question counts as paused, until it knows that the story is over.
+                    val isOnTour = tour() == TourPhase.Running || tour() == TourPhase.Paused && isStoryWaiting
                     // A talk belongs to one place. It may have begun before the story.
                     stop()
                     // On a tour the next story begins by itself, and the user may still read or want to tap something. Another place has its own talk from [open].
-                    val isRead = article != null && state.value.talk.isNotEmpty()
-                    if (article?.key != state.value.article?.key && !isRead) mutableState.value = QuestionState(article)
+                    // While the questions are open, they stay about the place on the screen, whatever the story does. The next question would be about another one.
+                    val isKept = state.value.article != null && (isOpen.value || article != null && state.value.talk.isNotEmpty())
+                    if (article?.key != state.value.article?.key && !isKept) mutableState.value = QuestionState(article)
+                    // The story was skipped, and the tour would wait for a question for ever.
+                    if (article == null && isOpen.value && isOnTour) mutableQuiet.value = if (state.value.talk.isEmpty()) Quiet.Waiting else Quiet.Reminded
                 } else if (story is StoryState.Speaking) {
                     // The user has let the story go on, so nothing else may speak, and questions are about its place again.
                     stop()
@@ -372,12 +377,7 @@ class Questions(
 
     /** The user wants to ask about this place, also when no story is told, or one about another place. */
     fun open(article: Article) {
-        if (article.key != state.value.article?.key) {
-            val wasWaiting = isStoryWaiting
-            stop()
-            isStoryWaiting = wasWaiting
-            mutableState.value = QuestionState(article)
-        }
+        turnTo(article)
         listen()
         endQuiet()
         // A running tour waits for the questions too, also between two stories.
@@ -390,6 +390,15 @@ class Questions(
             else -> Quiet.NoStory
         }
         prepareWords()
+    }
+
+    /** Another place has its own talk. */
+    private fun turnTo(article: Article) {
+        if (article.key == state.value.article?.key) return
+        val wasWaiting = isStoryWaiting
+        stop()
+        isStoryWaiting = wasWaiting
+        mutableState.value = QuestionState(article)
     }
 
     /** The user sees the page of [shown] now, or of no place at all. The talk about another one is over for good, and so are its articles (Denis). */
@@ -446,7 +455,9 @@ class Questions(
         silence()
     }
 
-    fun ask(question: String) {
+    /** [about] is the place on the screen. */
+    fun ask(question: String, about: Article? = state.value.article) {
+        turnTo(about ?: return)
         val article = state.value.article ?: return
         val asked = question.trim().take(LONGEST_QUESTION)
         if (asked.isEmpty()) return cancel()

@@ -156,7 +156,7 @@ class AmenitiesInAppTest {
     }
 
     @Test
-    fun `it opens with the country and asks for nothing, and one on a line leads there on foot`() {
+    fun `it opens with the country and all signs on the map, and one on a line leads there on foot`() {
         start()
         draw("closed")
         open()
@@ -164,11 +164,13 @@ class AmenitiesInAppTest {
         waitFor("United States")
         assertTrue(has("Locals like it when you") && has("Better not") && has("Not sure? Ask the locals") && has("Friendly everywhere"))
         screen.onNodeWithText("Old mill").assertDoesNotExist()
-        assertEquals(0, asked.size)
+        // Seven kinds, one credit each.
+        waitUntil("all signs") { scenario.run { var n = 0; onActivity { n = it.map.amenitiesOnMap().map { one -> one.kind }.distinct().size }; n == 7 } }
+        draw("all-signs")
         choose("Toilets")
         waitFor("150 m, south")
         draw("toilets")
-        assertEquals(1, asked.size)
+        assertEquals(7, asked.size)
         waitFor("Free, with wheelchair access")
         assertTrue(has("Costs money, no wheelchair access") && has("Only for customers"))
         screen.onNodeWithText("Better not").assertDoesNotExist()
@@ -179,7 +181,7 @@ class AmenitiesInAppTest {
         waitFor("Better not")
         choose("Toilets")
         waitFor("150 m, south")
-        assertEquals(1, asked.size)
+        assertEquals(7, asked.size)
         screen.onNodeWithContentDescription("Close").performClick()
         waitFor("Old mill")
     }
@@ -211,7 +213,7 @@ class AmenitiesInAppTest {
     fun `a language without texts is written by the translator, and the page is English until then`() {
         country("TR")
         speaks("pl")
-        app.network.mobileData = true
+        app.network.isMobile = true
         start()
         open()
         waitFor("the app needs 35 MB once")
@@ -290,8 +292,7 @@ class AmenitiesInAppTest {
         draw("away-emergency")
         assertTrue(has("117"))
         choose("Toilets")
-        waitUntil("the question") { asked.isNotEmpty() }
-        assertTrue("6.143" in asked.last(), asked.last())
+        waitUntil("the question") { asked.any { "6.143" in it } }
         tap("Back to me")
         waitUntil("the toilets here") { has("150 m, south") }
         assertTrue(!has("Geneva"))
@@ -331,7 +332,6 @@ class AmenitiesInAppTest {
         assertEquals(Intent.ACTION_DIAL to "tel:15", dialled())
         tap("Emergency")
         assertEquals(Intent.ACTION_DIAL to "tel:112", dialled())
-        assertEquals(0, asked.size)
         choose(info)
         waitFor("Better not")
     }
@@ -419,13 +419,13 @@ class AmenitiesInAppTest {
         choose("Accessible toilets")
         waitFor("700 m, south")
         draw("accessible")
-        assertEquals(1, asked.size)
+        assertEquals(8, asked.size)
         assertTrue(!has("300 m"))
         choose("Benches")
         waitFor("43 m, north")
         choose("Accessible toilets")
         waitFor("700 m, south")
-        assertEquals(2, asked.size)
+        assertEquals(8, asked.size)
         // Without internet, the failure belongs to this choice alone.
         screen.onNodeWithContentDescription("Close").performClick()
         answer = { if ("conditions" in it) HttpAnswer(503, "") else FakeHttpClient.amenities(it) }
@@ -450,7 +450,7 @@ class AmenitiesInAppTest {
         choose("Accessible toilets")
         isReady.countDown()
         waitFor("700 m, south")
-        assertEquals(2, asked.size)
+        assertEquals(8, asked.size)
     }
 
     @Test
@@ -460,7 +460,7 @@ class AmenitiesInAppTest {
         choose("Pharmacies")
         waitFor("Sample Pharmacy")
         draw("pharmacies")
-        assertEquals(1, asked.size)
+        assertEquals(7, asked.size)
         screen.onNodeWithContentDescription("Map with 4 places", substring = true).assertExists()
         fun top(text: String) = screen.onNodeWithText(text, substring = true).fetchSemanticsNode().positionInRoot.y
         assertTrue(top("Sample Pharmacy") < top("Blue Pharmacy") && top("Garden Pharmacy") < top("Corner Pharmacy"), "the closed one is last")
@@ -482,10 +482,10 @@ class AmenitiesInAppTest {
         waitFor("Sample Hospital")
         draw("hospitals")
         assertTrue(has("With emergency room") && has("4.2 km") && !has("Closed"))
-        assertTrue(has("Only this country is searched: Spain.") && "countrycode%3Aes" in asked.last())
+        assertTrue(has("Only this country is searched: Spain.") && asked.any { "countrycode%3Aes" in it })
         choose("Pharmacies")
         waitFor("Sample Pharmacy")
-        assertEquals(4, asked.size)
+        assertEquals(7, asked.size)
     }
 
     @Test

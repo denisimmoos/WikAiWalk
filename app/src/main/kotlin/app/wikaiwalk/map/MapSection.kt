@@ -348,7 +348,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
     val amenities = model.amenities
     val signs = AmenityKind.entries.associateWith { painterResource(it.icon) }
     val wheelchair = painterResource(R.drawable.ic_wheelchair)
-    val description = if (amenities?.kind == null) stringResource(R.string.map_description, model.places.size) else stringResource(R.string.amenities_map_places, model.amenitiesOnMap().size)
+    val description = if (amenities == null) stringResource(R.string.map_description, model.places.size) else stringResource(R.string.amenities_map_places, model.amenitiesOnMap().size)
     val writer = rememberTextMeasurer(cacheSize = 2)
     val label = MaterialTheme.typography.labelMedium
     val names = LocalNames.current

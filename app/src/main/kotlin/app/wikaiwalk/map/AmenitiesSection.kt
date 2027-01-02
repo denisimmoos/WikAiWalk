@@ -160,7 +160,11 @@ internal fun AmenitiesSection(page: AmenitiesPage, listed: List<Amenity>, placeO
         // Symbols alone, so that they stay in one line (Denis). The heading and TalkBack say the word.
         Choices(page, choices, actions)
         page.away?.let { AwayNote(it, page.emergency != null, actions.onHere) }
-        if (page.emergency != null) EmergencySection(page.emergency, actions.onCall, actions.onCountry) else if (page.isCountryOpen) country(page.country) else Column(Modifier.padding(horizontal = SIDE), Arrangement.spacedBy(10.dp)) { Found(page, listed, placeOf, actions, hasPosition, now) }
+        if (page.emergency != null) EmergencySection(page.emergency, actions.onCall, actions.onCountry) else if (page.isCountryOpen) {
+            // The page itself needs no internet.
+            if (state.problem != null && !state.isAsking) SmallText(stringResource(R.string.amenities_map_failed), Modifier.padding(horizontal = SIDE))
+            country(page.country)
+        } else Column(Modifier.padding(horizontal = SIDE), Arrangement.spacedBy(10.dp)) { Found(page, listed, placeOf, actions, hasPosition, now) }
     }
 
 /**

@@ -40,6 +40,11 @@ enum class AmenityKind(val category: String, val condition: String? = null, /** 
 
     /** People want to know if these are open. The hours of a hospital are often those for visitors, so they would mislead. */
     val isOpenAtTimes get() = this in listOf(CashMachine, Pharmacy, Police)
+
+    companion object {
+        /** On the map at once (Denis). An accessible toilet is a toilet, so it is among them. */
+        val TOGETHER = entries - AccessibleToilet
+    }
 }
 
 enum class WheelchairAccess { Yes, Limited, No }
@@ -88,11 +93,20 @@ data class AmenitiesState(
             .sortedBy { distanceMeters(latitude, longitude, it.latitude, it.longitude) }
             .sortedBy { it.openNow(now) is OpenNow.Closed }
 
+    /** For the map: all of one [kind], or of all kinds the nearest, because there can be hundreds of benches. */
+    fun onMap(kind: AmenityKind?, latitude: Double, longitude: Double): List<Amenity> = if (kind != null) found[kind]?.amenities.orEmpty() else AmenityKind.TOGETHER.flatMap { one ->
+        found[one]?.amenities.orEmpty().sortedBy { distanceMeters(latitude, longitude, it.latitude, it.longitude) }.take(MOST_OF_EACH)
+    }
+
     /** There is none as far as the app has looked. */
     fun isMissing(kind: AmenityKind): Boolean = found[kind]?.amenities?.isEmpty() == true
 
     /** It is missing and can still be looked for further away. */
     fun isWidenable(kind: AmenityKind): Boolean = isMissing(kind) && found.getValue(kind).radiusMeters < NearbyAmenities.FAR_METERS
+
+    private companion object {
+        const val MOST_OF_EACH = 5
+    }
 }
 
 /**

@@ -372,6 +372,7 @@
     <string name="tapped_source">From © OpenStreetMap contributors. Powered by Geoapify.</string>
     <string name="amenities_open">The country, toilets, pharmacies and more</string>
     <string name="amenities_map_places">Map with %1$d places. They are also in the list below.</string>
+    <string name="amenities_map_failed">Not all signs are on the map. Tap a symbol to see why.</string>
     <string name="amenities_hint">A tap shows the way in Google Maps</string>
     <string name="amenities_way">Show the way in Google Maps</string>
     <string name="amenities_title">Close to you</string>

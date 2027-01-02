@@ -16,6 +16,7 @@ The reviews up to 0.91.0 were written down on 1 January 2027, from the pull requ
 | 2027-01-02 | 0.94.0 | [Every Android version, before `main`](2027-01-02-0.94.0-every-android-version.md) |
 | 2027-01-02 | 0.94.0 | [Emergency numbers](2027-01-02-0.94.0-emergency-numbers.md) |
 | 2027-01-02 | 0.93.1 | [Cash machines, pharmacies, police and hospitals](2027-01-02-0.93.1-pharmacies-police-hospitals.md) |
+| 2027-01-01 | 0.91.2 | [Ask and the article of another place](2027-01-01-0.91.2-ask-mixup.md) |
 | 2027-01-01 | 0.92.2 | [Toilets, drinking water and benches](2027-01-01-0.92.2-toilets-water-benches.md) |
 | 2027-01-01 | 0.91.0 | [Full review of 0.91.0](2027-01-01-0.91.0-full-review.md) |
 | 2027-01-01 | 0.91.0 | [The whole code: clean-up, costs and the user's data](2027-01-01-0.91.0-clean-up.md) |
@@ -39,20 +40,25 @@ The reviews up to 0.91.0 were written down on 1 January 2027, from the pull requ
 A plan is a list of steps, not a proof that somebody did them. The last column has only what Denis reported and what is written down. Empty means: nothing written down, not "passed". Some versions were replaced by the next one on the same day.
 
 <details>
-<summary><code>All 104 plans, 0.39.0 and later</code></summary>
+<summary><code>All 109 plans, 0.39.0 and later</code></summary>
 
 | Date | Plan | Reported |
 |---|---|---|
-| 2027-01-02 | [0.96.0](../test-plans/2027-01-02-0.96.0.md) |  |
+| 2027-01-02 | [0.96.1](../test-plans/2027-01-02-0.96.1.md) |  |
+| 2027-01-02 | [0.96.0](../test-plans/2027-01-02-0.96.0.md) | No few words, the info in the language of the profile, an "i" on the map, and all symbols on the map at once. Changed in 0.96.1 |
+| 2027-01-02 | [0.95.1](../test-plans/2027-01-02-0.95.1.md) |  |
 | 2027-01-02 | [0.95.0](../test-plans/2027-01-02-0.95.0.md) | Happy with it, good to merge. No details given |
 | 2027-01-02 | [0.95.0, idea 2](../test-plans/2027-01-02-0.95.0-idea-2.md) | Chosen by Denis |
 | 2027-01-02 | [0.95.0, idea 1](../test-plans/2027-01-02-0.95.0-idea-1.md) | Not chosen |
+| 2027-01-02 | [0.94.1](../test-plans/2027-01-02-0.94.1.md) |  |
 | 2027-01-02 | [0.94.0](../test-plans/2027-01-02-0.94.0.md) | Tried, and good to merge. No details given |
 | 2027-01-02 | [0.93.1](../test-plans/2027-01-02-0.93.1.md) |  |
 | 2027-01-02 | [0.93.0](../test-plans/2027-01-02-0.93.0.md) |  |
+| 2027-01-01 | [0.92.3](../test-plans/2027-01-01-0.92.3.md) |  |
 | 2027-01-01 | [0.92.2](../test-plans/2027-01-01-0.92.2.md) |  |
 | 2027-01-01 | [0.92.1](../test-plans/2027-01-01-0.92.1.md) |  |
 | 2027-01-01 | [0.92.0](../test-plans/2027-01-01-0.92.0.md) | Toilets are found with a real key. The choices broke into two lines, so they became symbols |
+| 2027-01-01 | [0.91.2](../test-plans/2027-01-01-0.91.2.md) |  |
 | 2027-01-01 | [0.91.1](../test-plans/2027-01-01-0.91.1.md) |  |
 | 2027-01-01 | [0.91.0](../test-plans/2027-01-01-0.91.0.md) |  |
 | 2027-01-01 | [0.90.0](../test-plans/2027-01-01-0.90.0.md) | "It went well" (Denis). Two problems in Ask, changed in 0.91.0 |

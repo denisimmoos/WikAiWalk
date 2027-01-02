@@ -477,6 +477,7 @@ This one is off until the user switches it on.
 | A report can't be sent, or nothing confirms it | A message, and the sheet stays open for another try. Never a thank you |
 | No introduction or image for a place | The card says so and still has "Listen" |
 | A question gets no answer, or only a part | The reason stands below the question, and the story goes on |
+| The story changes, or is stopped or skipped in the notification, while Ask is open | The questions stay with the place on the screen, and the next one is about it. On a tour the guide leads back after some silence |
 | The app is closed while an answer or an article from Ask is told | The voice goes on. When the app opens again, the place and its questions are open |
 | The beginning of the cut sentence can't be found | The story goes on from an earlier sentence of the same part, so nothing is left out |
 | Other articles for a question can't be read | The app goes on with the internet search. Without a key for it, the AI says that it couldn't find it. A line says that Wikipedia didn't answer |

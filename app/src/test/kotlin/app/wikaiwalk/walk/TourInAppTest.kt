@@ -258,6 +258,12 @@ class TourInAppTest {
         screen.onNodeWithText("Undo").performClick()
         waitFor("That was your tour!")
         assertEquals(saved, app.tours.all.value.single())
+        // It is a whole tour again, so the user can also walk on with it.
+        screen.onNodeWithText("Walk on for 10 minutes").performScrollTo().performClick()
+        waitUntil("the same tour") { app.tour.state.value.phase == TourPhase.Running }
+        app.tour.end()
+        waitFor("That was your tour!")
+        assertEquals(saved.id, app.tours.all.value.single().id)
         screen.onNodeWithText("Delete tour").performScrollTo().performClick()
         waitFor("Places around you")
         shadowOf(app.mainLooper).idleFor(Duration.ofSeconds(10))
@@ -316,6 +322,48 @@ class TourInAppTest {
         screen.onNodeWithText("Back").performClick()
         walkTo(-1.8991)
         waitForStory("Sight 43300 -1899")
+    }
+
+    @Test
+    fun `a story skipped in the notification while the questions are open doesn't stop the tour, and its card moves on`() {
+        begin()
+        screen.onNodeWithText("Ask").performClick()
+        waitUntil("the clock waits") { app.tour.state.value.phase == TourPhase.Paused }
+        waitUntil("the field") { app.isAsking.value }
+        app.phoneVoice.millisPerPart = 200
+        app.tour.skip()
+        waitUntil("the silence") { app.questions.quiet.value == Quiet.Waiting }
+        assertEquals("Sight 43300 -1900", app.questions.state.value.article?.title)
+        walkTo(-1.899)
+        // More time once, and then the way back.
+        screen.mainClock.advanceTimeBy(10_500)
+        waitUntil("no hurry") { app.questions.quiet.value == Quiet.Reminded && app.questions.state.value.says == null }
+        screen.mainClock.advanceTimeBy(10_500)
+        waitUntil("the questions are closed") { !app.isAsking.value }
+        // They close while the guide still speaks. A longer voice now would make it speak for a minute.
+        waitUntil("the end of the words") { app.questions.state.value.says == null }
+        app.phoneVoice.millisPerPart = SilentVoice.LONG
+        walkTo(-1.8991)
+        waitForStory("Sight 43300 -1899")
+        waitUntil("its card") { isThere("Sight 43300 -1899") }
+        assertFalse(app.isAsking.value)
+    }
+
+    @Test
+    fun `a question that was begun before the tour went on in the pocket is still about its place`() {
+        begin()
+        screen.onNodeWithText("Ask").performClick()
+        waitUntil("the clock waits") { app.tour.state.value.phase == TourPhase.Paused }
+        screen.onNode(hasSetTextAction()).performTextInput("Who built it?")
+        scenario!!.moveToState(Lifecycle.State.CREATED)
+        app.tour.skip()
+        walkTo(-1.899)
+        waitForStory("Sight 43300 -1899")
+        scenario!!.moveToState(Lifecycle.State.RESUMED)
+        waitFor("Ask about Sight 43300 -1900")
+        screen.onNodeWithContentDescription("Send").performClick()
+        waitUntil("the question") { app.questions.state.value.talk.isNotEmpty() }
+        assertEquals("Sight 43300 -1900", app.questions.state.value.article?.title)
     }
 
     @Test
