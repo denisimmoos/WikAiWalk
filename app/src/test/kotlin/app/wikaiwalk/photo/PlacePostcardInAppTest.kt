@@ -140,7 +140,8 @@ class PlacePostcardInAppTest {
         nodes.onLast().performClick()
     }
 
-    private fun startSharing() = screen.onAllNodes(hasContentDescription("Share $title as a postcard")).onLast().performClick()
+    /** While a story is told, the text moves along with it, and the button may be above what the user sees. */
+    private fun startSharing() = screen.onAllNodes(hasContentDescription("Share $title as a postcard")).onLast().performScrollTo().performClick()
 
     /** The button in the foot, which waits until the picture shows what the user wishes. */
     private fun share() {
@@ -364,6 +365,8 @@ class PlacePostcardInAppTest {
         waitUntil("it is told") { (app.storyTeller.state.value as? StoryState.Speaking)?.article?.title == title }
         assertFalse(isThere("Your postcard"))
         // A place that is taken out of "Heard" has to be listened to again.
+        val card = screen.onAllNodes(hasContentDescription("Share $title as a postcard")).onLast()
+        waitUntil("the text has moved along") { card.fetchSemanticsNode().boundsInRoot.isEmpty }
         waitUntil("heard") { app.toldStories.all.value.isNotEmpty() && app.yourPlaces.places.value.any { it.heardAtMillis != null } }
         startSharing()
         tap("Without a picture")
