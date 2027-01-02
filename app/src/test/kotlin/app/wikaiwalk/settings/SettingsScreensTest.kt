@@ -2,6 +2,7 @@ package app.wikaiwalk.settings
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -29,6 +30,7 @@ import app.wikaiwalk.core.map.LanguageMap
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Settings
 import app.wikaiwalk.core.settings.SettingsKeeper
+import app.wikaiwalk.core.sights.CountryRenewal
 import app.wikaiwalk.core.voice.AskWaits
 import app.wikaiwalk.core.voice.VoiceOption
 import app.wikaiwalk.core.voice.VoiceResult
@@ -147,6 +149,22 @@ class SettingsScreensTest {
         tap("Go on with the story by itself")
         tap("Use the usual times")
         assertEquals(AskWaits(), user().global.askWaits)
+    }
+
+    @Test
+    fun `how old the country info may get is set from 7 to 30 days, and everything can be written again and undone`() {
+        screen.openSettings("Country info")
+        screen.onNodeWithText("Use the usual 14 days").performScrollTo().assertIsNotEnabled()
+        screen.onNodeWithText("USD 0.05 with Claude Haiku 5.5", substring = true).assertExists()
+        screen.onNodeWithContentDescription("Write it again when it is older than 14 days").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
+        assertEquals(CountryRenewal(30), SettingsKeeper(app.store) { "en" }.user.value.global.countryRenewal)
+        tap("Write everything again")
+        screen.onNodeWithText("Write everything again").assertIsNotEnabled()
+        assertEquals(app.wallClock.epochMillis() / 100_000, user().global.countryRenewal.sinceMillis / 100_000)
+        tap("Undo")
+        tap("Use the usual 14 days")
+        assertEquals(CountryRenewal(), user().global.countryRenewal)
+        screen.onNodeWithText("Write everything again").assertIsEnabled()
     }
 
     @Test

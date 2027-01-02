@@ -19,6 +19,7 @@ I can’t write about this country right now	Ich kann gerade nichts über dieses
 Wikivoyage and the travel advice can’t be reached. Your AI doesn’t write without them, because it would guess.	Wikivoyage und die Reisehinweise sind nicht erreichbar. Ohne sie schreibt deine KI nichts, weil sie raten würde.
 One of the two sources couldn’t be reached, so more is missing than usual.	Eine der beiden Quellen war nicht erreichbar, darum fehlt mehr als sonst.
 Write it again	Neu schreiben
+Written on	Geschrieben am
 Shops	Geschäfte
 From Wikivoyage (CC BY-SA 4.0) and the travel advice of the British government (Open Government Licence 3.0), retold by AI. A “-” means that they say nothing. Customs differ from person to person.	Aus Wikivoyage (CC BY-SA 4.0) und den Reisehinweisen der britischen Regierung (Open Government Licence 3.0), von einer KI nacherzählt. „-“ heisst, dass sie nichts dazu sagen. Bräuche sind von Mensch zu Mensch verschieden.
 Languages	Sprachen

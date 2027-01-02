@@ -211,6 +211,14 @@
     <string name="ask_waits_text">The guide never goes on while you type, speak or scroll.</string>
     <string name="ask_waits_off">The story waits until you tap Back. The guide only answers your questions.</string>
     <string name="ask_usual">Use the usual times</string>
+    <string name="topic_country">Country info</string>
+    <string name="topic_country_text">How old it may get, and write it again</string>
+    <string name="country_days">Write it again when it is older than %1$d days</string>
+    <string name="country_days_text">Only when you open the info, never in the background. Without internet you see the old text, with its date.</string>
+    <string name="country_cost">Each country, each time: %1$s with %2$s. This is an estimate, and it counts in your budget.</string>
+    <string name="country_all_again">Write everything again</string>
+    <string name="country_all_again_done">Each country is written again when you open it next.</string>
+    <string name="country_days_usual">Use the usual %1$d days</string>
     <string name="topic_voice">Voice</string>
     <string name="topic_voice_text">Who reads, and how</string>
     <string name="topic_story">Stories</string>
@@ -267,7 +275,7 @@
     <string name="sources_map_reset">Use the usual map</string>
     <string name="settings_reset">Reset all settings</string>
     <string name="settings_reset_title">Reset all settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the length of tours and your steps, how long the guide waits in Ask, kilometres or miles, the names and the top of the map, budgets, switches, currency, the weather on the map, its degrees and how long before the guide speaks of it, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the length of tours and your steps, how long the guide waits in Ask, how old the country info may get, kilometres or miles, the names and the top of the map, budgets, switches, currency, the weather on the map, its degrees and how long before the guide speaks of it, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="wikis_title">Wikipedias</string>
     <string name="wikis_text">Where the app looks for places. The Wikipedia in your own language is always one of them.</string>
@@ -411,6 +419,7 @@
     <string name="customs_no_sources">Wikivoyage and the travel advice can’t be reached. Your AI doesn’t write without them, because it would guess.</string>
     <string name="customs_partly">One of the two sources couldn’t be reached, so more is missing than usual.</string>
     <string name="customs_write_again">Write it again</string>
+    <string name="customs_written">Written on</string>
     <string name="customs_shops">Shops</string>
     <string name="customs_source">From Wikivoyage (CC BY-SA 4.0) and the travel advice of the British government (Open Government Licence 3.0), retold by AI. A “-” means that they say nothing. Customs differ from person to person.</string>
     <string name="customs_languages">Languages</string>

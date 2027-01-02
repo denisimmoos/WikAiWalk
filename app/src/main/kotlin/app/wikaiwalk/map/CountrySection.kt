@@ -128,7 +128,7 @@ private val CountryFact.title get() = when (this) {
 private val LABELS = listOf(
     R.string.customs_hint, R.string.customs_ai, R.string.customs_likes, R.string.customs_avoid, R.string.customs_ask, R.string.customs_ask_text, R.string.customs_friendly,
     R.string.customs_facts, R.string.customs_type, R.string.customs_left, R.string.customs_right, R.string.customs_soon, R.string.customs_now, R.string.customs_source, R.string.customs_working, R.string.customs_failed,
-    R.string.customs_no_sources, R.string.customs_partly, R.string.customs_write_again, R.string.ai_again,
+    R.string.customs_no_sources, R.string.customs_partly, R.string.customs_write_again, R.string.customs_written, R.string.ai_again,
 ) + CustomsTopic.entries.map { it.title } + CountryFact.entries.map { it.title }
 
 /** Stands where the sources say nothing, so that nobody takes a gap for a guess (Denis). */
@@ -181,6 +181,7 @@ internal fun CountrySection(page: CountryPage, states: Map<CountryAsk, CountrySt
             words.translation?.takeIf { it !is Translation.Done }?.let { TranslationNotes(it, isOriginal = false, isArticle = false, voice = null, { actions.onWords(all, true) }, actions::openGoogleTranslate) }
             if (isWorking) Working()
             if (state != null && !isWorking) Problem(state, { actions.onWrite(ask, true) }, actions)
+            if (state?.isEarlier == true && !isWorking) Text(written(R.string.customs_written) + ": " + writtenOn(state), style = MaterialTheme.typography.titleSmall.ofWords())
             info?.first?.let { AdviceCard(it.title, it.advice, Brand.YellowSoft, Brand.Navy) }
             // While the AI writes, what has arrived is there. Afterwards, every part is.
             fun isShown(isKnown: Boolean) = info != null && (isKnown || !isWorking)
@@ -221,21 +222,26 @@ private fun Problem(state: CountryState, onAgain: () -> Unit, actions: CountryAc
         val repair = problemAction(state.problem!!, actions.onOpenKey, actions.onOpenUsage, actions.onOpenSettings)
         Message(written(R.string.customs_failed), problemText(state.problem!!, state.detail, state.service), repair ?: again, if (repair == null) null else again)
     } else if (state.missing.isNotEmpty()) {
-        val text = written(if (state.sources.isEmpty()) R.string.customs_no_sources else R.string.customs_partly)
-        if (state.sources.isEmpty()) Message(written(R.string.customs_failed), text, again) else Column {
+        val hasFailed = state.sources.isEmpty() || state.isEarlier
+        val text = written(if (hasFailed) R.string.customs_no_sources else R.string.customs_partly)
+        if (hasFailed) Message(written(R.string.customs_failed), text, again) else Column {
             SmallText(text)
             Pill(again.label, onAgain)
         }
     }
 }
 
+@Composable
+private fun writtenOn(state: CountryState): String {
+    val day = Instant.ofEpochMilli(state.writtenAtMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+    return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag(LocalWords.current.language)).format(day)
+}
+
 /** Where it comes from, by whom and when, as the licences want it. */
 @Composable
 private fun Sources(state: CountryState, onAgain: () -> Unit, onOpenLink: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SmallText(written(R.string.customs_source))
-    val day = Instant.ofEpochMilli(state.writtenAtMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-    val locale = Locale.forLanguageTag(LocalWords.current.language)
-    SmallText(state.writer + ", " + DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(day))
+    SmallText(state.writer + ", " + writtenOn(state))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (url in state.sources) Pill(if ("wikivoyage" in url) CountrySite.Wikivoyage.title else CountrySite.TravelAdvice.title, { onOpenLink(url) })
         Pill(written(R.string.customs_write_again), onAgain)

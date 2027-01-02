@@ -21,6 +21,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
@@ -35,8 +37,10 @@ class CountryGuideTest {
     private val ask = CountryAsk("CO", null, "de")
 
     private var isConnected = true
+    private var renewal = CountryRenewal()
+    private var now = 5L
 
-    private fun TestScope.guide() = CountryGuide(CountrySources(http), AiStories({ model }, keys, store, settings), store, WallClock { 5 }, this, EmptyCoroutineContext) { isConnected }
+    private fun TestScope.guide() = CountryGuide(CountrySources(http), AiStories({ model }, keys, store, settings), store, WallClock { now }, this, EmptyCoroutineContext, { isConnected }) { renewal }
 
     private fun TestScope.open(guide: CountryGuide, isNew: Boolean = false, what: CountryAsk = ask): CountryState {
         guide.open(what, "Likes", "Avoid", isNew)
@@ -187,6 +191,67 @@ class CountryGuideTest {
         assertEquals(first.info, second.info)
         model.answer("I can't help with that.")
         assertEquals(AiProblem.NoAnswer, open(guide, isNew = true).problem)
+    }
+
+    private fun days(days: Int) = days * 24 * 3_600_000L
+
+    @Test
+    fun `a text that is too old is written anew when it is opened, and not before`() = runTest {
+        saveKey()
+        val guide = guide()
+        open(guide)
+        now += days(14) - 1
+        open(guide)
+        open(guide())
+        assertEquals(1, model.prompts.size)
+        now++
+        // Also when the app was open all the time. The sites are asked again too.
+        assertEquals(now, open(guide).writtenAtMillis)
+        assertEquals(2 to 4, model.prompts.size to http.requests.size)
+        now += days(7)
+        renewal = CountryRenewal(days = 7)
+        open(guide())
+        assertEquals(3, model.prompts.size)
+    }
+
+    @Test
+    fun `an old text is gone while the new one is written, and comes back when that fails`() = runTest {
+        saveKey()
+        val first = open(guide())
+        now += days(20)
+        val guide = guide()
+        isConnected = false
+        val offline = open(guide)
+        assertEquals(listOf(first.info, 5L, true, AiProblem.NoConnection), listOf(offline.info, offline.writtenAtMillis, offline.isEarlier, offline.problem))
+        isConnected = true
+        http.otherwise = { null }
+        val silent = open(guide)
+        assertEquals(listOf(first.info, true, CountrySite.entries), listOf(silent.info, silent.isEarlier, silent.missing))
+        // The next look tries again, and nothing old is on the page meanwhile.
+        http.otherwise = FakeCountries::site
+        val seen = mutableListOf<CountryState>()
+        val watch = launch(start = CoroutineStart.UNDISPATCHED) { guide.states.collect { seen += it.getValue(ask) } }
+        val new = open(guide)
+        watch.cancel()
+        assertTrue(seen.drop(1).none { it.writtenAtMillis == 5L })
+        assertEquals(listOf(now, false, null), listOf(new.writtenAtMillis, new.isEarlier, new.problem))
+    }
+
+    @Test
+    fun `everything from before a moment is written anew with new sources, and undo costs nothing`() = runTest {
+        saveKey()
+        val guide = guide()
+        open(guide)
+        now += 1000
+        renewal = CountryRenewal(sinceMillis = now)
+        val before = http.requests.size
+        renewal = CountryRenewal()
+        open(guide)
+        assertEquals(1 to before, model.prompts.size to http.requests.size)
+        renewal = CountryRenewal(sinceMillis = now)
+        open(guide)
+        open(guide)
+        assertEquals(2 to before + 2, model.prompts.size to http.requests.size)
     }
 
     @Test

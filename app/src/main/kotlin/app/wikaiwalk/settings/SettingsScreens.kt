@@ -355,6 +355,7 @@ class SettingsParts(
     val sights: @Composable () -> Unit,
     val aiSearch: @Composable () -> Unit,
     val weather: @Composable () -> Unit,
+    val country: @Composable () -> Unit,
     val sources: @Composable () -> Unit,
 )
 
@@ -461,6 +462,7 @@ fun SettingsScreen(
         }
         row(SettingsRow.AiSearch, R.string.search_title, stringResource(if (global.searchesInternet) R.string.value_on else R.string.value_off)) { parts.aiSearch() }
     }
+    topic(Page.CountrySettings, R.string.topic_country, R.string.topic_country_text) { parts.country() }
     topic(Page.Sources, R.string.sources_title, R.string.topic_sources_text) { parts.sources() }
     LinkCard(icon = null, stringResource(R.string.start_again), stringResource(R.string.start_again_text), onGuidedStart)
     BigButton(stringResource(R.string.settings_reset), { isAsking = true }, Modifier.fillMaxWidth(), color = Brand.RedSoft, textColor = Brand.RedText)

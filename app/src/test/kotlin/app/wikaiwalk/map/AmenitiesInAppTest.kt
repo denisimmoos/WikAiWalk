@@ -35,6 +35,7 @@ import app.wikaiwalk.core.ai.ApiKey
 import app.wikaiwalk.core.sights.AmenityKind
 import app.wikaiwalk.core.sights.FakeCountries
 import app.wikaiwalk.core.sights.NearbyAmenities
+import app.wikaiwalk.core.sights.CountryRenewal
 import app.wikaiwalk.core.sights.OwnCountry
 import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
@@ -168,7 +169,9 @@ class AmenitiesInAppTest {
         open()
         draw("open")
         waitFor("United States")
-        assertTrue(has("Locals like it when you") && has("Better not") && has("Not sure? Ask the locals") && has("Friendly everywhere"))
+        // The AI writes them, which takes a moment.
+        waitFor("Locals like it when you")
+        assertTrue(has("Better not") && has("Not sure? Ask the locals") && has("Friendly everywhere"))
         screen.onNodeWithText("Old mill").assertDoesNotExist()
         // Seven kinds, one credit each.
         waitUntil("all signs") { scenario.run { var n = 0; onActivity { n = it.map.amenitiesOnMap().map { one -> one.kind }.distinct().size }; n == 7 } }
@@ -287,6 +290,21 @@ class AmenitiesInAppTest {
         assertEquals(2, screen.onAllNodes(hasText("-")).fetchSemanticsNodes().size)
         tap("GOV.UK")
         assertEquals("https://www.gov.uk/foreign-travel-advice/switzerland", opened())
+    }
+
+    @Test
+    fun `an old text that can't be renewed is still there, with its date`() {
+        country("CH")
+        start()
+        open()
+        waitFor("Good to drink")
+        app.settings.change { copy(global = global.copy(countryRenewal = CountryRenewal(sinceMillis = Long.MAX_VALUE))) }
+        app.keys.remove(AiService.Claude.name, null)
+        screen.onAllNodes(hasContentDescription("Close")).onFirst().performClick()
+        open()
+        waitFor("I can’t write about this country right now")
+        assertTrue(has("Good to drink") && screen.onAllNodes(hasText("Written on: ", substring = true)).fetchSemanticsNodes().size == 1)
+        draw("old-text")
     }
 
     @Test

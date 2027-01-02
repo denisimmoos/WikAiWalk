@@ -45,6 +45,7 @@ A plan is a list of steps, not a proof that somebody did them. The last column h
 
 | Date | Plan | Reported |
 |---|---|---|
+| 2027-01-02 | [0.97.0, renewing the country info](../test-plans/2027-01-02-0.97.0-country-renewal.md) |  |
 | 2027-01-02 | [0.96.3](../test-plans/2027-01-02-0.96.3.md) |  |
 | 2027-01-02 | [0.96.2](../test-plans/2027-01-02-0.96.2.md) | No plug, texts too long, partly in English, and nonsense about Germany. At least 3 tips and at most 6 wanted. Changed in 0.96.3 |
 | 2027-01-02 | [0.96.1](../test-plans/2027-01-02-0.96.1.md) |  |
