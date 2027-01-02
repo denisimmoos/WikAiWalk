@@ -104,11 +104,75 @@ class CountryGuideTest {
         http.otherwise = { if ("wikivoyage" in it) HttpAnswer(429, "", "400") else FakeCountries.site(it) }
         val guide = guide()
         assertEquals(listOf(CountrySite.Wikivoyage), open(guide).missing)
-        assertEquals(2, http.requests.size, "400 seconds are too long to wait")
+        assertEquals(3, http.requests.size, "400 seconds are too long to wait, and it gets one more chance")
         // The user wants it complete. What has arrived isn't asked for again.
         http.otherwise = FakeCountries::site
         assertEquals(emptyList(), open(guide, isNew = true).missing)
-        assertEquals(3, http.requests.size)
+        assertEquals(4, http.requests.size)
+    }
+
+    @Test
+    fun `a page with only one source gets the other one by itself when it is opened again, once`() = runTest {
+        saveKey()
+        http.otherwise = { if ("wikivoyage" in it) HttpAnswer(503, "") else FakeCountries.site(it) }
+        val first = open(guide())
+        val guide = guide()
+        assertEquals(first, open(guide), "it is still away, and the page stays")
+        val asked = http.requests.size
+        assertEquals(first, open(guide))
+        assertEquals(1 to asked, model.prompts.size to http.requests.size, "no second try while the app runs")
+        http.otherwise = FakeCountries::site
+        isConnected = false
+        assertEquals(first, open(guide()))
+        isConnected = true
+        // The AI fails, and the page stays without a word.
+        model.fail(AiProblem.Unpaid)
+        assertEquals(first, open(guide()))
+        assertEquals(emptyList(), open(guide()).missing)
+        assertEquals(2, open(guide()).sources.size)
+        assertEquals(3, model.prompts.size)
+    }
+
+    @Test
+    fun `a source that comes back a moment later costs no second page`() = runTest {
+        saveKey()
+        var broken = 2
+        http.otherwise = { if ("wikivoyage" in it && broken-- > 0) null else FakeCountries.site(it) }
+        assertEquals(2, open(guide()).sources.size)
+        broken = 1
+        http.otherwise = { if ("wikivoyage" in it && broken-- > 0) HttpAnswer(200, """{"error":{"code":"ratelimited"}}""") else FakeCountries.site(it) }
+        assertEquals(2, open(guide(), what = ask.copy(country = "PE")).sources.size)
+        assertEquals(2, model.prompts.size)
+    }
+
+    private val tips = "good: a\ngood: b\ngood: c\nbad: d\nbad: e\nbad: f\n"
+
+    @Test
+    fun `gaps are filled with one small question, but never laws`() = runTest {
+        saveKey()
+        model.answer(tips + "meet: Hands.\nwear: -\neat: -\ntradition: Big.\nlaw: -\nwater: -\nshops: Closed on Sundays\nname: Christmas Day | Weihnachten")
+        model.answer("eat: Round up.\nwater: -\nlaw: No gum.\nmeet: Something else.\ngood: one more")
+        val info = open(guide()).info!!
+        val small = model.prompts.last()
+        assertTrue("eat: " in small.rules && "water: " in small.rules && "meet: " !in small.rules && "shops: " !in small.rules && "name: " !in small.rules && "3 x" !in small.rules)
+        assertTrue("source" !in small.material)
+        assertEquals("Round up." to "Hands.", info.topics[CustomsTopic.Eating] to info.topics[CustomsTopic.Meeting])
+        assertTrue(CustomsTopic.Laws !in info.topics && CountryFact.Water !in info.facts && info.advice.size == 6)
+        // What nobody knows isn't asked again.
+        assertEquals(info, open(guide()).info)
+        assertEquals(2, model.prompts.size)
+    }
+
+    @Test
+    fun `gaps that could not be filled are asked for the next time, and the page is saved before`() = runTest {
+        saveKey()
+        model.answer(tips + "meet: Hands.\neat: Late.\ntradition: Big.\nwater: Good\nshops: Open")
+        model.fail(AiProblem.Unpaid)
+        assertEquals(emptyMap(), open(guide()).info?.names)
+        model.answer("name: Christmas Day | Weihnachten")
+        assertEquals(mapOf("Christmas Day" to "Weihnachten"), open(guide()).info?.names)
+        open(guide())
+        assertEquals(3, model.prompts.size)
     }
 
     @Test
@@ -150,7 +214,7 @@ class CountryGuideTest {
     @Test
     fun `too few tips are asked for once more, and only what is missing is taken`() = runTest {
         saveKey()
-        model.answer("good: wave\ngood: smile\nbad: shout\nbad: push\nbad: spit\nbad: litter\nmeet: Hands.")
+        model.answer("good: wave\ngood: smile\nbad: shout\nbad: push\nbad: spit\nbad: litter\nmeet: Hands.\neat: Late.\ntradition: Big.\nwater: Good\nshops: Open\nname: Christmas Day | Weihnachten")
         model.answer("good: say hello\ngood: one too many\nbad: not asked for")
         val info = open(guide()).info!!
         assertEquals(listOf("wave", "smile", "say hello"), info.advice.filter { it.isGood }.map { it.text })

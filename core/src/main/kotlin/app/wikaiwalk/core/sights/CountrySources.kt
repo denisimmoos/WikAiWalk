@@ -56,7 +56,10 @@ class CountrySources(private val http: HttpClient) {
                 200 -> return try {
                     read(answer.body)?.let(Found::Text) ?: Found.Nothing
                 } catch (_: IllegalArgumentException) {
-                    null
+                    if (attempt > 0) return null
+                    // Sometimes an error comes as a good answer, and is gone a moment later.
+                    delay(SHORTEST_WAIT_MILLIS)
+                    return@repeat
                 }
                 404, 410 -> return Found.Nothing
             }

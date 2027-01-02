@@ -36,7 +36,7 @@ Wikivoyage answers "too many requests" (429) to whole networks at times. The app
 
 ## Rules for the AI
 
-1. Only what the sources say. Where they say nothing, it writes "-", and the page shows that (Denis). Only tips and festivals may come from what it knows, see 5 and 9.
+1. Only what the sources say. Where they say nothing, it writes "-", and the page shows that (Denis). Only tips, festivals and the gaps described below may come from what it knows, never laws.
 2. A custom of one place, such as a mosque, is no rule for the whole country.
 3. A law is one only when a source calls it so.
 4. Nothing of the profile but its language: no style, interests, age or position (Denis).
@@ -57,7 +57,8 @@ The lines are described in `CountryPrompt`. What the AI writes beside them is le
 | Again | After "Write it again" or "Try again", and when the page is opened and the text is older than the days in Global settings: 7 to 30, 14 at first (Denis) |
 | "Write everything again" in Global settings | Each country when it is opened next, with new sources. Nothing is deleted, and "Undo" takes it back |
 | An old text, and no new one can be written | The old one, with its date. The next look tries again |
-| One source missing | It is written from the other one, and the page says so. "Try again" asks only for the missing one |
+| One source missing | The app waits a moment and asks it once more. If it is still away, the page is written from the other one and says so. When the page is opened again, the app asks the missing one by itself, once while it runs, and writes the page anew from both |
+| Gaps | If meeting, eating, traditions, tap water, shops, the names of the holidays or tips are missing, the app asks the AI once for these lines alone, without the sources, so it costs next to nothing. Laws are never asked for like that. What the AI isn't sure of stays "-" (Denis, 2 January 2027: on the first opening much was empty, and there after loading again) |
 | It breaks off | Nothing is saved, and the sources are kept for 7 days |
 | No internet | The saved text. For another part of the same country, the one that is there. Otherwise general advice |
 
