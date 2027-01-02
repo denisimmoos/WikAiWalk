@@ -1921,7 +1921,7 @@ class MainActivityTest {
         // These stay, and the others have no room.
         for (button in listOf("Pause", "Ask")) screen.onNodeWithText(button).assertIsDisplayed()
         screen.onNodeWithContentDescription("Take a photo").assertIsDisplayed()
-        assertTrue(hasButton("Toilets, water, pharmacies and more nearby"))
+        assertTrue(hasButton("The country, toilets, pharmacies and more"))
         for (button in listOf("Global settings", "Profiles", "Search a place or a town", "Zoom in")) assertFalse(hasButton(button), button)
         screen.onNodeWithText("Read along").assertDoesNotExist()
         // A pause keeps it, but the screen may go dark.

@@ -38,7 +38,6 @@ import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.settings.DataSource
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
-import app.wikaiwalk.core.usage.Money
 import app.wikaiwalk.core.voice.StoryState
 import app.wikaiwalk.core.walk.TourPhase
 import app.wikaiwalk.core.walk.TourState
@@ -49,6 +48,8 @@ import app.wikaiwalk.location.LocationSection
 import app.wikaiwalk.map.ActionButton
 import app.wikaiwalk.map.AmenitiesActions
 import app.wikaiwalk.map.AmenitiesSection
+import app.wikaiwalk.map.CountryActions
+import app.wikaiwalk.map.CountrySection
 import app.wikaiwalk.map.CameraButton
 import app.wikaiwalk.map.CardState
 import app.wikaiwalk.map.MapSection
@@ -155,24 +156,29 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val isTelling = story is StoryState.Speaking || story is StoryState.Paused
         val words by model.teller.parts.collectAsStateWithLifecycle()
         // Every place can be read in the high panel. While it is told, the text there moves along with the voice.
-        val canRise = card != null && !isAsking
-        val isHigh = canRise && options.isReading && !options.isPanelFolded
-        val canRead = canRise && isTelling && words.isNotEmpty()
+        val isCountryOpen = amenities?.isCountryOpen == true
+        val canRise = card != null && !isAsking || isCountryOpen
+        val isHigh = canRise && (if (isCountryOpen) options.isReadingCountry else options.isReading) && !options.isPanelFolded
+        val canRead = card != null && !isAsking && isTelling && words.isNotEmpty()
         val isTold = isTelling || story is StoryState.Preparing
         LaunchedEffect(article?.key, isTold, tour.isOn, amenities == null) {
             // A list of toilets only lies over the place.
             if (amenities == null && !options.highPanel.staysHigh(article?.key, isTold, tour.isOn)) options.isReading = false
         }
         val way by app.way.state.collectAsStateWithLifecycle()
-        val step = user.global.tourAddsMinutes
+        val step = user.effective(options.phoneLanguage()).tourAddsMinutes
         val kept by app.tours.all.collectAsStateWithLifecycle()
         val finished = kept.firstOrNull { tour.phase == TourPhase.Over && it.id == tour.savedId }
         // Whatever the user opens now is more important than the end of the tour.
         if (finished != null && card == null && map.tapped == null && amenities == null && !isAsking) return activity.tourPages.Goodbye(finished) { map.follow() }
+        fun read(isWanted: Boolean) {
+            if (isCountryOpen) options.isReadingCountry = isWanted else options.isReading = isWanted
+        }
+        LaunchedEffect(amenities == null) { if (amenities == null) options.isReadingCountry = false }
         fun close() = when {
             isAsking -> closeQuestion()
             card != null -> {
-                map.closeCard()
+                if (map.closeGuide()) options.isReading = false else map.closeCard()
                 // Its message belongs to this place, and says what to tap there.
                 if (story is StoryState.Failed) model.teller.stop() else Unit
             }
@@ -201,7 +207,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         BackHandler(enabled = photoOnMap != null, onBack = activity.photoPages::backToPhoto)
         BackHandler(enabled = (card != null && (photoOnMap == null || ownPhoto.place?.article?.key != article?.key)) || map.tapped != null, onBack = ::closeAndReturn)
         BackHandler(enabled = amenities != null, onBack = map::closeAmenities)
-        BackHandler(enabled = isHigh) { options.isReading = false }
+        BackHandler(enabled = isHigh) { read(false) }
         Warnings(state, playing)
         val picture = card?.image
         if (picture != null && card.isPictureOpen) {
@@ -306,7 +312,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                 },
                 footer = if (article == null || !isAsking || options.isPanelFolded) null else {
                     {
-                        QuestionField(article.key, user.effective(options.phoneLanguage()).language, activity::onWriting, app.questions::begin, stories::ask)
+                        QuestionField(article.key, user.effective(options.phoneLanguage()).language, activity::onWriting, app.questions::begin) { stories.ask(article, it) }
                     }
                 },
                 below = { activity.tourPages.FeetButton(::startTour, tour.isOn) },
@@ -315,7 +321,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             canRise = canRise,
             onStep = {
                 options.isPanelFolded = it == PanelStep.Folded
-                options.isReading = it == PanelStep.Reading
+                read(it == PanelStep.Reading)
                 if (options.isPanelFolded && isAsking) closeQuestion()
             },
             scroll = scroll,
@@ -332,8 +338,10 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     amenities, map.listedAmenities(amenities), map::placeOf,
                     AmenitiesActions(
                         onKind = map::chooseAmenities,
+                        onInfo = map::showCountry,
                         onEmergency = map::showEmergency,
                         onCountry = map::showEmergency,
+                        onHere = map::follow,
                         onCall = apps::openPhone,
                         onOpenMaps = apps::openMaps,
                         onFurther = map::lookFurtherForAmenities,
@@ -345,7 +353,31 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     fold.isFolded,
                     hasPosition = map.position != null || !map.isFollowing,
                     now = map.now(),
-                )
+                    words = map.countryWords,
+                ) { page ->
+                    CountrySection(
+                        page, map.countryStates.collectAsStateWithLifecycle().value, map.countryWords, user.effective(options.phoneLanguage()).language, user.effective(options.phoneLanguage()).currency, map.now().toLocalDate(),
+                        map.guides, user.chosen.name,
+                        CountryActions(
+                            onWords = map::translateCountry,
+                            onWrite = map::writeCountry,
+                            onCountry = map::showCountry,
+                            onOpenLink = apps::openLink,
+                            onOpenKey = { options.open(SettingsRow.Key) },
+                            onOpenUsage = { options.open(Page.Usage) },
+                            onOpenSettings = { options.open(SettingsRow.Network) },
+                            onGuides = map::findGuides,
+                            onListen = { guide ->
+                                map.openGuide(guide)
+                                // It is told in the large panel, to read along.
+                                options.highPanel.opensHigh(guide.key)
+                                options.isReading = true
+                                val isTold = (playing as? StoryState.About)?.takeIf { it is StoryState.Preparing || it is StoryState.Speaking || it is StoryState.Paused }?.article?.key == guide.key
+                                if (isTold) model.teller.resume() else stories.tellGuide(guide)
+                            },
+                        ),
+                    )
+                }
                 card != null -> Card(card, story, tour, isAsking, ::closeAndReturn, fold, ::unfold)
                 map.tapped != null -> map.tapped?.let {
                     TappedSection(it, map::choose, apps::openMaps, { options.open(SettingsRow.Sights) }, ::closeAndReturn, fold, ::unfold)
@@ -516,7 +548,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             state = card,
             isLarge = options.isReading,
             place = map.placeOf(card),
-            isStarred = saved.any { it.isStarred && it.isAbout(article) },
+            isStarred = if (article.isVoyage) null else saved.any { it.isStarred && it.isAbout(article) },
             facts = facts[article.key],
             link = map.linkOf(card),
             actions = PlaceActions(
@@ -534,7 +566,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
                     map.star(card, it)
                     options.toast = Toast(if (it) R.string.toast_star else R.string.toast_star_gone)
                 },
-                onShare = { activity.placeCards.open(YourPlace(article, card.place.sight, card.isTappedPoint)) },
+                onShare = { activity.placeCards.open(YourPlace(article, card.place.sight, card.isTappedPoint)) }.takeUnless { article.isVoyage },
                 onOriginal = map::showOriginal,
                 onTranslate = { map.translate(mayUseMobileData = true) },
             ),
@@ -554,9 +586,9 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
             onUnfold = onUnfold,
             hint = when {
                 tour.phase == TourPhase.Paused -> stringResource(if (tour.canVisit(article)) R.string.tour_paused_here else R.string.tour_paused)
-                tour.canAdd && story != null -> lastMinutesText(tour, app.clock, user.global.tourAddsMinutes)
+                tour.canAdd && story != null -> lastMinutesText(tour, app.clock, user.effective(options.phoneLanguage()).tourAddsMinutes)
                 tour.isOn && story != null -> tour.next?.let { stringResource(R.string.tour_next, it.name()) }
-                tour.isOn || tour.phase == TourPhase.Stopped || story != null || article.facts != null -> null
+                tour.isOn || tour.phase == TourPhase.Stopped || story != null || article.facts != null || article.isVoyage -> null
                 else -> stringResource(R.string.tour_hint)
             },
             photos = {
@@ -574,7 +606,7 @@ internal class StartPage(activity: MainActivity) : Pages(activity) {
         val alerts by app.usage.alerts.open.collectAsStateWithLifecycle()
         val alert = alerts.firstOrNull() ?: return
         val rates by app.exchange.rates.collectAsStateWithLifecycle()
-        val text = LocalResources.current.alertText(alert, global.budget(alert.service), Money(rates, global.currency))
+        val text = LocalResources.current.alertText(alert, global.budget(alert.service), app.money(rates))
         Message(
             text.title,
             text.text,

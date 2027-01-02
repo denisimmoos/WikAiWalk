@@ -42,11 +42,8 @@ enum class AmenityKind(val category: String, val condition: String? = null, /** 
     val isOpenAtTimes get() = this in listOf(CashMachine, Pharmacy, Police)
 
     companion object {
-        /** One tap on the button asks for these. An accessible toilet is a toilet, so it is among them. The others cost a credit each, and only when somebody wants them. */
-        val FIRST = listOf(Toilet, Water, Bench)
-
-        /** Those that belong to the choice, null for "all". */
-        fun of(kind: AmenityKind?): List<AmenityKind> = if (kind == null) FIRST else listOf(kind)
+        /** On the map at once (Denis). An accessible toilet is a toilet, so it is among them. */
+        val TOGETHER = entries - AccessibleToilet
     }
 }
 
@@ -90,24 +87,22 @@ data class AmenitiesState(
     val problem: AiProblem? = null,
     val detail: String? = null,
 ) {
-    /** The nearest of each kind, or all of one [kind]. What is surely closed [now] comes last. */
-    fun listed(kind: AmenityKind?, latitude: Double, longitude: Double, now: LocalDateTime): List<Amenity> =
-        (if (kind == null) AmenityKind.FIRST.mapNotNull { nearest(it, latitude, longitude).firstOrNull() } else nearest(kind, latitude, longitude))
+    /** All of one [kind], the nearest first. What is surely closed [now] comes last. */
+    fun listed(kind: AmenityKind, latitude: Double, longitude: Double, now: LocalDateTime): List<Amenity> =
+        found[kind]?.amenities.orEmpty()
             .sortedBy { distanceMeters(latitude, longitude, it.latitude, it.longitude) }
             .sortedBy { it.openNow(now) is OpenNow.Closed }
 
-    /** For the map. Of all kinds together only some, because there can be hundreds of benches. */
-    fun onMap(kind: AmenityKind?, latitude: Double, longitude: Double): List<Amenity> =
-        if (kind == null) AmenityKind.FIRST.flatMap { nearest(it, latitude, longitude).take(MOST_OF_EACH) } else nearest(kind, latitude, longitude)
+    /** For the map: all of one [kind], or of all kinds the nearest, because there can be hundreds of benches. */
+    fun onMap(kind: AmenityKind?, latitude: Double, longitude: Double): List<Amenity> = if (kind != null) found[kind]?.amenities.orEmpty() else AmenityKind.TOGETHER.flatMap { one ->
+        found[one]?.amenities.orEmpty().sortedBy { distanceMeters(latitude, longitude, it.latitude, it.longitude) }.take(MOST_OF_EACH)
+    }
 
-    private fun nearest(kind: AmenityKind, latitude: Double, longitude: Double) =
-        found[kind]?.amenities.orEmpty().sortedBy { distanceMeters(latitude, longitude, it.latitude, it.longitude) }
+    /** There is none as far as the app has looked. */
+    fun isMissing(kind: AmenityKind): Boolean = found[kind]?.amenities?.isEmpty() == true
 
-    /** Of these, there is none as far as the app has looked. */
-    fun missing(kind: AmenityKind?): List<AmenityKind> = AmenityKind.of(kind).filter { found[it]?.amenities?.isEmpty() == true }
-
-    /** Those that are missing and can still be looked for further away. */
-    fun widenable(kind: AmenityKind?): List<AmenityKind> = missing(kind).filter { found.getValue(it).radiusMeters < NearbyAmenities.FAR_METERS }
+    /** It is missing and can still be looked for further away. */
+    fun isWidenable(kind: AmenityKind): Boolean = isMissing(kind) && found.getValue(kind).radiusMeters < NearbyAmenities.FAR_METERS
 
     private companion object {
         const val MOST_OF_EACH = 5
@@ -128,7 +123,7 @@ class NearbyAmenities(
     private val key: () -> ApiKey?,
 ) {
     /** Adds these [kinds] to what is [known]. What fails keeps what was known of it. */
-    suspend fun around(latitude: Double, longitude: Double, radiusMeters: Int = NEAR_METERS, kinds: List<AmenityKind> = AmenityKind.FIRST, known: AmenitiesState = AmenitiesState()): AmenitiesState = withContext(background) {
+    suspend fun around(latitude: Double, longitude: Double, kinds: List<AmenityKind>, radiusMeters: Int = NEAR_METERS, known: AmenitiesState = AmenitiesState()): AmenitiesState = withContext(background) {
         val now = clock.epochMillis()
         val saved = load()
         // When nobody knows it, all are shown, with the country of each.

@@ -1,6 +1,7 @@
 package app.wikaiwalk.core.voice
 
 import app.wikaiwalk.core.settings.Settings
+import app.wikaiwalk.core.wiki.Article
 import app.wikaiwalk.core.wiki.FakeHttpClient
 import app.wikaiwalk.core.wiki.WikipediaClient
 import kotlinx.coroutines.runBlocking
@@ -11,7 +12,7 @@ import kotlin.test.assertTrue
 
 class SpeakableTextTest {
     private fun saved(name: String) = runBlocking {
-        WikipediaClient(FakeHttpClient(FakeHttpClient.saved(name))).text(Settings(), "en", 1)
+        WikipediaClient(FakeHttpClient(FakeHttpClient.saved(name))).text(Settings(), Article(1, "en", "A", 1.0, 2.0, "https://x", 1))
     }
 
     @Test

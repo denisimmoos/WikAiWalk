@@ -12,7 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,9 +59,11 @@ import kotlinx.coroutines.launch
 
 /** The bars of the services in use, always with the chosen AI. */
 @Composable
-fun UsageSummary(usage: Usage, global: GlobalSettings, rates: Rates?, hasKey: @Composable (AiService) -> Boolean) {
-    val money = remember(rates, global.currency) { Money(rates, global.currency) }
+fun UsageSummary(usage: Usage, global: GlobalSettings, currency: String, exchange: ExchangeRates, rates: Rates?, hasKey: @Composable (AiService) -> Boolean) {
     LaunchedEffect(Unit) { usage.refresh() }
+    // Without a rate, everything is in dollars.
+    LaunchedEffect(currency) { if (currency != Rates.DOLLAR) exchange.refresh(currency) }
+    val money = remember(rates, currency) { Money(rates, currency) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.usage_total, money.text(totalCosts(usage))))
         for (service in AiService.entries) {
@@ -138,6 +139,7 @@ private fun totalCosts(usage: Usage): Long {
 fun UsageDetails(
     usage: Usage,
     global: GlobalSettings,
+    currency: String,
     exchange: ExchangeRates,
     accounts: LiveAccounts,
     hasKey: @Composable (AiService) -> Boolean,
@@ -145,10 +147,10 @@ fun UsageDetails(
     onChange: (GlobalSettings) -> Unit,
 ) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
     val rates by exchange.rates.collectAsStateWithLifecycle()
-    val money = remember(rates, global.currency) { Money(rates, global.currency) }
+    val money = remember(rates, currency) { Money(rates, currency) }
     LaunchedEffect(Unit) { usage.refresh() }
     Text(stringResource(R.string.usage_total, money.text(totalCosts(usage))), style = MaterialTheme.typography.titleMedium)
-    CurrencySetting(global.currency, rates, exchange) { onChange(global.copy(currency = it)) }
+    RateLine(currency, exchange)
     for ((service, isInUse) in AiService.entries.map { it to hasKey(it) }.sortedByDescending { it.second }) {
         HorizontalDivider()
         ServiceUsage(service, isInUse, priceOf(service), usage, accounts, global, rates, money, onChange)
@@ -345,32 +347,4 @@ private fun BudgetSetting(
         },
         onCancel = { isOpen = false },
     )
-}
-
-@Composable
-private fun CurrencySetting(currency: String, rates: Rates?, exchange: ExchangeRates, onChange: (String) -> Unit) {
-    var isLoading by remember { mutableStateOf(false) }
-    var tries by remember { mutableIntStateOf(0) }
-    LaunchedEffect(currency, tries) {
-        if (currency == Rates.DOLLAR) return@LaunchedEffect
-        isLoading = true
-        exchange.refresh()
-        isLoading = false
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CurrencyChoice(currency, onChange)
-        if (currency == Rates.DOLLAR) return
-        val rate = rates?.byCurrency?.get(currency)
-        when {
-            rate != null -> Text(
-                stringResource(R.string.currency_rate, rate.perDollar, currency, dateText(rate.date), ExchangeRates.SOURCE),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            isLoading -> Text(stringResource(R.string.currency_loading))
-            else -> {
-                Text(stringResource(R.string.currency_missing))
-                OutlinedButton({ tries++ }) { Text(stringResource(R.string.currency_again)) }
-            }
-        }
-    }
 }

@@ -95,7 +95,7 @@ private fun CountrySetting(country: String?, onChange: (String?) -> Unit) {
         confirmButton = { TextButton({ isOpen = false }) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.country_choose)) },
         text = {
-            SearchList(offered, { namesOfCountry(it) }, first = { Choice(none, country == null) { choose(null) } }) { code ->
+            SearchList(offered, { namesOfCountry(it) }, moreNamesOf = { namesOfCountry(it, inMany = true) }, first = { Choice(none, country == null) { choose(null) } }) { code ->
                 Choice(countryName(code), code == country) { choose(code) }
             }
         },

@@ -42,6 +42,9 @@ class ChosenAiApplication : WikAiWalkApplication() {
     val searched = mutableListOf<Request>()
     var status = 200
 
+    /** This model is not there. */
+    var missing: String? = null
+
     override val showsOpening = false
     override val store = MemoryTextStore().apply { write(GuidedStart.FILE, "{}") }
     override val keySource = MemoryKeySource()
@@ -61,6 +64,7 @@ class ChosenAiApplication : WikAiWalkApplication() {
             }
             asked += request
             if (status != 200) return HttpAnswer(status, "")
+            if (request.model == missing) return HttpAnswer(404, "")
             // Good enough for every question of the app.
             val text = """SUMMARY [1] A place.\n{\"name\":\"Muelle 12\",\"number\":1}"""
             if ("anthropic" in url) {
@@ -132,6 +136,7 @@ class ChosenAiTest {
         check("question", model) { app.stories.answer(hall, "", emptyList(), "How old?", WayOn.Nothing) { listOf("Two cubes.") }.toList() }
         check("guide", model) { app.placeGuide.about(restaurant.copy(article = restaurant.article.copy(id = -5)), emptyList()).toList() }
         check("object", model) { app.stories.aboutObject(hall.copy(id = 77)).toList() }
+        check("country", model) { assertEquals("${service.title}, $model", app.stories.pageWriter); app.stories.writePage(Prompt("Rules", "Material", "Task")) }
         check("photo", forPhotos) { app.photoFinder.find(Picture(ByteArray(3)), listOf(Place(hall, 0.0)), null) }
         check("summary", usual) { assertEquals("${service.title}, $usual", writerOfSummary()) }
         check("name", usual) { app.nameHelper.ask(hall, listOf("Sala Vieja", "Muelle 12")) }
@@ -154,6 +159,20 @@ class ChosenAiTest {
         for ((service, models) in chosen) {
             choose(service)
             checkAll(service, models.first, models.second, models.third)
+        }
+    }
+
+    @Test
+    fun `when the usual model fails at a small job, the chosen one of the same AI takes over`() {
+        val models = chosen.mapValues { it.value.second }
+        app.settings.change { copy(global = global.copy(aiModels = models)) }
+        for ((service, models) in chosen) {
+            choose(service)
+            app.missing = models.first
+            app.asked.clear()
+            runBlocking { app.nameHelper.ask(hall, listOf("Sala Vieja", "Muelle 12")) }
+            assertEquals(listOf(models.first, models.second), app.asked.map { it.model }, "$service")
+            assertEquals(setOf(hosts.getValue(service) to keyOf(service)), app.asked.map { it.host to it.key }.toSet())
         }
     }
 

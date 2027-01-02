@@ -26,9 +26,16 @@ data class Article(
     val symbol: Symbol = Symbol.Place,
     /** A statue, a painting or a museum piece on a photo of the user. The map and the lists of places don't show it. */
     val isObject: Boolean = false,
+    /** About a whole town or country, from Wikivoyage and not from Wikipedia. */
+    val isVoyage: Boolean = false,
 ) {
     /** The same number can mean another article in another language. */
-    val key: String get() = "$language:$id"
+    val key: String get() = if (isVoyage) "voyage:$language:$id" else "$language:$id"
+
+    val isFromWikipedia: Boolean get() = facts == null && !isVoyage
+
+    /** Neither a stop of a tour nor one of "Your places". */
+    val isOffMap: Boolean get() = isObject || isVoyage
 
     /** Of the broad ones, a town or village and no battle, canton or diocese. Authors don't mark all of them. */
     val isTown: Boolean get() = isBroad && (placeType == "city" || placeType == "adm3rd")

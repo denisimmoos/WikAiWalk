@@ -74,8 +74,11 @@ class WebFactsTest {
 
     private fun TestScope.clock() = WallClock { 1_798_200_000_000 + currentTime } // 25 December 2026
     private fun TestScope.meter() = SearchMeter(store, clock()).also { it.refresh() }
-    private fun TestScope.facts(search: WebSearch = TavilyClient(http, SearchMeter(store, clock()), allowance)) = WebFacts(
-        { search }, PlaceNames(http), AiStories({ model }, keys, store, settings),
+    private fun TestScope.facts(
+        search: WebSearch = TavilyClient(http, SearchMeter(store, clock()), allowance),
+        stories: AiStories = AiStories({ model }, keys, store, settings),
+    ) = WebFacts(
+        { search }, PlaceNames(http), stories,
         keys, store, settings, clock(), zone = { ZoneOffset.UTC },
     )
 
@@ -393,5 +396,21 @@ class WebFactsTest {
         val facts = facts()
         facts.search(museum)
         assertEquals(0, searches)
+    }
+
+    @Test
+    fun `when the cheap model fails, the chosen one sums up, and is named as the writer also later`() = runTest {
+        addKeys()
+        val quick = FakeStoryModel("cheap")
+        fun facts() = facts(stories = AiStories({ model }, keys, store, settings, quickModel = { quick }))
+        quick.fail(AiProblem.NotFound)
+        model.answer("SUMMARY [1] An Italian restaurant with a garden.")
+        facts().summarize(restaurant)
+        val again = facts()
+        again.summarize(restaurant)
+        assertEquals("An Italian restaurant with a garden.", again.found.summary)
+        assertEquals("Claude, fake", assertIs<StoryPiece.Start>(again.story(restaurant.article)!!.toList().first()).writer)
+        assertEquals(1 to 1, quick.prompts.size to model.prompts.size)
+        assertEquals(1, searches)
     }
 }

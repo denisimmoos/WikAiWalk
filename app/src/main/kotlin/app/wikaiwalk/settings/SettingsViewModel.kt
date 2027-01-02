@@ -29,7 +29,7 @@ enum class Page {
     Start, Profiles, Profile, Places, Search, Settings,
 
     /** The topics of the global settings. They open in place, so each is the page [Settings] with one open card. */
-    Usage, StorySettings, QuestionSettings, VoiceSettings, LanguageSettings, TourSettings, VibrationSettings, WeatherSettings, PlacesSettings, Sources,
+    Usage, CurrencySettings, StorySettings, QuestionSettings, VoiceSettings, LanguageSettings, TourSettings, VibrationSettings, WeatherSettings, PlacesSettings, CountrySettings, Sources,
 
     /** Both belong to the topic [StorySettings]. */
     Instructions, Prompt,
@@ -81,6 +81,9 @@ class SettingsViewModel(private val settings: SettingsKeeper, private val addres
     /** The user has made the panel high, to read a place or its story. */
     var isReading by mutableStateOf(false)
     val highPanel = HighPanel()
+
+    /** The same for the information about a country. */
+    var isReadingCountry by mutableStateOf(false)
 
     private var warnings = emptySet<String>()
 

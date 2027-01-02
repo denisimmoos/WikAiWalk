@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -20,14 +21,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.wikaiwalk.R
-import app.wikaiwalk.core.settings.isFound
+import app.wikaiwalk.core.settings.Searchable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/** A long list for a dialog, with a field that makes it shorter. [first] is only there while nothing is typed. */
+/**
+ * A long list for a dialog, with a field that makes it shorter. [first] is only there while nothing is typed. [moreNamesOf] takes longer,
+ * so it is done in the background while the list is there already.
+ */
 @Composable
-fun SearchList(codes: List<String>, namesOf: (String) -> List<String>, first: (@Composable () -> Unit)? = null, line: @Composable (String) -> Unit) {
+fun SearchList(codes: List<String>, namesOf: (String) -> List<String>, first: (@Composable () -> Unit)? = null, moreNamesOf: ((String) -> List<String>)? = null, line: @Composable (String) -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }
-    val names = remember(codes) { codes.associateWith(namesOf) }
-    val found = codes.filter { isFound(typed, it, names.getValue(it)) }
+    val few = remember(codes) { codes.associateWith { Searchable(it, namesOf(it)) } }
+    val names by produceState(few, codes) {
+        if (moreNamesOf != null) value = withContext(Dispatchers.Default) { codes.associateWith { Searchable(it, moreNamesOf(it)) } }
+    }
+    val found = codes.filter { names.getValue(it).isFound(typed) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = typed,

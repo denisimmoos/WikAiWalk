@@ -83,7 +83,7 @@ data class TourState(
         if (phase == TourPhase.Running) (leftMillis - (nowMillis - sinceMillis)).coerceAtLeast(0) else leftMillis
 
     /** Whether a tap on this place tells it. One that was heard isn't told again on the same tour. */
-    fun canVisit(article: Article) = isOn && !article.isObject &&
+    fun canVisit(article: Article) = isOn && !article.isOffMap &&
         stops.none { it.article.name == article.name && (it.visit == TourVisit.Now || it.visit == TourVisit.Told) }
 
     fun has(article: Article) = stops.any { it.article.name == article.name }
@@ -296,7 +296,7 @@ class AutoTour(
 
     private fun goOn(story: Waiting) {
         val article = story.story.article
-        if (!article.isObject) {
+        if (!article.isOffMap) {
             current = article
             isSpoken = story.isSpoken
             mark(article, TourVisit.Now)
@@ -534,11 +534,11 @@ class AutoTour(
             return lookSoon()
         }
         // A thing on a photo is no place on the way.
-        if (!running.isObject && running.key != before?.key) {
+        if (!running.isOffMap && running.key != before?.key) {
             current = running
             mutableState.value = state.value.let { tour -> tour.copy(stops = tour.stops.filterNot { it.article.name == running.name } + TourStop(running), next = null) }
         }
-        if (story is StoryState.Speaking && !running.isObject && !isSpoken) {
+        if (story is StoryState.Speaking && !running.isOffMap && !isSpoken) {
             isSpoken = true
             log.onStory(running)
         }

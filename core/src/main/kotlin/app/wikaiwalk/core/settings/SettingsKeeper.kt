@@ -2,6 +2,7 @@ package app.wikaiwalk.core.settings
 
 import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.storage.TextStore
+import app.wikaiwalk.core.usage.Rates
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
@@ -72,7 +73,9 @@ class SettingsKeeper(private val store: TextStore, val phoneLanguage: () -> Stri
                     else -> value
                 }?.let { field to it }
             }
-            return JsonObject(whole + ("global" to JsonObject(cleaned.toMap())))
+            // Nobody knows whether the dollar was chosen, so it becomes the automatic one.
+            val currency = global["currency"]?.takeIf { "chosenCurrency" !in global && it != JsonPrimitive(Rates.DOLLAR) }?.let { mapOf("chosenCurrency" to it) }.orEmpty()
+            return JsonObject(whole + ("global" to JsonObject(cleaned.toMap() + currency)))
         }
     }
 }

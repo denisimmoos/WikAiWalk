@@ -28,6 +28,8 @@ class FakeHttpClient(vararg answers: HttpAnswer?) : HttpClient {
 
     override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer {
         if ("property=P856" in url || "property=P131" in url) return placeName(url) ?: throw IOException("No connection")
+        // The settings ask for the rates whenever the currency isn't the dollar.
+        if (answers.isEmpty() && otherwise == null && "frankfurter" in url) return rates()
         requests += url
         this.headers += headers
         val answer = if (answers.isEmpty()) checkNotNull(otherwise) { "Unexpected request $url" }(url) else answers.removeFirst()

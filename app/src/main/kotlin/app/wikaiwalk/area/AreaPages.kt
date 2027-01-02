@@ -108,7 +108,7 @@ internal class AreaPages(activity: MainActivity) : Pages(activity) {
         val user by options.user.collectAsStateWithLifecycle()
         val rates by app.exchange.rates.collectAsStateWithLifecycle()
         val price = app.modelOf(user.global.aiService).price
-        return Money(rates, user.global.currency).text(price.of(USUAL_STORY) * stories)
+        return Money(rates, user.effective(options.phoneLanguage()).currency).text(price.of(USUAL_STORY) * stories)
     }
 
     @Composable

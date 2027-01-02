@@ -163,7 +163,7 @@ fun MapSection(model: MapViewModel, profile: String, bottom: Dp, turnsMap: Boole
                 val backToMe = @Composable { if (!model.isFollowing) RoundButton(R.drawable.ic_back_to_me, stringResource(R.string.map_back_to_me), model::follow, iconColor = Brand.BlueText, isRaised = true) }
                 val amenities = @Composable {
                     if (onAmenities != null) RoundButton(
-                        R.drawable.ic_toilet, stringResource(R.string.amenities_open), onAmenities,
+                        R.drawable.ic_info, stringResource(R.string.amenities_open), onAmenities,
                         color = if (model.amenities == null) Color.White else Brand.Black, iconColor = if (model.amenities == null) Brand.Black else Color.White,
                         border = 3.dp, isRaised = true, iconSize = 24.dp,
                     )
@@ -348,7 +348,7 @@ private fun Drawing(model: MapViewModel, view: MapView, screen: MapScreen, langu
     val amenities = model.amenities
     val signs = AmenityKind.entries.associateWith { painterResource(it.icon) }
     val wheelchair = painterResource(R.drawable.ic_wheelchair)
-    val description = if (amenities == null) stringResource(R.string.map_description, model.places.size) else stringResource(if (amenities.kind?.category?.startsWith("amenity.") == false) R.string.amenities_map_places else R.string.amenities_map, model.amenitiesOnMap().size)
+    val description = if (amenities == null) stringResource(R.string.map_description, model.places.size) else stringResource(R.string.amenities_map_places, model.amenitiesOnMap().size)
     val writer = rememberTextMeasurer(cacheSize = 2)
     val label = MaterialTheme.typography.labelMedium
     val names = LocalNames.current

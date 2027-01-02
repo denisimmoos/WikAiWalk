@@ -57,6 +57,7 @@ import app.wikaiwalk.core.places.Place
 import app.wikaiwalk.core.search.MapsLink
 import app.wikaiwalk.core.sights.Amenity
 import app.wikaiwalk.core.sights.AmenityKind
+import app.wikaiwalk.core.sights.CountryPage
 import app.wikaiwalk.core.sights.NearbyAmenities
 import app.wikaiwalk.core.sights.OpenNow
 import app.wikaiwalk.core.sights.WheelchairAccess
@@ -79,11 +80,14 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 class AmenitiesActions(
-    /** Null for the nearest of each. */
-    val onKind: (AmenityKind?) -> Unit,
+    val onKind: (AmenityKind) -> Unit,
+    /** About the country. */
+    val onInfo: () -> Unit,
     val onEmergency: () -> Unit,
     /** Its emergency numbers. */
     val onCountry: (String) -> Unit,
+    /** Back from a place that was searched for to where the user is. */
+    val onHere: () -> Unit,
     /** Opens the phone with the number. */
     val onCall: (String) -> Unit,
     val onOpenMaps: (MapsLink) -> Unit,
@@ -125,9 +129,9 @@ private val AmenityKind.names get() = when (this) {
     AmenityKind.Hospital -> Names(R.string.amenities_hospital, R.string.amenities_hospitals, R.string.amenities_nothing_hospital, R.string.amenities_maps_hospital, "hospital")
 }
 
-/** The nearest toilet, drinking water and bench, or all of one kind, such as pharmacies. A tap on one leads there in Google Maps. */
+/** What to know about the country, or all of one kind nearby, such as toilets or pharmacies. A tap on one leads there in Google Maps. */
 @Composable
-internal fun AmenitiesSection(page: AmenitiesPage, listed: List<Amenity>, placeOf: (Amenity) -> Place, actions: AmenitiesActions, isFolded: Boolean, hasPosition: Boolean, now: LocalDateTime) =
+internal fun AmenitiesSection(page: AmenitiesPage, listed: List<Amenity>, placeOf: (Amenity) -> Place, actions: AmenitiesActions, isFolded: Boolean, hasPosition: Boolean, now: LocalDateTime, words: CountryWords, country: @Composable (CountryPage) -> Unit) =
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         val state = page.state
         // Before the folded look, so that the line stays where the user left it.
@@ -136,27 +140,41 @@ internal fun AmenitiesSection(page: AmenitiesPage, listed: List<Amenity>, placeO
         if (isFolded && page.emergency != null) return@Column EmergencyFolded(page.emergency, actions.onCall)
         if (isFolded) {
             listed.firstOrNull()?.let { Box(Modifier.padding(horizontal = SIDE)) { Line(it, placeOf(it), isChosen = false, now, actions.onOpenMaps, isCountryShown = it.kind.isOnlyInOwnCountry && state.found[page.kind]?.country == null) } }
-                ?: SmallText(stringResource(if (state.isAsking) asking else R.string.amenities_title), Modifier.padding(horizontal = SIDE, vertical = 16.dp))
+                ?: SmallText(if (page.isCountryOpen) countryTitle(page.country, words) else stringResource(if (state.isAsking) asking else R.string.amenities_title), Modifier.padding(horizontal = SIDE, vertical = 16.dp))
             return@Column
         }
         Row(Modifier.padding(horizontal = SIDE), Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(if (page.emergency != null) R.string.emergency_title else page.kind?.names?.many ?: R.string.amenities_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-                SmallText(if (page.emergency != null) emergencyHint(page.emergency) else stringResource(R.string.amenities_hint))
+                Text(if (page.emergency != null) stringResource(R.string.emergency_title) else page.kind?.let { stringResource(it.names.many) } ?: countryTitle(page.country, words), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                SmallText(
+                    when {
+                        page.emergency != null -> emergencyHint(page.emergency)
+                        page.isCountryOpen -> countryHint(page.country, words)
+                        page.away != null -> stringResource(R.string.amenities_hint_away, page.away.name)
+                        else -> stringResource(R.string.amenities_hint)
+                    },
+                )
             }
             RoundButton(R.drawable.ic_close, stringResource(R.string.close), actions.onClose, color = Brand.Close, iconColor = Brand.Navy)
         }
         // Symbols alone, so that they stay in one line (Denis). The heading and TalkBack say the word.
-        Choices(page.kind, page.emergency != null, choices, actions.onKind, actions.onEmergency)
-        if (page.emergency != null) EmergencySection(page.emergency, actions.onCall, actions.onCountry) else Column(Modifier.padding(horizontal = SIDE), Arrangement.spacedBy(10.dp)) { Found(page, listed, placeOf, actions, hasPosition, now) }
+        Choices(page, choices, actions)
+        page.away?.let { AwayNote(it, page.emergency != null, actions.onHere) }
+        if (page.emergency != null) EmergencySection(page.emergency, actions.onCall, actions.onCountry) else if (page.isCountryOpen) {
+            // The page itself needs no internet.
+            if (state.problem != null && !state.isAsking) SmallText(stringResource(R.string.amenities_map_failed), Modifier.padding(horizontal = SIDE))
+            country(page.country)
+        } else Column(Modifier.padding(horizontal = SIDE), Arrangement.spacedBy(10.dp)) { Found(page, listed, placeOf, actions, hasPosition, now) }
     }
 
 /**
- * The red button and "All" always stay (Denis). The others slide away below them. When they don't all fit, the last one
+ * The red button and the one about the country always stay (Denis). The others slide away below them. When they don't all fit, the last one
  * is cut in half, so that everybody sees that more follows.
  */
 @Composable
-private fun Choices(chosen: AmenityKind?, isEmergency: Boolean, scroll: ScrollState, onKind: (AmenityKind?) -> Unit, onEmergency: () -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+private fun Choices(page: AmenitiesPage, scroll: ScrollState, actions: AmenitiesActions) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val chosen = page.kind
+    val isEmergency = page.emergency != null
     val kinds = AmenityKind.entries
     val room = maxWidth - SIDE - (LEAST_CHOICE + GAP) * 2
     val most = floor(room / (LEAST_CHOICE + GAP) - 0.5f) + 0.5f
@@ -173,14 +191,14 @@ private fun Choices(chosen: AmenityKind?, isEmergency: Boolean, scroll: ScrollSt
     }
     Row(Modifier.selectableGroup()) {
         Row(Modifier.padding(start = SIDE), Arrangement.spacedBy(GAP)) {
-            EmergencyButton(isEmergency, Modifier.width(LEAST_CHOICE), onEmergency)
-            Chip(stringResource(R.string.amenities_all), null, chosen == null && !isEmergency, Modifier.width(LEAST_CHOICE)) { onKind(null) }
+            EmergencyButton(isEmergency, Modifier.width(LEAST_CHOICE), actions.onEmergency)
+            Chip(stringResource(R.string.customs_info), R.drawable.ic_info, page.isCountryOpen, Modifier.width(LEAST_CHOICE), actions.onInfo)
         }
         Box(Modifier.weight(1f)) {
             Row(Modifier.horizontalScroll(scroll).padding(start = GAP, end = SIDE), Arrangement.spacedBy(GAP)) {
                 for (kind in kinds) {
                     val icon = if (kind == AmenityKind.AccessibleToilet) R.drawable.ic_wheelchair else kind.icon
-                    Chip(stringResource(kind.names.many), icon, kind == chosen && !isEmergency, Modifier.width(step - GAP)) { onKind(kind) }
+                    Chip(stringResource(kind.names.many), icon, kind == chosen && !isEmergency, Modifier.width(step - GAP)) { actions.onKind(kind) }
                 }
             }
             val isMoved by remember { derivedStateOf { scroll.value > 0 } }
@@ -196,11 +214,14 @@ private fun Found(page: AmenitiesPage, listed: List<Amenity>, placeOf: (Amenity)
     for (one in listed) Line(one, placeOf(one), one == page.chosen, now, actions.onOpenMaps, isCountryShown = one.kind.isOnlyInOwnCountry && country == null)
     // Without a position, the message about it stands below.
     if (state.isAsking && hasPosition) SmallText(stringResource(R.string.amenities_asking), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    val inMaps = (page.kind ?: AmenityKind.Toilet).names
-    val openMaps = MessageAction(stringResource(inMaps.inMaps)) { actions.onOpenMaps(mapsLink(inMaps.words)) }
+    val kind = page.kind ?: return
+    val inMaps = kind.names
+    // Google Maps looks around the user, or in the town that was searched for.
+    val words = if (page.away == null) inMaps.words else inMaps.words + " in " + page.away.name
+    val openMaps = MessageAction(stringResource(inMaps.inMaps)) { actions.onOpenMaps(mapsLink(words)) }
     Missing(page, listed.isEmpty(), openMaps, actions.onFurther)
     // What failed may be of another choice.
-    state.problem?.takeIf { AmenityKind.of(page.kind).any { kind -> kind in page.asked && (state.found[kind]?.radiusMeters ?: 0) < page.radiusMeters } }?.let {
+    state.problem?.takeIf { kind in page.asked && (state.found[kind]?.radiusMeters ?: 0) < page.radiusMeters }?.let {
         Message(
             stringResource(R.string.amenities_failed),
             problemText(it, state.detail, AiService.Geoapify),
@@ -212,7 +233,6 @@ private fun Found(page: AmenitiesPage, listed: List<Amenity>, placeOf: (Amenity)
     if (page.kind == AmenityKind.Pharmacy && listed.isNotEmpty() && listed.all { it.openNow(now) is OpenNow.Closed }) {
         Pill(stringResource(R.string.amenities_open_pharmacies), { actions.onOpenMaps(mapsLink("pharmacy open now")) }, color = Brand.Yellow)
     }
-    if (page.kind == null && !state.isAsking) SmallText(stringResource(R.string.amenities_more))
     if (listed.isNotEmpty() && country != null) SmallText(stringResource(R.string.amenities_only_country, countryName(country)))
     if (listed.isNotEmpty()) SmallText(stringResource(R.string.tapped_source))
 }
@@ -221,24 +241,33 @@ private fun Found(page: AmenitiesPage, listed: List<Amenity>, placeOf: (Amenity)
 @Composable
 private fun Missing(page: AmenitiesPage, isEmpty: Boolean, openMaps: MessageAction, onFurther: () -> Unit) {
     val state = page.state
-    val missing = state.missing(page.kind)
-    if (missing.isEmpty() || state.isAsking) return
-    val further = if (state.widenable(page.kind).isEmpty()) null else MessageAction(stringResource(R.string.amenities_further, lengthText(FAR)), onFurther)
-    @Composable
-    fun within(kind: AmenityKind) = lengthText(state.found.getValue(kind).radiusMeters.toDouble())
+    val kind = page.kind ?: return
+    if (!state.isMissing(kind) || state.isAsking) return
+    val further = if (!state.isWidenable(kind)) null else MessageAction(stringResource(R.string.amenities_further, lengthText(FAR)), onFurther)
+    val found = state.found.getValue(kind)
+    val words = stringResource(kind.names.nothing, lengthText(found.radiusMeters.toDouble()))
     if (isEmpty && state.problem == null) {
-        val text = if (page.kind == null) R.string.amenities_nothing_all else page.kind.names.nothing
-        val country = state.found[page.kind]?.country
-        val words = stringResource(text, within(missing.first()))
+        val country = found.country
         Message(stringResource(R.string.amenities_nothing), if (country == null) words else words + " " + stringResource(R.string.amenities_only_country, countryName(country)), further ?: openMaps, openMaps.takeIf { further != null }, GuideFace.Calm)
     } else {
-        for (kind in missing) SmallText(stringResource(kind.names.nothing, within(kind)))
+        SmallText(words)
         further?.let { Pill(it.label, it.onClick) }
     }
 }
 
+/** Nobody may take the numbers or the toilets of another town for those around the user. */
 @Composable
-private fun Chip(text: String, @DrawableRes icon: Int?, isChosen: Boolean, modifier: Modifier, onChoose: () -> Unit) = Surface(
+private fun AwayNote(away: Away, isEmergency: Boolean, onHere: () -> Unit) = Row(
+    Modifier.padding(horizontal = SIDE).fillMaxWidth().background(if (isEmergency) Brand.YellowSoft else Brand.Card, MaterialTheme.shapes.medium).padding(start = 14.dp, end = 6.dp),
+    Arrangement.spacedBy(8.dp),
+    Alignment.CenterVertically,
+) {
+    Text(stringResource(if (isEmergency) R.string.away_emergency else R.string.away, away.name), Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+    Pill(stringResource(R.string.away_back), onHere, color = if (isEmergency) Brand.Yellow else Brand.BlueSoft)
+}
+
+@Composable
+private fun Chip(text: String, @DrawableRes icon: Int, isChosen: Boolean, modifier: Modifier, onChoose: () -> Unit) = Surface(
     modifier,
     shape = CircleShape,
     color = if (isChosen) Brand.BlueSoft else Color.White,
@@ -246,7 +275,7 @@ private fun Chip(text: String, @DrawableRes icon: Int?, isChosen: Boolean, modif
     border = if (isChosen) BorderStroke(2.dp, Brand.Blue) else BorderStroke(1.dp, Brand.Line),
 ) {
     Box(Modifier.selectable(isChosen, role = Role.RadioButton, onClick = onChoose).heightIn(min = 48.dp).padding(horizontal = 4.dp), Alignment.Center) {
-        if (icon == null) Text(text, style = MaterialTheme.typography.titleSmall, maxLines = 1) else Icon(painterResource(icon), text, Modifier.size(24.dp))
+        Icon(painterResource(icon), text, Modifier.size(24.dp))
     }
 }
 

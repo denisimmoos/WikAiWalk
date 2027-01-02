@@ -17,13 +17,15 @@ import app.wikaiwalk.core.ai.AiService
 import app.wikaiwalk.core.location.LocationStatus
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.UserSettings
-import app.wikaiwalk.core.usage.Money
+import app.wikaiwalk.core.usage.Currencies
+import app.wikaiwalk.core.usage.Rates
 import app.wikaiwalk.location.PositionDetails
 import app.wikaiwalk.location.coordinates
 import app.wikaiwalk.photo.WeatherSetting
 import app.wikaiwalk.search.SearchSetting
 import app.wikaiwalk.share.BackupStep
 import app.wikaiwalk.sights.SightsSetting
+import app.wikaiwalk.usage.GlobalCurrency
 import app.wikaiwalk.usage.UsageDetails
 import app.wikaiwalk.usage.UsageSummary
 import app.wikaiwalk.voice.shortVoiceName
@@ -38,11 +40,14 @@ internal class SettingsPages(activity: MainActivity) : Pages(activity) {
         val rates by app.exchange.rates.collectAsStateWithLifecycle()
         val coming by app.photoReturn.state.collectAsStateWithLifecycle()
         val photoWork by app.photoWork.state.collectAsStateWithLifecycle()
+        // The prices of the next steps are in the currency chosen here.
+        val currency = user.effective(options.phoneLanguage()).currency
+        LaunchedEffect(currency) { if (currency != Rates.DOLLAR) app.exchange.refresh(currency) }
         GuidedStartScreen(
             app.guidedStart,
             user,
             options.phoneLanguage(),
-            Money(rates, user.global.currency),
+            app.money(rates),
             coming,
             photoWork,
             GuidedStartActions(activity::keysOf, apps::chooseFile, options::chooseGuide, options::changeGlobal, options::showMap) { sharing.chooseFolder(BackupStep.Photos) },
@@ -53,6 +58,8 @@ internal class SettingsPages(activity: MainActivity) : Pages(activity) {
     @Composable
     fun GlobalSettings(version: AppVersion, user: UserSettings) {
         val global = user.global
+        val now = user.effective(options.phoneLanguage())
+        val currency = now.currency
         val state by model.state.collectAsStateWithLifecycle()
         val rates by app.exchange.rates.collectAsStateWithLifecycle()
         val googleKeys = keysOf(AiService.GoogleVoice)
@@ -78,11 +85,12 @@ internal class SettingsPages(activity: MainActivity) : Pages(activity) {
             onLegal = { options.open(Page.Legal) },
             onClose = options::close,
             parts = SettingsParts(
-                usageBars = { UsageSummary(app.usage, global, rates, hasKey = { hasKey(it) }) },
+                usageBars = { UsageSummary(app.usage, global, currency, app.exchange, rates, hasKey = { hasKey(it) }) },
                 usage = {
                     UsageDetails(
                         usage = app.usage,
                         global = global,
+                        currency = currency,
                         exchange = app.exchange,
                         accounts = app.liveAccounts,
                         hasKey = { hasKey(it) },
@@ -90,6 +98,7 @@ internal class SettingsPages(activity: MainActivity) : Pages(activity) {
                         onChange = options::changeGlobal,
                     )
                 },
+                currency = { GlobalCurrency(global.currency, Currencies.usual(now.language), user.chosen, app.exchange) { options.changeGlobal(global.copy(currency = it)) } },
                 service = { AiServiceSetting(global, options::changeGlobal) },
                 model = { ModelSetting(global, app.money, options::changeGlobal) },
                 keyStatus = { keyStatus(keysOf(it), profile = null) },
@@ -109,6 +118,12 @@ internal class SettingsPages(activity: MainActivity) : Pages(activity) {
                 sights = { SightsSetting(keysOf(AiService.Geoapify), global, options::changeGlobal) },
                 aiSearch = { SearchSetting(keysOf(global.searchService), global, options::changeGlobal) },
                 weather = { WeatherSetting(keysOf(AiService.OpenWeather), app.photoWeather, app.mapWeather, global, options::changeGlobal) },
+                country = {
+                    val cost = app.money(rates).text(app.modelOf(global.aiService).price.of(COUNTRY_PAGE))
+                    CountryRenewalSetting(global.countryRenewal, cost, global.model(global.aiService).title, app.wallClock::epochMillis) {
+                        options.changeGlobal(global.copy(countryRenewal = it))
+                    }
+                },
                 sources = { SourcesSetting(options.addresses, options::typeAddress, options::saveAddress, options::resetAddress) },
             ),
         )

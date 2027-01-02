@@ -88,4 +88,11 @@ class SearchWishTest {
         }
         assertEquals("No.\n" to "mill", read("No.\nTHE-END:\nSEARCH: mill"))
     }
+
+    @Test
+    fun `signs for bold letters around a mark are taken out too, and others stay`() {
+        for ((answer, left) in listOf("In Tudela.\n**FITTING: 1**" to "In Tudela.\n", "In **Tudela**." to "In **Tudela**.")) {
+            for (size in 1..answer.length) assertEquals(left, read(*answer.chunked(size).toTypedArray()).first, "$size")
+        }
+    }
 }

@@ -102,7 +102,7 @@ class WikipediaClientTest {
         val client = WikipediaClient(http)
         val search = launch { assertFailsWith<WikiException> { client.nearby(Settings(), "en", 1.0, 2.0) } }
         runCurrent()
-        assertEquals("All about it.", client.text(Settings(), "en", 1))
+        assertEquals("All about it.", client.text(Settings(), Article(1, "en", "A", 1.0, 2.0, "https://x", 1)))
         assertEquals(0, currentTime)
         search.join()
         assertEquals(10_000, currentTime)

@@ -120,6 +120,10 @@
     <string name="story_speed">Speaking speed: %1$.2f</string>
     <string name="story_slower">Slower</string>
     <string name="story_faster">Faster</string>
+    <string name="read_voyage">From Wikivoyage. Read the whole article</string>
+    <string name="voyage_open">Open in Wikivoyage</string>
+    <string name="voyage_source">From Wikivoyage (CC BY-SA).</string>
+    <string name="story_retold_voyage">Retold by AI for \"%1$s\" from Wikivoyage (CC BY-SA).</string>
     <string name="story_retold">Retold by AI for \"%1$s\" from the Wikipedia article.</string>
     <string name="story_retold_facts">Retold by AI for \"%1$s\" from what is known about this place.</string>
     <string name="story_saved">Saved story, no new costs.</string>
@@ -211,6 +215,14 @@
     <string name="ask_waits_text">The guide never goes on while you type, speak or scroll.</string>
     <string name="ask_waits_off">The story waits until you tap Back. The guide only answers your questions.</string>
     <string name="ask_usual">Use the usual times</string>
+    <string name="topic_country">Country info</string>
+    <string name="topic_country_text">How old it may get, and write it again</string>
+    <string name="country_days">Write it again when it is older than %1$d days</string>
+    <string name="country_days_text">Only when you open the info, never in the background. Without internet you see the old text, with its date.</string>
+    <string name="country_cost">Each country, each time: %1$s with %2$s. This is an estimate, and it counts in your budget.</string>
+    <string name="country_all_again">Write everything again</string>
+    <string name="country_all_again_done">Each country is written again when you open it next.</string>
+    <string name="country_days_usual">Use the usual %1$d days</string>
     <string name="topic_voice">Voice</string>
     <string name="topic_voice_text">Who reads, and how</string>
     <string name="topic_story">Stories</string>
@@ -267,7 +279,7 @@
     <string name="sources_map_reset">Use the usual map</string>
     <string name="settings_reset">Reset all settings</string>
     <string name="settings_reset_title">Reset all settings?</string>
-    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the length of tours and your steps, how long the guide waits in Ask, kilometres or miles, the names and the top of the map, budgets, switches, currency, the weather on the map, its degrees and how long before the guide speaks of it, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
+    <string name="settings_reset_text">Language, voices, speaking speed, story length, listeners, the AI service, Wikipedias, country, vibration, the length of tours and your steps, how long the guide waits in Ask, how old the country info may get, kilometres or miles, the names and the top of the map, budgets, switches, currency, the weather on the map, its degrees and how long before the guide speaks of it, the web search, story instructions and data sources go back to how they were at the start. Your profiles and keys stay.</string>
     <string name="settings_reset_yes">Reset</string>
     <string name="wikis_title">Wikipedias</string>
     <string name="wikis_text">Where the app looks for places. The Wikipedia in your own language is always one of them.</string>
@@ -370,13 +382,63 @@
     <string name="tapped_no_key">To find out what is here, the app needs a free key from Geoapify. Google Maps works without a key.</string>
     <string name="tapped_failed">The app can\'t find out what is here.</string>
     <string name="tapped_source">From © OpenStreetMap contributors. Powered by Geoapify.</string>
-    <string name="amenities_open">Toilets, water, pharmacies and more nearby</string>
-    <string name="amenities_map">Map with %1$d toilets, fountains and benches. They are also in the list below.</string>
+    <string name="amenities_open">The country, toilets, pharmacies and more</string>
     <string name="amenities_map_places">Map with %1$d places. They are also in the list below.</string>
-    <string name="amenities_title">Close to you</string>
+    <string name="amenities_map_failed">Not all signs are on the map. Tap a symbol to see why.</string>
     <string name="amenities_hint">A tap shows the way in Google Maps</string>
     <string name="amenities_way">Show the way in Google Maps</string>
-    <string name="amenities_all">All</string>
+    <string name="amenities_title">Close to you</string>
+    <string name="amenities_hint_away">Distance from the middle of %1$s</string>
+    <string name="away">This is about %1$s.</string>
+    <string name="away_emergency">These numbers are for %1$s, not for where you are.</string>
+    <string name="away_back">Back to me</string>
+    <string name="customs_info">About the country</string>
+    <string name="customs_hint">Customs and good to know</string>
+    <string name="customs_likes">Locals like it when you</string>
+    <string name="customs_avoid">Better not</string>
+    <string name="customs_do">Good</string>
+    <string name="customs_do_not">Not good</string>
+    <string name="customs_ask">Not sure? Ask the locals</string>
+    <string name="customs_ask_text">Most people are happy to help when you ask in a friendly way.</string>
+    <string name="customs_friendly">Friendly everywhere</string>
+    <string-array name="customs_friendly_lines">
+        <item>Smile and say hello first, in their language if you can</item>
+        <item>Watch what the others do, and do the same</item>
+        <item>Be patient, and say thank you</item>
+        <item>Respect what people believe, also when you see it differently</item>
+        <item>If you did something wrong, a friendly “sorry” helps</item>
+    </string-array>
+    <string name="customs_meet">Meeting people</string>
+    <string name="customs_wear">Clothes and religion</string>
+    <string name="customs_eat">Eating and tips</string>
+    <string name="customs_tradition">Traditions and holidays</string>
+    <string name="customs_law">Laws that surprise visitors</string>
+    <string name="customs_national">National day</string>
+    <string name="customs_about">Follows the moon or the calendar there, so it can be a day earlier or later.</string>
+    <string name="customs_wear_unknown">Dress appropriately.</string>
+    <string name="customs_now">Now</string>
+    <string name="customs_facts">Good to know</string>
+    <string name="customs_money">Money</string>
+    <string name="customs_listen">Listen in your style</string>
+    <string name="customs_ai">Written by AI, so it can be wrong. If you are unsure, always ask the people here.</string>
+    <string name="customs_working">Reading Wikivoyage and the travel advice. Then your AI writes.</string>
+    <string name="customs_failed">I can’t write about this country right now</string>
+    <string name="customs_no_sources">Wikivoyage and the travel advice can’t be reached. Your AI doesn’t write without them, because it would guess.</string>
+    <string name="customs_partly">One of the two sources couldn’t be reached, so more is missing than usual.</string>
+    <string name="customs_write_again">Write it again</string>
+    <string name="customs_written">Written on</string>
+    <string name="customs_shops">Shops</string>
+    <string name="customs_source">From Wikivoyage (CC BY-SA 4.0) and the travel advice of the British government (Open Government Licence 3.0), retold by AI. A “-” means that they say nothing. Customs differ from person to person.</string>
+    <string name="customs_languages">Languages</string>
+    <string name="customs_water">Tap water</string>
+    <string name="customs_plug">Plug</string>
+    <string name="customs_type">Type</string>
+    <string name="customs_left">On the left</string>
+    <string name="customs_right">On the right</string>
+    <string name="customs_traffic">Traffic</string>
+    <string name="customs_money_open">Currency converter</string>
+    <string name="customs_plug_open">Pictures of it</string>
+    <string name="customs_unknown">Where are you?</string>
     <string name="emergency_title">Emergency numbers</string>
     <string name="emergency_hint">%1$s. A tap opens the phone app.</string>
     <string name="emergency_border">You are close to a border: %1$s</string>
@@ -402,7 +464,6 @@
     <string name="amenities_pharmacies">Pharmacies</string>
     <string name="amenities_polices">Police</string>
     <string name="amenities_hospitals">Hospitals</string>
-    <string name="amenities_more">Tap a symbol above for cash machines, pharmacies, the police and hospitals.</string>
     <string name="amenities_toilet">Toilet</string>
     <string name="amenities_water">Drinking water</string>
     <string name="amenities_bench">Bench</string>
@@ -419,7 +480,7 @@
     <string name="amenities_opens_tomorrow">Closed, opens tomorrow at %1$s</string>
     <string name="amenities_opens_on">Closed, opens on %1$s at %2$s</string>
     <string name="amenities_hours_unknown">Opening hours not known</string>
-    <string name="amenities_only_country">Only your country is searched: %1$s.</string>
+    <string name="amenities_only_country">Only this country is searched: %1$s.</string>
     <string name="amenities_open_pharmacies">Open pharmacies in Google Maps</string>
     <string name="amenities_free">free</string>
     <string name="amenities_paid">costs money</string>
@@ -429,7 +490,6 @@
     <string name="amenities_wheelchair_no">no wheelchair access</string>
     <string name="amenities_asking">Looking around you…</string>
     <string name="amenities_nothing">Nothing found nearby</string>
-    <string name="amenities_nothing_all">OpenStreetMap knows no toilet, drinking water or bench within %1$s. There can still be one that nobody has entered.</string>
     <string name="amenities_nothing_toilet">OpenStreetMap knows no toilet within %1$s. There can still be one that nobody has entered.</string>
     <string name="amenities_nothing_accessible">OpenStreetMap knows no toilet with wheelchair access within %1$s. There can still be one that nobody has entered.</string>
     <string name="amenities_nothing_water">OpenStreetMap knows no drinking water within %1$s. There can still be some that nobody has entered.</string>
@@ -583,7 +643,12 @@
     <string name="budget_help_geoapify">At most %1$,d. That is what is free.</string>
     <string name="budget_save">Save budget</string>
     <string name="budget_endless">No limit</string>
-    <string name="currency_current">Currency: %1$s</string>
+    <string name="currency_title">Currency</string>
+    <string name="topic_currency_text">For costs, budgets and the converter</string>
+    <string name="currency_automatic">Automatic: %1$s</string>
+    <string name="currency_automatic_text">From the language of the profile and the country of your phone</string>
+    <string name="currency_text">The services charge in dollars. The app converts it for you. A profile can have its own currency.</string>
+    <string name="currency_of_profile">The profile %1$s has its own: %2$s</string>
     <string name="currency_choose">Choose currency</string>
     <string name="currency_rate">1 USD = %1$.4f %2$s on %3$s, from %4$s</string>
     <string name="currency_loading">Looking up the exchange rate…</string>
@@ -695,6 +760,7 @@
     <string name="row_service">AI service</string>
     <string name="row_model">AI model</string>
     <string name="row_key">AI key</string>
+    <string name="row_tour">Length of tours</string>
     <string name="row_length">Longest story</string>
     <string name="row_length_value">%1$d:%2$02d min</string>
     <string name="row_speed">Speed</string>
@@ -1035,6 +1101,8 @@
     <string name="start_skip">Skip</string>
     <string name="start_most_important">The most important key</string>
     <string name="start_optional">If you like</string>
+    <string name="start_currency">Your currency</string>
+    <string name="start_currency_text">For costs, budgets and the currency converter. You can change it later, and each guide can have its own.</string>
     <string name="start_stories">Stories</string>
     <string name="start_stories_text">An AI tells you about each place, the way your guide would.</string>
     <string name="start_stories_skip">You then hear the plain Wikipedia text</string>

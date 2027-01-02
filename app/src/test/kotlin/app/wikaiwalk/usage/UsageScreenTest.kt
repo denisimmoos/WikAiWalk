@@ -81,8 +81,7 @@ class UsageScreenTest {
 
         // The first try has no internet.
         app.http.add(null)
-        tap("Choose currency")
-        tap("CHF, Swiss Franc")
+        app.settings.change { copy(global = global.copy(currency = "CHF")) }
         waitFor("There is no exchange rate yet")
         screen.onNodeWithText("Costs this month: about USD 1.25 of USD 5.00").assertExists()
         app.http.add(FakeHttpClient.rates())

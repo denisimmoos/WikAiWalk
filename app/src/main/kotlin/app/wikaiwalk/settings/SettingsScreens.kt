@@ -64,6 +64,7 @@ import app.wikaiwalk.core.search.hostOf
 import app.wikaiwalk.core.settings.GlobalSettings
 import app.wikaiwalk.core.settings.Profile
 import app.wikaiwalk.core.settings.UserSettings
+import app.wikaiwalk.core.usage.Currencies
 import app.wikaiwalk.legal.MinorsNotice
 import app.wikaiwalk.search.ProfileSearchAddressSetting
 import app.wikaiwalk.search.ProfileSearchSetting
@@ -72,6 +73,8 @@ import app.wikaiwalk.ui.BigButton
 import app.wikaiwalk.ui.Brand
 import app.wikaiwalk.ui.Confirmation
 import app.wikaiwalk.ui.SmallText
+import app.wikaiwalk.usage.ProfileCurrency
+import app.wikaiwalk.walk.TourLength
 import app.wikaiwalk.walk.nameOf
 
 @Composable
@@ -287,6 +290,13 @@ fun ProfileScreen(
             row(R.string.group_title, inherited(stringResource(nameOf(draft.groupSize ?: global.groupSize)), draft.groupSize), draft.groupSize == null) {
                 GroupSizeSetting(draft.groupSize, global.groupSize, onChange = { onChange(draft.copy(groupSize = it)) }) { onChange(draft.copy(groupSize = null)) }
             }
+            val minutes = draft.tourMinutes ?: global.tourMinutes
+            val hasTour = draft.tourMinutes != null || draft.tourAddsMinutes != null
+            row(R.string.row_tour, stringResource(R.string.tour_minutes, minutes).let { if (hasTour) it else stringResource(R.string.setting_global, it) }, !hasTour) {
+                TourLength(minutes, draft.tourAddsMinutes ?: global.tourAddsMinutes, { onChange(draft.copy(tourMinutes = it)) }) { onChange(draft.copy(tourAddsMinutes = it)) }
+                if (hasTour) TextButton({ onChange(draft.copy(tourMinutes = null, tourAddsMinutes = null)) }) { Text(stringResource(R.string.setting_use_global)) }
+            }
+            ProfileCurrency(draft.currency, global.currency ?: Currencies.usual(spoken)) { onChange(draft.copy(currency = it)) }
             // The key belongs to the number that a profile gets when it is saved.
             row(R.string.row_key, if (draft.id == Profile.NEW) null else parts.keyStatus(), isInherited = true) {
                 if (draft.id == Profile.NEW) SmallText(stringResource(R.string.key_save_first)) else parts.key()
@@ -339,6 +349,7 @@ private fun String.capital() = replaceFirstChar { it.titlecase() }
 class SettingsParts(
     val usageBars: @Composable () -> Unit,
     val usage: @Composable () -> Unit,
+    val currency: @Composable () -> Unit,
     val service: @Composable () -> Unit,
     val model: @Composable () -> Unit,
     val keyStatus: @Composable (AiService) -> String,
@@ -355,6 +366,7 @@ class SettingsParts(
     val sights: @Composable () -> Unit,
     val aiSearch: @Composable () -> Unit,
     val weather: @Composable () -> Unit,
+    val country: @Composable () -> Unit,
     val sources: @Composable () -> Unit,
 )
 
@@ -392,6 +404,7 @@ fun SettingsScreen(
     LinkCard(R.drawable.ic_save, stringResource(R.string.backup_title), stringResource(R.string.topic_backup_text), onBackup)
     LinkCard(R.drawable.ic_place, stringResource(R.string.areas_title), stringResource(R.string.topic_areas_text), onAreas)
     topic(Page.Usage, R.string.usage_title, R.string.topic_usage_text, summary = { if (openTopic != Page.Usage) parts.usageBars() }) { parts.usage() }
+    topic(Page.CurrencySettings, R.string.currency_title, R.string.topic_currency_text) { parts.currency() }
     topic(Page.StorySettings, R.string.topic_story, R.string.topic_story_text) {
         row(SettingsRow.Service, R.string.row_service, global.aiService.title) { parts.service() }
         row(SettingsRow.Model, R.string.row_model, global.model(global.aiService).title) { parts.model() }
@@ -461,6 +474,7 @@ fun SettingsScreen(
         }
         row(SettingsRow.AiSearch, R.string.search_title, stringResource(if (global.searchesInternet) R.string.value_on else R.string.value_off)) { parts.aiSearch() }
     }
+    topic(Page.CountrySettings, R.string.topic_country, R.string.topic_country_text) { parts.country() }
     topic(Page.Sources, R.string.sources_title, R.string.topic_sources_text) { parts.sources() }
     LinkCard(icon = null, stringResource(R.string.start_again), stringResource(R.string.start_again_text), onGuidedStart)
     BigButton(stringResource(R.string.settings_reset), { isAsking = true }, Modifier.fillMaxWidth(), color = Brand.RedSoft, textColor = Brand.RedText)

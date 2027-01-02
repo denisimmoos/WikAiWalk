@@ -5,9 +5,8 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 
 /** Writes what the test says, one answer for each request. */
-class FakeStoryModel : StoryModel {
+class FakeStoryModel(override val name: String = "fake") : StoryModel {
     override val service = AiService.Claude
-    override val name = "fake"
     override val price = Price(4, 20)
     val prompts = mutableListOf<Prompt>()
     val keys = mutableListOf<ApiKey>()
@@ -17,6 +16,9 @@ class FakeStoryModel : StoryModel {
     val guidePrompts = mutableListOf<Prompt>()
     var refusesGuideLines = false
     private val answers = ArrayDeque<suspend FlowCollector<AiPiece>.() -> Unit>()
+
+    /** What it writes when a test has prepared nothing. Without it, such a request is a mistake of the test. */
+    var otherwise: ((Prompt) -> String?)? = null
 
     override fun refusal() = refused
 
@@ -39,6 +41,10 @@ class FakeStoryModel : StoryModel {
         }
         prompts += prompt
         keys += key
+        if (answers.isEmpty()) otherwise?.invoke(prompt)?.let {
+            emit(AiPiece.Text(it))
+            return@flow emit(AiPiece.Done(Usage(1000, 500)))
+        }
         check(answers.isNotEmpty()) { "Unexpected request" }
         answers.removeFirst()(this)
     }

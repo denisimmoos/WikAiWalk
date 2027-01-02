@@ -79,11 +79,14 @@ import app.wikaiwalk.core.share.PhotoBackup
 import app.wikaiwalk.core.share.PhotoReturn
 import app.wikaiwalk.core.share.Sharing
 import app.wikaiwalk.core.sights.GeoapifyClient
+import app.wikaiwalk.core.sights.CountryGuide
+import app.wikaiwalk.core.sights.CountrySources
 import app.wikaiwalk.core.sights.EmergencyCountries
 import app.wikaiwalk.core.sights.NearbyAmenities
 import app.wikaiwalk.core.sights.NearbySights
 import app.wikaiwalk.core.sights.OpeningHours
 import app.wikaiwalk.core.sights.OwnCountry
+import app.wikaiwalk.core.sights.TravelGuideFinder
 import app.wikaiwalk.core.sights.Sight
 import app.wikaiwalk.core.storage.SafeStore
 import app.wikaiwalk.core.storage.TextStore
@@ -93,6 +96,7 @@ import app.wikaiwalk.core.usage.DeepSeekAccount
 import app.wikaiwalk.core.usage.ExchangeRates
 import app.wikaiwalk.core.usage.LiveAccounts
 import app.wikaiwalk.core.usage.Money
+import app.wikaiwalk.core.usage.Rates
 import app.wikaiwalk.core.usage.Usage
 import app.wikaiwalk.core.voice.AllVoices
 import app.wikaiwalk.core.voice.AnswerPhase
@@ -251,7 +255,9 @@ open class WikAiWalkApplication : Application() {
     protected open val quickModel: StoryModel by lazy { ClaudeStoryModel(http) }
     open val network: NetworkSource by lazy { AndroidNetworkSource(this) }
     val exchange: ExchangeRates by lazy { ExchangeRates(http, safeStore, wallClock) }
-    val money: Money get() = Money(exchange.rates.value, settings.user.value.global.currency)
+    val money: Money get() = money(exchange.rates.value)
+
+    fun money(rates: Rates?): Money = Money(rates, settings.effective.value.currency)
     val usage: Usage by lazy {
         Usage(safeStore, wallClock, { settings.effective.value }, { exchange.rates.value }) {
             notice.onUsage(it, resources.alertText(it, settings.user.value.global.budget(it.service), money))
@@ -262,7 +268,7 @@ open class WikAiWalkApplication : Application() {
 
     /**
      * Built anew every time, because the user can change the model. A small job, which only sums up pages, always
-     * gets the usual and cheapest one. So does a photo, when the chosen model can't see.
+     * gets the usual and cheapest one first, see [AiStories.sumUp]. So does a photo, when the chosen model can't see.
      */
     fun modelOf(service: AiService, isQuick: Boolean = false, isForPhotos: Boolean = false): StoryModel {
         val chosen = settings.effective.value.aiModels[service]?.takeUnless { isQuick }
@@ -451,6 +457,9 @@ open class WikAiWalkApplication : Application() {
         )
     }
 
+    val travelGuides: TravelGuideFinder by lazy { TravelGuideFinder(WikipediaClient(http), safeStore, wallClock, background) { settings.effective.value } }
+    val countryGuide: CountryGuide by lazy { CountryGuide(CountrySources(http), stories, safeStore, wallClock, scope, background, network::isConnected) { settings.user.value.global.countryRenewal } }
+
     val tavily: TavilyClient by lazy { TavilyClient(http, usage.searches, usage.allowance(AiService.Tavily)) }
     val liveAccounts: LiveAccounts by lazy {
         LiveAccounts(mapOf(AiService.DeepSeek to DeepSeekAccount(http), AiService.Tavily to tavily), ::isOn) {
@@ -538,7 +547,7 @@ open class WikAiWalkApplication : Application() {
                     if (it is StoryState.Preparing) way.onTap(it.article)
                     if (it !is StoryState.Speaking) return@collect
                     // The tour says it at the end, because a place that is skipped doesn't count.
-                    if (tour.state.value.isOn && !it.article.isObject) return@collect
+                    if (tour.state.value.isOn && !it.article.isOffMap) return@collect
                     way.onHeard(it.article)
                     // Writes hundreds of places into a file, so never on the thread that draws.
                     noteHeard(it.article)
@@ -583,7 +592,7 @@ open class WikAiWalkApplication : Application() {
     /** What people use where the phone is from. */
     open val usualDistances: Distances get() = phoneDistances()
 
-    private val guideWords by lazy { GuideWords(safeStore, { settings.effective.value.language }, { settings.effective.value.audience }, wishes = { settings.user.value.chosen.words }) { stories.sumUp(it) } }
+    private val guideWords by lazy { GuideWords(safeStore, { settings.effective.value.language }, { settings.effective.value.audience }, wishes = { settings.user.value.chosen.words }) { prompt, isGood -> stories.sumUp(prompt, isGood).text } }
 
     val guide: SpokenGuide by lazy {
         SpokenGuide(
@@ -601,8 +610,8 @@ open class WikAiWalkApplication : Application() {
             scope,
             // Whoever has put the phone away with an open field asks nothing any more.
             isBusy = combine(questions.state, isAsking, notice.visible) { talk, isAsking, isVisible -> talk.phase != AnswerPhase.None || isAsking && isVisible },
-            longestMinutes = { settings.user.value.global.tourMinutes },
-            addsMinutes = { settings.user.value.global.tourAddsMinutes },
+            longestMinutes = { settings.effective.value.tourMinutes },
+            addsMinutes = { settings.effective.value.tourAddsMinutes },
             guide, way,
             skyWatch,
         ) { article -> scope.launch { noteHeard(article) } }.also { tour ->

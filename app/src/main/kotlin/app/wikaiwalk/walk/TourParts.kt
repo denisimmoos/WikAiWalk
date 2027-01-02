@@ -352,10 +352,16 @@ private fun Stops(stops: List<TourStop>, placeOf: (Article) -> Place, onSelect: 
     }
 }
 
+/** For all profiles or for one (Denis). */
+@Composable
+internal fun TourLength(longest: Int, adds: Int, onLongest: (Int) -> Unit, onAdds: (Int) -> Unit) {
+    MinutesSlider(R.string.tour_longest, longest, AutoTour.SHORTEST_MINUTES..AutoTour.LONGEST_MINUTES step AutoTour.STEP_MINUTES, onLongest)
+    MinutesSlider(R.string.tour_adds, adds, AutoTour.LEAST_ADDED_MINUTES..AutoTour.MOST_ADDED_MINUTES step AutoTour.ADDED_STEP_MINUTES, onAdds)
+}
+
 @Composable
 fun TourSetting(global: GlobalSettings, hasStepCounter: Boolean, countsSteps: Boolean, onCountSteps: (Boolean) -> Unit, onChange: (GlobalSettings) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    MinutesSlider(R.string.tour_longest, global.tourMinutes, AutoTour.SHORTEST_MINUTES..AutoTour.LONGEST_MINUTES step AutoTour.STEP_MINUTES) { onChange(global.copy(tourMinutes = it)) }
-    MinutesSlider(R.string.tour_adds, global.tourAddsMinutes, AutoTour.LEAST_ADDED_MINUTES..AutoTour.MOST_ADDED_MINUTES step AutoTour.ADDED_STEP_MINUTES) { onChange(global.copy(tourAddsMinutes = it)) }
+    TourLength(global.tourMinutes, global.tourAddsMinutes, { onChange(global.copy(tourMinutes = it)) }) { onChange(global.copy(tourAddsMinutes = it)) }
     if (hasStepCounter) SwitchRow(stringResource(R.string.steps_count), countsSteps, onCountSteps)
     SmallText(stringResource(if (hasStepCounter) R.string.steps_count_text else R.string.steps_missing))
     SmallText(stringResource(R.string.tour_about, lengthText(NearSights.NEAR_METERS)))

@@ -25,8 +25,8 @@ android {
         applicationId = "app.wikaiwalk"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 170
-        versionName = "0.95.0"
+        versionCode = 178
+        versionName = "0.98.1"
 
         // The reader for names on the map and the translator take 11 MB for each kind of processor. Other phones do without it.
         //noinspection ChromeOsAbiSupport
@@ -78,7 +78,11 @@ android {
         // Compresses the code in the APK, also that of the reader, because a file of 40 MB was too large to open from the chat.
         dex.useLegacyPackaging = true
         jniLibs.useLegacyPackaging = true
+        // Nothing reads these while the app runs: lists for Kotlin's reflection and for debuggers, licences that the page "Sources and licences" has
+        // anyway, and a list of web domains for cookies, which the app never takes.
+        resources.excludes += listOf("kotlin/**", "DebugProbesKt.bin", "META-INF/androidx/**/LICENSE.txt", "META-INF/*.version")
     }
+    androidResources.ignoreAssetsPatterns += "!PublicSuffixDatabase.list"
 
     testOptions {
         unitTests.isIncludeAndroidResources = true

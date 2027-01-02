@@ -15,6 +15,18 @@ internal fun isBroadPlace(language: String, type: String?, description: String?)
     return deciding.any(words::knows)
 }
 
+/** A travel guide also has articles about cantons, counties and holiday regions. Their point can be nearer than that of the town. */
+internal fun isRegion(title: String, description: String?): Boolean = REGION_IN_TITLE.containsMatchIn(title) || REGION.containsMatchIn(description.orEmpty().substringBefore(','))
+
+private val REGION_IN_TITLE = Regex("""\((region|canton|county|province|state|kanton|provinz|landkreis|bundesland|région|province|regione|provincia|región)\b.*\)$""", RegexOption.IGNORE_CASE)
+
+/** "Capital of the canton" is a town, so only what comes before "of" and "in" counts. */
+private val REGION = Regex(
+    """^(?!.*\b(city|town|village|capital|municipality|stadt|hauptstadt|hauptort|gemeinde|dorf|ville|commune|chef-lieu|capitale|città|comune|capoluogo|ciudad|municipio)\b)""" +
+        """.*\b(\w*region|canton|county|counties|province|state|country|prefecture|archipelago|continent|kanton|\w*provinz|landkreis|bundesland|staat|landschaft|région|département|pays|regione|provincia|stato|región|comarca|país)\b""",
+    RegexOption.IGNORE_CASE,
+)
+
 private val BROAD_TYPES = setOf("city", "adm1st", "adm2nd", "adm3rd", "country", "state", "event")
 
 /** For [knows]. */

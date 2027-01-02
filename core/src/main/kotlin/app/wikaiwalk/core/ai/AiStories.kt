@@ -299,8 +299,34 @@ class AiStories(
         }
     }
 
-    /** A small job. [onText] gets all that is written so far, again and again. */
-    suspend fun sumUp(prompt: Prompt, onText: (String) -> Unit = {}): String = whole(quickModel(), prompt, onText)
+    /** What [sumUp] has got, and who wrote it. */
+    class Written(val text: String, val writer: String)
+
+    /**
+     * A small job. When the cheap model fails or its answer is not [isGood], the one that the user has chosen takes
+     * over, once (Denis). If that can't help either, all stays as if it had not been asked. [onText] gets all that
+     * is written so far, again and again, and from the beginning when the other one takes over.
+     */
+    suspend fun sumUp(prompt: Prompt, isGood: (String) -> Boolean = String::isNotBlank, onText: (String) -> Unit = {}): Written {
+        val quick = quickModel()
+        val first = try {
+            Result.success(Written(whole(quick, prompt, onText), quick.writer))
+        } catch (e: AiException) {
+            Result.failure(e)
+        }
+        val problem = (first.exceptionOrNull() as AiException?)?.problem
+        val isDone = first.getOrNull()?.let { isGood(it.text) } ?: (problem !in OF_ONE_MODEL)
+        val chosen = model()
+        if (isDone || chosen.writer == quick.writer || chosen.refusal() != null) return first.getOrThrow()
+        return try {
+            Written(whole(chosen, prompt, onText), chosen.writer)
+        } catch (_: AiException) {
+            first.getOrThrow()
+        }
+    }
+
+    /** A page that is kept, by the AI that is set for the stories. The app never takes another model by itself (Denis). */
+    suspend fun writePage(prompt: Prompt, onText: (String) -> Unit = {}): String = whole(model(), prompt, onText)
 
     /** What the AI says about the photo in the [prompt]. */
     suspend fun look(prompt: Prompt): String = whole(photoModel(), prompt)
@@ -316,7 +342,10 @@ class AiStories(
     /** Who answers in [look]. */
     val photoWriter: String get() = photoModel().writer
 
-    /** Who writes in [sumUp]. */
+    /** Who writes in [writePage]. */
+    val pageWriter: String get() = model().writer
+
+    /** Who usually writes in [sumUp]. */
     val quickWriter: String get() = quickModel().writer
 
     private val StoryModel.writer get() = "${service.title}, $name"
@@ -388,6 +417,12 @@ class AiStories(
         const val MAX_SAVED = 100
         private const val MAX_BEFORE = 10
         val LONGEST_WAIT = 20.seconds
+
+        /** Another model of the same AI may still be able to help. With the others, it has the same problem. */
+        private val OF_ONE_MODEL = setOf(
+            AiProblem.NotAllowed, AiProblem.TooManyRequests, AiProblem.ServiceDown, AiProblem.TooSlow,
+            AiProblem.NoAnswer, AiProblem.Unclear, AiProblem.NotFound,
+        )
 
         /** Before each new try. */
         private val PAUSES = mapOf(

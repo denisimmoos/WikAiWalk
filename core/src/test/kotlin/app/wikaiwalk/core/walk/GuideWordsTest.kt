@@ -39,9 +39,9 @@ class GuideWordsTest {
 
     private val startAnswer = (Part.Start.sentences + Part.Both.sentences + Part.Walk.sentences + Part.Back.sentences + Part.Wait.sentences).joinToString("\n") { "${it.name}: ${listOfNotNull(it.name, it.mark, "drei").joinToString(" ")}" }
 
-    private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }, Random(1), { wishes }, hour = { hour }) {
+    private fun words(sky: String = skyAnswer, write: suspend () -> String = { answer }) = GuideWords(store, { language }, { audience }, Random(1), { wishes }, hour = { hour }) { prompt, _ ->
         asked++
-        if ("RainSoon" in it.material) sky else if ("RainStays" in it.material || "ColdDry" in it.material || "NightWalk" in it.material || "OnWithTour" in it.material || "NoQuestion" in it.material) startAnswer else write()
+        if ("RainSoon" in prompt.material) sky else if (listOf("RainStays", "ColdDry", "NightWalk", "OnWithTour", "NoQuestion").any { it in prompt.material }) startAnswer else write()
     }
 
     @Test
@@ -109,7 +109,7 @@ class GuideWordsTest {
         assertEquals(12, Regex("wishes-?\\d+ 2\"").findAll(store.read(GuideWords.FILE)!!).count())
         asked = 0
         wishes = "New"
-        val words = GuideWords(store, { language }, { audience }, Random(1), { wishes }) { asked++; "Here you are." }
+        val words = GuideWords(store, { language }, { audience }, Random(1), { wishes }) { _, isGood -> "Here you are.".also { asked++; assertFalse(isGood(it)) } }
         repeat(5) { words.prepare() }
         assertEquals(4, asked, "two parts, twice each")
     }
@@ -129,9 +129,9 @@ class GuideWordsTest {
     fun `half of an answer is used, and only the rest is asked for and paid again`() = runTest {
         words { "Nice: Wie schön!\nFive: Ohne die Zahl." }.prepareTour()
         var again = ""
-        val words = GuideWords(store, { language }, { audience }, Random(1), hour = { hour }) {
-            again += it.material
-            answer
+        val words = GuideWords(store, { language }, { audience }, Random(1), hour = { hour }) { prompt, isGood ->
+            again += prompt.material
+            answer.also { if ("Bye: " in prompt.material) assertTrue(isGood(it)) }
         }
         assertEquals(GuideWords.Words("Wie schön!", "de", canBeSaid = true), words.wordsFor(GuideLine(Kind.Nice)))
         words.prepareTour()
