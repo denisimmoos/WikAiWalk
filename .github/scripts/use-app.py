@@ -8,7 +8,12 @@ def adb(*a, ok=True):
         time.sleep(5)
         log = subprocess.run(['adb', 'logcat', '-d', '-b', 'all'], capture_output=True, text=True, errors='replace').stdout.splitlines()
         print('uptime', subprocess.run(['adb', 'shell', 'uptime; pidof system_server; getprop sys.boot_completed; free -m'], capture_output=True, text=True).stdout)
-        print('\n'.join([l for l in log if re.search(r'SYSTEM PROCESS|WATCHDOG|Watchdog|FATAL|F DEBUG|am_crash|am_proc_died|am_kill|F libc', l)][:80]))
+        subprocess.run(['adb', 'wait-for-device']); time.sleep(20)
+        for tag in ('system_server_crash', 'system_server_native_crash', 'system_server_watchdog', 'system_server_anr', 'SYSTEM_TOMBSTONE'):
+            d = subprocess.run(['adb', 'shell', 'dumpsys', 'dropbox', '--print', tag], capture_output=True, text=True, errors='replace').stdout
+            print('DROPBOX', tag, len(d)); print('\n'.join(d.splitlines()[:70]))
+        crash = subprocess.run(['adb', 'logcat', '-d', '-b', 'crash'], capture_output=True, text=True, errors='replace').stdout.splitlines()
+        print('CRASHBUFFER'); print('\n'.join(crash[:80]))
         sys.exit(f'adb {a} failed: {r.stdout} {r.stderr}')
     return r.stdout
 def nodes():
@@ -54,7 +59,8 @@ print('Android', adb('shell', 'getprop', 'ro.build.version.release').strip(), 'A
 time.sleep(20)
 print(adb('install', '-r', '-g', sys.argv[1]))
 adb('shell', 'settings put global window_animation_scale 0; settings put global transition_animation_scale 0')
-adb('shell', 'wm size 540x1170; wm density 220')
+if adb('shell', 'getprop', 'ro.build.version.sdk').strip() != '31': adb('shell', 'wm size 540x1170; wm density 220')  # Android 12 taps in the old measure
+
 adb('emu', 'geo', 'fix', '-1.7887', '43.3390')
 adb('logcat', '-b', 'all', '-c', ok=False)
 adb('shell', 'am', 'start', '-W', '-n', f'{APP}/.MainActivity')
