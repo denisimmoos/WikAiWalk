@@ -1,16 +1,17 @@
 ---
 name: keep-reviews
-description: Every review and every test plan of WikAiWalk is kept in the repository, with an index and what Denis reported. Use after any review or check of the app, when writing a test plan, when Denis reports how a test went, and before deleting anything in docs.
+description: Every review, every test plan and every mockup of WikAiWalk goes into the repository, mockups as pictures and never as a link to Claude. Use after any review or check of the app, when writing a test plan, after drawing or changing a mockup, before a merge or a release, when Denis reports how a test went, and before deleting anything in docs.
 ---
-# Reviews and test plans stay in the repository
+# Reviews, test plans and mockups stay in the repository
 
-Denis wants all of them there, old and new (1 January 2027). A report only in the chat, in a document or in a pull request is not enough.
+Denis wants all of them there, old and new (1 and 2 January 2027), without being asked each time: in the same pull request as the change, first in `development`, and in `main` with the next release. A report only in the chat, in a document or in a pull request is not enough.
 
 | What | Where |
 |---|---|
 | Review | `docs/reviews/YYYY-MM-DD-<version>-<topic>.md` |
 | Test plan | `docs/test-plans/YYYY-MM-DD-<version>.md`, its steps as in `test-plans` |
 | Index of both, and what Denis reported | `docs/reviews/README.md` |
+| Mockup | `docs/mockup-2/screens/<next number>-<topic>.jpg`, shown in `docs/mockup-2/README.md` |
 
 ## A review
 
@@ -29,8 +30,19 @@ Write only what was really found and tested. Don't guess what an old review did.
 - Add each new file to its table in the same pull request, newest first. The number of plans stands above their table.
 - When Denis reports a result, write it beside the plan of that version, short, and say which version fixed a problem. Nothing reported: leave it empty. That doesn't mean "passed".
 
+## A mockup
+
+- Always as a picture, in the repository, in issues and in the chat. Never a link to Claude, such as `claude.ai` or an artifact: only Denis can open it, and it can disappear.
+- Every one that Denis has seen goes in, also ideas that were not chosen, with a line that says which one Denis took.
+- JPG, at most 2,000 points wide, several screens of one topic in one picture. Below it: what it shows, when it was drawn, and the version that has it, or "Not built".
+- Look at each picture first, see `privacy`: example places only, no surname, no key. Draw over what is private, or take the picture of the built app.
+
+## Before a merge or a release
+
+Compare the mockups, reviews and test plans of this version in the chat and in the project's shared files with the repository. What is missing goes in first.
+
 ## Never
 
-- Delete or shorten an old review or plan, also not in a cleanup or after a release. A mistake in one is corrected, with a note.
+- Delete or shorten an old review, plan or mockup, also not in a cleanup or after a release. A mistake in one is corrected, with a note.
 - Replace the plan of a version that Denis already has. The next version gets its own.
 - Put in anything private. The repository is public: read `privacy`. No links that only Denis can open, no places where Denis was, no words from the chat about anything but the app.

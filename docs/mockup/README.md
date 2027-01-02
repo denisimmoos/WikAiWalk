@@ -2,7 +2,7 @@
 
 Every screen as a picture. The mockup shows functions and texts; the first version of the app uses plain standard components instead of this look. Map, reader counts and scores are example data for San Sebastián.
 
-The clickable version is on [claude.ai](https://claude.ai/artifact/AdrBu148JNgcb8VHMhWZnL). It is private to Denis's account. `source` holds a copy of its files, which only run there, and `images` the pictures of the spots.
+`source` holds the files of the clickable version, which don't run by themselves, and `images` the pictures of the spots.
 
 | | | |
 |---|---|---|

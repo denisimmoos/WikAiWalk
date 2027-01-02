@@ -275,6 +275,56 @@ Places, tours and weather are made up. Where it says "sketch", the picture was d
 |---|---|
 | ![](screens/212-country-info-renew.jpg) | ![](screens/213-listen-in-your-style.jpg) |
 
+## Added on 2 January 2027, so that no mockup is missing
+
+Drawn between 25 December 2026 and 2 January 2027. Places, names and texts are made up, and the app can look a little different.
+
+**The text in another language, stars and the folded panel**
+
+| |
+|---|
+| ![](screens/214-translation.jpg) A German profile, and the original |
+| ![](screens/215-star-heard-edit.jpg) Star a place, Starred and Heard, and the button to edit a profile |
+| ![](screens/216-folded-panel.jpg) The panel pulled down, with and without a place, and while looking around |
+
+**Legal pages, minors and sharing.** The name in the imprint was taken out of the picture.
+
+| |
+|---|
+| ![](screens/217-legal.jpg) Imprint, privacy and terms of use |
+| ![](screens/218-minors.jpg) The notice for children and teenagers, and the age at the first start |
+| ![](screens/219-sharing.jpg) Share and import profiles, as an overview |
+
+**Photos**
+
+| |
+|---|
+| ![](screens/220-photo-ai.jpg) Take a photo and find the place |
+| ![](screens/221-photo-gallery.jpg) The photos of each place |
+| ![](screens/222-photo-gps.jpg) The place by the location in a photo |
+| ![](screens/223-photo-share.jpg) Share photos |
+| ![](screens/224-object.jpg) Photograph an object |
+
+| | |
+|---|---|
+| ![](screens/225-object-museum.jpg) A museum piece with a sign | ![](screens/226-gallery-sort.jpg) Photos sorted by where they were taken |
+| ![](screens/227-backup-photos.jpg) Photos in the backup | ![](screens/228-backup-new-phone.jpg) The backup on a new phone |
+| ![](screens/230-camera-next-to-listen.jpg) The camera next to "Listen" | ![](screens/229-map-credits.jpg) Who made the map, at the upper right. Later it moved to the lower left |
+
+**The language of the map.** Today, and new in German, English and French. Real maps of Cairo, © OpenStreetMap and OpenFreeMap © OpenMapTiles.
+
+![](screens/231-map-languages.jpg)
+
+**Ideas to choose from**
+
+| |
+|---|
+| ![](screens/232-read-along-ideas.jpg) Read along: three ideas. Denis took the second |
+| ![](screens/233-toilets-three-ways.jpg) Toilets, water and benches: three ways to open them |
+| ![](screens/234-toilets-six-ways.jpg) Six more |
+| ![](screens/235-toilets-symbols.jpg) Which symbol, and the way there |
+| ![](screens/236-close-to-you-two-ways.jpg) Nine choices in one line. Denis took A, without cafés and stops |
+
 ## Added in the app
 
 - A round button above them, which changes what is at the top of the map: the way the user walks, or north
