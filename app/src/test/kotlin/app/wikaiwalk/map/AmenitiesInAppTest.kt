@@ -483,6 +483,8 @@ class AmenitiesInAppTest {
 
     private fun startWithoutPosition() {
         app.emergencyCountries.save(listOf("ES"), app.wallClock.epochMillis() - 3_600_000)
+        // Wikivoyage has nothing about the country.
+        app.http.otherwise = { HttpAnswer(404, "") }
         app.keys.save(AiService.Geoapify.name, null, ApiKey.of("not-a-real-key-1234")!!)
         shadowOf(app).grantPermissions(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
         scenario = ActivityScenario.launch(MainActivity::class.java)
